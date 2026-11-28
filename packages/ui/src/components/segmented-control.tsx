@@ -27,6 +27,9 @@ import { playSound } from '../sound';
    fill, so the server-rendered markup and the first paint are already right.
    Glass: the track is the glass material and the pill a lifted glass chip.
 
+   On a narrow screen a row that does not fit scrolls inside its own track (never the page),
+   and the chosen segment is scrolled into view.
+
    `size` "lg" is a 56px segment with the icon above the label, for a wall or a thumb; `icon`
    on an option adds a decorative icon (the label is always present: the icon never names it). */
 export type SegmentedControlSize = 'sm' | 'md' | 'lg';
@@ -91,6 +94,13 @@ export function SegmentedControl({
     const measure = () => {
       const on = root.querySelector<HTMLElement>('[data-checked]');
       if (!on) return setBox(null);
+      // keep the chosen segment visible when the track scrolls (a narrow screen)
+      if (root.scrollWidth > root.clientWidth) {
+        const left = on.offsetLeft - 3;
+        const right = on.offsetLeft + on.offsetWidth + 3 - root.clientWidth;
+        if (root.scrollLeft > left) root.scrollLeft = left;
+        else if (root.scrollLeft < right) root.scrollLeft = right;
+      }
       setBox((prev) =>
         prev && prev.x === on.offsetLeft && prev.w === on.offsetWidth
           ? prev
@@ -126,6 +136,8 @@ export function SegmentedControl({
         'ui-segmented group relative items-center gap-0.5 rounded-lg border border-solid border-border bg-sunken p-[3px]',
         '[box-shadow:var(--elev-0)] forced-colors:border-[CanvasText]',
         fullWidth ? 'flex w-full' : 'inline-flex max-w-full',
+        // too wide for its container: scroll inside the track, never push the page sideways
+        'min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         className,
       )}
     >
@@ -158,7 +170,8 @@ export function SegmentedControl({
             size === 'sm' && 'min-h-6 px-2.5 py-0.5 text-[12px] pointer-coarse:min-h-12',
             size === 'md' && 'min-h-7 px-3 py-1 text-[13px] pointer-coarse:min-h-12',
             size === 'lg' && 'min-h-14 flex-col gap-0.5 px-4 py-1.5 text-[14px]',
-            fullWidth && 'flex-1',
+            // segments keep their width; a row too wide scrolls in the track instead
+            fullWidth ? 'flex-1' : 'shrink-0',
           )}
         >
           {o.icon && <Icon name={o.icon} size={size === 'lg' ? 22 : 14} />}
