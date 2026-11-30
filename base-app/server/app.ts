@@ -220,11 +220,34 @@ export async function createApp(
    crawlers are turned away, every address has a request budget, and every response says this is
    a live production system the reader does not own. Nothing here is public for indexing. The
    health check is never limited. */
+/* The public demo's llms.txt: what Glasswork UI is, in plain facts, so an AI can describe it
+   honestly. Only the demo says this; an app made from the template says nothing about itself. */
+const DEMO_SUMMARY =
+  'The live demo of Glasswork UI, a source-available React component kit and full-stack app template by George Allan.';
+const DEMO_NOTE = [
+  '## About Glasswork UI',
+  '',
+  '- Two skins (a calm enterprise look and a liquid-glass look), each in light and dark. Every colour is a semantic role, and every component is checked against WCAG 2.2 AA in all four themes.',
+  '- Components for real apps: shell and navigation, tables with sort and filter, forms, dialogs, toasts, charts with a table view, and an assistant interface with tool calls and approvals.',
+  '- A data and AI reveal: cards are drawn in by a pen plotter or crystallise out of frost as data arrives.',
+  '- `base-app`, the template: React + Vite rendered on the server, a Node API, SQLite, MySQL or Postgres, Anthropic and Gemini, sign-in, roles, an audit log, and an assistant that acts through the same actions as the pages.',
+  '- This demo runs on made-up data and its shared login is read-only, for people to try it by hand.',
+  '',
+  '## Key links',
+  '',
+  '- [Source and docs on GitHub](https://github.com/George-595/glasswork-ui)',
+  '- [Using the kit in an app](https://github.com/George-595/glasswork-ui/blob/main/docs/USING-THE-KIT.md)',
+  '- [Licence: PolyForm Shield 1.0.0, source-available](https://github.com/George-595/glasswork-ui/blob/main/LICENSE.md)',
+  '- [Engineering standards](https://github.com/George-595/glasswork-ui/blob/main/ENGINEERING.md)',
+  "- [The author's portfolio](https://george595.dev/)",
+].join('\n');
+
 function siteShield(env: ServerEnv, log: Logger) {
   return createShield({
     owner: env.demo ? 'George Allan' : 'the owner of this site',
     site: new URL(env.appBaseUrl).host,
     contact: 'https://github.com/George-595/glasswork-ui',
+    ...(env.demo ? { summary: DEMO_SUMMARY, agentNote: DEMO_NOTE } : {}),
     trustProxy: env.trustProxy,
     isExempt: (path) => path === '/api/health',
     onBlock: (e) => log.info('shield', e),
