@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
+  Accordion,
   AssistantLayout,
   Badge,
   Button,
@@ -15,6 +16,7 @@ import {
   NetworkGraph,
   Page,
   RecognisedTerms,
+  Show,
   Stack,
   Text,
   type TextMark,
@@ -100,7 +102,8 @@ interface Message {
   answer?: Answer;
 }
 
-function Behind({ a }: { a: Answer | undefined }) {
+function Behind({ a, titled = true }: { a: Answer | undefined; titled?: boolean }) {
+  const titleId = useId();
   const net = useMemo(() => {
     if (!a?.trace) return null;
     const used = a.trace.nodes
@@ -115,13 +118,15 @@ function Behind({ a }: { a: Answer | undefined }) {
   }, [a]);
 
   return (
-    <Stack as="section" gap={3} aria-labelledby="behind-title">
+    <Stack as="section" gap={3} aria-labelledby={titled ? titleId : undefined}>
       <Card padding="md">
         <Stack gap={3}>
           <Cluster justify="between" gap={2}>
-            <Heading level={2} size={4} id="behind-title">
-              Behind the answer
-            </Heading>
+            {titled && (
+              <Heading level={2} size={4} id={titleId}>
+                Behind the answer
+              </Heading>
+            )}
             {a &&
               (a.log.answered ? (
                 <Badge variant="success">Checked against the graph</Badge>
@@ -175,6 +180,31 @@ function Behind({ a }: { a: Answer | undefined }) {
   );
 }
 
+function QuestionLog({ log }: { log: readonly Answer['log'][] }) {
+  if (log.length === 0) return null;
+  return (
+    <Card padding="md">
+      <Stack gap={2}>
+        <CardTitle as="h2">Owner's question log</CardTitle>
+        <Stack as="ul" gap={1}>
+          {log.map((l) => (
+            <li key={l.at + l.question}>
+              <Cluster justify="between" gap={2} nowrap>
+                <Text size="small" truncate>
+                  {l.question}
+                </Text>
+                <Badge variant={l.answered ? 'neutral' : 'warning'}>
+                  {l.answered ? l.tool : 'unanswered'}
+                </Badge>
+              </Cluster>
+            </li>
+          ))}
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
 export default function GraphChatPage({ now }: { now?: () => Date } = {}) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -206,7 +236,7 @@ export default function GraphChatPage({ now }: { now?: () => Date } = {}) {
   return (
     <Page
       title="Graph chat"
-      description={`A website assistant for ${CAFE}, a made-up café. It answers only from the café's knowledge graph, as cards, tables and buttons, with no AI model and no API key.`}
+      description={`${CAFE}, a made-up café, answering only from its own knowledge graph. No AI model, no API key.`}
     >
       <Grid cols={{ base: 1, lg: 3 }} gap={4} align="start">
         <Stack gap={2} className="lg:col-span-2">
@@ -283,28 +313,31 @@ export default function GraphChatPage({ now }: { now?: () => Date } = {}) {
           </AssistantLayout>
         </Stack>
         <Stack gap={3}>
-          <Behind a={current} />
-          {log.length > 0 && (
-            <Card padding="md">
-              <Stack gap={2}>
-                <CardTitle as="h2">Owner's question log</CardTitle>
-                <Stack as="ul" gap={1}>
-                  {log.map((l) => (
-                    <li key={l.at + l.question}>
-                      <Cluster justify="between" gap={2} nowrap>
-                        <Text size="small" truncate>
-                          {l.question}
-                        </Text>
-                        <Badge variant={l.answered ? 'neutral' : 'warning'}>
-                          {l.answered ? l.tool : 'unanswered'}
-                        </Badge>
-                      </Cluster>
-                    </li>
-                  ))}
-                </Stack>
-              </Stack>
-            </Card>
-          )}
+          <Show from="lg">
+            <Stack gap={3}>
+              <Behind a={current} />
+              <QuestionLog log={log} />
+            </Stack>
+          </Show>
+          {/* On a phone the chat gets the screen; how each answer was found folds away below it. */}
+          <Show below="lg">
+            <Accordion
+              items={[
+                {
+                  id: 'behind',
+                  title: 'Behind the answer',
+                  icon: 'branch',
+                  meta: current?.call?.tool,
+                  content: (
+                    <Stack gap={3}>
+                      <Behind a={current} titled={false} />
+                      <QuestionLog log={log} />
+                    </Stack>
+                  ),
+                },
+              ]}
+            />
+          </Show>
         </Stack>
       </Grid>
     </Page>
