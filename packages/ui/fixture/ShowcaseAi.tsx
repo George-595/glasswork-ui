@@ -8,6 +8,10 @@ import {
   ChatMessage,
   ChatThread,
   Composer,
+  FollowUps,
+  HighlightedText,
+  marksFrom,
+  RecognisedTerms,
   Section,
   Thinking,
   ToolChip,
@@ -63,6 +67,35 @@ export function AiSection() {
       <ChatThread label="Short thread" style={{ maxHeight: 120 }}>
         <ChatMessage from="user">Hello</ChatMessage>
       </ChatThread>
+      <p>
+        <HighlightedText
+          text="Vegan brunch for 4 on Saturday, and is the flat white strong?"
+          marks={marksFrom('Vegan brunch for 4 on Saturday, and is the flat white strong?', [
+            { match: 'Vegan', tone: 'positive' },
+            { match: /\b4\b/, tone: 'value' },
+            { match: 'Saturday', tone: 'value' },
+            { match: 'flat white', title: 'Menu item' },
+            { match: 'strong', tone: 'caution' },
+          ])}
+        />
+      </p>
+      <RecognisedTerms
+        terms={[
+          { key: 'v', label: 'Vegan', tone: 'positive' },
+          { key: 'd', label: 'Saturday', tone: 'value' },
+          { key: 'f', label: 'Flat white' },
+        ]}
+      />
+      <FollowUps
+        items={['What goes with the flat white?', 'Book a table for 2 on Saturday']}
+        onPick={noop}
+      />
+      <FollowUps
+        items={['Disabled follow-up']}
+        onPick={noop}
+        disabled
+        label="Disabled follow-ups"
+      />
       <Composer onSend={noop} streaming label="Message while streaming" />
       <Composer onSend={noop} disabled label="Message when disabled" />
       <div style={{ height: 320 }}>
