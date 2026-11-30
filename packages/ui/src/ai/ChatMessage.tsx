@@ -12,6 +12,7 @@ import { Markdown } from './Markdown';
    ChatMessage — one turn in a conversation. `from` picks the look:
      user       the person: right-aligned, in a sunken bubble;
      assistant  the model: left-aligned with its avatar, no bubble (long replies read as text);
+                on a phone the avatar goes and the reply takes the full width;
                 `children` may also hold Thinking, ToolChip and ApprovalCard;
      system     a centred, muted note ("Conversation started", "Switched model").
    Text is plain, never markdown: a string child keeps its line breaks and runs of spaces.
@@ -127,8 +128,20 @@ export function ChatMessage({
         className,
       )}
     >
-      <Avatar name={author} size="sm" aria-hidden="true" className="mt-0.5" />
-      <div className={cn('flex min-w-0 max-w-[85%] flex-col gap-1', mine && 'items-end')}>
+      {/* On a phone the assistant's avatar gives its width to the reply (cards, tables), which
+          then runs the full width; the person's own bubble keeps its inset. */}
+      <Avatar
+        name={author}
+        size="sm"
+        aria-hidden="true"
+        className={cn('mt-0.5', !mine && 'max-sm:hidden')}
+      />
+      <div
+        className={cn(
+          'flex min-w-0 flex-col gap-1',
+          mine ? 'max-w-[85%] items-end' : 'max-w-full sm:max-w-[85%]',
+        )}
+      >
         <p
           id={labelId}
           className="m-0 flex items-baseline gap-2 font-sans text-[12px] leading-[1.3] text-fg-muted"

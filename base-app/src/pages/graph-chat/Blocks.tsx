@@ -170,7 +170,15 @@ function Compare({ block }: { block: Of<'compare'> }) {
           ) : (
             row
           ),
-        detail: block.columns.map((c) => `${c.name}: ${c.values[r]}`).join(' · '),
+        detail: (
+          <Stack gap={0}>
+            {block.columns.map((c) => (
+              <Text key={c.id}>
+                {c.name}: {c.values[r]}
+              </Text>
+            ))}
+          </Stack>
+        ),
       }))}
     />
   );
