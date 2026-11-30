@@ -179,11 +179,11 @@ describe('HtmlFrame', () => {
         window.dispatchEvent(new MessageEvent('message', { data, source: source as Window })),
       );
     send({ uiFrame: 'height', value: 1234 });
-    expect(frame.style.height).toBe('1234px');
+    expect(frame.style.height).toBe('1236px'); // the document's height plus the 1px border each side
     send({ uiFrame: 'open', href: 'a/b.md#x' });
     expect(open).toHaveBeenCalledWith('a/b.md#x');
     // another window's messages are ignored
     send({ uiFrame: 'height', value: 99 }, window);
-    expect(frame.style.height).toBe('1234px');
+    expect(frame.style.height).toBe('1236px'); // the document's height plus the 1px border each side
   });
 });
