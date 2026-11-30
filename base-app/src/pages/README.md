@@ -31,6 +31,9 @@ What the two dashboard pages are made of (so a new page can copy the pattern):
   spend by category stacked by status (`/api/metrics/spend-by-status`) and the donut share.
 - **`assistant`**: `/assistant`, a chat with `POST /api/llm/complete` built from the kit's AI primitives. Replies are plain
   text; a 503 `llm_not_configured` shows how to set a key and "Show example conversation" renders a fixed sample (see its README).
+- **`graph-chat`**: `/graph-chat`, a website assistant for a made-up café that answers only from a small knowledge
+  graph in `engine/` (a keyword planner, typed graph queries, a checker that drops anything the graph does not say), with
+  no model and no key. Shows `HighlightedText`, `RecognisedTerms` and `FollowUps`; answers are kit cards (`Blocks.tsx`).
 - **`maintenance`**: the "We'll be back soon" page a non-admin gets while maintenance mode is on (rendered by `App`, no shell).
 - **`notifications`**: `/notifications`, tabs Inbox and Preferences (`?tab=preferences`). The inbox is the kit's
   `NotificationList` grouped by day with an All/Unread filter, "Load more" along the server's cursor, mark one or all

@@ -25,6 +25,7 @@ const ROUTES = [
   '/tool-1',
   '/graphs',
   '/assistant',
+  '/graph-chat',
   '/views',
   '/notifications',
   '/kit',

@@ -86,6 +86,14 @@ const ALL_ROUTES: readonly RouteDef[] = [
     load: () => import('../pages/assistant'),
   },
   {
+    id: 'graph-chat',
+    path: '/graph-chat',
+    title: 'Graph chat',
+    icon: 'message',
+    group: 'main',
+    load: () => import('../pages/graph-chat'),
+  },
+  {
     id: 'views',
     path: '/views',
     title: 'Views',
