@@ -26,6 +26,18 @@ export {
   type ConversationListProps,
   whenLabel,
 } from './ConversationList';
+export { FollowUps, type FollowUpsProps } from './FollowUps';
+export {
+  HighlightedText,
+  type HighlightedTextProps,
+  MARK_TONES,
+  type MarkRule,
+  type MarkTone,
+  marksFrom,
+  RecognisedTerms,
+  type RecognisedTermsProps,
+  type TextMark,
+} from './HighlightedText';
 export { Markdown, type MarkdownProps, parseMarkdown } from './Markdown';
 export { TextShimmer, type TextShimmerProps } from './TextShimmer';
 export { Thinking, type ThinkingProps, type ThinkingStep } from './Thinking';
