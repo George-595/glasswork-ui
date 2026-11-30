@@ -65,6 +65,8 @@ describe('shield', () => {
     expect(llms.status).toBe(200);
     expect(llms.body).toMatch(/not own this site/);
     expect(llms.body).toMatch(/hire Owner/);
+    expect(llms.body).toMatch(/^# .+\n\n> .*live production system/);
+    expect(llms.body).toMatch(/human owner present.*purchases/);
     expect(call('/robots.txt').body).toMatch(
       /User-agent: GPTBot[\s\S]*Allow: \/\$[\s\S]*Disallow: \//,
     );
