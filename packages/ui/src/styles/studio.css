@@ -856,3 +856,42 @@
 .ui-menubar[data-instant] [data-slot="menu-content"] {
   transition: none;
 }
+
+/* ProjectStage: the drawing redraws stroke by stroke, the leader line runs out to the name and
+   the label rises in. Still under reduced motion. */
+@keyframes ui-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.ui-draw {
+  animation: ui-draw 520ms var(--ease-out) backwards;
+}
+.ui-leader {
+  animation: ui-draw 480ms var(--ease-out) 380ms backwards;
+}
+@keyframes ui-leader-dot {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.ui-leader-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ui-leader-dot 240ms var(--ease-out) 300ms backwards;
+}
+.ui-stage-label {
+  animation: ui-rise var(--dur-slow) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-draw,
+  .ui-leader,
+  .ui-leader-dot,
+  .ui-stage-label {
+    animation: none;
+  }
+}

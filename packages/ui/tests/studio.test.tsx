@@ -15,9 +15,11 @@ import {
   DropletSwitch,
   FrostReveal,
   GlassHeatmap,
+  HudFrame,
   LiveIsland,
   NetworkGraph,
   PrismDonut,
+  ProjectStage,
   RadarChart,
   ScatterChart,
 } from '../src/index';
@@ -116,6 +118,66 @@ describe('studio set', () => {
     expect(host.querySelectorAll('[data-cover][tabindex="0"]').length).toBe(1);
     key(front(), 'End');
     expect(front()?.getAttribute('aria-label')).toBe('Gamma, 3 of 3');
+  });
+
+  it('project stage: arrows, keys and the index move one project at a time, announced', () => {
+    const line = {
+      lines: [
+        [
+          { x: 0, y: 0 },
+          { x: 100, y: 100 },
+        ],
+      ],
+    };
+    render(
+      <ProjectStage
+        title="Work"
+        projects={[
+          {
+            id: 'a',
+            title: 'Alpha',
+            subtitle: 'A',
+            tags: ['App'],
+            drawing: line,
+            anchor: { x: 0, y: 0 },
+          },
+          {
+            id: 'b',
+            title: 'Beta',
+            subtitle: 'B',
+            tags: ['Site'],
+            drawing: line,
+            anchor: { x: 0, y: 0 },
+          },
+          {
+            id: 'c',
+            title: 'Gamma',
+            subtitle: 'C',
+            tags: ['Kit'],
+            drawing: line,
+            anchor: { x: 0, y: 0 },
+          },
+        ]}
+      />,
+    );
+    const live = () => host.querySelector('[aria-live="polite"]')?.textContent;
+    expect(live()).toBe('Project 1 of 3: Alpha');
+    const next = host.querySelector('button[aria-label="Next project"]');
+    press(next);
+    expect(live()).toBe('Project 2 of 3: Beta');
+    key(next, 'ArrowRight');
+    expect(live()).toBe('Project 3 of 3: Gamma');
+    press(host.querySelector('button[aria-label="Previous project"]'));
+    expect(live()).toBe('Project 2 of 3: Beta');
+    const alpha = [...host.querySelectorAll('nav button')].find((b) => b.textContent === 'Alpha');
+    press(alpha ?? null);
+    expect(live()).toBe('Project 1 of 3: Alpha');
+    expect(alpha?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('hud frame is decoration only: hidden from assistive tech', () => {
+    render(<HudFrame status="online" place="London" timeZone="Europe/London" />);
+    expect(host.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('droplet switch toggles aria-checked; droplet slider is a labelled range', () => {

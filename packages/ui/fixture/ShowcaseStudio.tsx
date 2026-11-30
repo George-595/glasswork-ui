@@ -14,6 +14,7 @@ import {
   GlassHeatmap,
   HistogramRange,
   HoverCard,
+  HudLabel,
   Kanban,
   LiveIsland,
   Menubar,
@@ -22,6 +23,7 @@ import {
   PhotoCropper,
   PrismDonut,
   ProfilePreview,
+  ProjectStage,
   RadarChart,
   ResizableGroup,
   ResizableHandle,
@@ -265,6 +267,49 @@ export function StudioShowcase() {
           { id: 'a', title: 'Inventory', tone: 1, mark: 'Stock' },
           { id: 'b', title: 'Booking', subtitle: 'Mobile first', tone: 3 },
           { id: 'c', title: 'Photo', image: 'lake.jpg' },
+        ]}
+      />
+      <HudLabel>Index</HudLabel>
+      <ProjectStage
+        title="Case studies"
+        projects={[
+          {
+            id: 'a',
+            title: 'Inventory',
+            subtitle: 'Stock, photos and collections.',
+            tags: ['App', '2026'],
+            drawing: {
+              lines: [
+                [
+                  { x: 10, y: 80 },
+                  { x: 90, y: 80 },
+                ],
+              ],
+              accent: [
+                [
+                  { x: 50, y: 20 },
+                  { x: 50, y: 80 },
+                ],
+              ],
+            },
+            anchor: { x: 50, y: 20 },
+            href: '#inventory',
+          },
+          {
+            id: 'b',
+            title: 'Booking',
+            subtitle: 'Mobile first.',
+            tags: ['Site'],
+            drawing: {
+              lines: [
+                [
+                  { x: 20, y: 20 },
+                  { x: 80, y: 80 },
+                ],
+              ],
+            },
+            anchor: { x: 80, y: 80 },
+          },
         ]}
       />
       <FrostReveal label="Account balance">£12,480.55</FrostReveal>
