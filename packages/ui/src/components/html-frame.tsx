@@ -7,6 +7,8 @@ import { cn } from '../lib/cn';
 
    The document may talk back with postMessage (the server can inject a small script for it):
      { uiFrame: 'height', value: number }   grow the frame to fit, so the page scrolls, not the frame
+                                            (plus the 1px border each side, or the frame keeps 2px to
+                                            scroll and on a phone takes the swipe from the page)
      { uiFrame: 'open', href: string }      a link the app should follow itself (onOpen)
    Only messages from this frame's own window are read; anything else is ignored. */
 
@@ -69,7 +71,7 @@ export function HtmlFrame({
       referrerPolicy="no-referrer"
       loading="lazy"
       {...props}
-      style={{ height: height ?? minHeight }}
+      style={{ height: (height ?? minHeight) + 2 }}
       className={cn(
         'ui-html-frame block w-full rounded-md border border-solid border-border-subtle bg-surface-solid',
         className,
