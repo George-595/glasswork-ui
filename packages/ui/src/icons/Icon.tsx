@@ -564,6 +564,57 @@ const ICONS = {
     <circle key="a" cx="12" cy="12" r="10" />,
     <circle key="b" cx="12" cy="12" r="1" />,
   ],
+  /* Drawn for the kit (draw-icons skill, 1 Dec 2026), not taken from Lucide: same 24 grid,
+     2px round strokes and live area as the rest. Rules in ICONS.md. */
+  globe: [
+    <circle key="a" cx="12" cy="12" r="9.5" />,
+    <ellipse key="b" cx="12" cy="12" rx="4" ry="9.5" />,
+    <path key="c" d="M2.5 12h19" />,
+  ],
+  receipt: [
+    <path
+      key="a"
+      d="M5 3.5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1V21l-2.33-1.5L14.33 21 12 19.5 9.67 21l-2.34-1.5L5 21Z"
+    />,
+    <path key="b" d="M9 7.5h6M9 11.5h6M9 15.5h3" />,
+  ],
+  briefcase: [
+    <rect key="a" x="2.5" y="7" width="19" height="13.5" rx="2" />,
+    <path key="b" d="M8.5 7V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v2" />,
+    <path key="c" d="M2.5 13h19" />,
+  ],
+  shapes: [
+    <path
+      key="a"
+      d="M11.13 3.5a1 1 0 0 1 1.74 0l3.6 6.25a1 1 0 0 1-.87 1.5H8.4a1 1 0 0 1-.87-1.5Z"
+    />,
+    <rect key="b" x="3" y="14" width="7" height="7" rx="1.5" />,
+    <circle key="c" cx="17.5" cy="17.5" r="3.5" />,
+  ],
+  frontier: [
+    <path key="a" d="M3 3v16a2 2 0 0 0 2 2h16" />,
+    <path key="b" d="M7 16C8 9.5 12.5 6 20 5" />,
+    <circle key="c" cx="11" cy="8.9" r="1" fill="currentColor" />,
+    <circle key="d" cx="16.5" cy="14.5" r="1" fill="currentColor" />,
+  ],
+  candlestick: [
+    <path key="a" d="M8 3v3M8 14v4M16 7v3M16 17v4" />,
+    <rect key="b" x="5.5" y="6" width="5" height="8" rx="1" />,
+    <rect key="c" x="13.5" y="10" width="5" height="7" rx="1" />,
+  ],
+  trade: [<path key="a" d="M4 8h15M16 5l3 3-3 3M20 16H5M8 13l-3 3 3 3" />],
+  'box-in': [
+    <rect key="a" x="3" y="12" width="18" height="9" rx="2" />,
+    <path key="b" d="M10 16h4M12 2.5V9M9 6l3 3 3-3" />,
+  ],
+  'box-out': [
+    <rect key="a" x="3" y="12" width="18" height="9" rx="2" />,
+    <path key="b" d="M10 16h4M12 9V2.5M9 5.5l3-3 3 3" />,
+  ],
+  tablet: [
+    <rect key="a" x="2" y="4.5" width="20" height="15" rx="2" />,
+    <path key="b" d="M18.5 12h.01" />,
+  ],
 } satisfies Record<string, ReactElement[]>;
 
 export type IconName = keyof typeof ICONS;
