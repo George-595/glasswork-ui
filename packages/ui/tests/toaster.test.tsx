@@ -18,6 +18,19 @@ async function fresh() {
   return { toast: store.toast, Toaster: facade.Toaster, preloadToaster: facade.preloadToaster };
 }
 
+/** Wait for the view's dynamic import, however long a busy machine takes: poll, inside act, until `ready`.
+    (A fixed sleep of a few tens of ms ran out before the import under a full parallel run.) */
+async function until(ready: () => boolean, what: string) {
+  const start = performance.now();
+  while (!ready()) {
+    if (performance.now() - start > 10_000) throw new Error(`timed out waiting for ${what}`);
+    await act(async () => {
+      await new Promise((r) => setImmediate(r));
+    });
+  }
+}
+const shows = (text: string) => () => document.body.textContent?.includes(text) ?? false;
+
 let host: HTMLElement;
 beforeEach(() => {
   host = document.createElement('div');
@@ -54,9 +67,8 @@ describe('Toaster facade', () => {
     expect(document.body.textContent).not.toContain('Saved early');
     await act(async () => {
       toast.success('Saved early');
-      // the fetch of the view resolves within a few ticks
-      await new Promise((r) => setTimeout(r, 50));
     });
+    await until(shows('Saved early'), 'the view to arrive');
     expect(document.body.textContent).toContain('Saved early');
     await act(async () => root.unmount());
   });
@@ -68,9 +80,8 @@ describe('Toaster facade', () => {
     const root = createRoot(host);
     await act(async () => {
       root.render(<Toaster />);
-      await new Promise((r) => setTimeout(r, 50));
     });
-    expect(document.body.textContent).toContain('Deleted');
+    await until(shows('Deleted'), 'the view to arrive');
     await act(async () => {
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
@@ -82,10 +93,13 @@ describe('Toaster facade', () => {
 
   it('retries the fetch on the next push (the Toaster’s own subscription) and then shows both toasts', async () => {
     vi.resetModules();
-    const gate = { works: false, attempts: 0 };
+    const gate = { works: false, attempts: 0, failed: 0 };
     vi.doMock('../src/components/toast', async (importActual) => {
       gate.attempts += 1;
-      if (!gate.works) throw new Error('the chunk could not be fetched');
+      if (!gate.works) {
+        gate.failed += 1;
+        throw new Error('the chunk could not be fetched');
+      }
       return importActual();
     });
     const store = await import('../src/components/toast-store');
@@ -96,7 +110,11 @@ describe('Toaster facade', () => {
     });
     await act(async () => {
       store.toast('First');
-      await new Promise((r) => setTimeout(r, 30));
+    });
+    await until(() => gate.failed === 1, 'the first fetch to fail');
+    // and for the facade to forget it, so the next push may try again
+    await act(async () => {
+      await new Promise((r) => setImmediate(r));
     });
     expect(gate.attempts).toBe(1);
     expect(document.body.textContent).not.toContain('First');
@@ -105,8 +123,8 @@ describe('Toaster facade', () => {
     await act(async () => {
       store.toast('Second');
       store.toast('Third');
-      await new Promise((r) => setTimeout(r, 100));
     });
+    await until(shows('Third'), 'the view to arrive');
     expect(gate.attempts).toBe(2);
     for (const t of ['First', 'Second', 'Third']) expect(document.body.textContent).toContain(t);
     vi.doUnmock('../src/components/toast');
@@ -115,7 +133,9 @@ describe('Toaster facade', () => {
 
   it('keeps its own expiry when the view cannot be fetched: onExpire runs once, and the toast leaves', async () => {
     vi.resetModules();
+    let failed = false;
     vi.doMock('../src/components/toast', () => {
+      failed = true;
       throw new Error('the chunk could not be fetched');
     });
     const store = await import('../src/components/toast-store');
@@ -125,16 +145,32 @@ describe('Toaster facade', () => {
     await act(async () => {
       root.render(<Toaster />);
     });
-    await act(async () => {
-      store.toast.undo('Deleted', { onUndo: () => {}, onExpire, duration: 80 });
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    expect(onExpire).not.toHaveBeenCalled();
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 500));
-    });
-    expect(onExpire).toHaveBeenCalledTimes(1);
-    expect(store.snapshot()).toEqual([]);
+    // the store's clock is the test's from here (the toast's timestamp, its expiry and its exit), so a busy
+    // machine cannot spend the 80 ms before the first check; the failing import itself runs on real time
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      await act(async () => {
+        store.toast.undo('Deleted', { onUndo: () => {}, onExpire, duration: 80 });
+      });
+      // the fetch fails, and the store starts timing the toast itself (one pending timer: its expiry)
+      await until(() => failed && vi.getTimerCount() === 1, 'the store to time the toast');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(79);
+      });
+      expect(onExpire).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(onExpire).toHaveBeenCalledTimes(1);
+      // then it animates out and is removed
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(onExpire).toHaveBeenCalledTimes(1);
+      expect(store.snapshot()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
     vi.doUnmock('../src/components/toast');
     await act(async () => root.unmount());
   });

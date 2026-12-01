@@ -364,19 +364,29 @@ describe('Toaster and toast()', () => {
   });
 
   it('auto-dismisses after its duration', async () => {
-    render(<Toaster />);
-    act(() => {
-      toast('Heads up', { duration: 60 });
-    });
-    await flush();
-    expect($doc('.ui-toast')).not.toBeNull();
-    // poll rather than sleep a fixed time: the exit animation runs late on a busy machine
-    for (let waited = 0; $doc('.ui-toast') && waited < 5000; waited += 100) {
-      await act(async () => {
-        await new Promise((r) => setTimeout(r, 100));
+    // the clock is the test's: on a busy machine a real 60 ms ran out before the first check
+    vi.useFakeTimers();
+    try {
+      render(<Toaster />);
+      act(() => {
+        toast('Heads up', { duration: 60 });
       });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect($doc('.ui-toast')).not.toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect($doc('.ui-toast')).not.toBeNull();
+      // past its duration, and past the exit animation
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect($doc('.ui-toast')).toBeNull();
+    } finally {
+      vi.useRealTimers();
     }
-    expect($doc('.ui-toast')).toBeNull();
   });
 
   it('stacks at most three: the oldest leaves when a fourth arrives', async () => {
