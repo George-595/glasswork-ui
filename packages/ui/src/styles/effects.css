@@ -404,6 +404,75 @@
   }
 }
 
+/* ---- Border beam (src/effects/beam) -------------------------------------
+   A dotted light running round a working surface's edge. `.ui-beam` sits on the edge and is
+   masked to a ring the width of one dot row, then to a grid of dots (`round` fits whole dots
+   to each side, so the far edges get full dots too). `.ui-beam-light` is a square of conic
+   gradient as big as the diagonal, turned by BorderBeam with the Web Animations API: only
+   `rotate` changes, so nothing repaints. The colour is a role (--beam-c). */
+.ui-beam-host {
+  position: relative;
+  isolation: isolate;
+  --beam-c: var(--primary);
+  --beam-pitch: 4px;
+}
+.ui-beam {
+  position: absolute;
+  inset: calc(var(--beam-pitch) / -2);
+  border-radius: inherit;
+  padding: var(--beam-pitch);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  -webkit-mask:
+    radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 0 / var(--beam-pitch)
+    var(--beam-pitch) round,
+    linear-gradient(currentColor 0 0) content-box,
+    linear-gradient(currentColor 0 0);
+  -webkit-mask-composite: source-in, xor;
+  mask:
+    radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 0 / var(--beam-pitch)
+    var(--beam-pitch) round,
+    linear-gradient(currentColor 0 0) content-box,
+    linear-gradient(currentColor 0 0);
+  mask-composite: intersect, exclude;
+  opacity: 0;
+  transition: opacity var(--dur-slow, 320ms) var(--ease-out);
+}
+.ui-beam-host[data-beam="on"] > .ui-beam {
+  opacity: 1;
+}
+.ui-beam-light {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--beam-d, 200%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  /* a long tail that fades in, a bright head, then nothing: one beam, read as travelling */
+  background: conic-gradient(
+    transparent 0turn,
+    transparent 0.55turn,
+    var(--beam-c) 0.96turn,
+    transparent 0.965turn
+  );
+  will-change: rotate;
+  transition: opacity var(--dur-slow, 320ms) var(--ease-out);
+}
+/* calm: the reader seems frustrated (BorderBeam `sense` or `mood`): slower (the animation's
+   rate, set in JS), fainter and in the muted text colour */
+.ui-beam-host[data-mood="calm"] {
+  --beam-c: var(--fg-muted);
+}
+.ui-beam-host[data-mood="calm"] > .ui-beam {
+  opacity: 0.6;
+}
+/* still: reduced motion, or before the client has checked it. The whole ring of dots, faint */
+.ui-beam-host[data-motion="off"] .ui-beam-light {
+  background: var(--beam-c);
+  opacity: 0.45;
+}
+
 /* ---- Motion never costs access ----------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .ui-pl-glow,
@@ -421,6 +490,7 @@
 
 /* forced colours: the light layers would paint over the system colours */
 @media (forced-colors: active) {
+  .ui-beam,
   .ui-pl-glow,
   .ui-pl-rim,
   .ui-pl-sheen {

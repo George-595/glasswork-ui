@@ -1,10 +1,12 @@
 /* The kit's effects: the glass backdrops, the pointer light, the rolling figure, the
-   generation reveal and the shader pieces. Styles: src/styles/effects.css. */
+   border beam, the generation reveal and the shader pieces. Styles: src/styles/effects.css. */
 export {
   AnimatedBackground,
   type AnimatedBackgroundProps,
   type BackgroundVariant,
 } from './AnimatedBackground';
+export { BEAM_CALM_RATE, BorderBeam, type BorderBeamProps } from './beam/BorderBeam';
+export { type ReaderMood, reportStrain, useReaderMood } from './beam/mood';
 export { Generate, type GenerateProps } from './generate/Generate.tsx';
 export {
   type GenerateMode,

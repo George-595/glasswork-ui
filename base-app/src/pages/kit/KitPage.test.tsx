@@ -23,6 +23,7 @@ const SECTION_IDS = [
   'charts',
   'viz',
   'effects',
+  'beam',
   'sea-glass',
   'sounds',
   'ai',
