@@ -10,13 +10,13 @@ only with a **stated reason**, in a code comment or the PR body beside the chang
 | 1 | No Inter | |
 | 2 | No Instrument Serif | |
 | 3 | No Geist | **the kit's sans is Geist.** A kit-wide font change moves every app at once, so it is the owner's call, not a per-component one |
-| 4 | No monospace | code, `Kbd`, menu shortcuts, error references, hex values and one-time codes. Figures (KPIs, deltas, meters, sliders, progress, gauges, times) use the sans with `tabular-nums` (1.0.17) |
+| 4 | No monospace | code, `Kbd`, menu shortcuts, error references, hex values and one-time codes. Figures (KPIs, deltas, meters, sliders, progress, gauges, times) use the sans with `tabular-nums` (1.0.18) |
 | 5 | No em dash in copy | an empty table cell or chart value shows a dash |
 | 6 | No pills | round-by-nature controls: switch, avatar, slider thumb, count badge |
 | 7 | No borders all over the place | one edge per surface; never nest bordered surfaces |
 | 8 | Don't animate stuff | motion that explains a change of state, always under `prefers-reduced-motion` |
 | 9 | No complex line art | |
-| 10 | No micro text under components | a hint that prevents an error. No uppercase eyebrow that repeats the title (base-app's Home dropped four, 1.0.17) |
+| 10 | No micro text under components | a hint that prevents an error. No uppercase eyebrow that repeats the title (base-app's Home dropped four, 1.0.18) |
 | 11 | Two weights, Regular and Bold | **the kit uses several**, from 400 to 700: open, see below |
 | 12 | At most 4 type sizes on a screen | **the kit's scale has eight steps**: open, see below |
 | 13 | At most 2 colours and 3 shades | chart series colours and up/down green and red |
