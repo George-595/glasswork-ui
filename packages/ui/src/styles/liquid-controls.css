@@ -1,0 +1,303 @@
+/* ============================================================================
+   @apps/ui — Liquid controls (src/glass/controls). Roles and effects only.
+
+   Every moving part moves by transform on one spring curve (--lq-spring: a damped spring,
+   zeta 0.5, sampled into linear()), so the compositor runs it and the glass engine never
+   refits a lens for it. Pressing a control only sets data-pressed, which scales its lens up
+   into a magnifier and thins its fill so the bend shows.
+============================================================================ */
+
+:root {
+  --lq-spring: linear(
+    0,
+    0.061,
+    0.212,
+    0.406,
+    0.608,
+    0.793,
+    0.943,
+    1.054,
+    1.123,
+    1.157,
+    1.162,
+    1.147,
+    1.119,
+    1.087,
+    1.054,
+    1.026,
+    1.003,
+    0.987,
+    0.978,
+    0.974,
+    0.974,
+    0.977,
+    0.982,
+    0.987,
+    0.993,
+    0.997,
+    1,
+    1.003,
+    1
+  );
+  --lq-spring-time: 0.6s;
+}
+
+.ui-lq-backdrop {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 20px;
+  background: var(--sunken);
+}
+.ui-lq-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+.ui-lq-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+}
+.ui-lq-over[data-align="start"] {
+  justify-content: flex-start;
+}
+.ui-lq-over[data-align="end"] {
+  justify-content: flex-end;
+}
+
+.ui-lq-pane {
+  border-radius: 24px;
+  min-width: 150px;
+  text-align: center;
+  color: var(--fg);
+  background: var(--surface);
+  transition: transform var(--lq-spring-time) var(--lq-spring);
+}
+.ui-lq-pane[data-padding="sm"] {
+  padding: 12px 16px;
+}
+.ui-lq-pane[data-padding="md"] {
+  padding: 28px 32px;
+}
+.ui-lq-pane[data-padding="lg"] {
+  padding: 40px 48px;
+}
+.ui-lq-pane[data-interactive]:hover {
+  transform: scale(1.04);
+}
+
+.ui-lq-native {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ui-lq-native:disabled {
+  cursor: not-allowed;
+}
+
+.ui-lq-lens {
+  position: absolute;
+  display: block;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--lq-spring-time) var(--lq-spring),
+    left 0.2s ease-out;
+}
+[data-pressed] > .ui-lq-lens > .ui-lg-fill,
+[data-pressed] > .ui-lq-lens.ui-lg:not([data-lg-lens]) {
+  opacity: 0.18;
+}
+
+/* Button */
+.ui-lq-button {
+  position: relative;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 24px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--raised);
+  cursor: pointer;
+  transition: transform var(--lq-spring-time) var(--lq-spring);
+}
+.ui-lq-button[data-pressed] {
+  transform: scale(1.08);
+}
+.ui-lq-button:focus-visible,
+.ui-lq-choice:focus-visible,
+.ui-lq-tab:focus-visible,
+.ui-lq-switch:has(.ui-lq-native:focus-visible),
+.ui-lq-slider:has(.ui-lq-native:focus-visible) {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+/* Switch */
+.ui-lq-switch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 64px;
+  height: 28px;
+  border-radius: 999px;
+}
+.ui-lq-track {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--neutral);
+  transition: background-color 0.25s ease-out;
+}
+.ui-lq-switch[data-checked] > .ui-lq-track {
+  background: var(--success-solid);
+}
+.ui-lq-knob {
+  top: 2px;
+  left: 2px;
+  width: 38px;
+  height: 24px;
+  border-radius: 999px;
+}
+.ui-lq-switch[data-checked] > .ui-lq-knob {
+  transform: translateX(22px);
+}
+.ui-lq-switch[data-pressed] > .ui-lq-knob {
+  transform: scale(1.5, 1.45);
+}
+.ui-lq-switch[data-checked][data-pressed] > .ui-lq-knob {
+  transform: translateX(22px) scale(1.5, 1.45);
+}
+.ui-lq-switch[data-disabled] {
+  opacity: 0.5;
+}
+
+/* Slider */
+.ui-lq-slider {
+  position: relative;
+  display: block;
+  width: min(100%, 360px);
+  height: 28px;
+}
+.ui-lq-rail {
+  position: absolute;
+  top: 11px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--neutral);
+}
+.ui-lq-run {
+  display: block;
+  width: calc(var(--lq-at) * 100%);
+  height: 100%;
+  background: var(--primary);
+}
+.ui-lq-thumb {
+  top: 2px;
+  left: calc(var(--lq-at) * (100% - 38px));
+  width: 38px;
+  height: 24px;
+  border-radius: 999px;
+}
+.ui-lq-slider[data-pressed] > .ui-lq-thumb {
+  transform: scale(1.6, 1.55);
+  transition:
+    transform var(--lq-spring-time) var(--lq-spring),
+    left 0s;
+}
+.ui-lq-slider[data-disabled] {
+  opacity: 0.5;
+}
+
+/* SegmentedControl and TabBar */
+.ui-lq-segments,
+.ui-lq-tabbar {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--lq-count), minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+.ui-lq-chosen {
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--lq-count));
+  border-radius: 999px;
+  transform: translateX(calc(var(--lq-index) * 100%));
+}
+[data-pressed] > .ui-lq-chosen {
+  transform: translateX(calc(var(--lq-index) * 100%)) scale(1.12, 1.3);
+}
+.ui-lq-choice,
+.ui-lq-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 18px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.ui-lq-choice[aria-checked="true"],
+.ui-lq-tab[aria-current] {
+  color: var(--fg);
+}
+.ui-lq-tab {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 22px;
+  font-size: 0.75rem;
+}
+.ui-lq-tab > svg {
+  width: 24px;
+  height: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-lq-lens,
+  .ui-lq-pane,
+  .ui-lq-button {
+    transition: none;
+  }
+}
+
+/* Over a picture the glass is mostly the picture: the fill only tints it. Regular keeps more of
+   it, clear barely any (as iOS draws them). Text on these sits on a picture the page chose, so
+   the page picks one its words can be read on. */
+.ui-lq-pane[data-variant="regular"] > .ui-lg-fill,
+.ui-lq-segments > .ui-lg-fill,
+.ui-lq-tabbar > .ui-lg-fill,
+.ui-lq-button > .ui-lg-fill {
+  opacity: 0.55;
+}
+.ui-lq-pane[data-variant="clear"] > .ui-lg-fill,
+.ui-lq-button[data-variant="clear"] > .ui-lg-fill {
+  opacity: 0.15;
+}

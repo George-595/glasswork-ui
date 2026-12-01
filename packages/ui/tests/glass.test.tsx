@@ -97,21 +97,61 @@ describe('LiquidGlass', () => {
     expect(glass.textContent).toBe('Readable text');
   });
 
-  it('refracts through an SVG backdrop-filter in the glass skin on Chromium', async () => {
+  it('bends the backdrop through the engine SVG filter in the glass skin on Chromium', async () => {
     browser(CHROME_UA);
+    // jsdom draws nothing: a canvas that encodes, and every surface in view at once
+    vi.stubGlobal(
+      'ImageData',
+      function ImageData(this: object, data: Uint8ClampedArray, width: number, height: number) {
+        Object.assign(this, { data, width, height });
+      },
+    );
+    vi.stubGlobal(
+      'IntersectionObserver',
+      function IntersectionObserver(this: object, report: (entries: unknown[]) => void) {
+        Object.assign(this, {
+          observe: (target: Element) => report([{ target, isIntersecting: true }]),
+          unobserve() {},
+          disconnect() {},
+        });
+      },
+    );
+    const canvas = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({ putImageData() {} } as unknown as CanvasRenderingContext2D);
+    const encode = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+      .mockReturnValue('data:image/png;base64,AAAA');
     document.documentElement.setAttribute('data-skin', 'glass');
     document.documentElement.setAttribute('data-theme', 'dark');
     const glass = await mount();
+    for (let i = 0; i < 30 && !glass.hasAttribute('data-lg-lens'); i++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    }
     expect(glass.getAttribute('data-lg')).toBe('refract');
-    const filter = glass.querySelector('filter');
-    expect(filter).not.toBeNull();
-    expect(glass.style.backdropFilter).toBe(`url("#${filter?.id}")`);
-    const field = filter?.querySelector('feImage');
-    expect(field?.getAttribute('href')).toMatch(/^data:image\/png;base64,/);
-    expect(filter?.querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('120');
-    expect(glass.querySelectorAll('.ui-lg-layer[aria-hidden="true"]')).toHaveLength(3); // fill, shade, light
-    // Content is never inside the filter: only the backdrop is refracted.
+    expect(glass.getAttribute('data-lg-lens')).toBe('bend');
+    const id = /url\("#([\w-]+)"\)/.exec(glass.style.getPropertyValue('--lg-lens'))?.[1];
+    const filter = id ? document.getElementById(id) : null;
+    expect(filter?.tagName.toLowerCase()).toBe('filter');
+    expect(filter?.querySelector('feImage')?.getAttribute('href')).toMatch(
+      /^data:image\/png;base64,/,
+    );
+    // one bend per colour, the red one the full travel (refraction 60 -> scale 120)
+    const bends = filter?.querySelectorAll('feDisplacementMap') ?? [];
+    expect(bends).toHaveLength(3);
+    expect(bends[0]?.getAttribute('scale')).toBe('120');
+    expect(glass.style.getPropertyValue('--lg-rim')).toMatch(/^url\("data:image\/png/);
+    expect(glass.querySelectorAll('.ui-lg-layer[aria-hidden="true"]')).toHaveLength(2); // fill, light
+    // Content is never inside the filter: only the backdrop is bent.
     expect(glass.querySelector('p')?.closest('svg')).toBeNull();
+    act(() => root.unmount());
+    // let go: the filter goes with the last surface using it
+    expect(id ? document.getElementById(id) : null).toBeNull();
+    root = createRoot(host);
+    canvas.mockRestore();
+    encode.mockRestore();
   });
 
   it('falls back to the CSS blur where SVG backdrop filters do not render', async () => {
