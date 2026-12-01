@@ -20,6 +20,14 @@ export interface Rendered {
   unmount(): Promise<void>;
 }
 
+/* Every tree still mounted. setup.ts unmounts them after each test, so no React work is left
+   scheduled when the file's jsdom is torn down ("window is not defined" after the last test). */
+const mounted = new Set<{ unmount(): Promise<void> }>();
+
+export async function unmountAll(): Promise<void> {
+  for (const tree of mounted) await tree.unmount();
+}
+
 export async function render(ui: ReactElement, opts: RenderOptions = {}): Promise<Rendered> {
   const skin = opts.skin ?? 'enterprise';
   const mode = opts.mode ?? 'light';
@@ -36,7 +44,7 @@ export async function render(ui: ReactElement, opts: RenderOptions = {}): Promis
   await act(async () => {
     root.render(<ThemeProvider>{ui}</ThemeProvider>);
   });
-  return {
+  const tree: Rendered = {
     container,
     async rerender(next) {
       await act(async () => {
@@ -44,12 +52,15 @@ export async function render(ui: ReactElement, opts: RenderOptions = {}): Promis
       });
     },
     async unmount() {
+      if (!mounted.delete(tree)) return;
       await act(async () => {
         root.unmount();
       });
       container.remove();
     },
   };
+  mounted.add(tree);
+  return tree;
 }
 
 /** Let lazy pages, effects and resolved fetch promises settle. */

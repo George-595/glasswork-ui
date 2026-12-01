@@ -4,6 +4,7 @@
    The engine marks a surface once it has fitted it, and sets three properties on it:
      data-lg-lens="bend"   its backdrop is bent (Chromium): --lg-lens is the SVG filter;
      data-lg-lens="frost"  frost and rim only (Safari, Firefox, very big glass, lens off);
+     data-lg-lens="rim"    rim and fill only, no backdrop filter added (phones, low power);
      data-lg-moving        it is being resized: frost only until it settles;
      --lg-rim, --lg-fill-mask  the rim light and the fill's mask, pictures painted once per size.
 
@@ -11,7 +12,7 @@
      .ui-lg-fill   the surface's own fill role, thinned across the rim band only, so text
                    inside keeps exactly the AA fill glass.css specifies;
      .ui-lg-light  the light the rim catches, painted in `lens-light`.
-   Until the engine has fitted a surface (or where it never runs: enterprise, phones, the
+   Until the engine has fitted a surface (or where it never runs: enterprise and the
    solid fallbacks), the layers are hidden and the element keeps its own CSS. Roles and
    effects only.
 ============================================================================ */
@@ -27,6 +28,10 @@
   /* the fill moves into .ui-lg-fill */
   background: transparent;
   isolation: isolate;
+}
+
+/* a phone keeps the surface's own backdrop (none on a card, the chrome's own on a bar) */
+.ui-lg[data-lg-lens]:not([data-lg-lens="rim"]) {
   -webkit-backdrop-filter: blur(6px) saturate(150%);
   backdrop-filter: blur(6px) saturate(150%);
 }

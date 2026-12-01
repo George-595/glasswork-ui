@@ -21,7 +21,8 @@ import { type GlassMode, useGlassEnvironment } from './environment';
    - the light its rim catches, a picture painted once per size, in the `lens-light` effect;
    - its fill, thinned only across the outer rim band so the bend shows at the edge.
    Safari and Firefox can't run an SVG filter on a backdrop: they get the frost and the rim.
-   A phone or any low-power device keeps glass.css's plain translucent fill, with no engine.
+   A phone or any low-power device gets the rim light and the thinned fill (`rim`): pictures
+   painted once per size, with no backdrop filter added, so scrolling costs what it did before.
 
    Colour: roles only. The fill is a surface role (surface, raised, overlay, bar); the rim and
    the shade are the lens-* effects (liquid-glass.css). AA: the fill is whole further in than
@@ -91,9 +92,10 @@ export function useLiquidGlass<T extends HTMLElement = HTMLElement>(
   } = options;
   const env = useGlassEnvironment();
   const lowPower = useLowPower();
-  // refract: Chromium on a capable desktop. blur: Safari or Firefox, frost and rim, not on a phone.
-  const glass = env.mode === 'refract' || (env.mode === 'blur' && !lowPower);
-  const bend = env.mode === 'refract' && lens;
+  // refract: Chromium on a capable desktop. blur: Safari or Firefox, frost and rim.
+  // A phone or low-power device: rim and fill only (lite), never a backdrop filter of our own.
+  const glass = env.mode === 'refract' || env.mode === 'blur';
+  const bend = env.mode === 'refract' && lens && !lowPower;
   const [element, setElement] = useState<T | null>(null);
   const live = useRef<import('./engine/engine').Glass | null>(null);
   const settings = {
@@ -103,6 +105,7 @@ export function useLiquidGlass<T extends HTMLElement = HTMLElement>(
     bezel: 18,
     rimFill,
     band,
+    lite: lowPower,
   };
   const key = JSON.stringify(settings);
 
