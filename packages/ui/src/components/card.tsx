@@ -9,9 +9,10 @@ import { LiquidGlass } from '../glass/LiquidGlass';
 import { cn } from '../lib/cn';
 
 /* Card — a surface with a hairline border. In the glass skin it is a translucent role fill
-   with the glass rim and elevation, and no backdrop filter of its own: a card scrolls with the
-   page, and a backdrop filter on content is re-run for every scrolled frame (ENGINEERING.md
-   §5). `lens` turns on real Liquid Glass refraction (src/glass) for the one card that wants it.
+   with the glass rim and elevation. Where the device can afford it (a desktop Chromium the glass
+   environment calls `refract`), it is real Liquid Glass and bends the page at its rim; phones and
+   low-power devices keep the plain fill (ENGINEERING.md §5). `lens={false}` keeps one card
+   frosted and lit but unbent, e.g. in a very long list.
 
    `variant` is how the surface sits on the page:
      surface  the default card                 raised   lifted one step (a pop-out panel)
@@ -29,9 +30,8 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   /** The whole card is a tap target (it holds a stretched link or button): a pointer cursor, a
       hover edge and a ring while anything inside has keyboard focus. */
   interactive?: boolean;
-  /** Refract the backdrop at the rim in the glass skin (a LiquidGlass SVG filter). Default
-      false: a card is content that scrolls and sits in lists, where a moving SVG filter is
-      re-run every scrolled frame. Turn it on for one hero card on a page that does not scroll. */
+  /** Bend the backdrop at the rim in the glass skin (a LiquidGlass SVG filter, only where the
+      device can afford it). Default true; false keeps the frost and the rim. */
   lens?: boolean;
 }
 
@@ -55,7 +55,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
     padding = 'none',
     fullHeight,
     interactive,
-    lens = false,
+    lens = true,
     className,
     ...props
   },
