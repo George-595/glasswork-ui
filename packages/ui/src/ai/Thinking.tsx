@@ -126,7 +126,7 @@ export function Thinking({
                   <span className="ui-sr-only">{running ? ', in progress' : ', done'}</span>
                 </span>
                 {st.durationMs !== undefined && (
-                  <span className="font-mono text-[12px] text-fg-subtle tabular-nums">
+                  <span className="text-[12px] text-fg-subtle tabular-nums">
                     {st.durationMs < 1000
                       ? `${Math.round(st.durationMs)} ms`
                       : `${(st.durationMs / 1000).toLocaleString('en-GB', { maximumFractionDigits: 1 })} s`}

@@ -201,7 +201,7 @@ export function ToolTimeline({
             <span className="flex min-w-0 flex-wrap items-start justify-between gap-x-3">
               <ToolChip {...step} />
               {durationMs !== undefined && (
-                <span className="pt-0.5 font-mono text-[12px] text-fg-subtle tabular-nums">
+                <span className="pt-0.5 text-[12px] text-fg-subtle tabular-nums">
                   {formatDuration(durationMs)}
                 </span>
               )}

@@ -79,7 +79,7 @@ function Clock({ minutes }: { minutes: number | null }) {
 }
 
 const segments =
-  'ui-time-input inline-flex min-h-9 items-center rounded-md border border-solid border-border-input bg-surface-solid px-2.5 font-mono text-[14px] text-fg tabular-nums transition-[border-color,box-shadow] duration-(--dur-fast) pointer-coarse:min-h-12 focus-within:border-brand focus-within:[box-shadow:var(--ring)] data-invalid:border-danger glass:bg-surface ' +
+  'ui-time-input inline-flex min-h-9 items-center rounded-md border border-solid border-border-input bg-surface-solid px-2.5 text-[14px] text-fg tabular-nums transition-[border-color,box-shadow] duration-(--dur-fast) pointer-coarse:min-h-12 focus-within:border-brand focus-within:[box-shadow:var(--ring)] data-invalid:border-danger glass:bg-surface ' +
   '[&_[data-slot=time-input-segment]]:rounded-xs [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-brand [&_[data-slot=time-input-segment]:focus]:text-on-primary [&_[data-slot=time-input-segment][data-empty]]:text-fg-muted [&_[data-slot=time-input-segment][data-type=literal]]:text-fg-muted pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:inline-flex pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:min-h-12 pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-12 pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:items-center pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:justify-center';
 
 export function TimeField({

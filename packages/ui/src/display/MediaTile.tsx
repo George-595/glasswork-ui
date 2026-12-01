@@ -89,7 +89,7 @@ export function MediaTile({
             poster.takenAt ? (
               <span
                 aria-hidden="true"
-                className="block px-1.5 py-0.5 font-mono text-[12px] leading-none text-fg tabular-nums"
+                className="block px-1.5 py-0.5 text-[12px] leading-none text-fg tabular-nums"
               >
                 {poster.takenAt}
               </span>
@@ -166,7 +166,7 @@ export function MediaTile({
         </span>
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px] text-fg-muted">
           {poster.takenAt && shown !== 'live' && (
-            <span className="font-mono tabular-nums">{poster.takenAt}</span>
+            <span className="tabular-nums">{poster.takenAt}</span>
           )}
           <span role="status" data-slot="state-word" className={cn(word === null && 'sr-only')}>
             {word}

@@ -47,7 +47,7 @@ export function Progress({
       <div className="flex items-baseline justify-between gap-3 font-sans text-[13px]">
         <span className="ui-progress-label font-medium text-fg">{label}</span>
         {showValue && determinate && (
-          <span className="ui-progress-value font-mono text-[12.5px] text-fg-muted tabular-nums">
+          <span className="ui-progress-value text-[12.5px] text-fg-muted tabular-nums">
             {percent}
           </span>
         )}
@@ -172,7 +172,7 @@ export function ProgressRing({
       {showValue && determinate && size >= 40 && (
         <span
           aria-hidden="true"
-          className="absolute font-mono font-semibold text-fg tabular-nums"
+          className="absolute font-semibold text-fg tabular-nums"
           style={{ fontSize: Math.round(size * 0.22) }}
         >
           {percent}
@@ -199,7 +199,7 @@ export function ProgressSteps({ label, steps, current, className, ...props }: Pr
     <div className={cn('ui-progress-steps flex w-full flex-col gap-1.5', className)}>
       <div className="flex items-baseline justify-between gap-3 font-sans text-[13px]">
         <span className="font-medium text-fg">{label}</span>
-        <span className="font-mono text-[12.5px] text-fg-muted tabular-nums" aria-hidden="true">
+        <span className="text-[12.5px] text-fg-muted tabular-nums" aria-hidden="true">
           {at >= steps.length ? 'Done' : `Step ${at + 1} of ${steps.length}`}
         </span>
       </div>

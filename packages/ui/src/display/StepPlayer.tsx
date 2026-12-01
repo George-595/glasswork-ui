@@ -104,7 +104,7 @@ export function StepPlayer({
       hint: s.detail ? `${when} · ${s.detail}` : when,
       content: (
         <span className="text-[14px] text-fg-muted">
-          <span className="font-mono tabular-nums">{when}</span>
+          <span className="tabular-nums">{when}</span>
           {s.detail ? ` · ${s.detail}` : ''}
         </span>
       ),
@@ -143,7 +143,7 @@ export function StepPlayer({
             showValue={false}
           />
         </div>
-        <span className="shrink-0 font-mono text-[13px] text-fg-muted tabular-nums">
+        <span className="shrink-0 text-[13px] text-fg-muted tabular-nums">
           {clock(positionMs)} / {clock(durationMs)}
         </span>
       </div>

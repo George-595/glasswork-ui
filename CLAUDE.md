@@ -24,4 +24,7 @@ the bundle budget).
 else: no `.css`, no inline `style`, no arbitrary Tailwind values. If the kit lacks something, add
 it to the kit. `npm run check` enforces both; ENGINEERING §5, §13, §14.
 
+**Taste.** UI follows the anti-slop defaults in [`docs/TASTE.md`](docs/TASTE.md): break one only
+with a stated reason.
+
 Lint is oxlint, formatting is biome. Do not add ESLint or Prettier.

@@ -136,7 +136,6 @@ export function RevenuePanel({ days }: { days: Range }) {
 
   return (
     <ChartCard
-      eyebrow="Revenue"
       title="Revenue and costs"
       description={`Daily, last ${days} days, against the ${days} days before.`}
       loading={q.status === 'loading'}
@@ -168,7 +167,6 @@ export function SpendPanel() {
 
   return (
     <ChartCard
-      eyebrow="Spend"
       title="Spend by category"
       description="Share of all spend, by category."
       loading={q.status === 'loading'}
@@ -203,7 +201,6 @@ export function TransactionInsights() {
     <>
       <ChartGridItem span="two-thirds">
         <ChartCard
-          eyebrow="Activity"
           title="Transactions per day"
           description="One square per day, darker for busier days."
           loading={q.status === 'loading'}

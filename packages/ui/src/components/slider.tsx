@@ -90,7 +90,7 @@ export function Slider({
         </span>
         {showValue && (
           <span
-            className="ui-slider-value font-mono text-[12.5px] text-fg-muted tabular-nums"
+            className="ui-slider-value text-[12.5px] text-fg-muted tabular-nums"
             aria-hidden="true"
           >
             {formatValue(current)}
@@ -192,7 +192,7 @@ function TickLabels({
         <span
           key={m}
           className={cn(
-            'absolute top-0 font-mono text-[11px] whitespace-nowrap text-fg-subtle tabular-nums',
+            'absolute top-0 text-[11px] whitespace-nowrap text-fg-subtle tabular-nums',
             i === 0 ? '' : i === marks.length - 1 ? '-translate-x-full' : '-translate-x-1/2',
           )}
           style={{ left: `${((m - min) / span) * 100}%` }}
@@ -269,7 +269,7 @@ export function RangeSlider({
         </span>
         {showValue && (
           <span
-            className="ui-slider-value font-mono text-[12.5px] text-fg-muted tabular-nums"
+            className="ui-slider-value text-[12.5px] text-fg-muted tabular-nums"
             aria-hidden="true"
           >
             {formatValue(current[0])} – {formatValue(current[1])}
