@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { hrefFor } from '~/core/router';
 import {
-  Button,
+  buttonAttrs,
   Cluster,
   Page,
   PageGrid,
@@ -138,17 +139,18 @@ export default function KitPage() {
           <nav aria-label="Kit sections">
             <Stack gap={1}>
               {SECTIONS.map((s) => (
-                <Button
+                <a
                   key={s.id}
-                  type="button"
-                  variant={active === s.id ? 'secondary' : 'ghost'}
-                  size="sm"
-                  className="justify-start"
+                  href={hrefFor('/kit')}
+                  {...buttonAttrs(active === s.id ? 'secondary' : 'ghost', 'sm')}
                   aria-current={active === s.id ? 'location' : undefined}
-                  onClick={() => goTo(s.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    goTo(s.id);
+                  }}
                 >
                   {s.label}
-                </Button>
+                </a>
               ))}
             </Stack>
           </nav>

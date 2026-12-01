@@ -79,22 +79,19 @@ function StatusIcon({ status }: { status: ToolStatus }) {
   );
 }
 
-export function ToolChip({
+function ChipLabel({
   name,
-  status = 'done',
+  status,
   summary,
-  detail,
-  args,
   durationMs,
-  defaultOpen = false,
-  className,
-  ...props
-}: ToolChipProps) {
-  const [open, setOpen] = useState(defaultOpen);
-  const panelId = useId();
-  const hasArgs = args !== undefined && Object.keys(args).length > 0;
-  const expandable = (detail !== undefined && detail !== null) || hasArgs;
-  const label = (
+  expandable,
+  open,
+}: Pick<ToolChipProps, 'name' | 'summary' | 'durationMs'> & {
+  status: ToolStatus;
+  expandable: boolean;
+  open: boolean;
+}) {
+  return (
     <>
       <StatusIcon status={status} />
       <code className="font-mono text-[13px] text-fg">{name}</code>
@@ -114,6 +111,60 @@ export function ToolChip({
         />
       )}
     </>
+  );
+}
+
+function ChipDetail({
+  id,
+  open,
+  args,
+  detail,
+}: {
+  id: string;
+  open: boolean;
+  args: ToolChipProps['args'];
+  detail: ToolChipProps['detail'];
+}) {
+  const hasDetail = detail !== undefined && detail !== null;
+  return (
+    <div
+      id={id}
+      hidden={!open}
+      className="w-full min-w-0 rounded-md border border-solid border-border-subtle bg-sunken p-2.5 font-mono text-[13px] leading-normal whitespace-pre-wrap text-fg [overflow-wrap:anywhere]"
+    >
+      {args && <ArgRows args={args} />}
+      {args && hasDetail && (
+        <hr className="my-2 border-0 border-t border-solid border-border-subtle" />
+      )}
+      {detail}
+    </div>
+  );
+}
+
+export function ToolChip({
+  name,
+  status = 'done',
+  summary,
+  detail,
+  args,
+  durationMs,
+  defaultOpen = false,
+  className,
+  ...props
+}: ToolChipProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = useId();
+  const hasArgs = args !== undefined && Object.keys(args).length > 0;
+  const expandable = (detail !== undefined && detail !== null) || hasArgs;
+  const label = (
+    <ChipLabel
+      name={name}
+      status={status}
+      summary={summary}
+      durationMs={durationMs}
+      expandable={expandable}
+      open={open}
+    />
   );
   const chip = cn(
     'inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-pill border border-solid bg-sunken px-2.5 py-0.5 font-sans text-[13px] leading-[1.3]',
@@ -143,17 +194,7 @@ export function ToolChip({
         <span className={chip}>{label}</span>
       )}
       {expandable && (
-        <div
-          id={panelId}
-          hidden={!open}
-          className="w-full min-w-0 rounded-md border border-solid border-border-subtle bg-sunken p-2.5 font-mono text-[13px] leading-normal whitespace-pre-wrap text-fg [overflow-wrap:anywhere]"
-        >
-          {hasArgs && args && <ArgRows args={args} />}
-          {hasArgs && detail !== undefined && detail !== null && (
-            <hr className="my-2 border-0 border-t border-solid border-border-subtle" />
-          )}
-          {detail}
-        </div>
+        <ChipDetail id={panelId} open={open} args={hasArgs ? args : undefined} detail={detail} />
       )}
     </div>
   );

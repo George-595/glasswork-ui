@@ -58,6 +58,248 @@ const MIN_BRUSH = 10;
 
 type Domain = readonly [number, number, number, number];
 
+type Brush = { x0: number; y0: number; x1: number; y1: number };
+type Dot = ScatterPoint & { si: number; name: string };
+
+function fullDomain(all: readonly Dot[]): Domain {
+  if (all.length === 0) return [0, 1, 0, 1];
+  const xs = niceTicks(
+    ...padded(Math.min(...all.map((p) => p.x)), Math.max(...all.map((p) => p.x))),
+  );
+  const ys = niceTicks(
+    ...padded(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y))),
+  );
+  return [xs[0] ?? 0, xs[xs.length - 1] ?? 1, ys[0] ?? 0, ys[ys.length - 1] ?? 1];
+}
+
+function boxHas(b: Brush, px: number, py: number): boolean {
+  const [ax, bx] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)];
+  const [ay, by] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)];
+  return px >= ax && px <= bx && py >= ay && py <= by;
+}
+
+/** The values a drawn box covers, or null when it is too small to be meant. */
+function brushDomain(
+  b: Brush,
+  vx: (px: number) => number,
+  vy: (py: number) => number,
+): Domain | null {
+  if (Math.abs(b.x1 - b.x0) < MIN_BRUSH || Math.abs(b.y1 - b.y0) < MIN_BRUSH) return null;
+  return [
+    vx(Math.min(b.x0, b.x1)),
+    vx(Math.max(b.x0, b.x1)),
+    vy(Math.max(b.y0, b.y1)),
+    vy(Math.min(b.y0, b.y1)),
+  ];
+}
+
+function summaryOf({
+  title,
+  count,
+  seriesCount,
+  xLabel,
+  yLabel,
+  xFormat,
+  yFormat,
+  full,
+  target,
+}: {
+  title: string;
+  count: number;
+  seriesCount: number;
+  xLabel: string;
+  yLabel: string;
+  xFormat: (n: number) => string;
+  yFormat: (n: number) => string;
+  full: Domain;
+  target: Domain | null;
+}): string {
+  const zoom = target
+    ? `. Zoomed to ${xFormat(target[0])}–${xFormat(target[1])} by ${yFormat(target[2])}–${yFormat(target[3])}`
+    : '';
+  return `${title}: ${count} points in ${seriesCount} series; ${xLabel} from ${xFormat(full[0])} to ${xFormat(full[1])}, ${yLabel} from ${yFormat(full[2])} to ${yFormat(full[3])}${zoom}`;
+}
+
+/** The line over the plot: what the box catches, how far in, or how to start. */
+function statusOf(caught: number | null, steps: number, inView: number): string {
+  if (caught !== null) return `${caught} of ${inView} in the box`;
+  if (steps > 0)
+    return `Zoomed in ${steps} ${steps === 1 ? 'step' : 'steps'}: ${inView} points in view`;
+  return 'Drag a box over the dots to zoom in';
+}
+
+function readoutOf(
+  current: Dot | undefined,
+  cx: number,
+  cy: number,
+  width: number,
+  xLabel: string,
+  yLabel: string,
+  xFormat: (n: number) => string,
+  yFormat: (n: number) => string,
+) {
+  if (!current) return null;
+  const series = current.label
+    ? [{ key: 's', label: 'Series', value: current.name, color: seriesColor(current.si) }]
+    : [];
+  return {
+    x: cx,
+    y: cy - 12,
+    flip: cx > width / 2,
+    title: current.label ?? current.name,
+    rows: [
+      ...series,
+      { key: 'x', label: xLabel, value: xFormat(current.x) },
+      { key: 'y', label: yLabel, value: yFormat(current.y) },
+    ],
+  };
+}
+
+function ZoomButtons({
+  canZoomIn,
+  zoomed,
+  onZoomIn,
+  onBack,
+  onReset,
+}: {
+  canZoomIn: boolean;
+  zoomed: boolean;
+  onZoomIn: () => void;
+  onBack: () => void;
+  onReset: () => void;
+}) {
+  return (
+    <div className="flex gap-1.5">
+      <Button size="sm" variant="outline" onClick={onZoomIn} disabled={!canZoomIn}>
+        <Icon name="zoom-in" size={14} />
+        Zoom in
+      </Button>
+      <Button size="sm" variant="ghost" onClick={onBack} disabled={!zoomed}>
+        Back
+      </Button>
+      <Button size="sm" variant="ghost" onClick={onReset} disabled={!zoomed}>
+        <Icon name="maximize" size={14} />
+        Show all
+      </Button>
+    </div>
+  );
+}
+
+function ScatterAxes({
+  xt,
+  yt,
+  sx,
+  sy,
+  pw,
+  ph,
+  height,
+  xFormat,
+  yFormat,
+  xLabel,
+  yLabel,
+}: {
+  xt: readonly number[];
+  yt: readonly number[];
+  sx: (v: number) => number;
+  sy: (v: number) => number;
+  pw: number;
+  ph: number;
+  height: number;
+  xFormat: (n: number) => string;
+  yFormat: (n: number) => string;
+  xLabel: string;
+  yLabel: string;
+}) {
+  return (
+    <g {...HIDDEN} className="text-[13px] tabular-nums">
+      {yt.map((t) => (
+        <g key={`y${t}`}>
+          <line x1={M.l} x2={M.l + pw} y1={sy(t)} y2={sy(t)} stroke={PAINT.grid} />
+          <text x={M.l - 8} y={sy(t) + 4} textAnchor="end" className="fill-fg-subtle">
+            {yFormat(t)}
+          </text>
+        </g>
+      ))}
+      {xt.map((t) => (
+        <g key={`x${t}`}>
+          <line x1={sx(t)} x2={sx(t)} y1={M.t} y2={M.t + ph} stroke={PAINT.grid} />
+          <text x={sx(t)} y={M.t + ph + 16} textAnchor="middle" className="fill-fg-subtle">
+            {xFormat(t)}
+          </text>
+        </g>
+      ))}
+      <line x1={M.l} x2={M.l + pw} y1={M.t + ph} y2={M.t + ph} stroke={PAINT.axisLine} />
+      <text
+        x={M.l + pw}
+        y={height - 4}
+        textAnchor="end"
+        className="fill-fg-muted text-[13px] font-semibold"
+      >
+        {xLabel} →
+      </text>
+      <text x={4} y={M.t - 14} className="fill-fg-muted text-[13px] font-semibold">
+        ↑ {yLabel}
+      </text>
+    </g>
+  );
+}
+
+function Crosshair({
+  cx,
+  cy,
+  pw,
+  ph,
+  xText,
+  yText,
+}: {
+  cx: number;
+  cy: number;
+  pw: number;
+  ph: number;
+  xText: string;
+  yText: string;
+}) {
+  return (
+    <g {...HIDDEN} className="pointer-events-none">
+      <line
+        x1={cx}
+        x2={cx}
+        y1={M.t}
+        y2={M.t + ph}
+        className="stroke-fg-subtle"
+        strokeDasharray="3 4"
+      />
+      <line
+        x1={M.l}
+        x2={M.l + pw}
+        y1={cy}
+        y2={cy}
+        className="stroke-fg-subtle"
+        strokeDasharray="3 4"
+      />
+      <AxisPill x={cx} y={M.t + ph + 3} text={xText} anchor="top" />
+      <AxisPill x={M.l - 3} y={cy} text={yText} anchor="right" />
+    </g>
+  );
+}
+
+function BrushBox({ brush }: { brush: Brush }) {
+  return (
+    <rect
+      {...HIDDEN}
+      x={Math.min(brush.x0, brush.x1)}
+      y={Math.min(brush.y0, brush.y1)}
+      width={Math.abs(brush.x1 - brush.x0)}
+      height={Math.abs(brush.y1 - brush.y0)}
+      rx={4}
+      className="pointer-events-none fill-brand stroke-brand"
+      fillOpacity={0.1}
+      strokeDasharray="5 4"
+      strokeWidth={1.5}
+    />
+  );
+}
+
 export function ScatterChart({
   series,
   title,
@@ -74,9 +316,7 @@ export function ScatterChart({
   const { width, ref } = useMeasuredWidth();
   const { isShown, toggle, shownCount } = useSeriesToggle(series.length);
   const [zooms, setZooms] = useState<readonly Domain[]>([]);
-  const [brush, setBrush] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(
-    null,
-  );
+  const [brush, setBrush] = useState<Brush | null>(null);
   const [active, setActive] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
@@ -91,16 +331,7 @@ export function ScatterChart({
       ),
     [series],
   );
-  const full = useMemo<Domain>(() => {
-    if (all.length === 0) return [0, 1, 0, 1];
-    const xs = niceTicks(
-      ...padded(Math.min(...all.map((p) => p.x)), Math.max(...all.map((p) => p.x))),
-    );
-    const ys = niceTicks(
-      ...padded(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y))),
-    );
-    return [xs[0] ?? 0, xs[xs.length - 1] ?? 1, ys[0] ?? 0, ys[ys.length - 1] ?? 1];
-  }, [all]);
+  const full = useMemo(() => fullDomain(all), [all]);
   const target = zooms[zooms.length - 1] ?? full;
   const [x0, x1, y0, y1] = useTweened(target) as unknown as Domain;
 
@@ -124,14 +355,7 @@ export function ScatterChart({
   const shown = hover ?? (focused ? tabbable : null);
   const current = shown === null ? undefined : visible[shown];
 
-  const inBrush = (p: ScatterPoint) => {
-    if (!brush) return false;
-    const [ax, bx] = [Math.min(brush.x0, brush.x1), Math.max(brush.x0, brush.x1)];
-    const [ay, by] = [Math.min(brush.y0, brush.y1), Math.max(brush.y0, brush.y1)];
-    const px = sx(p.x);
-    const py = sy(p.y);
-    return px >= ax && px <= bx && py >= ay && py <= by;
-  };
+  const inBrush = (p: ScatterPoint) => brush !== null && boxHas(brush, sx(p.x), sy(p.y));
   const caught = brush ? visible.filter(inBrush).length : 0;
 
   const local = (e: PointerEvent<SVGElement>) => {
@@ -170,12 +394,9 @@ export function ScatterChart({
   };
   const onUp = () => {
     if (!brush) return;
-    const w = Math.abs(brush.x1 - brush.x0);
-    const h = Math.abs(brush.y1 - brush.y0);
-    if (w >= MIN_BRUSH && h >= MIN_BRUSH) {
-      const a = [vx(Math.min(brush.x0, brush.x1)), vx(Math.max(brush.x0, brush.x1))] as const;
-      const b = [vy(Math.max(brush.y0, brush.y1)), vy(Math.min(brush.y0, brush.y1))] as const;
-      setZooms((z) => [...z, [a[0], a[1], b[0], b[1]]]);
+    const box = brushDomain(brush, vx, vy);
+    if (box) {
+      setZooms((z) => [...z, box]);
       setActive(0);
     }
     setBrush(null);
@@ -205,9 +426,20 @@ export function ScatterChart({
   const xt = niceTicks(x0, x1, Math.max(3, Math.floor(pw / 90))).filter((t) => t >= x0 && t <= x1);
   const yt = niceTicks(y0, y1, Math.max(3, Math.floor(ph / 56))).filter((t) => t >= y0 && t <= y1);
   const zoomed = zooms.length > 0;
-  const summary = `${title}: ${all.length} points in ${series.length} series; ${xLabel} from ${xFormat(full[0])} to ${xFormat(full[1])}, ${yLabel} from ${yFormat(full[2])} to ${yFormat(full[3])}${zoomed ? `. Zoomed to ${xFormat(target[0])}–${xFormat(target[1])} by ${yFormat(target[2])}–${yFormat(target[3])}` : ''}`;
-  const cx = current ? sx(current.x) : 0;
-  const cy = current ? sy(current.y) : 0;
+  const summary = summaryOf({
+    title,
+    count: all.length,
+    seriesCount: series.length,
+    xLabel,
+    yLabel,
+    xFormat,
+    yFormat,
+    full,
+    target: zoomed ? target : null,
+  });
+  const [cx, cy] = current ? [sx(current.x), sy(current.y)] : [0, 0];
+  // the crosshair and readout follow the pointer or focus, and give way to a box being drawn
+  const pointed = brush ? undefined : current;
 
   return (
     <ChartFigure
@@ -234,30 +466,15 @@ export function ScatterChart({
       <div className="ui-scatter flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="m-0 text-[13px] text-fg-muted" aria-live="polite">
-            {brush
-              ? `${caught} of ${visible.length} in the box`
-              : zoomed
-                ? `Zoomed in ${zooms.length} ${zooms.length === 1 ? 'step' : 'steps'}: ${visible.length} points in view`
-                : 'Drag a box over the dots to zoom in'}
+            {statusOf(brush ? caught : null, zooms.length, visible.length)}
           </p>
-          <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" onClick={zoomIn} disabled={visible.length === 0}>
-              <Icon name="zoom-in" size={14} />
-              Zoom in
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setZooms((z) => z.slice(0, -1))}
-              disabled={!zoomed}
-            >
-              Back
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setZooms([])} disabled={!zoomed}>
-              <Icon name="maximize" size={14} />
-              Show all
-            </Button>
-          </div>
+          <ZoomButtons
+            canZoomIn={visible.length > 0}
+            zoomed={zoomed}
+            onZoomIn={zoomIn}
+            onBack={() => setZooms((z) => z.slice(0, -1))}
+            onReset={() => setZooms([])}
+          />
         </div>
         <div ref={ref} className="relative min-w-0 select-none" style={{ height }}>
           {/* biome-ignore lint/a11y/useSemanticElements: an SVG group is named by role, not a fieldset */}
@@ -274,36 +491,19 @@ export function ScatterChart({
                 <rect x={M.l - 6} y={M.t - 6} width={pw + 12} height={ph + 12} />
               </clipPath>
             </defs>
-            <g {...HIDDEN} className="text-[13px] tabular-nums">
-              {yt.map((t) => (
-                <g key={`y${t}`}>
-                  <line x1={M.l} x2={M.l + pw} y1={sy(t)} y2={sy(t)} stroke={PAINT.grid} />
-                  <text x={M.l - 8} y={sy(t) + 4} textAnchor="end" className="fill-fg-subtle">
-                    {yFormat(t)}
-                  </text>
-                </g>
-              ))}
-              {xt.map((t) => (
-                <g key={`x${t}`}>
-                  <line x1={sx(t)} x2={sx(t)} y1={M.t} y2={M.t + ph} stroke={PAINT.grid} />
-                  <text x={sx(t)} y={M.t + ph + 16} textAnchor="middle" className="fill-fg-subtle">
-                    {xFormat(t)}
-                  </text>
-                </g>
-              ))}
-              <line x1={M.l} x2={M.l + pw} y1={M.t + ph} y2={M.t + ph} stroke={PAINT.axisLine} />
-              <text
-                x={M.l + pw}
-                y={height - 4}
-                textAnchor="end"
-                className="fill-fg-muted text-[13px] font-semibold"
-              >
-                {xLabel} →
-              </text>
-              <text x={4} y={M.t - 14} className="fill-fg-muted text-[13px] font-semibold">
-                ↑ {yLabel}
-              </text>
-            </g>
+            <ScatterAxes
+              xt={xt}
+              yt={yt}
+              sx={sx}
+              sy={sy}
+              pw={pw}
+              ph={ph}
+              height={height}
+              xFormat={xFormat}
+              yFormat={yFormat}
+              xLabel={xLabel}
+              yLabel={yLabel}
+            />
             {/* the brush surface: draw a box to zoom; it also tracks the nearest dot */}
             <rect
               x={M.l}
@@ -319,27 +519,15 @@ export function ScatterChart({
               onPointerCancel={() => setBrush(null)}
               onPointerLeave={() => !brush && setHover(null)}
             />
-            {current && !brush && (
-              <g {...HIDDEN} className="pointer-events-none">
-                <line
-                  x1={cx}
-                  x2={cx}
-                  y1={M.t}
-                  y2={M.t + ph}
-                  className="stroke-fg-subtle"
-                  strokeDasharray="3 4"
-                />
-                <line
-                  x1={M.l}
-                  x2={M.l + pw}
-                  y1={cy}
-                  y2={cy}
-                  className="stroke-fg-subtle"
-                  strokeDasharray="3 4"
-                />
-                <AxisPill x={cx} y={M.t + ph + 3} text={xFormat(current.x)} anchor="top" />
-                <AxisPill x={M.l - 3} y={cy} text={yFormat(current.y)} anchor="right" />
-              </g>
+            {pointed && (
+              <Crosshair
+                cx={cx}
+                cy={cy}
+                pw={pw}
+                ph={ph}
+                xText={xFormat(pointed.x)}
+                yText={yFormat(pointed.y)}
+              />
             )}
             <g clipPath={`url(#${clip})`} className="pointer-events-none">
               {/* biome-ignore lint/a11y/useSemanticElements: SVG has no list element */}
@@ -389,44 +577,10 @@ export function ScatterChart({
                 })}
               </g>
             </g>
-            {brush && (
-              <rect
-                {...HIDDEN}
-                x={Math.min(brush.x0, brush.x1)}
-                y={Math.min(brush.y0, brush.y1)}
-                width={Math.abs(brush.x1 - brush.x0)}
-                height={Math.abs(brush.y1 - brush.y0)}
-                rx={4}
-                className="pointer-events-none fill-brand stroke-brand"
-                fillOpacity={0.1}
-                strokeDasharray="5 4"
-                strokeWidth={1.5}
-              />
-            )}
+            {brush && <BrushBox brush={brush} />}
           </svg>
-          {current && !brush && (
-            <Readout
-              state={{
-                x: cx,
-                y: cy - 12,
-                flip: cx > width / 2,
-                title: current.label ?? current.name,
-                rows: [
-                  ...(current.label
-                    ? [
-                        {
-                          key: 's',
-                          label: 'Series',
-                          value: current.name,
-                          color: seriesColor(current.si),
-                        },
-                      ]
-                    : []),
-                  { key: 'x', label: xLabel, value: xFormat(current.x) },
-                  { key: 'y', label: yLabel, value: yFormat(current.y) },
-                ],
-              }}
-            />
+          {pointed && (
+            <Readout state={readoutOf(pointed, cx, cy, width, xLabel, yLabel, xFormat, yFormat)} />
           )}
         </div>
       </div>

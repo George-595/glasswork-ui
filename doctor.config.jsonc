@@ -56,6 +56,58 @@
         "rules": ["react-doctor/no-array-index-as-key"]
       },
       {
+        // A native <meter> cannot carry the tone fill, the segments or a reliable
+        // aria-valuetext across browsers, so these draw their own bar with role="meter" and the
+        // full ARIA value set (the tests assert that role).
+        "files": [
+          "src/components/meter.tsx",
+          "src/charts/Gauge.tsx",
+          "src/charts/UsageMeter.tsx",
+          "src/account/PasswordStrength.tsx"
+        ],
+        "rules": ["react-doctor/prefer-tag-over-role"]
+      },
+      {
+        // Layers <dialog> would change: an inline confirm inside the copilot panel and a card
+        // anchored to its event (both non-modal, positioned in the flow of their board), and the
+        // screensaver, which already makes the page behind it inert and moves focus itself;
+        // showModal() would move them to the top layer and break their placement.
+        "files": [
+          "src/ai/AgentCopilot.tsx",
+          "src/boards/WeekScheduler.tsx",
+          "src/display/Screensaver.tsx"
+        ],
+        "rules": ["react-doctor/prefer-html-dialog"]
+      },
+      {
+        // The reels wind back in a layout effect, before paint, on the client only; doing it
+        // during render would make the server and first client render disagree.
+        "files": ["src/effects/RollingNumber.tsx"],
+        "rules": ["react-doctor/no-adjust-state-on-prop-change"]
+      },
+      {
+        // The live line glides every frame for as long as it is mounted, so the hint is never
+        // stale.
+        "files": ["src/charts/LiveLineChart.tsx"],
+        "rules": ["react-doctor/no-permanent-will-change"]
+      },
+      {
+        // onViewChange reports which view the engine settled on (WebGL, fallback, paused): state
+        // only the engine knows, so the effect that learns it is the only place to tell the app.
+        "files": ["src/seaglass/SeaGlassStage.tsx"],
+        "rules": [
+          "react-doctor/no-pass-data-to-parent",
+          "react-doctor/no-pass-live-state-to-parent",
+          "react-doctor/no-prop-callback-in-effect"
+        ]
+      },
+      {
+        // The saved collapse choice is read after mount so the server and first client render
+        // match; useSyncExternalStore would stop the toggle working when storage is blocked.
+        "files": ["src/shell/AppShell.tsx"],
+        "rules": ["react-doctor/no-initialize-state"]
+      },
+      {
         // One browser tab runs the passes in turn: each pass re-skins the same page.
         "files": ["scripts/a11y-check.mjs"],
         "rules": ["react-doctor/async-await-in-loop"]
@@ -105,6 +157,13 @@
           "src/pages/graph-chat/Blocks.tsx"
         ],
         "rules": ["react-doctor/no-array-index-as-key"]
+      },
+      {
+        // The section nav is real links to the kit page (they work without script and open in a
+        // new tab); a click stays on the route and moves focus to the section, which a URL
+        // fragment cannot do under hash routing.
+        "files": ["src/pages/kit/KitPage.tsx"],
+        "rules": ["react-doctor/no-prevent-default"]
       },
       {
         // The build's own one-line size report, printed by a Vite plugin at build time.

@@ -205,32 +205,9 @@ function ringOf(nodes: readonly NetworkNode[], w: number, h: number): Pos {
   return pos;
 }
 
-export function NetworkGraph({
-  nodes,
-  links,
-  groups = [],
-  title,
-  description,
-  height = 380,
-  className,
-  emptyMessage,
-}: NetworkGraphProps) {
-  const { width, ref } = useMeasuredWidth();
-  const reduced = useReducedMotion();
-  const ring = useMemo(() => ringOf(nodes, width, height), [nodes, width, height]);
-  const settled = useMemo(
-    () => relax(nodes, links, width, height, ring, 320),
-    [nodes, links, width, height, ring],
-  );
+/** Drift from the ring into the settled layout (or jump, without motion). */
+function useDrift(settled: Pos, ring: Pos, reduced: boolean) {
   const [pos, setPos] = useState<Pos>(settled);
-  const [active, setActive] = useState(0);
-  const [hover, setHover] = useState<string | null>(null);
-  const [focused, setFocused] = useState(false);
-  const drag = useRef<{ id: string; moved: boolean } | null>(null);
-  const list = useRef<SVGGElement>(null);
-  const svg = useRef<SVGSVGElement>(null);
-
-  // drift from the ring into the settled layout (or jump, without motion)
   useEffect(() => {
     let raf = 0;
     let t0 = -1;
@@ -249,16 +226,181 @@ export function NetworkGraph({
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [settled, ring, reduced]);
+  return [pos, setPos] as const;
+}
 
-  const neighbours = useMemo(() => {
-    const m = new Map<string, string[]>();
-    for (const nd of nodes) m.set(nd.id, []);
-    for (const l of links) {
-      m.get(l.source)?.push(l.target);
-      m.get(l.target)?.push(l.source);
-    }
-    return m;
-  }, [nodes, links]);
+function neighboursOf(
+  nodes: NetworkGraphProps['nodes'],
+  links: NetworkGraphProps['links'],
+): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const nd of nodes) m.set(nd.id, []);
+  for (const l of links) {
+    m.get(l.source)?.push(l.target);
+    m.get(l.target)?.push(l.source);
+  }
+  return m;
+}
+
+function GroupLegend({ groups }: { groups: readonly string[] }) {
+  return (
+    <ul className="ui-chart-legend m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[13px] text-fg-muted">
+      {groups.map((g, i) => (
+        <li key={g} className="inline-flex items-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <path
+              d={markerPath(i, 7, 7, 4.5)}
+              fill={strokedMarker(i) ? 'none' : seriesColor(i)}
+              stroke={strokedMarker(i) ? seriesColor(i) : 'none'}
+              strokeWidth={2.5}
+            />
+          </svg>
+          {g}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function linkOpacity(lit: string | null, on: boolean): number {
+  if (lit === null) return 0.55;
+  return on ? 0 : 0.12;
+}
+
+/** Every link as a faint line; the lit node's links flow outward from it. */
+function LinkLines({
+  links,
+  pos,
+  lit,
+}: {
+  links: NetworkGraphProps['links'];
+  pos: Pos;
+  lit: string | null;
+}) {
+  return (
+    <g {...HIDDEN}>
+      {links.map((l) => {
+        const a = pos[l.source];
+        const b = pos[l.target];
+        if (!a || !b) return null;
+        const on = lit !== null && (l.source === lit || l.target === lit);
+        const from = l.source === lit ? a : b;
+        const to = l.source === lit ? b : a;
+        return (
+          <g key={`${l.source}>${l.target}`}>
+            <line
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+              stroke={PAINT.axisLine}
+              strokeOpacity={linkOpacity(lit, on)}
+              strokeWidth={1.25}
+              className="transition-[stroke-opacity] duration-(--dur-base)"
+            />
+            {on && (
+              <line
+                x1={from.x}
+                y1={from.y}
+                x2={to.x}
+                y2={to.y}
+                className="ui-wire-flow stroke-brand"
+                strokeWidth={2.25}
+                strokeDasharray="10 4"
+                strokeLinecap="round"
+              />
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** A node's name in a pill under it; `y` is the bottom of its marker. */
+function NodeLabel({
+  x,
+  y,
+  w,
+  lit,
+  label,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  lit: boolean;
+  label: string;
+}) {
+  return (
+    <g {...HIDDEN} className="pointer-events-none">
+      <rect
+        x={x - w / 2}
+        y={y + 5}
+        width={w}
+        height={18}
+        rx={9}
+        className={lit ? 'fill-fg' : 'fill-surface-solid'}
+        fillOpacity={lit ? 1 : 0.92}
+      />
+      <text
+        x={x}
+        y={y + 18}
+        textAnchor="middle"
+        className={
+          lit ? 'fill-surface-solid text-[13px] font-semibold' : 'fill-fg text-[13px] font-semibold'
+        }
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
+function NodeLinks({
+  label,
+  group,
+  linked,
+}: {
+  label: string;
+  group: string | undefined;
+  linked: readonly string[];
+}) {
+  const n = linked.length;
+  return (
+    <>
+      <strong className="font-semibold text-fg">{label}</strong>
+      {group !== undefined ? ` · ${group}` : ''} · {n} {n === 1 ? 'link' : 'links'}
+      {n ? `: ${linked.join(', ')}` : ''}
+    </>
+  );
+}
+
+export function NetworkGraph({
+  nodes,
+  links,
+  groups = [],
+  title,
+  description,
+  height = 380,
+  className,
+  emptyMessage,
+}: NetworkGraphProps) {
+  const { width, ref } = useMeasuredWidth();
+  const reduced = useReducedMotion();
+  const ring = useMemo(() => ringOf(nodes, width, height), [nodes, width, height]);
+  const settled = useMemo(
+    () => relax(nodes, links, width, height, ring, 320),
+    [nodes, links, width, height, ring],
+  );
+  const [pos, setPos] = useDrift(settled, ring, reduced);
+  const [active, setActive] = useState(0);
+  const [hover, setHover] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  const drag = useRef<{ id: string; moved: boolean } | null>(null);
+  const list = useRef<SVGGElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+
+  const neighbours = useMemo(() => neighboursOf(nodes, links), [nodes, links]);
   const byId = useMemo(() => new Map(nodes.map((nd) => [nd.id, nd])), [nodes]);
   const order = nodes.map((nd) => nd.id);
   const tabbable = Math.min(active, nodes.length - 1);
@@ -342,25 +484,7 @@ export function NetworkGraph({
           (neighbours.get(nd.id) ?? []).map(nameOf).join(', '),
         ]),
       }}
-      legend={
-        groups.length > 0 ? (
-          <ul className="ui-chart-legend m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[13px] text-fg-muted">
-            {groups.map((g, i) => (
-              <li key={g} className="inline-flex items-center gap-1.5">
-                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                  <path
-                    d={markerPath(i, 7, 7, 4.5)}
-                    fill={strokedMarker(i) ? 'none' : seriesColor(i)}
-                    stroke={strokedMarker(i) ? seriesColor(i) : 'none'}
-                    strokeWidth={2.5}
-                  />
-                </svg>
-                {g}
-              </li>
-            ))}
-          </ul>
-        ) : undefined
-      }
+      legend={groups.length > 0 ? <GroupLegend groups={groups} /> : undefined}
     >
       <div className="ui-network flex min-w-0 flex-col gap-2">
         <div
@@ -378,42 +502,7 @@ export function NetworkGraph({
             role="group"
             className="block select-none"
           >
-            <g {...HIDDEN}>
-              {links.map((l) => {
-                const a = pos[l.source];
-                const b = pos[l.target];
-                if (!a || !b) return null;
-                const on = lit !== null && (l.source === lit || l.target === lit);
-                const from = l.source === lit ? a : b;
-                const to = l.source === lit ? b : a;
-                return (
-                  <g key={`${l.source}>${l.target}`}>
-                    <line
-                      x1={a.x}
-                      y1={a.y}
-                      x2={b.x}
-                      y2={b.y}
-                      stroke={PAINT.axisLine}
-                      strokeOpacity={lit === null ? 0.55 : on ? 0 : 0.12}
-                      strokeWidth={1.25}
-                      className="transition-[stroke-opacity] duration-(--dur-base)"
-                    />
-                    {on && (
-                      <line
-                        x1={from.x}
-                        y1={from.y}
-                        x2={to.x}
-                        y2={to.y}
-                        className="ui-wire-flow stroke-brand"
-                        strokeWidth={2.25}
-                        strokeDasharray="10 4"
-                        strokeLinecap="round"
-                      />
-                    )}
-                  </g>
-                );
-              })}
-            </g>
+            <LinkLines links={links} pos={pos} lit={lit} />
             {/* biome-ignore lint/a11y/useSemanticElements: SVG has no list element */}
             {/* biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: a list of focusable nodes */}
             <g ref={list} role="list" aria-label={`${title}: nodes`}>
@@ -472,29 +561,7 @@ export function NetworkGraph({
                       className="group-focus-visible/node:stroke-focus group-focus-visible/node:[stroke-width:3]"
                     />
                     {showLabel && (
-                      <g {...HIDDEN} className="pointer-events-none">
-                        <rect
-                          x={lx - w / 2}
-                          y={p.y + s + 5}
-                          width={w}
-                          height={18}
-                          rx={9}
-                          className={isLit ? 'fill-fg' : 'fill-surface-solid'}
-                          fillOpacity={isLit ? 1 : 0.92}
-                        />
-                        <text
-                          x={lx}
-                          y={p.y + s + 18}
-                          textAnchor="middle"
-                          className={
-                            isLit
-                              ? 'fill-surface-solid text-[13px] font-semibold'
-                              : 'fill-fg text-[13px] font-semibold'
-                          }
-                        >
-                          {nd.label}
-                        </text>
-                      </g>
+                      <NodeLabel x={lx} y={p.y + s} w={w} lit={isLit} label={nd.label} />
                     )}
                   </g>
                 );
@@ -504,14 +571,11 @@ export function NetworkGraph({
         </div>
         <p {...HIDDEN} className="m-0 min-h-5 text-[13px] text-fg-muted tabular-nums">
           {litNode ? (
-            <>
-              <strong className="font-semibold text-fg">{litNode.label}</strong>
-              {litNode.group !== undefined ? ` · ${groupName(litNode.group)}` : ''} ·{' '}
-              {degree(litNode.id)} {degree(litNode.id) === 1 ? 'link' : 'links'}
-              {degree(litNode.id)
-                ? `: ${(neighbours.get(litNode.id) ?? []).map(nameOf).join(', ')}`
-                : ''}
-            </>
+            <NodeLinks
+              label={litNode.label}
+              group={litNode.group === undefined ? undefined : groupName(litNode.group)}
+              linked={(neighbours.get(litNode.id) ?? []).map(nameOf)}
+            />
           ) : (
             'Point at a node to trace its links; drag one to rearrange'
           )}

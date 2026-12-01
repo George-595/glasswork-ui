@@ -130,28 +130,8 @@ export function CommandPalette({
   const base = useId();
   const listId = `${base}-list`;
   const list = useRef<HTMLDivElement>(null);
-  /* This palette is opened from a shortcut or any button, not a trigger: it remembers what had
-     focus as it opened (read while rendering the open, before any effect moves focus) and gives
-     it back on close */
-  const [opener, setOpener] = useState<Element | null>(null);
-  const [seenOpen, setSeenOpen] = useState(open);
-  if (open !== seenOpen) {
-    setSeenOpen(open);
-    if (open && typeof document !== 'undefined') setOpener(document.activeElement);
-  }
-
-  const toggle = useEffectEvent(() => onOpenChange(!open));
-  useEffect(() => {
-    if (!shortcut) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)
-        return;
-      e.preventDefault();
-      toggle();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [shortcut]);
+  const opener = useOpener(open);
+  useShortcut(shortcut, () => onOpenChange(!open));
 
   // each opening starts clean, with the recent list read fresh. Done while rendering (React's
   // "adjust state when a prop changes"), not in an effect, so the first open frame is already right
@@ -165,39 +145,10 @@ export function CommandPalette({
     }
   }
 
-  const rows = useMemo<Row[]>(() => {
-    if (query.trim() === '' && recent.length > 0) {
-      const byId = new Map(commands.map((c) => [c.id, c]));
-      const recents = recent
-        .map((id) => byId.get(id))
-        .filter((c): c is CommandItem => c !== undefined)
-        .slice(0, RECENT_MAX);
-      const shown = new Set(recents);
-      const rest = commands.filter((c) => !shown.has(c));
-      return [
-        ...recents.map((item) => ({ item, group: RECENT_GROUP })),
-        ...rest.map((item) => ({ item, group: item.group ?? DEFAULT_GROUP })),
-      ];
-    }
-    return filterCommands(commands, query).map((item) => ({
-      item,
-      group: item.group ?? DEFAULT_GROUP,
-    }));
-  }, [commands, query, recent]);
+  const rows = useMemo(() => buildRows(commands, query, recent), [commands, query, recent]);
 
   // groups in order of first appearance, each row keeping its flat index
-  const groups = useMemo(() => {
-    const out: { name: string; rows: { row: Row; index: number }[] }[] = [];
-    rows.forEach((row, index) => {
-      let g = out.find((x) => x.name === row.group);
-      if (!g) {
-        g = { name: row.group, rows: [] };
-        out.push(g);
-      }
-      g.rows.push({ row, index });
-    });
-    return out;
-  }, [rows]);
+  const groups = useMemo(() => groupRows(rows), [rows]);
 
   const optionId = (i: number) => `${base}-opt-${i}`;
   const activeRow = rows[active];
@@ -210,40 +161,26 @@ export function CommandPalette({
 
   const run = (row: Row | undefined) => {
     if (!row) return;
-    if (recentKey) {
-      writeRecent(
-        recentKey,
-        [row.item.id, ...readRecent(recentKey).filter((x) => x !== row.item.id)].slice(
-          0,
-          RECENT_MAX,
-        ),
-      );
-    }
+    if (recentKey) remember(recentKey, row.item.id);
     onOpenChange(false);
     row.item.onSelect();
   };
 
   const onInputKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
-    const n = rows.length;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (n === 0) return;
-      const step = e.key === 'ArrowDown' ? 1 : -1;
-      setActive((a) => (a + step + n) % n);
-    } else if (e.key === 'Home' || e.key === 'End') {
-      e.preventDefault();
-      if (n > 0) setActive(e.key === 'Home' ? 0 : n - 1);
-    } else if (e.key === 'Enter') {
+    if (e.key === 'Enter') {
       e.preventDefault();
       run(activeRow);
+      return;
     }
+    const next = moveActive(e.key, active, rows.length);
+    if (next === undefined) return;
+    e.preventDefault();
+    if (next !== null) setActive(next);
   };
 
   const hasRows = rows.length > 0;
-  const status = hasRows
-    ? `${rows.length} ${rows.length === 1 ? 'result' : 'results'}`
-    : emptyMessage;
+  const status = statusOf(rows.length, emptyMessage);
 
   return (
     <DialogRoot open={open} onOpenChange={(next) => onOpenChange(next)}>
@@ -297,62 +234,17 @@ export function CommandPalette({
             aria-label={`${label} results`}
             className="ui-palette-list min-h-0 flex-1 overflow-y-auto p-2"
           >
-            {groups.map((g) => {
-              const headId = `${base}-g-${g.name.replace(/\W+/g, '-')}`;
-              return (
-                // biome-ignore lint/a11y/useSemanticElements: a <fieldset> in a listbox is not valid; the APG grouped listbox uses role="group"
-                <div
-                  key={g.name}
-                  role="group"
-                  aria-labelledby={headId}
-                  className="ui-palette-group"
-                >
-                  <div
-                    id={headId}
-                    className="px-2.5 pt-2 pb-1 font-sans text-[13px] leading-none font-semibold text-fg-subtle"
-                  >
-                    {g.name}
-                  </div>
-                  {g.rows.map(({ row, index }) => (
-                    <div
-                      key={`${g.name}-${row.item.id}`}
-                      id={optionId(index)}
-                      role="option"
-                      // never tabbed to (the input keeps focus); makes the option a proper
-                      // focusable widget and gives a stray focus the same keys
-                      tabIndex={-1}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          run(row);
-                        }
-                      }}
-                      aria-selected={index === active}
-                      data-active={index === active || undefined}
-                      // keep focus in the input when the pointer presses an option
-                      onMouseDown={(e) => e.preventDefault()}
-                      onPointerMove={() => index !== active && setActive(index)}
-                      onClick={() => run(row)}
-                      className={cn(
-                        'ui-palette-option flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md border border-solid border-transparent px-2.5 py-1.5 font-sans text-[13px] text-fg-muted',
-                        'aria-selected:border-brand aria-selected:bg-selected aria-selected:text-fg',
-                        'forced-colors:aria-selected:[outline:2px_solid_Highlight]',
-                      )}
-                    >
-                      {row.item.icon && <Icon name={row.item.icon} size={15} />}
-                      <span className="min-w-0 flex-1 truncate">{row.item.label}</span>
-                      {row.item.shortcut && (
-                        <span className="inline-flex items-center gap-1" aria-hidden="true">
-                          {row.item.shortcut.map((k) => (
-                            <Kbd key={k}>{k}</Kbd>
-                          ))}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
+            {groups.map((g) => (
+              <PaletteGroup
+                key={g.name}
+                headId={`${base}-g-${g.name.replace(/\W+/g, '-')}`}
+                group={g}
+                active={active}
+                optionId={optionId}
+                onActive={setActive}
+                onRun={run}
+              />
+            ))}
           </div>
         ) : (
           <p
@@ -369,6 +261,193 @@ export function CommandPalette({
         </div>
       </DialogContent>
     </DialogRoot>
+  );
+}
+
+/* This palette is opened from a shortcut or any button, not a trigger: it remembers what had
+   focus as it opened (read while rendering the open, before any effect moves focus) and gives
+   it back on close */
+function useOpener(open: boolean): Element | null {
+  const [opener, setOpener] = useState<Element | null>(null);
+  const [seenOpen, setSeenOpen] = useState(open);
+  if (open !== seenOpen) {
+    setSeenOpen(open);
+    if (open && typeof document !== 'undefined') setOpener(document.activeElement);
+  }
+  return opener;
+}
+
+/** Cmd+K or Ctrl+K anywhere on the page, when `on`. */
+function useShortcut(on: boolean, onPress: () => void) {
+  const press = useEffectEvent(onPress);
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)
+        return;
+      e.preventDefault();
+      press();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [on]);
+}
+
+function statusOf(count: number, emptyMessage: ReactNode): ReactNode {
+  if (count === 0) return emptyMessage;
+  return `${count} ${count === 1 ? 'result' : 'results'}`;
+}
+
+function buildRows(
+  commands: readonly CommandItem[],
+  query: string,
+  recent: readonly string[],
+): Row[] {
+  if (query.trim() === '' && recent.length > 0) {
+    const byId = new Map(commands.map((c) => [c.id, c]));
+    const recents = recent
+      .map((id) => byId.get(id))
+      .filter((c): c is CommandItem => c !== undefined)
+      .slice(0, RECENT_MAX);
+    const shown = new Set(recents);
+    const rest = commands.filter((c) => !shown.has(c));
+    return [
+      ...recents.map((item) => ({ item, group: RECENT_GROUP })),
+      ...rest.map((item) => ({ item, group: item.group ?? DEFAULT_GROUP })),
+    ];
+  }
+  return filterCommands(commands, query).map((item) => ({
+    item,
+    group: item.group ?? DEFAULT_GROUP,
+  }));
+}
+
+interface Group {
+  name: string;
+  rows: { row: Row; index: number }[];
+}
+
+/** Groups in order of first appearance, each row keeping its flat index. */
+function groupRows(rows: readonly Row[]): Group[] {
+  const out: Group[] = [];
+  const byName = new Map<string, Group>();
+  rows.forEach((row, index) => {
+    let g = byName.get(row.group);
+    if (!g) {
+      g = { name: row.group, rows: [] };
+      byName.set(row.group, g);
+      out.push(g);
+    }
+    g.rows.push({ row, index });
+  });
+  return out;
+}
+
+function remember(key: string, id: string) {
+  writeRecent(key, [id, ...readRecent(key).filter((x) => x !== id)].slice(0, RECENT_MAX));
+}
+
+/** The arrow, Home and End keys: the new highlight, null for a handled key with nothing to move
+    to, undefined for any other key. */
+function moveActive(key: string, active: number, n: number): number | null | undefined {
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    if (n === 0) return null;
+    const step = key === 'ArrowDown' ? 1 : -1;
+    return (active + step + n) % n;
+  }
+  if (key === 'Home' || key === 'End') {
+    if (n === 0) return null;
+    return key === 'Home' ? 0 : n - 1;
+  }
+  return undefined;
+}
+
+function PaletteGroup({
+  headId,
+  group,
+  active,
+  optionId,
+  onActive,
+  onRun,
+}: {
+  headId: string;
+  group: Group;
+  active: number;
+  optionId: (i: number) => string;
+  onActive: (i: number) => void;
+  onRun: (row: Row) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a <fieldset> in a listbox is not valid; the APG grouped listbox uses role="group"
+    <div role="group" aria-labelledby={headId} className="ui-palette-group">
+      <div
+        id={headId}
+        className="px-2.5 pt-2 pb-1 font-sans text-[13px] leading-none font-semibold text-fg-subtle"
+      >
+        {group.name}
+      </div>
+      {group.rows.map(({ row, index }) => (
+        <PaletteOption
+          key={`${group.name}-${row.item.id}`}
+          id={optionId(index)}
+          item={row.item}
+          selected={index === active}
+          onHover={() => index !== active && onActive(index)}
+          onRun={() => onRun(row)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function PaletteOption({
+  id,
+  item,
+  selected,
+  onHover,
+  onRun,
+}: {
+  id: string;
+  item: CommandItem;
+  selected: boolean;
+  onHover: () => void;
+  onRun: () => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="option"
+      // never tabbed to (the input keeps focus); makes the option a proper
+      // focusable widget and gives a stray focus the same keys
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onRun();
+        }
+      }}
+      aria-selected={selected}
+      data-active={selected || undefined}
+      // keep focus in the input when the pointer presses an option
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerMove={onHover}
+      onClick={onRun}
+      className={cn(
+        'ui-palette-option flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md border border-solid border-transparent px-2.5 py-1.5 font-sans text-[13px] text-fg-muted',
+        'aria-selected:border-brand aria-selected:bg-selected aria-selected:text-fg',
+        'forced-colors:aria-selected:[outline:2px_solid_Highlight]',
+      )}
+    >
+      {item.icon && <Icon name={item.icon} size={15} />}
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.shortcut && (
+        <span className="inline-flex items-center gap-1" aria-hidden="true">
+          {item.shortcut.map((k) => (
+            <Kbd key={k}>{k}</Kbd>
+          ))}
+        </span>
+      )}
+    </div>
   );
 }
 

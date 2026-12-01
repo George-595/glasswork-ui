@@ -121,28 +121,9 @@ export function ListPage<T>({
 }: ListPageProps<T>) {
   const searchOpts = search === true ? {} : search || undefined;
   const facetList = showFacets ? table.facets : [];
-  const rightSide = columnToggle || densityToggle || Boolean(toolbarActions);
-  const hasToolbar =
-    searchOpts !== undefined || facetList.length > 0 || Boolean(filters) || rightSide;
-  const filtering = searchOpts !== undefined || facetList.length > 0;
-  const bulk =
-    typeof bulkActions === 'function' ? bulkActions(table.selection.selected) : bulkActions;
-  const filtered = table.activeFilters.length > 0;
 
   const emptyNode = empty ?? (
-    <EmptyState
-      size="sm"
-      icon="search"
-      title={filtered ? 'Nothing matches these filters' : 'Nothing here yet'}
-      description={filtered ? 'Try a different search, or remove a filter.' : undefined}
-      action={
-        filtered ? (
-          <Button variant="outline" size="sm" onClick={table.clearFilters}>
-            Clear filters
-          </Button>
-        ) : undefined
-      }
-    />
+    <NoRows filtered={table.activeFilters.length > 0} onClear={table.clearFilters} />
   );
 
   return (
@@ -153,43 +134,18 @@ export function ListPage<T>({
         </Cluster>
       )}
 
-      {hasToolbar && (
-        <Card padding="sm" className="ui-list-toolbar">
-          <Stack gap={2}>
-            <DataTableToolbar
-              label={toolbarLabel}
-              actions={
-                rightSide ? (
-                  <>
-                    {columnToggle && <ColumnToggle table={table} />}
-                    {densityToggle && (
-                      <DensityToggle value={table.state.density} onChange={table.setDensity} />
-                    )}
-                    {toolbarActions}
-                  </>
-                ) : undefined
-              }
-            >
-              {searchOpts && (
-                <TableSearch value={table.search} onChange={table.setSearch} {...searchOpts} />
-              )}
-              {facetList.map((f) => (
-                <FacetFilter key={f.key} facet={f} />
-              ))}
-              {filters}
-            </DataTableToolbar>
-            {filtering && (
-              <FilterChips filters={table.activeFilters} onClearAll={table.clearFilters} />
-            )}
-          </Stack>
-        </Card>
-      )}
+      <ListToolbar
+        table={table}
+        searchOpts={searchOpts}
+        facetList={facetList}
+        columnToggle={columnToggle}
+        densityToggle={densityToggle}
+        toolbarActions={toolbarActions}
+        filters={filters}
+        toolbarLabel={toolbarLabel}
+      />
 
-      {selectable && bulkActions !== undefined && (
-        <BulkActionBar count={table.selection.count} onClear={table.selection.clear}>
-          {bulk}
-        </BulkActionBar>
-      )}
+      {selectable && <ListBulk table={table} bulkActions={bulkActions} />}
 
       {error ? (
         <Card>
@@ -228,5 +184,97 @@ export function ListPage<T>({
 
       {detail}
     </Stack>
+  );
+}
+
+function hasRightSide(columnToggle: boolean, densityToggle: boolean, toolbarActions: ReactNode) {
+  return columnToggle || densityToggle || Boolean(toolbarActions);
+}
+
+function ListBulk<T>({
+  table,
+  bulkActions,
+}: {
+  table: DataTableApi<T>;
+  bulkActions: ListPageProps<T>['bulkActions'];
+}) {
+  if (bulkActions === undefined) return null;
+  const bulk =
+    typeof bulkActions === 'function' ? bulkActions(table.selection.selected) : bulkActions;
+  return (
+    <BulkActionBar count={table.selection.count} onClear={table.selection.clear}>
+      {bulk}
+    </BulkActionBar>
+  );
+}
+
+function NoRows({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+  return (
+    <EmptyState
+      size="sm"
+      icon="search"
+      title={filtered ? 'Nothing matches these filters' : 'Nothing here yet'}
+      description={filtered ? 'Try a different search, or remove a filter.' : undefined}
+      action={
+        filtered ? (
+          <Button variant="outline" size="sm" onClick={onClear}>
+            Clear filters
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+function ListToolbar<T>({
+  table,
+  searchOpts,
+  facetList,
+  columnToggle,
+  densityToggle,
+  toolbarActions,
+  filters,
+  toolbarLabel,
+}: {
+  table: DataTableApi<T>;
+  searchOpts: TableSearchOptions | undefined;
+  facetList: DataTableApi<T>['facets'];
+  columnToggle: boolean;
+  densityToggle: boolean;
+  toolbarActions: ReactNode;
+  filters: ReactNode;
+  toolbarLabel: string | undefined;
+}) {
+  const rightSide = hasRightSide(columnToggle, densityToggle, toolbarActions);
+  const filtering = searchOpts !== undefined || facetList.length > 0;
+  if (!filtering && !filters && !rightSide) return null;
+  return (
+    <Card padding="sm" className="ui-list-toolbar">
+      <Stack gap={2}>
+        <DataTableToolbar
+          label={toolbarLabel}
+          actions={
+            rightSide ? (
+              <>
+                {columnToggle && <ColumnToggle table={table} />}
+                {densityToggle && (
+                  <DensityToggle value={table.state.density} onChange={table.setDensity} />
+                )}
+                {toolbarActions}
+              </>
+            ) : undefined
+          }
+        >
+          {searchOpts && (
+            <TableSearch value={table.search} onChange={table.setSearch} {...searchOpts} />
+          )}
+          {facetList.map((f) => (
+            <FacetFilter key={f.key} facet={f} />
+          ))}
+          {filters}
+        </DataTableToolbar>
+        {filtering && <FilterChips filters={table.activeFilters} onClearAll={table.clearFilters} />}
+      </Stack>
+    </Card>
   );
 }

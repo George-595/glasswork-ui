@@ -120,6 +120,87 @@ export function BarChart(props: BarChartProps) {
   return <BarChartPlot {...props} list={list} />;
 }
 
+/** The categories, in first-seen order across all series. */
+function labelsOf(list: readonly BarSeries[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const s of list)
+    for (const d of s.data)
+      if (!seen.has(d.label)) {
+        seen.add(d.label);
+        out.push(d.label);
+      }
+  return out;
+}
+
+/** The value-axis range: stacks add up per category, other bars stand alone. */
+function valueRange(
+  rows: readonly { label: string; value: number }[],
+  labels: readonly string[],
+  stacked: boolean,
+): [number, number] {
+  let min = 0;
+  let max = 0;
+  if (!stacked) {
+    for (const r of rows) {
+      max = Math.max(max, r.value);
+      min = Math.min(min, r.value);
+    }
+    return [min, max];
+  }
+  for (const l of labels) {
+    let pos = 0;
+    let neg = 0;
+    for (const r of rows) {
+      if (r.label !== l) continue;
+      if (r.value >= 0) pos += r.value;
+      else neg += r.value;
+    }
+    max = Math.max(max, pos);
+    min = Math.min(min, neg);
+  }
+  return [min, max];
+}
+
+function summaryOf(
+  title: string,
+  list: readonly BarSeries[],
+  labels: readonly string[],
+  fmt: (n: number) => string,
+  horizontal: boolean,
+  stacked: boolean,
+): string {
+  const flat = list.flatMap((s) => s.data.map((d) => ({ ...d, series: s.name })));
+  const max = flat.reduce((m, d) => (d.value > (m?.value ?? -Infinity) ? d : m), flat[0]);
+  const kind = `${horizontal ? 'Horizontal bar' : 'Bar'} chart`;
+  if (list.length > 1)
+    return `${title}. ${stacked ? 'Stacked' : 'Grouped'} ${kind.toLowerCase()} of ${labels.length} categories and ${list.length} series (${list.map((s) => s.name).join(', ')})${
+      max ? `; highest ${max.series} in ${max.label} at ${fmt(max.value)}` : ''
+    }. The data table follows.`;
+  return `${title}. ${kind} of ${labels.length} categories${
+    max ? `; highest ${max.label} at ${fmt(max.value)}` : ''
+  }. The data table follows.`;
+}
+
+/** The data table: a column per series, or one Value column. */
+function tableOf(
+  list: readonly BarSeries[],
+  labels: readonly string[],
+  lookup: readonly Map<string, number>[],
+  fmt: (n: number) => string,
+) {
+  const cell = (v: number | undefined) => (v === undefined ? '—' : fmt(v));
+  if (list.length > 1)
+    return {
+      headers: ['Category', ...list.map((s) => s.name)],
+      rows: labels.map((l) => [l, ...lookup.map((m) => cell(m.get(l)))]),
+    };
+  return {
+    headers: ['Category', 'Value'],
+    rows: labels.map((l) => [l, cell(lookup[0]?.get(l))]),
+  };
+}
+
 function BarChartPlot({
   title,
   description,
@@ -141,17 +222,7 @@ function BarChartPlot({
   const stacked = multi && layout === 'stacked';
   const horizontal = orientation === 'horizontal';
 
-  const labels = useMemo(() => {
-    const out: string[] = [];
-    const seen = new Set<string>();
-    for (const s of list)
-      for (const d of s.data)
-        if (!seen.has(d.label)) {
-          seen.add(d.label);
-          out.push(d.label);
-        }
-    return out;
-  }, [list]);
+  const labels = useMemo(() => labelsOf(list), [list]);
   const lookup = useMemo(
     () => list.map((s) => new Map(s.data.map((d) => [d.label, d.value]))),
     [list],
@@ -168,27 +239,7 @@ function BarChartPlot({
         value: d.value,
       })),
     );
-    // the value-axis range: stacks add up per category, other bars stand alone
-    let min = 0;
-    let max = 0;
-    if (stacked) {
-      for (const l of labels) {
-        let pos = 0;
-        let neg = 0;
-        for (const r of rows) {
-          if (r.label !== l) continue;
-          if (r.value >= 0) pos += r.value;
-          else neg += r.value;
-        }
-        max = Math.max(max, pos);
-        min = Math.min(min, neg);
-      }
-    } else {
-      for (const r of rows) {
-        max = Math.max(max, r.value);
-        min = Math.min(min, r.value);
-      }
-    }
+    const [min, max] = valueRange(rows, labels, stacked);
     const ticks = niceTicks(
       min,
       max,
@@ -394,16 +445,7 @@ function BarChartPlot({
   );
   const { plot, readout, show } = useReadout(describe);
 
-  const flat = list.flatMap((s) => s.data.map((d) => ({ ...d, series: s.name })));
-  const max = flat.reduce((m, d) => (d.value > (m?.value ?? -Infinity) ? d : m), flat[0]);
-  const kind = `${horizontal ? 'Horizontal bar' : 'Bar'} chart`;
-  const summary = multi
-    ? `${title}. ${stacked ? 'Stacked' : 'Grouped'} ${kind.toLowerCase()} of ${labels.length} categories and ${list.length} series (${list.map((s) => s.name).join(', ')})${
-        max ? `; highest ${max.series} in ${max.label} at ${fmt(max.value)}` : ''
-      }. The data table follows.`
-    : `${title}. ${kind} of ${labels.length} categories${
-        max ? `; highest ${max.label} at ${fmt(max.value)}` : ''
-      }. The data table follows.`;
+  const summary = summaryOf(title, list, labels, fmt, horizontal, stacked);
 
   return (
     <ChartFigure
@@ -425,26 +467,7 @@ function BarChartPlot({
           />
         ) : null
       }
-      data={
-        multi
-          ? {
-              headers: ['Category', ...list.map((s) => s.name)],
-              rows: labels.map((l) => [
-                l,
-                ...lookup.map((m) => {
-                  const v = m.get(l);
-                  return v === undefined ? '—' : fmt(v);
-                }),
-              ]),
-            }
-          : {
-              headers: ['Category', 'Value'],
-              rows: labels.map((l) => {
-                const v = lookup[0]?.get(l);
-                return [l, v === undefined ? '—' : fmt(v)];
-              }),
-            }
-      }
+      data={tableOf(list, labels, lookup, fmt)}
     >
       <div ref={plot} className={CHART_PLOT}>
         {multi && <PatternDefs prefix={prefix} />}

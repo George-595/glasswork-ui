@@ -82,6 +82,121 @@ const DOT: Record<ControlTileTone, StatusTone> = {
 const STRETCH =
   'after:absolute after:inset-0 after:rounded-[inherit] after:content-[""] focus-visible:outline-none focus-visible:after:[box-shadow:var(--ring)]';
 
+const surfaceOf = (pressed: boolean, unavailable: boolean) => {
+  if (pressed) return 'border-brand bg-selected';
+  return unavailable ? 'border-border-subtle bg-sunken' : 'border-border bg-surface';
+};
+
+function TileName({ label, context }: { label: string; context?: string }) {
+  return (
+    <span className="flex flex-col gap-0.5 text-start">
+      <span className="text-[15px] leading-tight font-semibold text-fg">{label}</span>
+      {context && <span className="text-[13px] leading-tight text-fg-muted">{context}</span>}
+    </span>
+  );
+}
+
+function TileTarget({
+  action,
+  unavailable,
+  size,
+  label,
+  context,
+  describedBy,
+}: {
+  action: ControlTileAction;
+  unavailable: boolean;
+  size: NonNullable<ControlTileProps['size']>;
+  label: string;
+  context?: string;
+  describedBy: string;
+}) {
+  const name = <TileName label={label} context={context} />;
+  if (action.kind === 'none') return <div className="ui-control-tile-target min-h-12">{name}</div>;
+  const common = {
+    'aria-label': context ? `${label}, ${context}` : label,
+    'aria-describedby': describedBy,
+    'aria-disabled': unavailable || undefined,
+    className: cn(
+      'ui-control-tile-target block w-full cursor-pointer border-0 bg-transparent p-0 text-start font-sans no-underline',
+      TARGET_HEIGHT[size],
+      STRETCH,
+      unavailable && 'cursor-not-allowed',
+    ),
+  };
+  if (action.kind === 'toggle') {
+    const { pressed: on, onPressedChange } = action;
+    return (
+      <button
+        {...common}
+        type="button"
+        aria-pressed={on}
+        onClick={() => {
+          if (unavailable) return;
+          playSound(on ? 'toggle-off' : 'toggle-on');
+          onPressedChange(!on);
+        }}
+      >
+        {name}
+      </button>
+    );
+  }
+  if ('href' in action)
+    return (
+      <a
+        {...common}
+        href={action.href}
+        onClick={(e: MouseEvent<HTMLAnchorElement>) => unavailable && e.preventDefault()}
+      >
+        {name}
+      </a>
+    );
+  const { onOpen } = action;
+  return (
+    <button {...common} type="button" onClick={() => !unavailable && onOpen()}>
+      {name}
+    </button>
+  );
+}
+
+function StateLine({ id, state, words }: { id: string; state: ControlTileState; words: string }) {
+  return (
+    <p
+      id={id}
+      data-state-text={state}
+      className={cn(
+        'm-0 flex items-center gap-1 font-sans text-[13px] leading-tight',
+        state === 'failed' ? 'text-danger' : 'text-fg-muted',
+      )}
+    >
+      {state === 'failed' && <Icon name="alert" size={13} />}
+      {state === 'pending' ? <TextShimmer>{words}</TextShimmer> : words}
+    </p>
+  );
+}
+
+function SecondaryAction({
+  href,
+  label,
+  onClick,
+  icon,
+}: NonNullable<ControlTileProps['secondary']>) {
+  const attrs = buttonAttrs('ghost', 'icon');
+  const className = cn(attrs.className, 'absolute top-2 right-2 z-10');
+  const glyph = <Icon name={icon ?? 'more'} size={16} />;
+  if (href)
+    return (
+      <a {...attrs} href={href} aria-label={label} onClick={onClick} className={className}>
+        {glyph}
+      </a>
+    );
+  return (
+    <button {...attrs} type="button" aria-label={label} onClick={onClick} className={className}>
+      {glyph}
+    </button>
+  );
+}
+
 export function ControlTile({
   label,
   context,
@@ -107,71 +222,16 @@ export function ControlTile({
   const announced = state === 'pending' || state === 'failed' ? words : '';
   const describedBy = [statusId, hasState ? stateId : null].filter(Boolean).join(' ');
 
-  const name = (
-    <span className="flex flex-col gap-0.5 text-start">
-      <span
-        className={cn(
-          'text-[15px] leading-tight text-fg',
-          pressed ? 'font-semibold' : 'font-semibold',
-        )}
-      >
-        {label}
-      </span>
-      {context && <span className="text-[13px] leading-tight text-fg-muted">{context}</span>}
-    </span>
+  const target = (
+    <TileTarget
+      action={action}
+      unavailable={unavailable}
+      size={size}
+      label={label}
+      context={context}
+      describedBy={describedBy}
+    />
   );
-
-  const targetClass = cn(
-    'ui-control-tile-target block w-full cursor-pointer border-0 bg-transparent p-0 text-start font-sans no-underline',
-    TARGET_HEIGHT[size],
-    STRETCH,
-    unavailable && 'cursor-not-allowed',
-  );
-  const accessibleName = context ? `${label}, ${context}` : label;
-  const common = {
-    'aria-label': accessibleName,
-    'aria-describedby': describedBy,
-    'aria-disabled': unavailable || undefined,
-    className: targetClass,
-  };
-
-  let target: ReactNode;
-  if (action.kind === 'toggle') {
-    const { pressed: on, onPressedChange } = action;
-    target = (
-      <button
-        {...common}
-        type="button"
-        aria-pressed={on}
-        onClick={() => {
-          if (unavailable) return;
-          playSound(on ? 'toggle-off' : 'toggle-on');
-          onPressedChange(!on);
-        }}
-      >
-        {name}
-      </button>
-    );
-  } else if (action.kind === 'open' && 'href' in action) {
-    target = (
-      <a
-        {...common}
-        href={action.href}
-        onClick={(e: MouseEvent<HTMLAnchorElement>) => unavailable && e.preventDefault()}
-      >
-        {name}
-      </a>
-    );
-  } else if (action.kind === 'open') {
-    const { onOpen } = action;
-    target = (
-      <button {...common} type="button" onClick={() => !unavailable && onOpen()}>
-        {name}
-      </button>
-    );
-  } else {
-    target = <div className="ui-control-tile-target min-h-12">{name}</div>;
-  }
 
   const interactive = action.kind !== 'none';
   return (
@@ -185,11 +245,7 @@ export function ControlTile({
         '[box-shadow:var(--elev-card)] forced-colors:border-[CanvasText]',
         'transition-[border-color,background-color] duration-(--dur-fast) ease-(--ease-out) motion-reduce:transition-none',
         WIDTH[size],
-        pressed
-          ? 'border-brand bg-selected'
-          : unavailable
-            ? 'border-border-subtle bg-sunken'
-            : 'border-border bg-surface',
+        surfaceOf(pressed, unavailable),
         interactive && !unavailable && !pressed && 'hover:border-border-strong',
         className,
       )}
@@ -201,45 +257,12 @@ export function ControlTile({
       <p id={statusId} className="m-0 font-sans text-[13px] leading-tight">
         <StatusDot tone={DOT[tone]} label={status} size="sm" />
       </p>
-      {hasState && (
-        <p
-          id={stateId}
-          data-state-text={state}
-          className={cn(
-            'm-0 flex items-center gap-1 font-sans text-[13px] leading-tight',
-            state === 'failed' ? 'text-danger' : 'text-fg-muted',
-          )}
-        >
-          {state === 'failed' && <Icon name="alert" size={13} />}
-          {state === 'pending' ? <TextShimmer>{words}</TextShimmer> : words}
-        </p>
-      )}
+      {hasState && <StateLine id={stateId} state={state} words={words} />}
       <span role="status" className="sr-only">
         {announced}
       </span>
       {meta && <div className="ui-control-tile-meta">{meta}</div>}
-      {secondary &&
-        (secondary.href ? (
-          <a
-            {...buttonAttrs('ghost', 'icon')}
-            href={secondary.href}
-            aria-label={secondary.label}
-            onClick={secondary.onClick}
-            className={cn(buttonAttrs('ghost', 'icon').className, 'absolute top-2 right-2 z-10')}
-          >
-            <Icon name={secondary.icon ?? 'more'} size={16} />
-          </a>
-        ) : (
-          <button
-            {...buttonAttrs('ghost', 'icon')}
-            type="button"
-            aria-label={secondary.label}
-            onClick={secondary.onClick}
-            className={cn(buttonAttrs('ghost', 'icon').className, 'absolute top-2 right-2 z-10')}
-          >
-            <Icon name={secondary.icon ?? 'more'} size={16} />
-          </button>
-        ))}
+      {secondary && <SecondaryAction {...secondary} />}
     </div>
   );
 }

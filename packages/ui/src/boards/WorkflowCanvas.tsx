@@ -99,6 +99,237 @@ type Drag =
   | { kind: 'node'; id: string; x0: number; y0: number; nx: number; ny: number }
   | { kind: 'wire'; from: string; x: number; y: number };
 
+/** A run in progress: the steps done, the one running, and the wires a bead travels now. */
+interface Run {
+  done: Set<string>;
+  active: string | null;
+  beads: Set<string>;
+}
+
+type StepState = 'working' | 'done' | 'idle';
+
+function stepState(run: Run | null, id: string): StepState {
+  if (run?.active === id) return 'working';
+  if (run?.done.has(id)) return 'done';
+  return 'idle';
+}
+
+function runWord(run: Run | null): string {
+  if (!run) return 'Run';
+  return run.active ? 'Running…' : 'Done';
+}
+
+/** The wires between steps; a wire lights once the run has passed along it. */
+function Wires({
+  edges,
+  byId,
+  run,
+}: {
+  edges: readonly WorkflowEdge[];
+  byId: ReadonlyMap<string, WorkflowNode>;
+  run: Run | null;
+}) {
+  return edges.map((e) => {
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) return null;
+    const d = wire(a, b);
+    const key = `${e.from}>${e.to}`;
+    const lit =
+      run?.done.has(e.from) && (run.done.has(e.to) || run.active === e.to || run.beads.has(key));
+    return (
+      <g key={key}>
+        <path
+          d={d}
+          className={cn(
+            'fill-none transition-[stroke] duration-(--dur-slow)',
+            lit ? 'stroke-brand' : 'stroke-border-strong',
+          )}
+          strokeWidth={2}
+        />
+        <path
+          d={d}
+          className={cn('ui-wire-flow fill-none stroke-brand', lit ? 'opacity-60' : 'opacity-0')}
+          strokeWidth={2}
+          strokeDasharray="4 10"
+        />
+        {run?.beads.has(key) && (
+          <circle r="5" className="ui-wire-bead fill-brand">
+            <animateMotion dur="0.65s" path={d} fill="freeze" />
+          </circle>
+        )}
+        {e.label && (
+          <text
+            x={(a.x + W + b.x) / 2}
+            y={(a.y + b.y) / 2 + H / 2 - 8}
+            textAnchor="middle"
+            className="fill-fg-muted font-sans text-[13px] font-semibold"
+          >
+            {e.label}
+          </text>
+        )}
+      </g>
+    );
+  });
+}
+
+const STATE_SAID: Record<StepState, string> = { done: ', done', working: ', running', idle: '' };
+
+/** One step: a button that drags (and moves by the arrow keys), with its in and out ports. */
+function FlowNode({
+  node: n,
+  state,
+  onNodeDown,
+  onPortDown,
+  onKeyDown,
+}: {
+  node: WorkflowNode;
+  state: StepState;
+  onNodeDown: (e: ReactPointerEvent<HTMLElement>) => void;
+  onPortDown: (e: ReactPointerEvent<HTMLElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => void;
+}) {
+  const k = KIND[n.kind];
+  return (
+    <div className="absolute" style={{ left: n.x, top: n.y, width: W, height: H }}>
+      <button
+        type="button"
+        aria-label={`${k.name}: ${n.title}${n.detail ? `, ${n.detail}` : ''}${STATE_SAID[state]}`}
+        onPointerDown={onNodeDown}
+        onKeyDown={onKeyDown}
+        data-state={state}
+        className={cn(
+          'ui-workflow-node group/node flex size-full cursor-move items-center gap-3 rounded-lg border border-solid border-border bg-surface px-3 text-start [box-shadow:var(--elev-2)] outline-none transition-[border-color,box-shadow,scale] duration-(--dur-base) ease-(--ease-out) glass-chrome hover:border-border-strong focus-visible:[box-shadow:var(--ring)] motion-reduce:transition-none',
+          state === 'working' && 'scale-[1.03] border-brand',
+          state === 'done' && 'border-success',
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            'relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-fg',
+            k.tone,
+          )}
+        >
+          <span className="absolute inset-0 rounded-md bg-surface opacity-55" />
+          <Icon name={n.icon ?? k.icon} size={17} className="relative" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-[13px] font-semibold text-fg-muted">{k.name}</span>
+          <span className="truncate text-[13px] font-semibold text-fg">{n.title}</span>
+          {n.detail && <span className="truncate text-[13px] text-fg-muted">{n.detail}</span>}
+        </span>
+        <span aria-hidden="true" className="absolute top-2 end-2">
+          {state === 'working' && (
+            <span className="ui-copilot-spin block size-3.5 rounded-full border-2 border-solid border-brand border-e-transparent" />
+          )}
+          {state === 'done' && (
+            <span className="ui-pop-in inline-flex size-4 items-center justify-center rounded-full bg-success text-on-success">
+              <Icon name="check" size={10} strokeWidth={3} />
+            </span>
+          )}
+        </span>
+      </button>
+      {n.kind !== 'trigger' && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 -start-1.5 size-3 -translate-y-1/2 rounded-full border-2 border-solid border-border-strong bg-surface"
+        />
+      )}
+      {n.kind !== 'output' && (
+        <span
+          aria-hidden="true"
+          onPointerDown={onPortDown}
+          className="ui-workflow-port absolute top-1/2 -end-2 size-4 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-solid border-brand bg-surface transition-[scale] duration-(--dur-fast) hover:scale-125"
+        />
+      )}
+    </div>
+  );
+}
+
+function ZoomTools({
+  percent,
+  onIn,
+  onOut,
+  onFit,
+}: {
+  percent: number;
+  onIn: () => void;
+  onOut: () => void;
+  onFit: () => void;
+}) {
+  return (
+    <div className="absolute top-3 start-3 flex items-center gap-1 rounded-lg border border-solid border-border bg-surface p-1 [box-shadow:var(--elev-2)] glass-chrome">
+      <button type="button" onClick={onIn} aria-label="Zoom in" className="ui-wf-tool">
+        <Icon name="zoom-in" size={16} />
+      </button>
+      <button type="button" onClick={onOut} aria-label="Zoom out" className="ui-wf-tool">
+        <Icon name="zoom-out" size={16} />
+      </button>
+      <button
+        type="button"
+        onClick={onFit}
+        aria-label="Fit every step in view"
+        className="ui-wf-tool"
+      >
+        <Icon name="maximize" size={16} />
+      </button>
+      <span className="min-w-11 px-1 text-center text-[13px] font-semibold text-fg-muted tabular-nums">
+        {percent}%
+      </span>
+    </div>
+  );
+}
+
+/** The whole flow small in a corner, with the part in view outlined. */
+function MiniMap({
+  nodes,
+  view,
+  size,
+  run,
+}: {
+  nodes: readonly WorkflowNode[];
+  view: { x: number; y: number; k: number };
+  size: { w: number; h: number };
+  run: Run | null;
+}) {
+  const xs = nodes.flatMap((n) => [n.x, n.x + W]);
+  const ys = nodes.flatMap((n) => [n.y, n.y + H]);
+  const minX = Math.min(...xs, -view.x / view.k) - 40;
+  const minY = Math.min(...ys, -view.y / view.k) - 40;
+  const w = Math.max(...xs, (size.w - view.x) / view.k) + 40 - minX;
+  const h = Math.max(...ys, (size.h - view.y) / view.k) + 40 - minY;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={`${minX} ${minY} ${w} ${h}`}
+      className="absolute end-3 bottom-3 h-20 w-32 rounded-md border border-solid border-border bg-surface [box-shadow:var(--elev-1)] glass-chrome"
+      preserveAspectRatio="xMidYMid meet"
+    >
+      {nodes.map((n) => (
+        <rect
+          key={n.id}
+          x={n.x}
+          y={n.y}
+          width={W}
+          height={H}
+          rx={12}
+          className={cn(run?.done.has(n.id) ? 'fill-success' : 'fill-fg-subtle')}
+        />
+      ))}
+      <rect
+        x={-view.x / view.k}
+        y={-view.y / view.k}
+        width={size.w / view.k}
+        height={size.h / view.k}
+        className="fill-brand-soft stroke-brand"
+        strokeWidth={w / 90}
+        rx={8}
+      />
+    </svg>
+  );
+}
+
 export function WorkflowCanvas({
   nodes,
   edges,
@@ -111,11 +342,7 @@ export function WorkflowCanvas({
   const [es, setEs] = useState<WorkflowEdge[]>(() => [...edges]);
   const [view, setView] = useState({ x: 24, y: 24, k: 1 });
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [run, setRun] = useState<{
-    done: Set<string>;
-    active: string | null;
-    beads: Set<string>;
-  } | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
   const [said, setSaid] = useState('');
   const [size, setSize] = useState({ w: 800, h: 420 });
   const box = useRef<HTMLDivElement>(null);
@@ -284,15 +511,6 @@ export function WorkflowCanvas({
 
   const byId = new Map(ns.map((n) => [n.id, n]));
   const seq = order(ns, es);
-  const mm = (() => {
-    const xs = ns.flatMap((n) => [n.x, n.x + W]);
-    const ys = ns.flatMap((n) => [n.y, n.y + H]);
-    const minX = Math.min(...xs, -view.x / view.k) - 40;
-    const minY = Math.min(...ys, -view.y / view.k) - 40;
-    const maxX = Math.max(...xs, (size.w - view.x) / view.k) + 40;
-    const maxY = Math.max(...ys, (size.h - view.y) / view.k) + 40;
-    return { minX, minY, w: maxX - minX, h: maxY - minY };
-  })();
 
   return (
     <section
@@ -337,52 +555,7 @@ export function WorkflowCanvas({
             height="1"
             aria-hidden="true"
           >
-            {es.map((e) => {
-              const a = byId.get(e.from);
-              const b = byId.get(e.to);
-              if (!a || !b) return null;
-              const d = wire(a, b);
-              const key = `${e.from}>${e.to}`;
-              const lit =
-                run?.done.has(e.from) &&
-                (run.done.has(e.to) || run.active === e.to || run.beads.has(key));
-              return (
-                <g key={key}>
-                  <path
-                    d={d}
-                    className={cn(
-                      'fill-none transition-[stroke] duration-(--dur-slow)',
-                      lit ? 'stroke-brand' : 'stroke-border-strong',
-                    )}
-                    strokeWidth={2}
-                  />
-                  <path
-                    d={d}
-                    className={cn(
-                      'ui-wire-flow fill-none stroke-brand',
-                      lit ? 'opacity-60' : 'opacity-0',
-                    )}
-                    strokeWidth={2}
-                    strokeDasharray="4 10"
-                  />
-                  {run?.beads.has(key) && (
-                    <circle r="5" className="ui-wire-bead fill-brand">
-                      <animateMotion dur="0.65s" path={d} fill="freeze" />
-                    </circle>
-                  )}
-                  {e.label && (
-                    <text
-                      x={(a.x + W + b.x) / 2}
-                      y={(a.y + b.y) / 2 + H / 2 - 8}
-                      textAnchor="middle"
-                      className="fill-fg-muted font-sans text-[13px] font-semibold"
-                    >
-                      {e.label}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
+            <Wires edges={es} byId={byId} run={run} />
             {drag?.kind === 'wire' && byId.get(drag.from) && (
               <path
                 d={wire(byId.get(drag.from) as WorkflowNode, { x: drag.x, y: drag.y }, false)}
@@ -392,115 +565,30 @@ export function WorkflowCanvas({
               />
             )}
           </svg>
-          {ns.map((n) => {
-            const k = KIND[n.kind];
-            const state = run?.active === n.id ? 'working' : run?.done.has(n.id) ? 'done' : 'idle';
-            return (
-              <div
-                key={n.id}
-                className="absolute"
-                style={{ left: n.x, top: n.y, width: W, height: H }}
-              >
-                <button
-                  type="button"
-                  aria-label={`${k.name}: ${n.title}${n.detail ? `, ${n.detail}` : ''}${state === 'done' ? ', done' : state === 'working' ? ', running' : ''}`}
-                  onPointerDown={(e) =>
-                    down(e, {
-                      kind: 'node',
-                      id: n.id,
-                      x0: e.clientX,
-                      y0: e.clientY,
-                      nx: n.x,
-                      ny: n.y,
-                    })
-                  }
-                  onKeyDown={(e) => nudge(e, n)}
-                  data-state={state}
-                  className={cn(
-                    'ui-workflow-node group/node flex size-full cursor-move items-center gap-3 rounded-lg border border-solid border-border bg-surface px-3 text-start [box-shadow:var(--elev-2)] outline-none transition-[border-color,box-shadow,scale] duration-(--dur-base) ease-(--ease-out) glass-chrome hover:border-border-strong focus-visible:[box-shadow:var(--ring)] motion-reduce:transition-none',
-                    state === 'working' && 'scale-[1.03] border-brand',
-                    state === 'done' && 'border-success',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-fg',
-                      k.tone,
-                    )}
-                  >
-                    <span className="absolute inset-0 rounded-md bg-surface opacity-55" />
-                    <Icon name={n.icon ?? k.icon} size={17} className="relative" />
-                  </span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-[13px] font-semibold text-fg-muted">{k.name}</span>
-                    <span className="truncate text-[13px] font-semibold text-fg">{n.title}</span>
-                    {n.detail && (
-                      <span className="truncate text-[13px] text-fg-muted">{n.detail}</span>
-                    )}
-                  </span>
-                  <span aria-hidden="true" className="absolute top-2 end-2">
-                    {state === 'working' && (
-                      <span className="ui-copilot-spin block size-3.5 rounded-full border-2 border-solid border-brand border-e-transparent" />
-                    )}
-                    {state === 'done' && (
-                      <span className="ui-pop-in inline-flex size-4 items-center justify-center rounded-full bg-success text-on-success">
-                        <Icon name="check" size={10} strokeWidth={3} />
-                      </span>
-                    )}
-                  </span>
-                </button>
-                {n.kind !== 'trigger' && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1/2 -start-1.5 size-3 -translate-y-1/2 rounded-full border-2 border-solid border-border-strong bg-surface"
-                  />
-                )}
-                {n.kind !== 'output' && (
-                  <span
-                    aria-hidden="true"
-                    onPointerDown={(e) => {
-                      const p = toWorld(e.clientX, e.clientY);
-                      down(e, { kind: 'wire', from: n.id, x: p.x, y: p.y });
-                    }}
-                    className="ui-workflow-port absolute top-1/2 -end-2 size-4 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-solid border-brand bg-surface transition-[scale] duration-(--dur-fast) hover:scale-125"
-                  />
-                )}
-              </div>
-            );
-          })}
+          {ns.map((n) => (
+            <FlowNode
+              key={n.id}
+              node={n}
+              state={stepState(run, n.id)}
+              onNodeDown={(e) =>
+                down(e, { kind: 'node', id: n.id, x0: e.clientX, y0: e.clientY, nx: n.x, ny: n.y })
+              }
+              onPortDown={(e) => {
+                const p = toWorld(e.clientX, e.clientY);
+                down(e, { kind: 'wire', from: n.id, x: p.x, y: p.y });
+              }}
+              onKeyDown={(e) => nudge(e, n)}
+            />
+          ))}
         </div>
       </div>
 
-      <div className="absolute top-3 start-3 flex items-center gap-1 rounded-lg border border-solid border-border bg-surface p-1 [box-shadow:var(--elev-2)] glass-chrome">
-        <button
-          type="button"
-          onClick={() => zoomBy(1.2)}
-          aria-label="Zoom in"
-          className="ui-wf-tool"
-        >
-          <Icon name="zoom-in" size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={() => zoomBy(1 / 1.2)}
-          aria-label="Zoom out"
-          className="ui-wf-tool"
-        >
-          <Icon name="zoom-out" size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={() => fit()}
-          aria-label="Fit every step in view"
-          className="ui-wf-tool"
-        >
-          <Icon name="maximize" size={16} />
-        </button>
-        <span className="min-w-11 px-1 text-center text-[13px] font-semibold text-fg-muted tabular-nums">
-          {Math.round(view.k * 100)}%
-        </span>
-      </div>
+      <ZoomTools
+        percent={Math.round(view.k * 100)}
+        onIn={() => zoomBy(1.2)}
+        onOut={() => zoomBy(1 / 1.2)}
+        onFit={() => fit()}
+      />
       <button
         type="button"
         onClick={play}
@@ -508,36 +596,10 @@ export function WorkflowCanvas({
         className="absolute top-3 end-3 inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-pill border-0 bg-primary px-4 text-[13px] font-semibold text-on-primary [box-shadow:var(--elev-2)] pointer-coarse:min-h-12 hover:bg-primary-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] disabled:cursor-default disabled:opacity-80"
       >
         <Icon name={run ? 'clock' : 'play'} size={14} />
-        {run ? (run.active ? 'Running…' : 'Done') : 'Run'}
+        {runWord(run)}
       </button>
 
-      <svg
-        aria-hidden="true"
-        viewBox={`${mm.minX} ${mm.minY} ${mm.w} ${mm.h}`}
-        className="absolute end-3 bottom-3 h-20 w-32 rounded-md border border-solid border-border bg-surface [box-shadow:var(--elev-1)] glass-chrome"
-        preserveAspectRatio="xMidYMid meet"
-      >
-        {ns.map((n) => (
-          <rect
-            key={n.id}
-            x={n.x}
-            y={n.y}
-            width={W}
-            height={H}
-            rx={12}
-            className={cn(run?.done.has(n.id) ? 'fill-success' : 'fill-fg-subtle')}
-          />
-        ))}
-        <rect
-          x={-view.x / view.k}
-          y={-view.y / view.k}
-          width={size.w / view.k}
-          height={size.h / view.k}
-          className="fill-brand-soft stroke-brand"
-          strokeWidth={mm.w / 90}
-          rx={8}
-        />
-      </svg>
+      <MiniMap nodes={ns} view={view} size={size} run={run} />
     </section>
   );
 }

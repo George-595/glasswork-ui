@@ -121,6 +121,7 @@ export function useTheme(seedProp?: ThemePrefs) {
     if (old.skin !== undefined) setSkinState(old.skin);
   });
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- adopts what only this browser knows, once mounted
     adoptStored();
   }, []);
 

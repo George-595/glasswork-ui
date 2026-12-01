@@ -62,6 +62,101 @@ export interface ChartCardProps {
   children?: ReactNode;
 }
 
+function LoadingBody({ title, height }: { title: ReactNode; height: number }) {
+  return (
+    <div className="ui-chart-card-state min-w-0" aria-busy="true">
+      <span role="status" className="ui-sr-only">
+        Loading {title}
+      </span>
+      <Skeleton height={height} radius="md" />
+    </div>
+  );
+}
+
+function ErrorBody({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="ui-chart-card-state ui-chart-card-error min-w-0 rounded-xs border border-down px-4 py-3.5 text-[13px] leading-normal text-fg"
+    >
+      {children}
+    </div>
+  );
+}
+
+function EmptyBody({ empty }: { empty: ReactNode }) {
+  return (
+    <div className="ui-chart-card-state min-w-0">
+      {empty === true ? (
+        <p className="ui-chart-empty m-0 grid min-h-24 place-items-center rounded-xs border border-dashed border-border p-4 text-center text-[13px] leading-normal text-fg-muted">
+          No data to show.
+        </p>
+      ) : (
+        empty
+      )}
+    </div>
+  );
+}
+
+type CardState = 'loading' | 'error' | 'empty' | 'ready';
+
+function stateOf(loading: unknown, error: ReactNode, empty: ReactNode): CardState {
+  if (loading) return 'loading';
+  if (error !== undefined && error !== null && error !== false) return 'error';
+  if (empty !== undefined && empty !== false && empty !== null) return 'empty';
+  return 'ready';
+}
+
+/* The "Show data table" switch: controlled by `showTable` when given, else its own; off while
+   there is nothing to tabulate. */
+function useTableSwitch(
+  showTable: boolean | undefined,
+  defaultShowTable: boolean,
+  onChange: ((next: boolean) => void) | undefined,
+  blocked: boolean,
+) {
+  const [inner, setInner] = useState(defaultShowTable);
+  const table = (showTable ?? inner) && !blocked;
+  const setTable = (next: boolean) => {
+    if (showTable === undefined) setInner(next);
+    onChange?.(next);
+  };
+  return [table, setTable] as const;
+}
+
+function ChartCardHeader({
+  headingId,
+  headingLevel,
+  title,
+  description,
+  eyebrow,
+  actions,
+}: Pick<ChartCardProps, 'title' | 'description' | 'eyebrow' | 'actions'> & {
+  headingId: string;
+  headingLevel: NonNullable<ChartCardProps['headingLevel']>;
+}) {
+  return (
+    <CardHeader className="ui-chart-card-header flex-row items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        {eyebrow && (
+          <span className="ui-chart-card-eyebrow text-[13px]/[1.2] font-semibold text-fg-muted">
+            {eyebrow}
+          </span>
+        )}
+        <CardTitle as={headingLevel} id={headingId}>
+          {title}
+        </CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+      </div>
+      {actions && (
+        <div className="ui-chart-card-actions flex flex-none flex-wrap items-center gap-2">
+          {actions}
+        </div>
+      )}
+    </CardHeader>
+  );
+}
+
 export function ChartCard({
   title,
   description,
@@ -80,52 +175,13 @@ export function ChartCard({
   generate = 'ascii',
   children,
 }: ChartCardProps) {
-  const [inner, setInner] = useState(defaultShowTable);
   const headingId = useId();
-  const hasError = error !== undefined && error !== null && error !== false;
-  const isEmpty = empty !== undefined && empty !== false && empty !== null;
-  const blocked = Boolean(loading) || hasError || isEmpty;
-  const table = (showTable ?? inner) && !blocked;
+  const state = stateOf(loading, error, empty);
+  const blocked = state !== 'ready';
+  const [table, setTable] = useTableSwitch(showTable, defaultShowTable, onShowTableChange, blocked);
   const tableContext = useMemo(() => ({ showTable: table }), [table]);
   const card = useRef<HTMLDivElement>(null);
   useGenerate(card, !blocked, { traceSvg: true, maxParts: 90, render: generate });
-  const setTable = (next: boolean) => {
-    if (showTable === undefined) setInner(next);
-    onShowTableChange?.(next);
-  };
-
-  let body: ReactNode = children;
-  if (loading) {
-    body = (
-      <div className="ui-chart-card-state min-w-0" aria-busy="true">
-        <span role="status" className="ui-sr-only">
-          Loading {title}
-        </span>
-        <Skeleton height={height} radius="md" />
-      </div>
-    );
-  } else if (hasError) {
-    body = (
-      <div
-        role="alert"
-        className="ui-chart-card-state ui-chart-card-error min-w-0 rounded-xs border border-down px-4 py-3.5 text-[13px] leading-normal text-fg"
-      >
-        {error}
-      </div>
-    );
-  } else if (isEmpty) {
-    body = (
-      <div className="ui-chart-card-state min-w-0">
-        {empty === true ? (
-          <p className="ui-chart-empty m-0 grid min-h-24 place-items-center rounded-xs border border-dashed border-border p-4 text-center text-[13px] leading-normal text-fg-muted">
-            No data to show.
-          </p>
-        ) : (
-          empty
-        )}
-      </div>
-    );
-  }
 
   return (
     <Card
@@ -134,26 +190,21 @@ export function ChartCard({
       role="group"
       aria-labelledby={headingId}
     >
-      <CardHeader className="ui-chart-card-header flex-row items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          {eyebrow && (
-            <span className="ui-chart-card-eyebrow text-[13px]/[1.2] font-semibold text-fg-muted">
-              {eyebrow}
-            </span>
-          )}
-          <CardTitle as={headingLevel} id={headingId}>
-            {title}
-          </CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
-        </div>
-        {actions && (
-          <div className="ui-chart-card-actions flex flex-none flex-wrap items-center gap-2">
-            {actions}
-          </div>
-        )}
-      </CardHeader>
+      <ChartCardHeader
+        headingId={headingId}
+        headingLevel={headingLevel}
+        title={title}
+        description={description}
+        eyebrow={eyebrow}
+        actions={actions}
+      />
       <CardContent>
-        <ChartCardContext.Provider value={tableContext}>{body}</ChartCardContext.Provider>
+        <ChartCardContext.Provider value={tableContext}>
+          {state === 'loading' && <LoadingBody title={title} height={height} />}
+          {state === 'error' && <ErrorBody>{error}</ErrorBody>}
+          {state === 'empty' && <EmptyBody empty={empty} />}
+          {state === 'ready' && children}
+        </ChartCardContext.Provider>
       </CardContent>
       <CardFooter className="ui-chart-card-footer flex-wrap justify-between">
         <Switch
