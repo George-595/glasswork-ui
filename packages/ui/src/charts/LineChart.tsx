@@ -103,6 +103,88 @@ export function LineChart(props: LineChartProps) {
   return <LineChartPlot {...props} />;
 }
 
+/** The x categories, in first-seen order across all series (hidden ones too: the axis stays put). */
+function xsOf(series: LineChartProps['series']): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const s of series)
+    for (const p of s.points)
+      if (!seen.has(p.x)) {
+        seen.add(p.x);
+        out.push(p.x);
+      }
+  return out;
+}
+
+type Band = { from: number; to: number };
+
+/* Drag to zoom. TanStack's focus follows the pointer, so the x under it is the last focused
+   group: the press anchors there, the release picks the other end. `track` is fed every focus
+   change. */
+function useDragZoom(xs: readonly string[], canZoom: boolean) {
+  const [zoom, setZoom] = useState<readonly [number, number] | null>(null);
+  const focused = useRef<{ x: string; px: number } | null>(null);
+  const anchor = useRef<{ x: string; px: number } | null>(null);
+  const [band, setBand] = useState<Band | null>(null);
+  const track = useCallback((points: readonly ChartPoint[]) => {
+    const p = points[0];
+    focused.current = p ? { x: String(p.xValue), px: p.x } : null;
+    if (anchor.current && focused.current)
+      setBand({ from: anchor.current.px, to: focused.current.px });
+  }, []);
+  const handlers = canZoom
+    ? {
+        onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+          if (e.button !== 0 || e.pointerType === 'touch') return;
+          anchor.current = focused.current;
+        },
+        onPointerUp: () => {
+          const a = anchor.current;
+          const b = focused.current;
+          anchor.current = null;
+          setBand(null);
+          if (!a || !b) return;
+          const i = xs.indexOf(a.x);
+          const j = xs.indexOf(b.x);
+          if (i < 0 || j < 0 || Math.abs(i - j) < 2) return;
+          setZoom([Math.min(i, j), Math.max(i, j)]);
+        },
+        onPointerLeave: () => {
+          anchor.current = null;
+          setBand(null);
+        },
+        onDoubleClick: () => setZoom(null),
+        onKeyDown: (e: { key: string }) => {
+          if (e.key === 'Escape') setZoom(null);
+        },
+      }
+    : {};
+  return { zoom, setZoom, band, track, handlers };
+}
+
+function ZoomBand({ band }: { band: Band | null }) {
+  if (!band || Math.abs(band.to - band.from) <= 4) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="ui-chart-zoom-band pointer-events-none absolute inset-y-0 rounded-xs border-x border-primary bg-brand-soft"
+      style={{ left: Math.min(band.from, band.to), width: Math.abs(band.to - band.from) }}
+    />
+  );
+}
+
+function ZoomReset({ onReset, from, to }: { onReset: () => void; from: string; to: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onReset}
+      className="ui-chart-zoom-reset absolute end-1 top-0 inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center rounded-xs border border-border bg-surface-solid px-2 text-[13px] text-fg hover:bg-ghost-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
+    >
+      Show all ({from} to {to} shown)
+    </button>
+  );
+}
+
 function LineChartPlot({
   title,
   description,
@@ -121,20 +203,10 @@ function LineChartPlot({
   const { width, measure } = useChartWidth();
 
   // the x categories, in first-seen order across all series (hidden ones too: the axis stays put)
-  const xs = useMemo(() => {
-    const out: string[] = [];
-    const seen = new Set<string>();
-    for (const s of series)
-      for (const p of s.points)
-        if (!seen.has(p.x)) {
-          seen.add(p.x);
-          out.push(p.x);
-        }
-    return out;
-  }, [series]);
+  const xs = useMemo(() => xsOf(series), [series]);
   const fmtX = useMemo(() => xFormat ?? defaultXFormat(xs), [xFormat, xs]);
   const canZoom = zoomable ?? xs.length > 8;
-  const [zoom, setZoom] = useState<readonly [number, number] | null>(null);
+  const { zoom, setZoom, band, track, handlers: zoomHandlers } = useDragZoom(xs, canZoom);
   const view = useMemo(() => (zoom ? xs.slice(zoom[0], zoom[1] + 1) : xs), [xs, zoom]);
   const lookup = useMemo(
     () => series.map((s) => new Map(s.points.map((p) => [p.x, p.y]))),
@@ -306,48 +378,13 @@ function LineChartPlot({
   const { plot, readout, show } = useReadout(describe);
   const plotRef = useMergedRef(plot, measure);
 
-  /* Drag to zoom. TanStack's focus follows the pointer, so the x under it is the last focused
-     group: the press anchors there, the release picks the other end. */
-  const focused = useRef<{ x: string; px: number } | null>(null);
-  const anchor = useRef<{ x: string; px: number } | null>(null);
-  const [band, setBand] = useState<{ from: number; to: number } | null>(null);
   const onFocus = useCallback(
     (points: readonly ChartPoint[]) => {
-      const p = points[0];
-      focused.current = p ? { x: String(p.xValue), px: p.x } : null;
-      if (anchor.current && focused.current)
-        setBand({ from: anchor.current.px, to: focused.current.px });
+      track(points);
       show(points);
     },
-    [show],
+    [track, show],
   );
-  const zoomHandlers = canZoom
-    ? {
-        onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-          if (e.button !== 0 || e.pointerType === 'touch') return;
-          anchor.current = focused.current;
-        },
-        onPointerUp: () => {
-          const a = anchor.current;
-          const b = focused.current;
-          anchor.current = null;
-          setBand(null);
-          if (!a || !b) return;
-          const i = xs.indexOf(a.x);
-          const j = xs.indexOf(b.x);
-          if (i < 0 || j < 0 || Math.abs(i - j) < 2) return;
-          setZoom([Math.min(i, j), Math.max(i, j)]);
-        },
-        onPointerLeave: () => {
-          anchor.current = null;
-          setBand(null);
-        },
-        onDoubleClick: () => setZoom(null),
-        onKeyDown: (e: { key: string }) => {
-          if (e.key === 'Escape') setZoom(null);
-        },
-      }
-    : {};
 
   const first = xs[0] ?? '';
   const last = xs[xs.length - 1] ?? '';
@@ -397,22 +434,14 @@ function LineChartPlot({
           ariaLabel={summary}
           onFocusGroupChange={onFocus}
         />
-        {band && Math.abs(band.to - band.from) > 4 && (
-          <span
-            aria-hidden="true"
-            className="ui-chart-zoom-band pointer-events-none absolute inset-y-0 rounded-xs border-x border-primary bg-brand-soft"
-            style={{ left: Math.min(band.from, band.to), width: Math.abs(band.to - band.from) }}
-          />
-        )}
+        <ZoomBand band={band} />
         <Readout state={readout} />
         {zoom && (
-          <button
-            type="button"
-            onClick={() => setZoom(null)}
-            className="ui-chart-zoom-reset absolute end-1 top-0 inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center rounded-xs border border-border bg-surface-solid px-2 text-[13px] text-fg hover:bg-ghost-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
-          >
-            Show all ({fmtX(view[0] ?? '')} to {fmtX(view[view.length - 1] ?? '')} shown)
-          </button>
+          <ZoomReset
+            onReset={() => setZoom(null)}
+            from={fmtX(view[0] ?? '')}
+            to={fmtX(view[view.length - 1] ?? '')}
+          />
         )}
       </div>
     </ChartFigure>

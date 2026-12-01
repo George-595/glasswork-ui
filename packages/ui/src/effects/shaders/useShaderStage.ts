@@ -59,21 +59,9 @@ export function useWantsSolid(): boolean {
   return useSyncExternalStore(subscribeSolid, wantsSolid, () => false);
 }
 
-export function useShaderStage(
-  priority: number,
-  hostRef: RefObject<HTMLElement | null>,
-): ShaderStage {
-  const reducedMotion = useReducedMotion();
-  const solid = useWantsSolid();
-  const lowPower = useLowPower();
-  const owner = useGpuClaim(priority, !reducedMotion && !solid && !lowPower);
+/** Is WebGPU really there? (the property can exist while no adapter does) */
+function useGpuProbe(owner: boolean): 'unknown' | 'yes' | 'no' {
   const [gpu, setGpu] = useState<'unknown' | 'yes' | 'no'>('unknown');
-  const [failed, setFailed] = useState(false);
-  const [visible, setVisible] = useState(true);
-  const [palette, setPalette] = useState<ShaderPalette | null>(null);
-  const [ready, setReady] = useState(false);
-
-  // is WebGPU really there? (the property can exist while no adapter does)
   useEffect(() => {
     if (!owner || gpu !== 'unknown') return;
     let cancelled = false;
@@ -84,10 +72,12 @@ export function useShaderStage(
       cancelled = true;
     };
   }, [owner, gpu]);
+  return gpu;
+}
 
-  const live = owner && gpu === 'yes' && !failed;
-
-  // hidden tab or off-screen: let the scene go
+/** Hidden tab or off-screen: false, so the scene can let go. */
+function useVisible(live: boolean, hostRef: RefObject<HTMLElement | null>): boolean {
+  const [visible, setVisible] = useState(true);
   useEffect(() => {
     if (!live) return;
     const host = hostRef.current;
@@ -111,8 +101,12 @@ export function useShaderStage(
       io?.disconnect();
     };
   }, [live, hostRef]);
+  return visible;
+}
 
-  // role colours, re-read when the skin or the mode change
+/** Role colours, re-read when the skin or the mode change. */
+function usePalette(live: boolean, hostRef: RefObject<HTMLElement | null>): ShaderPalette | null {
+  const [palette, setPalette] = useState<ShaderPalette | null>(null);
   useEffect(() => {
     if (!live) return;
     const host = hostRef.current;
@@ -134,6 +128,36 @@ export function useShaderStage(
       scheme?.removeEventListener('change', read);
     };
   }, [live, hostRef]);
+  return palette;
+}
+
+function viewOf(
+  solid: boolean,
+  still: boolean,
+  gpu: 'unknown' | 'yes' | 'no',
+  failed: boolean,
+): ShaderView {
+  if (solid) return 'solid';
+  if (still) return 'static';
+  if (gpu === 'no' || failed) return 'unavailable';
+  return 'live';
+}
+
+export function useShaderStage(
+  priority: number,
+  hostRef: RefObject<HTMLElement | null>,
+): ShaderStage {
+  const reducedMotion = useReducedMotion();
+  const solid = useWantsSolid();
+  const lowPower = useLowPower();
+  const owner = useGpuClaim(priority, !reducedMotion && !solid && !lowPower);
+  const gpu = useGpuProbe(owner);
+  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  const live = owner && gpu === 'yes' && !failed;
+  const visible = useVisible(live, hostRef);
+  const palette = usePalette(live, hostRef);
 
   const mountScene = live && visible && palette !== null;
   // the canvas is gone with the scene: the next one fades in afresh
@@ -147,11 +171,6 @@ export function useShaderStage(
   const onReady = useCallback(() => setReady(true), []);
   const fail = useCallback(() => setFailed(true), []);
 
-  let view: ShaderView;
-  if (solid) view = 'solid';
-  else if (reducedMotion || lowPower || !owner) view = 'static';
-  else if (gpu === 'no' || failed) view = 'unavailable';
-  else view = 'live';
-
+  const view = viewOf(solid, reducedMotion || lowPower || !owner, gpu, failed);
   return { view, mountScene: view === 'live' && mountScene, palette, ready, onReady, fail };
 }

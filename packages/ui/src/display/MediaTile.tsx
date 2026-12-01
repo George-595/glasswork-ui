@@ -48,6 +48,100 @@ const STATE_WORD: Record<MediaTileState, string | null> = {
   off: 'Off',
 };
 
+function TileOverlay({
+  shown,
+  live,
+  word,
+}: {
+  shown: MediaTileState;
+  live: ReactNode;
+  word: string | null;
+}) {
+  const dimmed = shown === 'off' || shown === 'unavailable';
+  return (
+    <>
+      {dimmed && <div aria-hidden="true" className="absolute inset-0 rounded-md bg-scrim" />}
+      {shown === 'live' && (
+        <div
+          data-slot="live"
+          className="absolute inset-0 overflow-hidden rounded-md bg-sunken [&>*]:size-full [&>*]:object-cover"
+        >
+          {live}
+        </div>
+      )}
+      {shown === 'connecting' && (
+        <div
+          data-slot="connecting"
+          className="absolute inset-x-2 bottom-2 rounded-md bg-surface-solid p-2"
+        >
+          <Progress label="Connecting" size="sm" showValue={false} />
+        </div>
+      )}
+      {dimmed && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center p-3">
+          <span
+            data-slot="state-chip"
+            className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-solid px-2.5 py-1.5 text-[13px] font-semibold text-fg"
+          >
+            <Icon name={shown === 'off' ? 'eye-off' : 'wifi-off'} size={16} />
+            <span className="min-w-0 truncate">{word}</span>
+          </span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function TileBadges({ live, badges }: { live: boolean; badges: ReactNode }) {
+  if (!live && !badges) return null;
+  return (
+    <div className="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[70%] flex-wrap gap-1">
+      {live && (
+        <span className="rounded-md bg-surface-solid px-1.5 py-0.5 [box-shadow:var(--elev-2)]">
+          <StatusDot tone="active" label="Live" pulse size="sm" />
+        </span>
+      )}
+      {badges && (
+        <span className="inline-flex flex-wrap gap-1 rounded-md bg-surface-solid p-0.5 [box-shadow:var(--elev-2)]">
+          {badges}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function TileCaption({
+  title,
+  takenAt,
+  word,
+}: {
+  title: ReactNode;
+  takenAt: string | undefined;
+  word: string | null;
+}) {
+  return (
+    <figcaption className="flex min-w-0 flex-col gap-0.5 px-1">
+      <span className="truncate text-[15px] font-semibold text-fg">{title}</span>
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px] text-fg-muted">
+        {takenAt && <span className="tabular-nums">{takenAt}</span>}
+        <span role="status" data-slot="state-word" className={cn(word === null && 'sr-only')}>
+          {word}
+        </span>
+      </span>
+    </figcaption>
+  );
+}
+
+function TileActions({ action, menu }: { action: ReactNode; menu: ReactNode }) {
+  if (!action && !menu) return null;
+  return (
+    <div className="flex items-center gap-2 px-1 pb-1">
+      {action && <div className="min-w-0 flex-1">{action}</div>}
+      {menu && <div className="shrink-0">{menu}</div>}
+    </div>
+  );
+}
+
 export function MediaTile({
   title,
   poster,
@@ -104,34 +198,7 @@ export function MediaTile({
             No picture
           </span>
         )}
-        {dimmed && <div aria-hidden="true" className="absolute inset-0 rounded-md bg-scrim" />}
-        {shown === 'live' && (
-          <div
-            data-slot="live"
-            className="absolute inset-0 overflow-hidden rounded-md bg-sunken [&>*]:size-full [&>*]:object-cover"
-          >
-            {live}
-          </div>
-        )}
-        {shown === 'connecting' && (
-          <div
-            data-slot="connecting"
-            className="absolute inset-x-2 bottom-2 rounded-md bg-surface-solid p-2"
-          >
-            <Progress label="Connecting" size="sm" showValue={false} />
-          </div>
-        )}
-        {dimmed && (
-          <div className="pointer-events-none absolute inset-0 grid place-items-center p-3">
-            <span
-              data-slot="state-chip"
-              className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-solid px-2.5 py-1.5 text-[13px] font-semibold text-fg"
-            >
-              <Icon name={shown === 'off' ? 'eye-off' : 'wifi-off'} size={16} />
-              <span className="min-w-0 truncate">{word}</span>
-            </span>
-          </div>
-        )}
+        <TileOverlay shown={shown} live={live} word={word} />
         {onOpen && shown !== 'live' && (
           <button
             type="button"
@@ -140,45 +207,14 @@ export function MediaTile({
             className="absolute inset-0 z-[5] cursor-pointer rounded-md border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
           />
         )}
-        {(shown === 'live' || badges) && (
-          <div className="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[70%] flex-wrap gap-1">
-            {shown === 'live' && (
-              <span className="rounded-md bg-surface-solid px-1.5 py-0.5 [box-shadow:var(--elev-2)]">
-                <StatusDot tone="active" label="Live" pulse size="sm" />
-              </span>
-            )}
-            {badges && (
-              <span className="inline-flex flex-wrap gap-1 rounded-md bg-surface-solid p-0.5 [box-shadow:var(--elev-2)]">
-                {badges}
-              </span>
-            )}
-          </div>
-        )}
+        <TileBadges live={shown === 'live'} badges={badges} />
       </div>
-      <figcaption className="flex min-w-0 flex-col gap-0.5 px-1">
-        <span
-          className={cn(
-            'truncate font-semibold text-fg',
-            size === 'lg' ? 'text-[15px]' : 'text-[15px]',
-          )}
-        >
-          {title}
-        </span>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px] text-fg-muted">
-          {poster.takenAt && shown !== 'live' && (
-            <span className="tabular-nums">{poster.takenAt}</span>
-          )}
-          <span role="status" data-slot="state-word" className={cn(word === null && 'sr-only')}>
-            {word}
-          </span>
-        </span>
-      </figcaption>
-      {(action || menu) && (
-        <div className="flex items-center gap-2 px-1 pb-1">
-          {action && <div className="min-w-0 flex-1">{action}</div>}
-          {menu && <div className="shrink-0">{menu}</div>}
-        </div>
-      )}
+      <TileCaption
+        title={title}
+        takenAt={shown === 'live' ? undefined : poster.takenAt}
+        word={word}
+      />
+      <TileActions action={action} menu={menu} />
     </figure>
   );
 }

@@ -67,7 +67,8 @@ function findItems(
     ids = ids.filter((id) => keep.has(id));
   }
   for (const diet of a.diets ?? []) {
-    const suits = g.in(diet, 'SUITS').filter((x) => ids.includes(x.node.id));
+    const current = new Set(ids);
+    const suits = g.in(diet, 'SUITS').filter((x) => current.has(x.node.id));
     for (const x of suits) t.walk(x.edge);
     const keep = new Set(suits.map((x) => x.node.id));
     ids = ids.filter((id) => keep.has(id));

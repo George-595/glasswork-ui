@@ -56,14 +56,14 @@ import { KitBlock, KitSection } from '../KitParts';
    the change. Everything here is live: drag, type, press, hover. */
 
 const TODAY = '2026-10-12';
-const money = (n: number) =>
-  new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    maximumFractionDigits: 0,
-  }).format(n);
-const compact = (n: number) =>
-  new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const GBP = new Intl.NumberFormat('en-GB', {
+  style: 'currency',
+  currency: 'GBP',
+  maximumFractionDigits: 0,
+});
+const money = (n: number) => GBP.format(n);
+const COMPACT = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
+const compact = (n: number) => COMPACT.format(n);
 
 const PEOPLE: readonly ComboOption[] = [
   {
@@ -192,50 +192,11 @@ function useTicker(on: boolean, step = 0.07) {
   return v;
 }
 
-export function ImprovedSection() {
+function PickerBlocks() {
   const [person, setPerson] = useState<string | null>('ada');
   const [country, setCountry] = useState<string>('united-kingdom');
-  const [price, setPrice] = useState<[number, number]>([120, 640]);
-  const [quality, setQuality] = useState(60);
-  const [period, setPeriod] = useState<DayRange>({ from: '2026-10-06', to: TODAY });
-  const [files, setFiles] = useState<File[]>([]);
-  const upload = useTicker(files.length > 0, 0.05);
-  const [attachments, setAttachments] = useState<ComposerAttachment[]>([
-    { id: 'a1', name: 'september-orders.csv', detail: '24 KB' },
-  ]);
-  const [streaming, setStreaming] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [decision, setDecision] = useState<ApprovalDecision | undefined>();
-  const [expires] = useState(() => Date.now() + 90_000);
-  const [loadingKpi, setLoadingKpi] = useState(false);
-  const [step, setStep] = useState(1);
-  const [rating, setRating] = useState(4);
-  const [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState(REPLY);
-  const [typing, setTyping] = useState(false);
-
-  // replay the reply word by word, so the streaming caret can be seen
-  useEffect(() => {
-    if (!typing) return;
-    const words = REPLY.split(/(?<=\s)/);
-    let n = 0;
-    const t = setInterval(() => {
-      n += 3;
-      setReply(words.slice(0, n).join(''));
-      if (n >= words.length) {
-        clearInterval(t);
-        setTyping(false);
-      }
-    }, 70);
-    return () => clearInterval(t);
-  }, [typing]);
-
   return (
-    <KitSection
-      id="improved"
-      title="What's new"
-      intro="Every element from the improvement list, live: drag, type, hover and press to try them."
-    >
+    <>
       <KitBlock
         title="1. Combobox"
         note="Full width in glass, the arrow sits inside, rows carry an avatar and a hint."
@@ -257,7 +218,14 @@ export function ImprovedSection() {
           />
         </FormField>
       </KitBlock>
+    </>
+  );
+}
 
+function ChartBlocks() {
+  const [quality, setQuality] = useState(60);
+  return (
+    <>
       <KitBlock
         title="2. Line and area chart"
         note="A colour per series, a crosshair with a glass readout, drag across to zoom, double-click to reset."
@@ -310,7 +278,15 @@ export function ImprovedSection() {
         </Cluster>
         <Slider label="Quality score" value={quality} onValueChange={setQuality} />
       </KitBlock>
+    </>
+  );
+}
 
+function StatusBlocks() {
+  const [loadingKpi, setLoadingKpi] = useState(false);
+  const [step, setStep] = useState(1);
+  return (
+    <>
       <KitBlock
         title="11. KPI tiles"
         note="Bigger figures, a bigger trend line with a dashed target."
@@ -401,7 +377,14 @@ export function ImprovedSection() {
           onRetry={() => toast.info('Retrying…')}
         />
       </KitBlock>
+    </>
+  );
+}
 
+function PeopleAndButtonBlocks({ upload }: { upload: number }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
       <KitBlock
         title="16. Avatars"
         note="Clean cut-outs instead of muddy rings, a status dot, photos."
@@ -457,7 +440,15 @@ export function ImprovedSection() {
           </Button>
         </Stack>
       </KitBlock>
+    </>
+  );
+}
 
+function ControlBlocks() {
+  const [price, setPrice] = useState<[number, number]>([120, 640]);
+  const [period, setPeriod] = useState<DayRange>({ from: '2026-10-06', to: TODAY });
+  return (
+    <>
       <KitBlock
         title="6. Toasts"
         note="They stack and fan out on hover; swipe to dismiss; a promise toast."
@@ -527,7 +518,21 @@ export function ImprovedSection() {
           <DateRangePicker value={period} onValueChange={setPeriod} today={TODAY} clearable />
         </FormField>
       </KitBlock>
+    </>
+  );
+}
 
+function DataBlocks({
+  files,
+  setFiles,
+  upload,
+}: {
+  files: File[];
+  setFiles: (files: File[]) => void;
+  upload: number;
+}) {
+  return (
+    <>
       <KitBlock
         title="18. Activity heatmap"
         note="Big cells on phones, and a 3D glass city view."
@@ -582,7 +587,37 @@ export function ImprovedSection() {
           progressOf={(f) => Math.min(1, upload + (f.size % 7) / 20)}
         />
       </KitBlock>
+    </>
+  );
+}
 
+function ConversationBlocks() {
+  const [streaming, setStreaming] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([
+    { id: 'a1', name: 'september-orders.csv', detail: '24 KB' },
+  ]);
+  const [reply, setReply] = useState(REPLY);
+  const [typing, setTyping] = useState(false);
+
+  // replay the reply word by word, so the streaming caret can be seen
+  useEffect(() => {
+    if (!typing) return;
+    const words = REPLY.split(/(?<=\s)/);
+    let n = 0;
+    const t = setInterval(() => {
+      n += 3;
+      setReply(words.slice(0, n).join(''));
+      if (n >= words.length) {
+        clearInterval(t);
+        setTyping(false);
+      }
+    }, 70);
+    return () => clearInterval(t);
+  }, [typing]);
+
+  return (
+    <>
       <KitBlock
         title="5. Conversation"
         note="Markdown, tables and code blocks, a streaming caret, copy, retry and branch on hover."
@@ -642,7 +677,16 @@ export function ImprovedSection() {
           listening={listening}
         />
       </KitBlock>
+    </>
+  );
+}
 
+function AgentBlocks() {
+  const [decision, setDecision] = useState<ApprovalDecision | undefined>();
+  const [expires] = useState(() => Date.now() + 90_000);
+  const [rating, setRating] = useState(4);
+  return (
+    <>
       <KitBlock title="20. Tool calls" note="Arguments, how long each took, and a timeline.">
         <Stack gap={3}>
           <ToolChip
@@ -747,6 +791,27 @@ export function ImprovedSection() {
           />
         </Stack>
       </KitBlock>
+    </>
+  );
+}
+
+export function ImprovedSection() {
+  const [files, setFiles] = useState<File[]>([]);
+  const upload = useTicker(files.length > 0, 0.05);
+  return (
+    <KitSection
+      id="improved"
+      title="What's new"
+      intro="Every element from the improvement list, live: drag, type, hover and press to try them."
+    >
+      <PickerBlocks />
+      <ChartBlocks />
+      <StatusBlocks />
+      <PeopleAndButtonBlocks upload={upload} />
+      <ControlBlocks />
+      <DataBlocks files={files} setFiles={setFiles} upload={upload} />
+      <ConversationBlocks />
+      <AgentBlocks />
     </KitSection>
   );
 }

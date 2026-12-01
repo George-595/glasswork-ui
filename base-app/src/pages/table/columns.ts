@@ -1,31 +1,14 @@
-import type { Category, Transaction, TransactionFacets, TransactionStatus } from '~/core/api';
-import { Badge, type BadgeVariant, Cluster, type Column, Eyebrow, Money } from '~/core/ui';
+import { createElement } from 'react';
+import type { Transaction, TransactionFacets } from '~/core/api';
+import type { Column } from '~/core/ui';
 import { formatDate } from '~/core/utils';
+import { AmountCell, AmountFooter, StatusCell } from './cells';
 import { CATEGORIES, STATUSES } from './query';
+import { isStatus, STATUS_LABEL } from './vocab';
 
-/* The transactions table's vocabulary and its column definitions. The column keys
-   are the API's sort keys ('amount', not 'amountMinor'), so a sort in the table
-   state is a `sort=` value as it stands, in both modes. */
-
-export { CATEGORIES, SORT_KEYS, STATUSES } from './query';
-
-export const STATUS_LABEL: Record<TransactionStatus, string> = {
-  paid: 'Paid',
-  pending: 'Pending',
-  failed: 'Failed',
-  refunded: 'Refunded',
-};
-export const STATUS_BADGE: Record<TransactionStatus, BadgeVariant> = {
-  paid: 'up',
-  pending: 'warning',
-  failed: 'down',
-  refunded: 'neutral',
-};
-
-export const isStatus = (v: string): v is TransactionStatus =>
-  (STATUSES as readonly string[]).includes(v);
-export const isCategory = (v: string): v is Category =>
-  (CATEGORIES as readonly string[]).includes(v);
+/* The transactions table's column definitions. The column keys are the API's sort keys
+   ('amount', not 'amountMinor'), so a sort in the table state is a `sort=` value as it stands,
+   in both modes. Plain data (cells come from cells.tsx), so this file holds no components. */
 
 export interface ColumnOptions {
   /** Ids marked as reviewed in this tab (a demo; nothing is saved). */
@@ -35,9 +18,6 @@ export interface ColumnOptions {
   /** Labels the Amount footer honestly: the page's rows, or every filtered row. */
   totalLabel: string;
 }
-
-export const sumMinor = (rows: readonly Transaction[]): number =>
-  rows.reduce((sum, t) => sum + t.amountMinor, 0);
 
 export function buildColumns({
   reviewed,
@@ -79,14 +59,9 @@ export function buildColumns({
       align: 'end',
       sortable: true,
       sortValue: (t) => t.amountMinor,
-      cell: (t) => <Money minor={t.amountMinor} />,
+      cell: (t) => createElement(AmountCell, { t }),
       csv: (t) => t.amountMinor / 100,
-      footer: (rows) => (
-        <Cluster gap={2} justify="end" nowrap>
-          <Eyebrow as="span">{totalLabel}</Eyebrow>
-          <Money minor={sumMinor(rows)} />
-        </Cluster>
-      ),
+      footer: (rows) => createElement(AmountFooter, { rows, label: totalLabel }),
     },
     {
       key: 'status',
@@ -100,16 +75,7 @@ export function buildColumns({
         label: STATUS_LABEL[value],
         count: facets?.status[value],
       })),
-      cell: (t) => (
-        <Cluster gap={1}>
-          <Badge variant={STATUS_BADGE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
-          {reviewed.has(t.id) && (
-            <Badge variant="info" title="Demo only: marked in this tab, nothing is saved">
-              Reviewed (demo)
-            </Badge>
-          )}
-        </Cluster>
-      ),
+      cell: (t) => createElement(StatusCell, { t, reviewed: reviewed.has(t.id) }),
     },
   ];
 }

@@ -62,19 +62,20 @@ export interface CredentialsDeps {
 
 const HOUR = 3_600_000;
 
+const WHEN = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+  timeZone: 'UTC',
+});
+
 /** "Tue, 12 Oct 2026, 14:03 UTC", for "your password was changed at …". */
 export function formatWhen(at: Date): string {
-  const text = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'UTC',
-  }).format(at);
-  return `${text} UTC`;
+  return `${WHEN.format(at)} UTC`;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -30,10 +30,11 @@ import {
   toast,
   useDataTable,
 } from '~/core/ui';
-import { buildColumns, ID_COLUMN, isCategory, isStatus } from './columns';
+import { buildColumns, ID_COLUMN } from './columns';
 import { boundsOf, SCHEMA, tableQuery, toSortKeys, toWire, type Url } from './query';
 import { cleanDay, ukDay } from './range';
 import { TransactionSheet } from './TransactionSheet';
+import { isCategory, isStatus } from './vocab';
 
 /* The transactions table, as the showcase of the table system.
 
@@ -87,6 +88,60 @@ export interface TablePageProps {
   csvSink?: CsvSink;
 }
 
+/* Server mode re-asks on every change of the query; browser mode asks once (its key
+   never changes), so filtering there costs no request. The last answer stays on screen while the
+   next one loads, so paging or typing never flashes a skeleton; only the very first load does. */
+function useTransactions(mode: Url['mode'], params: TransactionsQuery) {
+  const query = useApiQuery<Loaded>(
+    () =>
+      mode === 'server'
+        ? api.transactionsPage(params).then((page) => ({ kind: 'server', page }))
+        : api.transactions().then((r) => ({ kind: 'browser', rows: r.transactions })),
+    mode === 'server' ? JSON.stringify(params) : 'browser',
+    // a server render answered the first call ahead of the browser (query.ts `tablePrefetch`)
+    mode === 'server'
+      ? fromServer(apiPaths.transactionsPage(params), (page: TransactionsPageResponse) => ({
+          kind: 'server' as const,
+          page,
+        }))
+      : fromServer(apiPaths.transactions, (r: TransactionsResponse) => ({
+          kind: 'browser' as const,
+          rows: r.transactions,
+        })),
+  );
+  const [kept, setKept] = useState<Loaded | null>(null);
+  if (query.status === 'success' && query.data !== kept) setKept(query.data);
+  const current = query.status === 'success' ? query.data : kept;
+  const loaded = current && current.kind === mode ? current : null;
+  return { query, loaded, loading: query.status === 'loading' };
+}
+
+/** The last page, when a server page past the end came back empty; otherwise null. */
+function lastPageIfPast(loaded: Loaded | null): number | null {
+  if (loaded?.kind !== 'server') return null;
+  const { page } = loaded;
+  if (page.transactions.length > 0 || page.total === 0) return null;
+  return Math.ceil(page.total / page.pageSize);
+}
+
+function ModeSwitch({ mode, onChange }: { mode: Url['mode']; onChange: (m: string) => void }) {
+  return (
+    <Cluster gap={2}>
+      <Eyebrow aria-hidden="true">Mode</Eyebrow>
+      <SegmentedControl
+        label="Data mode"
+        size="sm"
+        value={mode}
+        options={[
+          { value: 'server', label: 'Server' },
+          { value: 'browser', label: 'Browser' },
+        ]}
+        onValueChange={onChange}
+      />
+    </Cluster>
+  );
+}
+
 export default function TablePage({ csvSink }: TablePageProps = {}) {
   const [url, setUrl] = useUrlState(SCHEMA);
   const sort = useMemo(() => toSortKeys(url.sort), [url.sort]);
@@ -97,43 +152,10 @@ export default function TablePage({ csvSink }: TablePageProps = {}) {
     [url, sort, bounds],
   );
 
-  /* Server mode re-asks on every change of the query; browser mode asks once (its key
-     never changes), so filtering there costs no request. */
-  const query = useApiQuery<Loaded>(
-    () =>
-      url.mode === 'server'
-        ? api.transactionsPage(params).then((page) => ({ kind: 'server', page }))
-        : api.transactions().then((r) => ({ kind: 'browser', rows: r.transactions })),
-    url.mode === 'server' ? JSON.stringify(params) : 'browser',
-    // a server render answered the first call ahead of the browser (query.ts `tablePrefetch`)
-    url.mode === 'server'
-      ? fromServer(apiPaths.transactionsPage(params), (page: TransactionsPageResponse) => ({
-          kind: 'server' as const,
-          page,
-        }))
-      : fromServer(apiPaths.transactions, (r: TransactionsResponse) => ({
-          kind: 'browser' as const,
-          rows: r.transactions,
-        })),
-  );
-
-  /* The last answer stays on screen while the next one loads, so paging or typing
-     never flashes a skeleton; only the very first load does. */
-  const [kept, setKept] = useState<Loaded | null>(null);
-  if (query.status === 'success' && query.data !== kept) setKept(query.data);
-  const current = query.status === 'success' ? query.data : kept;
-  const loaded = current && current.kind === url.mode ? current : null;
-  const loading = query.status === 'loading';
+  const { query, loaded, loading } = useTransactions(url.mode, params);
 
   // a link to a page past the end (the data shrank, or the URL was edited): go to the last
-  const overflow =
-    loaded?.kind === 'server' &&
-    query.status === 'success' &&
-    loaded.page.transactions.length === 0 &&
-    loaded.page.total > 0 &&
-    url.page > 1
-      ? Math.ceil(loaded.page.total / loaded.page.pageSize)
-      : null;
+  const overflow = query.status === 'success' && url.page > 1 ? lastPageIfPast(loaded) : null;
   useEffect(() => {
     if (overflow !== null) setUrl({ page: overflow });
   }, [overflow, setUrl]);
@@ -147,19 +169,10 @@ export default function TablePage({ csvSink }: TablePageProps = {}) {
       eyebrow="Table"
       description="Search, filter, sort and page through every transaction. Your view lives in the address bar, so a reload or a shared link brings it back."
       actions={
-        <Cluster gap={2}>
-          <Eyebrow aria-hidden="true">Mode</Eyebrow>
-          <SegmentedControl
-            label="Data mode"
-            size="sm"
-            value={url.mode}
-            options={[
-              { value: 'server', label: 'Server' },
-              { value: 'browser', label: 'Browser' },
-            ]}
-            onValueChange={(m) => setUrl({ mode: m === 'browser' ? 'browser' : 'server', page: 1 })}
-          />
-        </Cluster>
+        <ModeSwitch
+          mode={url.mode}
+          onChange={(m) => setUrl({ mode: m === 'browser' ? 'browser' : 'server', page: 1 })}
+        />
       }
     >
       <Text size="small" tone="muted">

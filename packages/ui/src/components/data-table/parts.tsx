@@ -166,6 +166,7 @@ export interface FacetFilterProps {
     ticking an option would leave. */
 export function FacetFilter({ facet, className }: FacetFilterProps) {
   const n = facet.selected.length;
+  const selected = new Set(facet.selected);
   return (
     <Popover
       label={`${facet.label} filter`}
@@ -204,7 +205,7 @@ export function FacetFilter({ facet, className }: FacetFilterProps) {
           {facet.options.map((o) => (
             <Checkbox
               key={o.value}
-              checked={facet.selected.includes(o.value)}
+              checked={selected.has(o.value)}
               onChange={(e) => facet.toggle(o.value, e.target.checked)}
               label={
                 <span className="flex min-w-44 items-baseline justify-between gap-4">

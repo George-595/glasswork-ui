@@ -1,5 +1,5 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { api, useApiQuery } from '~/core/api';
+import { type FormEvent, type KeyboardEvent, type Ref, useEffect, useRef, useState } from 'react';
+import { api, type DevSignInHint, useApiQuery } from '~/core/api';
 import { useAuth } from '~/core/auth';
 import { config } from '~/core/config';
 import { useOnline } from '~/core/hooks';
@@ -72,6 +72,101 @@ function validate(email: string, password: string): FieldErrors {
   return errors;
 }
 
+function LoginAside() {
+  return (
+    <Stack gap={4}>
+      <Text size="display" weight="semibold">
+        Your work, in one calm place.
+      </Text>
+      <FeedList aria-label={`About ${config.appName}`}>
+        {FEATURES.map((f) => (
+          <FeedItem key={f.text} icon={f.icon} title={f.text} />
+        ))}
+      </FeedList>
+    </Stack>
+  );
+}
+
+function ErrorSummary({
+  ref,
+  serverError,
+  listed,
+  fieldErrors,
+  onPick,
+}: {
+  ref: Ref<HTMLDivElement>;
+  serverError: string | null;
+  listed: readonly FieldName[];
+  fieldErrors: FieldErrors;
+  onPick: (field: FieldName) => void;
+}) {
+  return (
+    <Notice ref={ref} tone="danger" tabIndex={-1}>
+      {serverError ? (
+        serverError
+      ) : (
+        <>
+          <Text size="small" weight="semibold">
+            Check the following
+          </Text>
+          <Stack gap={1} align="start">
+            {listed.map((f) => (
+              <Button key={f} type="button" variant="link" size="sm" onClick={() => onPick(f)}>
+                {fieldErrors[f]}
+              </Button>
+            ))}
+          </Stack>
+        </>
+      )}
+    </Notice>
+  );
+}
+
+function DevSignInPanel({ hint, onFill }: { hint: DevSignInHint; onFill: () => void }) {
+  const demo = hint.demo === true;
+  return (
+    <Panel variant="sunken">
+      <Section
+        title={demo ? 'Demo sign-in' : 'Development sign-in'}
+        level={2}
+        titleSize={4}
+        gap={2}
+        actions={
+          demo ? (
+            <Badge variant="info">Read-only demo</Badge>
+          ) : (
+            <Badge variant="warning">Development only</Badge>
+          )
+        }
+      >
+        {demo && (
+          <Text size="small">
+            Sign in with the shared demo login to look around. Nothing can be changed.
+          </Text>
+        )}
+        <Text size="small">
+          Email: <Code>{hint.adminEmail}</Code>
+        </Text>
+        <Text size="small">
+          Password:{' '}
+          {hint.password ? (
+            <Code>{hint.password}</Code>
+          ) : (
+            <>
+              your <Code>ADMIN_PASSWORD</Code> in <Code>apps/base-app/.env</Code>
+            </>
+          )}
+        </Text>
+        <Cluster>
+          <Button type="button" variant="outline" size="sm" onClick={onFill}>
+            {demo ? 'Fill demo login' : 'Fill dev login'}
+          </Button>
+        </Cluster>
+      </Section>
+    </Panel>
+  );
+}
+
 export default function LoginPage() {
   const { login } = useAuth();
   const { skin } = useAppTheme();
@@ -95,7 +190,6 @@ export default function LoginPage() {
   const me = useApiQuery(() => api.me());
   const hint = me.status === 'success' ? me.data.devSignIn : undefined;
   const devSignIn = hint && (import.meta.env.DEV || hint.demo) ? hint : undefined;
-  const demo = devSignIn?.demo === true;
 
   useEffect(() => {
     document.title = `Sign in · ${config.appName}`;
@@ -162,18 +256,7 @@ export default function LoginPage() {
     <AuthLayout
       seaGlass={skin === 'glass'}
       brand={<Brand />}
-      aside={
-        <Stack gap={4}>
-          <Text size="display" weight="semibold">
-            Your work, in one calm place.
-          </Text>
-          <FeedList aria-label={`About ${config.appName}`}>
-            {FEATURES.map((f) => (
-              <FeedItem key={f.text} icon={f.icon} title={f.text} />
-            ))}
-          </FeedList>
-        </Stack>
-      }
+      aside={<LoginAside />}
       title="Sign in"
       description="Welcome back. Use your account to continue."
       notice={
@@ -184,74 +267,15 @@ export default function LoginPage() {
             </Banner>
           )}
           {hasSummary && (
-            <Notice ref={summary} tone="danger" tabIndex={-1}>
-              {serverError ? (
-                serverError
-              ) : (
-                <>
-                  <Text size="small" weight="semibold">
-                    Check the following
-                  </Text>
-                  <Stack gap={1} align="start">
-                    {listed.map((f) => (
-                      <Button
-                        key={f}
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        onClick={() =>
-                          (f === 'email' ? emailField : passwordField).current?.focus()
-                        }
-                      >
-                        {fieldErrors[f]}
-                      </Button>
-                    ))}
-                  </Stack>
-                </>
-              )}
-            </Notice>
+            <ErrorSummary
+              ref={summary}
+              serverError={serverError}
+              listed={listed}
+              fieldErrors={fieldErrors}
+              onPick={(f) => (f === 'email' ? emailField : passwordField).current?.focus()}
+            />
           )}
-          {devSignIn && (
-            <Panel variant="sunken">
-              <Section
-                title={demo ? 'Demo sign-in' : 'Development sign-in'}
-                level={2}
-                titleSize={4}
-                gap={2}
-                actions={
-                  demo ? (
-                    <Badge variant="info">Read-only demo</Badge>
-                  ) : (
-                    <Badge variant="warning">Development only</Badge>
-                  )
-                }
-              >
-                {demo && (
-                  <Text size="small">
-                    Sign in with the shared demo login to look around. Nothing can be changed.
-                  </Text>
-                )}
-                <Text size="small">
-                  Email: <Code>{devSignIn.adminEmail}</Code>
-                </Text>
-                <Text size="small">
-                  Password:{' '}
-                  {devSignIn.password ? (
-                    <Code>{devSignIn.password}</Code>
-                  ) : (
-                    <>
-                      your <Code>ADMIN_PASSWORD</Code> in <Code>apps/base-app/.env</Code>
-                    </>
-                  )}
-                </Text>
-                <Cluster>
-                  <Button type="button" variant="outline" size="sm" onClick={fillDev}>
-                    {demo ? 'Fill demo login' : 'Fill dev login'}
-                  </Button>
-                </Cluster>
-              </Section>
-            </Panel>
-          )}
+          {devSignIn && <DevSignInPanel hint={devSignIn} onFill={fillDev} />}
         </>
       }
       form={

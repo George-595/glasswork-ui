@@ -16,7 +16,7 @@ import {
   type TableView,
 } from './parts';
 import { type Column, type Density, downloadCsv, type SortDir } from './table-core';
-import { type DataTableState, useDataTable } from './useDataTable';
+import { type DataTableApi, type DataTableState, useDataTable } from './useDataTable';
 
 /* DataTable — the batteries-included table: useDataTable for the state,
    DataTableView for the <table>, and the parts laid out in the usual order
@@ -146,86 +146,50 @@ export function DataTable<T>({
   initialState,
   manual,
 }: DataTableProps<T>) {
-  const startDensity = density ?? (dense ? 'compact' : 'normal');
-  const table = useDataTable<T>({
+  const startDensity: Density = density ?? (dense ? 'compact' : 'normal');
+  const table = useTableFromProps<T>({
     columns,
     rows,
     rowKey,
     rowLabel,
     pageSizes,
     manual,
-    initialState: {
-      pageSize,
-      density: startDensity,
-      ...(initialSort ? { sort: [initialSort] } : {}),
-      ...initialState,
-    },
-    state: selected === undefined ? state : { ...state, selected },
-    onStateChange: (patch, next) => {
-      if (patch.selected) onSelectedChange?.(new Set(patch.selected));
-      onStateChange?.(patch, next);
-    },
+    pageSize,
+    startDensity,
+    initialSort,
+    initialState,
+    state,
+    selected,
+    onSelectedChange,
+    onStateChange,
   });
 
   const searchOpts = search === true ? {} : search || undefined;
   const facetList = showFacets ? table.facets : [];
-  const hasHideable = columnToggle && columns.some((c) => c.hideable);
-  const actions = (
-    <>
-      {hasHideable && <ColumnToggle table={table} />}
-      {densityToggle && <DensityToggle value={table.state.density} onChange={table.setDensity} />}
-      {exportCsv && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => downloadCsv(exportCsv, table.visibleColumns, table.rows)}
-        >
-          Export CSV
-        </Button>
-      )}
-      {toolbarActions}
-    </>
-  );
-  const hasActions = hasHideable || densityToggle || exportCsv !== undefined || !!toolbarActions;
-  const hasToolbar = searchOpts !== undefined || facetList.length > 0 || hasActions;
   const filtering = searchOpts !== undefined || facetList.length > 0;
 
-  const paged = table.paged;
-  const bulk =
-    typeof bulkActions === 'function' ? bulkActions(table.selection.selected) : bulkActions;
-  const fixedDensity = densityToggle || state?.density !== undefined ? undefined : startDensity;
-  const emptyNode =
-    empty ?? (table.activeFilters.length > 0 ? 'No rows match these filters.' : emptyText);
+  const fixedDensity = fixedDensityOf(densityToggle, state, startDensity);
+  const emptyNode = empty ?? noRowsText(table.activeFilters.length > 0, emptyText);
 
   return (
     <div
       className={cn('ui-datatable flex flex-col gap-2.5', className)}
       data-dense={dense || undefined}
     >
-      {hasToolbar && (
-        <DataTableToolbar actions={hasActions ? actions : undefined}>
-          {searchOpts && (
-            <TableSearch value={table.search} onChange={table.setSearch} {...searchOpts} />
-          )}
-          {facetList.map((f) => (
-            <FacetFilter key={f.key} facet={f} />
-          ))}
-        </DataTableToolbar>
-      )}
+      <TableToolbar
+        table={table}
+        searchOpts={searchOpts}
+        facetList={facetList}
+        columnToggle={columnToggle && columns.some((c) => c.hideable)}
+        densityToggle={densityToggle}
+        exportCsv={exportCsv}
+        toolbarActions={toolbarActions}
+      />
       {savedViews !== undefined && savedViews !== false && (
-        <SavedViews
-          table={table}
-          views={Array.isArray(savedViews) ? savedViews : undefined}
-          onViewsChange={onViewsChange}
-          storageKey={typeof savedViews === 'string' ? savedViews : undefined}
-        />
+        <SavedViews table={table} {...viewsSource(savedViews)} onViewsChange={onViewsChange} />
       )}
       {filtering && <FilterChips filters={table.activeFilters} onClearAll={table.clearFilters} />}
-      {selectable && bulkActions !== undefined && (
-        <BulkActionBar count={table.selection.count} onClear={table.selection.clear}>
-          {bulk}
-        </BulkActionBar>
-      )}
+      {selectable && <TableBulk table={table} bulkActions={bulkActions} />}
       <DataTableView
         table={table}
         caption={caption}
@@ -243,14 +207,156 @@ export function DataTable<T>({
         pinnable={pinnable}
         virtual={virtual}
       />
-      {(paged || selectable || pageSizes !== undefined) && (
-        <TablePagination
-          table={table}
-          selectedCount={selectable ? table.selection.count : undefined}
-          edges={pageSizes !== undefined}
-          pageSizeSelect={pageSizes !== undefined}
-        />
-      )}
+      <TablePager table={table} selectable={selectable} pageSizes={pageSizes} />
     </div>
+  );
+}
+
+function viewsSource(savedViews: true | string | readonly TableView[]) {
+  return {
+    views: Array.isArray(savedViews) ? (savedViews as readonly TableView[]) : undefined,
+    storageKey: typeof savedViews === 'string' ? savedViews : undefined,
+  };
+}
+
+function TableToolbar<T>({
+  table,
+  searchOpts,
+  facetList,
+  columnToggle,
+  densityToggle,
+  exportCsv,
+  toolbarActions,
+}: {
+  table: DataTableApi<T>;
+  searchOpts: TableSearchOptions | undefined;
+  facetList: DataTableApi<T>['facets'];
+  columnToggle: boolean;
+  densityToggle: boolean;
+  exportCsv: string | undefined;
+  toolbarActions: ReactNode;
+}) {
+  const hasActions = columnToggle || densityToggle || exportCsv !== undefined || !!toolbarActions;
+  if (searchOpts === undefined && facetList.length === 0 && !hasActions) return null;
+  const actions = (
+    <>
+      {columnToggle && <ColumnToggle table={table} />}
+      {densityToggle && <DensityToggle value={table.state.density} onChange={table.setDensity} />}
+      {exportCsv && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => downloadCsv(exportCsv, table.visibleColumns, table.rows)}
+        >
+          Export CSV
+        </Button>
+      )}
+      {toolbarActions}
+    </>
+  );
+  return (
+    <DataTableToolbar actions={hasActions ? actions : undefined}>
+      {searchOpts && (
+        <TableSearch value={table.search} onChange={table.setSearch} {...searchOpts} />
+      )}
+      {facetList.map((f) => (
+        <FacetFilter key={f.key} facet={f} />
+      ))}
+    </DataTableToolbar>
+  );
+}
+
+function fixedDensityOf(
+  densityToggle: boolean,
+  state: Partial<DataTableState> | undefined,
+  startDensity: Density,
+): Density | undefined {
+  // the reader's density control, or a controlled density, wins over the fixed one
+  if (densityToggle || state?.density !== undefined) return undefined;
+  return startDensity;
+}
+
+function noRowsText(filtered: boolean, emptyText: ReactNode): ReactNode {
+  return filtered ? 'No rows match these filters.' : emptyText;
+}
+
+/** useDataTable fed from DataTable's own props: the older props become initial state, and a
+    controlled `selected` joins the controlled state. */
+function useTableFromProps<T>({
+  pageSize,
+  startDensity,
+  initialSort,
+  initialState,
+  state,
+  selected,
+  onSelectedChange,
+  onStateChange,
+  ...options
+}: Pick<
+  DataTableProps<T>,
+  | 'columns'
+  | 'rows'
+  | 'rowKey'
+  | 'rowLabel'
+  | 'pageSizes'
+  | 'manual'
+  | 'initialSort'
+  | 'initialState'
+  | 'state'
+  | 'selected'
+  | 'onSelectedChange'
+  | 'onStateChange'
+> & { pageSize: number; startDensity: Density }) {
+  return useDataTable<T>({
+    ...options,
+    initialState: {
+      pageSize,
+      density: startDensity,
+      ...(initialSort ? { sort: [initialSort] } : {}),
+      ...initialState,
+    },
+    state: selected === undefined ? state : { ...state, selected },
+    onStateChange: (patch, next) => {
+      if (patch.selected) onSelectedChange?.(new Set(patch.selected));
+      onStateChange?.(patch, next);
+    },
+  });
+}
+
+function TableBulk<T>({
+  table,
+  bulkActions,
+}: {
+  table: DataTableApi<T>;
+  bulkActions: DataTableProps<T>['bulkActions'];
+}) {
+  if (bulkActions === undefined) return null;
+  const bulk =
+    typeof bulkActions === 'function' ? bulkActions(table.selection.selected) : bulkActions;
+  return (
+    <BulkActionBar count={table.selection.count} onClear={table.selection.clear}>
+      {bulk}
+    </BulkActionBar>
+  );
+}
+
+function TablePager<T>({
+  table,
+  selectable,
+  pageSizes,
+}: {
+  table: DataTableApi<T>;
+  selectable: boolean;
+  pageSizes: readonly number[] | undefined;
+}) {
+  const sizes = pageSizes !== undefined;
+  if (!table.paged && !selectable && !sizes) return null;
+  return (
+    <TablePagination
+      table={table}
+      selectedCount={selectable ? table.selection.count : undefined}
+      edges={sizes}
+      pageSizeSelect={sizes}
+    />
   );
 }

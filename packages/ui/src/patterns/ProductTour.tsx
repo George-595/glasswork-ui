@@ -2,6 +2,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -151,6 +152,7 @@ export function ProductTour({
   }, [open, startAt]);
 
   // the native close (Esc, or close() above): give focus back and tell the parent
+  const tellClosed = useEffectEvent(() => onClose(ended.current));
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
@@ -158,11 +160,11 @@ export function ProductTour({
       playSound('close');
       const back = opener.current;
       if (back instanceof HTMLElement && back.isConnected) back.focus();
-      if (open) onClose(ended.current);
+      if (open) tellClosed();
     };
     el.addEventListener('close', handle);
     return () => el.removeEventListener('close', handle);
-  }, [open, onClose]);
+  }, [open]);
 
   // measure the target and the screen; again on resize and scroll, at most once a frame
   const measure = useCallback(() => {

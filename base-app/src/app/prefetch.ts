@@ -1,4 +1,5 @@
 import { isAppHref } from '~/core/router';
+import { loadSignedIn } from './loadSignedIn';
 import {
   NOT_FOUND_ROUTE,
   type PublicRouteDef,
@@ -7,7 +8,6 @@ import {
   resolvePublicRoute,
   resolveRoute,
 } from './routes';
-import { loadSignedIn } from './SignedInGate';
 import { loadScreen } from './screens';
 
 /* Fetching a page's file before the person asks for it. Every page is its own file (so the first

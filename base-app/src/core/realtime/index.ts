@@ -2,8 +2,7 @@ export {
   type BackoffOptions,
   backoffDelay,
   type EventSourceLike,
-  RealtimeProvider,
-  type RealtimeProviderProps,
   type RealtimeStatus,
-} from './RealtimeProvider';
+} from './context';
+export { RealtimeProvider, type RealtimeProviderProps } from './RealtimeProvider';
 export { useEventStream, useRealtimeStatus } from './useEventStream';

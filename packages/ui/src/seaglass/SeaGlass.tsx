@@ -123,6 +123,93 @@ export type SeaGlassProps = CommonProps &
     | ({ as: 'a'; href: string } & AnchorHTMLAttributes<HTMLAnchorElement>)
   );
 
+interface Look {
+  tint: SeaGlassTint;
+  thickness: SeaGlassThickness | undefined;
+  shape: SeaGlassShape;
+  pulse: boolean;
+  lit: boolean;
+}
+
+function wobbleOf(shape: SeaGlassShape): number {
+  if (shape === 'circle') return 2.4;
+  if (shape === 'card') return 4.4;
+  return 3.2;
+}
+
+/** What the engine draws for a piece: a nested one sits thinner, firmer and frostier. */
+function pieceState({ tint, thickness, shape, pulse, lit }: Look, nested: boolean): PieceState {
+  const glow = lit ? 0.14 : 0;
+  if (nested)
+    return {
+      tint: TINT_INDEX[tint],
+      nested,
+      height: HEIGHT[thickness ?? 'thin'],
+      rest: 0.8,
+      wobble: 0.9,
+      density: 0.75,
+      frost: 1.05,
+      pulse,
+      glow,
+    };
+  return {
+    tint: TINT_INDEX[tint],
+    nested,
+    height: HEIGHT[thickness ?? 'regular'],
+    rest: 0.4,
+    wobble: wobbleOf(shape),
+    density: 1,
+    frost: 0.9,
+    pulse,
+    glow,
+  };
+}
+
+function pieceClass({
+  Tag,
+  tint,
+  shape,
+  pad,
+  justify,
+  grow,
+  block,
+  bare,
+  painting,
+  className,
+}: {
+  Tag: string;
+  tint: SeaGlassTint;
+  shape: SeaGlassShape;
+  pad: SeaGlassPad;
+  justify: keyof typeof JUSTIFY | undefined;
+  grow: boolean;
+  block: boolean;
+  bare: boolean;
+  painting: boolean;
+  className: string | undefined;
+}): string {
+  const control = Tag === 'button' || Tag === 'a';
+  const round = shape === 'circle' || shape === 'square';
+  return cn(
+    'ui-seaglass-piece relative flex min-w-0 items-center gap-2 text-fg',
+    'transition-[background-color,box-shadow,border-color] duration-300 ease-out',
+    'border border-solid',
+    SHAPE[shape],
+    round ? CIRCLE[pad] : PAD[pad],
+    justify && JUSTIFY[justify],
+    grow && 'flex-1',
+    block && 'w-full',
+    Tag === 'button' && 'text-start',
+    Tag === 'a' && 'no-underline',
+    painting || bare
+      ? 'border-transparent bg-transparent'
+      : cn(FILL[tint], 'border-border-subtle [box-shadow:var(--elev-1)]'),
+    control &&
+      'cursor-pointer font-[inherit] focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] disabled:cursor-not-allowed',
+    className,
+  );
+}
+
 export const SeaGlass = forwardRef<HTMLElement, SeaGlassProps>(function SeaGlass(
   {
     as: Tag = 'div',
@@ -149,17 +236,7 @@ export const SeaGlass = forwardRef<HTMLElement, SeaGlassProps>(function SeaGlass
   const state = useRef<PieceState | null>(null);
 
   // the props the engine reads every frame
-  const next: PieceState = {
-    tint: TINT_INDEX[tint],
-    nested: isNested,
-    height: HEIGHT[thickness ?? (isNested ? 'thin' : 'regular')],
-    rest: isNested ? 0.8 : 0.4,
-    wobble: isNested ? 0.9 : shape === 'circle' ? 2.4 : shape === 'card' ? 4.4 : 3.2,
-    density: isNested ? 0.75 : 1,
-    frost: isNested ? 1.05 : 0.9,
-    pulse,
-    glow: lit ? 0.14 : 0,
-  };
+  const next = pieceState({ tint, thickness, shape, pulse, lit }, isNested);
   useLayoutEffect(() => {
     state.current = next;
   });
@@ -189,24 +266,18 @@ export const SeaGlass = forwardRef<HTMLElement, SeaGlassProps>(function SeaGlass
       {...(props as HTMLAttributes<HTMLDivElement>)}
       ref={merged as Ref<HTMLDivElement>}
       data-seaglass={bare ? undefined : tint}
-      className={cn(
-        'ui-seaglass-piece relative flex min-w-0 items-center gap-2 text-fg',
-        'transition-[background-color,box-shadow,border-color] duration-300 ease-out',
-        'border border-solid',
-        SHAPE[shape],
-        shape === 'circle' || shape === 'square' ? CIRCLE[pad] : PAD[pad],
-        justify && JUSTIFY[justify],
-        grow && 'flex-1',
-        block && 'w-full',
-        Tag === 'button' && 'text-start',
-        Tag === 'a' && 'no-underline',
-        painting || bare
-          ? 'border-transparent bg-transparent'
-          : cn(FILL[tint], 'border-border-subtle [box-shadow:var(--elev-1)]'),
-        (Tag === 'button' || Tag === 'a') &&
-          'cursor-pointer font-[inherit] focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] disabled:cursor-not-allowed',
+      className={pieceClass({
+        Tag,
+        tint,
+        shape,
+        pad,
+        justify,
+        grow,
+        block,
+        bare,
+        painting,
         className,
-      )}
+      })}
     >
       {children}
     </Element>

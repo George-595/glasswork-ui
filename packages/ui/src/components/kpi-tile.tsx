@@ -66,13 +66,19 @@ export interface KpiTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chil
 
 /* The default: en-GB grouping at the decimals of the figure itself (Intl's own default keeps up
    to three decimals, so a whole number would grow fraction digits it does not have). */
+const fixed = (decimals: number): Intl.NumberFormatOptions => ({
+  minimumFractionDigits: decimals,
+  maximumFractionDigits: decimals,
+});
+const AT_DECIMALS: readonly Intl.NumberFormat[] = [
+  new Intl.NumberFormat('en-GB', fixed(0)),
+  new Intl.NumberFormat('en-GB', fixed(1)),
+  new Intl.NumberFormat('en-GB', fixed(2)),
+  new Intl.NumberFormat('en-GB', fixed(3)),
+];
 function figureFormat(value: number): (n: number) => string {
   const [, fraction = ''] = String(value).split('.');
-  const decimals = Math.min(fraction.length, 3);
-  const nf = new Intl.NumberFormat('en-GB', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const nf = AT_DECIMALS[Math.min(fraction.length, 3)] as Intl.NumberFormat;
   return (n) => nf.format(n);
 }
 
@@ -87,6 +93,121 @@ const surface = cn(
 );
 
 const labelClasses = 'ui-kpi-label m-0 font-sans text-[13px] leading-[1.3] font-semibold ';
+
+// the stretched target: its ::after covers the whole tile
+const stretch =
+  'after:absolute after:inset-0 after:content-[""] after:rounded-[inherit] focus-visible:outline-none focus-visible:after:[box-shadow:var(--ring)]';
+
+function TileLabel({
+  label,
+  icon,
+  href,
+  onClick,
+}: Pick<KpiTileProps, 'label' | 'icon' | 'href' | 'onClick'>) {
+  const text = (
+    <>
+      {icon && (
+        <span className="ui-kpi-icon mr-1.5 inline-flex align-middle" aria-hidden="true">
+          {typeof icon === 'string' ? <Icon name={icon as IconName} size={13} /> : icon}
+        </span>
+      )}
+      {label}
+    </>
+  );
+  if (href)
+    return (
+      <a
+        href={href}
+        className={cn(stretch, 'text-fg-subtle no-underline hover:text-fg hover:underline')}
+      >
+        {text}
+      </a>
+    );
+  if (onClick)
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(
+          stretch,
+          'm-0 cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-fg-subtle hover:text-fg',
+        )}
+      >
+        {text}
+      </button>
+    );
+  return text;
+}
+
+function Figure({
+  value,
+  format,
+  countUp,
+}: {
+  value: KpiTileProps['value'];
+  format: (n: number) => string;
+  countUp: boolean;
+}) {
+  if (typeof value !== 'number') return value;
+  return countUp ? <RollingNumber to={value} format={format} /> : format(value);
+}
+
+function TileFoot({
+  ratio,
+  formatDelta,
+  deltaLabel,
+  target,
+}: {
+  ratio: number | null | undefined;
+  formatDelta: KpiTileProps['formatDelta'];
+  deltaLabel: KpiTileProps['deltaLabel'];
+  target: string | undefined;
+}) {
+  if (ratio === undefined && target === undefined) return null;
+  return (
+    <div className="ui-kpi-foot flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      {ratio !== undefined && (
+        <span className="ui-kpi-change inline-flex items-baseline gap-1.5 text-[13px]">
+          <Delta ratio={ratio} format={formatDelta} />
+          {deltaLabel && <span className="text-fg-subtle">{deltaLabel}</span>}
+        </span>
+      )}
+      {target !== undefined && (
+        <span className="ui-kpi-target text-[13px] text-fg-subtle tabular-nums">
+          Target {target}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Trend({
+  trend,
+  label,
+  format,
+  target,
+}: {
+  trend: readonly number[];
+  label: KpiTileProps['label'];
+  format: KpiTileProps['formatTrend'];
+  target: number | undefined;
+}) {
+  return (
+    <Suspense
+      fallback={<span aria-hidden="true" className="ui-kpi-trend mt-1 block aspect-[5/1] w-full" />}
+    >
+      <Sparkline
+        values={trend}
+        label={`${label} trend`}
+        format={format}
+        width={SPARKLINE_WIDTH}
+        height={SPARKLINE_HEIGHT}
+        target={target}
+        className="ui-kpi-trend mt-1 block h-auto w-full"
+      />
+    </Suspense>
+  );
+}
 
 export function KpiTile({
   label,
@@ -114,20 +235,6 @@ export function KpiTile({
   const ratio = delta !== undefined ? delta : ratioOf(value, previous);
   const showDelta = delta !== undefined || previous !== undefined;
   const interactive = Boolean(href || onClick);
-  // the stretched target: its ::after covers the whole tile
-  const stretch =
-    'after:absolute after:inset-0 after:content-[""] after:rounded-[inherit] focus-visible:outline-none focus-visible:after:[box-shadow:var(--ring)]';
-  const labelText = (
-    <>
-      {icon && (
-        <span className="ui-kpi-icon mr-1.5 inline-flex align-middle" aria-hidden="true">
-          {typeof icon === 'string' ? <Icon name={icon as IconName} size={13} /> : icon}
-        </span>
-      )}
-      {label}
-    </>
-  );
-
   return (
     <LiquidGlass
       {...props}
@@ -146,70 +253,19 @@ export function KpiTile({
       <PointerLight className="ui-kpi-fx h-full rounded-[inherit]">
         <div className="flex h-full flex-col gap-1.5 px-[13px] py-3">
           <p className={cn(labelClasses, 'text-fg-subtle')}>
-            {href ? (
-              <a
-                href={href}
-                className={cn(stretch, 'text-fg-subtle no-underline hover:text-fg hover:underline')}
-              >
-                {labelText}
-              </a>
-            ) : onClick ? (
-              <button
-                type="button"
-                onClick={onClick}
-                className={cn(
-                  stretch,
-                  'm-0 cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-fg-subtle hover:text-fg',
-                )}
-              >
-                {labelText}
-              </button>
-            ) : (
-              labelText
-            )}
+            <TileLabel label={label} icon={icon} href={href} onClick={onClick} />
           </p>
           <p className="ui-kpi-value m-0 [font:var(--t-display)] leading-[1.15] font-semibold tracking-[-0.01em] text-fg tabular-nums">
-            {typeof value === 'number' ? (
-              countUp ? (
-                <RollingNumber to={value} format={format} />
-              ) : (
-                format(value)
-              )
-            ) : (
-              value
-            )}
+            <Figure value={value} format={format} countUp={countUp} />
           </p>
-          {(showDelta || target !== undefined) && (
-            <div className="ui-kpi-foot flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              {showDelta && (
-                <span className="ui-kpi-change inline-flex items-baseline gap-1.5 text-[13px]">
-                  <Delta ratio={ratio} format={formatDelta} />
-                  {deltaLabel && <span className="text-fg-subtle">{deltaLabel}</span>}
-                </span>
-              )}
-              {target !== undefined && (
-                <span className="ui-kpi-target text-[13px] text-fg-subtle tabular-nums">
-                  Target {format(target)}
-                </span>
-              )}
-            </div>
-          )}
+          <TileFoot
+            ratio={showDelta ? ratio : undefined}
+            formatDelta={formatDelta}
+            deltaLabel={deltaLabel}
+            target={target === undefined ? undefined : format(target)}
+          />
           {trend && trend.length > 0 && (
-            <Suspense
-              fallback={
-                <span aria-hidden="true" className="ui-kpi-trend mt-1 block aspect-[5/1] w-full" />
-              }
-            >
-              <Sparkline
-                values={trend}
-                label={`${label} trend`}
-                format={formatTrend}
-                width={SPARKLINE_WIDTH}
-                height={SPARKLINE_HEIGHT}
-                target={target}
-                className="ui-kpi-trend mt-1 block h-auto w-full"
-              />
-            </Suspense>
+            <Trend trend={trend} label={label} format={formatTrend} target={target} />
           )}
           {footnote && (
             <p className="ui-kpi-footnote m-0 text-[13px] leading-normal text-fg-subtle">

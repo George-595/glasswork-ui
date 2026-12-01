@@ -8,7 +8,7 @@ import { locationNow, setLocation } from '~/test/location';
 import { ADMIN, mockApi, VIEWER } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
 import { App } from './App';
-import { loadSignedIn } from './SignedInGate';
+import { loadSignedIn } from './loadSignedIn';
 
 // The signed-in app is its own chunk (SignedInGate.tsx). The browser has it fetched before it hydrates;
 // load it once up front so a test's first render finds it, instead of racing its first transform.

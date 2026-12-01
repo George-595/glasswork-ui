@@ -65,17 +65,15 @@ export function Toaster(props: ToasterProps): ReactElement | null {
       newest = latest;
       if (latest) load();
     });
-    let cancel: () => void;
-    if (typeof requestIdleCallback === 'function') {
-      const id = requestIdleCallback(load, { timeout: 2000 });
-      cancel = () => cancelIdleCallback(id);
-    } else {
-      const id = setTimeout(load, 300);
-      cancel = () => clearTimeout(id);
-    }
+    let idle: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (typeof requestIdleCallback === 'function')
+      idle = requestIdleCallback(load, { timeout: 2000 });
+    else timer = setTimeout(load, 300);
     return () => {
       unsubscribe();
-      cancel();
+      if (idle !== undefined) cancelIdleCallback(idle);
+      clearTimeout(timer);
     };
   }, []);
 

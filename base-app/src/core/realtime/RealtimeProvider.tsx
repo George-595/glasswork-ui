@@ -1,5 +1,13 @@
-import { createContext, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { config } from '~/core/config';
+import {
+  type BackoffOptions,
+  backoffDelay,
+  type EventSourceLike,
+  RealtimeContext,
+  type RealtimeContextValue,
+  type RealtimeStatus,
+} from './context';
 
 /* RealtimeProvider — the one server-sent event stream (EventSource on GET /api/events, with the
    session cookie) for the signed-in app, shared by everything that listens through
@@ -18,40 +26,6 @@ import { config } from '~/core/config';
      then closes it so a forgotten background tab does not hold a server connection (browsers allow six
      per origin over HTTP/1.1); coming back reopens it and resyncs. Going online again reconnects at once.
    - Handlers receive the parsed JSON `data` (or the raw text when it is not JSON). */
-export type RealtimeStatus = 'connecting' | 'open' | 'reconnecting' | 'paused' | 'closed';
-
-/** The part of EventSource this uses (a fake in tests). */
-export interface EventSourceLike {
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
-  close(): void;
-}
-
-export interface RealtimeContextValue {
-  status: RealtimeStatus;
-  /** Listens for one event name. `resync` is synthetic: it fires after the stream came back from a gap. Returns the unsubscribe. */
-  subscribe(event: string, handler: (data: unknown) => void): () => void;
-}
-
-export const RealtimeContext = createContext<RealtimeContextValue>({
-  status: 'closed',
-  subscribe: () => () => {},
-});
-
-export interface BackoffOptions {
-  baseMs?: number;
-  maxMs?: number;
-}
-
-/** Full-jitter-ish exponential backoff: between half and all of min(max, base * 2^attempt). */
-export function backoffDelay(
-  attempt: number,
-  { baseMs = 1000, maxMs = 30_000 }: BackoffOptions = {},
-  random: () => number = Math.random,
-): number {
-  const ceiling = Math.min(maxMs, baseMs * 2 ** Math.min(attempt, 20));
-  return Math.round(ceiling * (0.5 + random() * 0.5));
-}
-
 export interface RealtimeProviderProps {
   children: ReactNode;
   /** Defaults to `${config.apiBase}/events`. */

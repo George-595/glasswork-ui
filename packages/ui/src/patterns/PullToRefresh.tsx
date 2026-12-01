@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react';
@@ -129,6 +130,8 @@ export function PullToRefresh({
   }, [doneMessage, failedMessage, go, onRefresh, place]);
 
   // the gesture: passive touch listeners on the root
+  // the listeners stay put while `refresh` changes; they always call the newest one
+  const startRefresh = useEffectEvent(() => void refresh());
   useEffect(() => {
     const el = root.current;
     if (!el || disabled) return;
@@ -151,7 +154,7 @@ export function PullToRefresh({
     const onEnd = () => {
       if (startY === null) return;
       startY = null;
-      if (phaseRef.current === 'armed') void refresh();
+      if (phaseRef.current === 'armed') startRefresh();
       else {
         if (phaseRef.current === 'pulling') go('idle');
         place(0, true);
@@ -172,7 +175,7 @@ export function PullToRefresh({
       el.removeEventListener('touchcancel', onEnd);
       html.style.overscrollBehaviorY = before;
     };
-  }, [disabled, go, place, refresh, threshold]);
+  }, [disabled, go, place, threshold]);
 
   const pillText =
     phase === 'refreshing'

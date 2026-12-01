@@ -27,6 +27,22 @@ export function HudLabel({
   );
 }
 
+const clockFormats = new Map<string, Intl.DateTimeFormat>();
+function clockFormat(timeZone: string): Intl.DateTimeFormat {
+  let f = clockFormats.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    clockFormats.set(timeZone, f);
+  }
+  return f;
+}
+
 function useClock(timeZone: string): string | undefined {
   const hydrated = useHydrated();
   const [now, setNow] = useState(() => Date.now());
@@ -35,13 +51,7 @@ function useClock(timeZone: string): string | undefined {
     return () => window.clearInterval(id);
   }, []);
   if (!hydrated) return undefined;
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(now);
+  return clockFormat(timeZone).format(now);
 }
 
 const tick = 'absolute size-[5px] bg-fg-subtle';

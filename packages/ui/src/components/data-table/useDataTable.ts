@@ -442,9 +442,11 @@ export function useDataTable<T>(options: UseDataTableOptions<T>): DataTableApi<T
 
   // pinned columns come first, in pin order; the rest keep their order
   const visibleColumns = useMemo(() => {
-    const shown = columns.filter((c) => !state.hidden.includes(c.key));
+    const hidden = new Set(state.hidden);
+    const pinned = new Set(state.pinned);
+    const shown = columns.filter((c) => !hidden.has(c.key));
     const pins = state.pinned.flatMap((k) => shown.filter((c) => c.key === k));
-    return [...pins, ...shown.filter((c) => !state.pinned.includes(c.key))];
+    return [...pins, ...shown.filter((c) => !pinned.has(c.key))];
   }, [columns, state.hidden, state.pinned]);
   const setColumnWidth = useCallback(
     (key: string, width: number) => {
@@ -472,7 +474,8 @@ export function useDataTable<T>(options: UseDataTableOptions<T>): DataTableApi<T
         return;
       }
       // a table with no columns is not a table: the last one stays
-      const shown = columns.filter((c) => !hidden.includes(c.key));
+      const gone = new Set(hidden);
+      const shown = columns.filter((c) => !gone.has(c.key));
       if (hidden.includes(key) || shown.length <= 1) return;
       setState({ hidden: [...hidden, key] });
     },

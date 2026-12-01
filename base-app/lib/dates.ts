@@ -36,11 +36,12 @@ export function formatDateTime(iso: string, timeZone = DEFAULT_TZ): string {
   }).format(new Date(iso));
 }
 
+const RELATIVE = new Intl.RelativeTimeFormat('en-GB', { numeric: 'always' });
+
 export function formatRelative(iso: string, now: Date): string {
   const diffSeconds = (new Date(iso).getTime() - now.getTime()) / 1000;
   const magnitude = Math.abs(diffSeconds);
-  const rtf = new Intl.RelativeTimeFormat('en-GB', { numeric: 'always' });
   const chosen = UNITS.find((u) => magnitude >= u.seconds) ?? UNITS[UNITS.length - 1];
   if (!chosen) throw new Error('formatRelative: no unit');
-  return rtf.format(Math.round(diffSeconds / chosen.seconds), chosen.unit);
+  return RELATIVE.format(Math.round(diffSeconds / chosen.seconds), chosen.unit);
 }

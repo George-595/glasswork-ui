@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '~/core/api';
 import {
   FALLBACK,
+  NOT_RECOGNISED,
   OFFLINE,
   signInMessage,
   TOO_MANY,
   UNREACHABLE,
-  WRONG_PASSWORD,
 } from './messages';
 
 describe('signInMessage', () => {
   it('never says which of the email and the password was wrong', () => {
-    expect(signInMessage(new ApiError(401, 'invalid_credentials', 'x'), true)).toBe(WRONG_PASSWORD);
-    expect(WRONG_PASSWORD).not.toMatch(/only|which|unknown|no such/i);
+    expect(signInMessage(new ApiError(401, 'invalid_credentials', 'x'), true)).toBe(NOT_RECOGNISED);
+    expect(NOT_RECOGNISED).not.toMatch(/only|which|unknown|no such/i);
   });
 
   it('names the wait for a rate limit', () => {

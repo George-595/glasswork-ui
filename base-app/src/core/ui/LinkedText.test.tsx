@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatViolations, runAxe } from '~/test/axe';
 import { type Rendered, render } from '~/test/render';
-import { LinkedText, splitLinks } from './LinkedText';
+import { LinkedText } from './LinkedText';
+import { splitLinks } from './splitLinks';
 
 describe('splitLinks', () => {
   it('finds http and https addresses and leaves the rest', () => {

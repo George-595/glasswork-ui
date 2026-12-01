@@ -27,7 +27,8 @@ import { KitBlock, KitSection } from '../KitParts';
    activity heatmap, gauges, usage meters, a treemap, a timeline and the KPI rolling figure.
    Fixed arrays, not the API: this page is a component reference. */
 
-const money = (n: number) => `£${new Intl.NumberFormat('en-GB').format(n)}`;
+const GROUPED = new Intl.NumberFormat('en-GB');
+const money = (n: number) => `£${GROUPED.format(n)}`;
 const START = Date.parse('2026-05-04T00:00:00Z');
 const HEAT = Array.from({ length: 168 }, (_, i) => ({
   date: new Date(START + i * 86_400_000).toISOString().slice(0, 10),

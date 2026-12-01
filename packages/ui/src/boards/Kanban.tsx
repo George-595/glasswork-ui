@@ -148,6 +148,185 @@ function CardBody({ card }: { card: KanbanCard }) {
   );
 }
 
+/** Where an arrow key moves a held card: up and down its column, or across to the same place
+    in the next one. Null when the key does not move it. */
+function keyMove(key: string, at: Where, cols: readonly KanbanColumn[]): Where | null {
+  switch (key) {
+    case 'ArrowUp':
+      return { col: at.col, index: Math.max(0, at.index - 1) };
+    case 'ArrowDown':
+      return { col: at.col, index: Math.min((cols[at.col]?.cards.length ?? 1) - 1, at.index + 1) };
+    case 'ArrowLeft':
+      if (at.col <= 0) return null;
+      return { col: at.col - 1, index: Math.min(at.index, cols[at.col - 1]?.cards.length ?? 0) };
+    case 'ArrowRight':
+      if (at.col >= cols.length - 1) return null;
+      return { col: at.col + 1, index: Math.min(at.index, cols[at.col + 1]?.cards.length ?? 0) };
+    default:
+      return null;
+  }
+}
+
+function countTone(over: boolean, full: boolean): string {
+  if (over) return 'bg-danger-soft text-fg';
+  if (full) return 'bg-warning-soft text-fg';
+  return 'bg-raised text-fg-muted';
+}
+
+/** A column's title and its card count (against its limit, when it has one). */
+function ColumnTitle({ col }: { col: KanbanColumn }) {
+  const n = col.cards.length;
+  const limited = col.limit !== undefined;
+  const over = limited && n > (col.limit ?? 0);
+  const full = limited && n === col.limit;
+  return (
+    <h3 className="m-0 flex min-h-8 items-center gap-2 px-1.5 text-[13px] font-semibold text-fg">
+      {col.title}
+      <span
+        className={cn(
+          'rounded-pill px-1.5 text-[13px] leading-[18px] font-semibold tabular-nums',
+          countTone(over, full),
+        )}
+      >
+        {limited ? `${n}/${col.limit}` : n}
+        <span className="sr-only">
+          {' '}
+          cards
+          {limited ? `, limit ${col.limit}${over ? ', over the limit' : ''}` : ''}
+        </span>
+      </span>
+    </h3>
+  );
+}
+
+/** A phone's board: one stage at a time, and a card moves by "Move to" buttons, not dragging. */
+function NarrowKanban({
+  cols,
+  stage,
+  onStage,
+  picked,
+  onPick,
+  canMove,
+  said,
+  label,
+  className,
+  columnFooter,
+  onMove,
+}: {
+  cols: readonly KanbanColumn[];
+  stage: number;
+  onStage: (i: number) => void;
+  picked: string | null;
+  onPick: (update: (p: string | null) => string | null) => void;
+  canMove: boolean;
+  said: string;
+  label: string;
+  className: string | undefined;
+  columnFooter: KanbanProps['columnFooter'];
+  onMove: (id: string, to: number) => void;
+}) {
+  const ci = Math.min(stage, cols.length - 1);
+  const col = cols[ci];
+  return (
+    <section
+      aria-label={label}
+      className={cn('ui-kanban flex w-full min-w-0 flex-col gap-3 font-sans', className)}
+    >
+      <p className="sr-only" aria-live="polite">
+        {said}
+      </p>
+      {/* biome-ignore lint/a11y/useSemanticElements: a row of buttons, not a form */}
+      <div role="group" aria-label="Stage" className="ui-kanban-stages flex flex-wrap gap-1.5">
+        {cols.map((c, i) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={i === ci}
+            onClick={() => onStage(i)}
+            className={cn(
+              'inline-flex min-h-10 pointer-coarse:min-h-12 cursor-pointer items-center gap-1.5 rounded-pill border border-solid px-3 text-[13px] font-semibold outline-none focus-visible:[box-shadow:var(--ring)]',
+              i === ci
+                ? 'border-brand bg-brand-soft text-fg'
+                : 'border-border bg-surface text-fg-muted hover:bg-hover glass-chrome',
+            )}
+          >
+            {c.title}
+            <span className="rounded-pill bg-raised px-1.5 text-[13px] leading-[18px] tabular-nums text-fg-muted">
+              {c.limit !== undefined ? `${c.cards.length}/${c.limit}` : c.cards.length}
+            </span>
+          </button>
+        ))}
+      </div>
+      {col && (
+        <div className="ui-kanban-col flex flex-col gap-2 rounded-xl border border-solid border-border-subtle bg-sunken p-2 glass:bg-surface glass-chrome">
+          {col.cards.length === 0 && (
+            <p className="m-0 px-2 py-4 text-center text-[13px] text-fg-muted">
+              Nothing in {col.title}.
+            </p>
+          )}
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {col.cards.map((card) => (
+              <li key={card.id} className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  aria-expanded={canMove ? picked === card.id : undefined}
+                  disabled={!canMove}
+                  onClick={() => onPick((p) => (p === card.id ? null : card.id))}
+                  className={cn(
+                    'ui-kanban-card flex w-full cursor-pointer flex-col gap-2 rounded-lg border border-solid border-border bg-surface p-3 text-start [box-shadow:var(--elev-1)] outline-none focus-visible:[box-shadow:var(--ring)] disabled:cursor-default',
+                    picked === card.id && 'border-brand',
+                  )}
+                >
+                  <CardBody card={card} />
+                </button>
+                {picked === card.id && (
+                  <MoveTo card={card} cols={cols} current={ci} onMove={onMove} />
+                )}
+              </li>
+            ))}
+          </ul>
+          {columnFooter?.(col)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MoveTo({
+  card,
+  cols,
+  current,
+  onMove,
+}: {
+  card: KanbanCard;
+  cols: readonly KanbanColumn[];
+  current: number;
+  onMove: (id: string, to: number) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a row of buttons, not a form
+    <div
+      role="group"
+      aria-label={`Move ${card.title} to`}
+      className="flex flex-wrap items-center gap-1.5 px-1"
+    >
+      <span className="text-[13px] font-semibold text-fg-muted">Move to</span>
+      {cols.map((c, i) =>
+        i === current ? null : (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => onMove(card.id, i)}
+            className="inline-flex min-h-9 pointer-coarse:min-h-12 cursor-pointer items-center rounded-pill border border-solid border-border bg-surface px-3 text-[13px] font-semibold text-fg outline-none hover:bg-hover focus-visible:[box-shadow:var(--ring)]"
+          >
+            {c.title}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
 export function Kanban({ columns, onChange, label, columnFooter, className }: KanbanProps) {
   const [inner, setInner] = useState<KanbanColumn[]>(() => [...columns]);
   // new columns from the app (a card added, a save) replace the board; compared by content, since
@@ -281,22 +460,15 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
       return;
     }
     if (held.id !== id) return;
-    let to: Where | null = null;
-    if (e.key === 'ArrowUp') to = { col: at.col, index: Math.max(0, at.index - 1) };
-    else if (e.key === 'ArrowDown')
-      to = { col: at.col, index: Math.min((cols[at.col]?.cards.length ?? 1) - 1, at.index + 1) };
-    else if (e.key === 'ArrowLeft' && at.col > 0)
-      to = { col: at.col - 1, index: Math.min(at.index, cols[at.col - 1]?.cards.length ?? 0) };
-    else if (e.key === 'ArrowRight' && at.col < cols.length - 1)
-      to = { col: at.col + 1, index: Math.min(at.index, cols[at.col + 1]?.cards.length ?? 0) };
-    else if (e.key === ' ' || e.key === 'Enter') {
+    if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       setHeld(null);
       setSaid(`Dropped ${titleOf(id)}. ${describe(at)}`);
       onChange?.(cols);
       playSound('success');
       return;
-    } else if (e.key === 'Escape') {
+    }
+    if (e.key === 'Escape') {
       e.preventDefault();
       const back = move(cols, id, held.from);
       setInner(back);
@@ -304,115 +476,44 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
       setSaid(`Put ${titleOf(id)} back. ${describe(held.from, back)}`);
       return;
     }
-    if (to) {
-      e.preventDefault();
-      const next = move(cols, id, to);
-      setInner(next);
-      setSaid(describe(to, next));
-      requestAnimationFrame(() =>
-        board.current?.querySelector<HTMLButtonElement>(`[data-card-id="${id}"]`)?.focus(),
-      );
-    }
+    const to = keyMove(e.key, at, cols);
+    if (!to) return;
+    e.preventDefault();
+    const next = move(cols, id, to);
+    setInner(next);
+    setSaid(describe(to, next));
+    requestAnimationFrame(() =>
+      board.current?.querySelector<HTMLButtonElement>(`[data-card-id="${id}"]`)?.focus(),
+    );
   };
 
   const dragged = drag ? cols.flatMap((c) => c.cards).find((c) => c.id === drag.id) : undefined;
 
-  if (!wide) {
-    const ci = Math.min(stage, cols.length - 1);
-    const col = cols[ci];
-    const moveTo = (id: string, to: number) => {
-      const next = move(cols, id, { col: to, index: cols[to]?.cards.length ?? 0 });
-      commit(next);
-      setPicked(null);
-      setSaid(`Moved ${titleOf(id)} to ${cols[to]?.title}.`);
-      playSound('success');
-    };
+  if (!wide)
     return (
-      <section
-        aria-label={label}
-        className={cn('ui-kanban flex w-full min-w-0 flex-col gap-3 font-sans', className)}
-      >
-        <p className="sr-only" aria-live="polite">
-          {said}
-        </p>
-        {/* biome-ignore lint/a11y/useSemanticElements: a row of buttons, not a form */}
-        <div role="group" aria-label="Stage" className="ui-kanban-stages flex flex-wrap gap-1.5">
-          {cols.map((c, i) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={i === ci}
-              onClick={() => {
-                setStage(i);
-                setPicked(null);
-              }}
-              className={cn(
-                'inline-flex min-h-10 pointer-coarse:min-h-12 cursor-pointer items-center gap-1.5 rounded-pill border border-solid px-3 text-[13px] font-semibold outline-none focus-visible:[box-shadow:var(--ring)]',
-                i === ci
-                  ? 'border-brand bg-brand-soft text-fg'
-                  : 'border-border bg-surface text-fg-muted hover:bg-hover glass-chrome',
-              )}
-            >
-              {c.title}
-              <span className="rounded-pill bg-raised px-1.5 text-[13px] leading-[18px] tabular-nums text-fg-muted">
-                {c.limit !== undefined ? `${c.cards.length}/${c.limit}` : c.cards.length}
-              </span>
-            </button>
-          ))}
-        </div>
-        {col && (
-          <div className="ui-kanban-col flex flex-col gap-2 rounded-xl border border-solid border-border-subtle bg-sunken p-2 glass:bg-surface glass-chrome">
-            {col.cards.length === 0 && (
-              <p className="m-0 px-2 py-4 text-center text-[13px] text-fg-muted">
-                Nothing in {col.title}.
-              </p>
-            )}
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {col.cards.map((card) => (
-                <li key={card.id} className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    aria-expanded={onChange ? picked === card.id : undefined}
-                    disabled={!onChange}
-                    onClick={() => setPicked((p) => (p === card.id ? null : card.id))}
-                    className={cn(
-                      'ui-kanban-card flex w-full cursor-pointer flex-col gap-2 rounded-lg border border-solid border-border bg-surface p-3 text-start [box-shadow:var(--elev-1)] outline-none focus-visible:[box-shadow:var(--ring)] disabled:cursor-default',
-                      picked === card.id && 'border-brand',
-                    )}
-                  >
-                    <CardBody card={card} />
-                  </button>
-                  {picked === card.id && (
-                    // biome-ignore lint/a11y/useSemanticElements: a row of buttons, not a form
-                    <div
-                      role="group"
-                      aria-label={`Move ${card.title} to`}
-                      className="flex flex-wrap items-center gap-1.5 px-1"
-                    >
-                      <span className="text-[13px] font-semibold text-fg-muted">Move to</span>
-                      {cols.map((c, i) =>
-                        i === ci ? null : (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => moveTo(card.id, i)}
-                            className="inline-flex min-h-9 pointer-coarse:min-h-12 cursor-pointer items-center rounded-pill border border-solid border-border bg-surface px-3 text-[13px] font-semibold text-fg outline-none hover:bg-hover focus-visible:[box-shadow:var(--ring)]"
-                          >
-                            {c.title}
-                          </button>
-                        ),
-                      )}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {columnFooter?.(col)}
-          </div>
-        )}
-      </section>
+      <NarrowKanban
+        cols={cols}
+        stage={stage}
+        onStage={(i) => {
+          setStage(i);
+          setPicked(null);
+        }}
+        picked={picked}
+        onPick={setPicked}
+        canMove={Boolean(onChange)}
+        said={said}
+        label={label}
+        className={className}
+        columnFooter={columnFooter}
+        onMove={(id, to) => {
+          const next = move(cols, id, { col: to, index: cols[to]?.cards.length ?? 0 });
+          commit(next);
+          setPicked(null);
+          setSaid(`Moved ${titleOf(id)} to ${cols[to]?.title}.`);
+          playSound('success');
+        }}
+      />
     );
-  }
 
   return (
     <section
@@ -428,9 +529,6 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
       </p>
       <div ref={board} className="ui-kanban-board relative flex snap-x gap-3 overflow-x-auto pb-2">
         {cols.map((col, ci) => {
-          const n = col.cards.length;
-          const over = col.limit !== undefined && n > col.limit;
-          const at = col.limit !== undefined && n === col.limit;
           const placeholderAt = drag?.over?.col === ci ? drag.over.index : -1;
           let shown = 0;
           return (
@@ -441,28 +539,7 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
                 drag?.over?.col === ci && 'border-brand',
               )}
             >
-              <h3 className="m-0 flex min-h-8 items-center gap-2 px-1.5 text-[13px] font-semibold text-fg">
-                {col.title}
-                <span
-                  className={cn(
-                    'rounded-pill px-1.5 text-[13px] leading-[18px] font-semibold tabular-nums',
-                    over
-                      ? 'bg-danger-soft text-fg'
-                      : at
-                        ? 'bg-warning-soft text-fg'
-                        : 'bg-raised text-fg-muted',
-                  )}
-                >
-                  {col.limit !== undefined ? `${n}/${col.limit}` : n}
-                  <span className="sr-only">
-                    {' '}
-                    cards
-                    {col.limit !== undefined
-                      ? `, limit ${col.limit}${over ? ', over the limit' : ''}`
-                      : ''}
-                  </span>
-                </span>
-              </h3>
+              <ColumnTitle col={col} />
               <ul data-kanban-list="" className="m-0 flex min-h-16 list-none flex-col gap-2 p-0">
                 {col.cards.map((card) => {
                   const isDrag = drag?.id === card.id;

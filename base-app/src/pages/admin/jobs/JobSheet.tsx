@@ -1,7 +1,8 @@
 import type { JobSummary } from '~/core/api';
 import { Button, Code, DetailSection, DetailSheet, Stack } from '~/core/ui';
 import { formatDateTime } from '~/core/utils';
-import { JobStatusBadge, RETRYABLE } from './status';
+import { JobStatusBadge } from './status';
+import { RETRYABLE } from './statuses';
 
 /* One job, in a drawer: its state, the schedule, and the last error, with Retry for a job that
    failed or died. The payload is never sent to the browser. */

@@ -143,6 +143,94 @@ function byDocumentOrder(a: PieceHandle, b: PieceHandle): number {
   return (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? -1 : 1;
 }
 
+type Choice = [SeaGlassView, SeaGlassReason];
+
+/** What should show, and why, in order of precedence (see the comment at the top). */
+function chooseView({
+  solid,
+  failed,
+  mode,
+  reduced,
+  verdict,
+  remembered,
+  lowPower,
+}: {
+  solid: boolean;
+  failed: boolean;
+  mode: SeaGlassMode;
+  reduced: boolean;
+  verdict: SeaGlassVerdict | null;
+  remembered: SeaGlassVerdict | null;
+  lowPower: boolean;
+}): Choice {
+  if (solid) return ['flat', 'reduced-transparency'];
+  if (failed) return ['flat', 'no-webgl'];
+  if (mode !== 'auto') {
+    if (mode === 'live' && reduced) return ['still', 'reduced-motion'];
+    return [mode, 'forced'];
+  }
+  // a slow device keeps the glass, drawn once and held still (it costs nothing after that
+  // frame); only no WebGL or reduced transparency ever gets the flat panels
+  if (verdict === 'flat') return ['still', 'too-slow'];
+  if (remembered === 'flat' && verdict === null) return ['still', 'remembered'];
+  if (reduced) return ['still', 'reduced-motion'];
+  if (verdict === 'still') return ['still', 'lagged'];
+  if (remembered === 'still' && verdict === null) return ['still', 'remembered'];
+  if (lowPower) return ['still', 'low-power'];
+  return ['live', verdict === 'live' ? 'smooth' : 'starting'];
+}
+
+function shownReasonOf(target: SeaGlassView, painting: boolean, reason: SeaGlassReason) {
+  return target !== 'flat' && !painting ? 'waiting' : reason;
+}
+
+function stageClass(paper: boolean, variant: 'panel' | 'bare', className: string | undefined) {
+  return cn(
+    'ui-seaglass relative isolate',
+    paper && 'bg-seaglass-paper text-fg',
+    variant === 'panel' &&
+      'overflow-hidden rounded-[24px] border border-solid border-border-subtle p-5 sm:p-8',
+    className,
+  );
+}
+
+/** A still frame follows the layout: any change inside the stage draws it again. */
+function useRedrawOnLayout(
+  rootRef: RefObject<HTMLElement | null>,
+  drawing: boolean,
+  piecesVersion: number,
+  handles: RefObject<Set<PieceHandle>>,
+  invalidate: () => void,
+) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: observe the current pieces again whenever the set changes
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!drawing || !root) return;
+    let raf = 0;
+    const later = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        invalidate();
+      });
+    };
+    const mo = new MutationObserver(later);
+    mo.observe(root, { childList: true, subtree: true, characterData: true, attributes: true });
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(later);
+      for (const h of handles.current) ro.observe(h.el);
+    }
+    root.addEventListener('transitionend', later);
+    return () => {
+      cancelAnimationFrame(raf);
+      mo.disconnect();
+      ro?.disconnect();
+      root.removeEventListener('transitionend', later);
+    };
+  }, [drawing, piecesVersion, rootRef, handles, invalidate]);
+}
+
 export function SeaGlassStage({
   as: Tag = 'div',
   paper = true,
@@ -169,28 +257,21 @@ export function SeaGlassStage({
   const [piecesVersion, setPiecesVersion] = useState(0);
 
   // what should show, and why
-  let target: SeaGlassView;
-  let reason: SeaGlassReason;
-  if (solid) [target, reason] = ['flat', 'reduced-transparency'];
-  else if (failed) [target, reason] = ['flat', 'no-webgl'];
-  else if (mode !== 'auto') {
-    target = mode === 'live' && reduced ? 'still' : mode;
-    reason = mode === 'live' && reduced ? 'reduced-motion' : 'forced';
-    // a slow device keeps the glass, drawn once and held still (it costs nothing after that
-    // frame); only no WebGL or reduced transparency ever gets the flat panels
-  } else if (verdict === 'flat') [target, reason] = ['still', 'too-slow'];
-  else if (remembered === 'flat' && verdict === null) [target, reason] = ['still', 'remembered'];
-  else if (reduced) [target, reason] = ['still', 'reduced-motion'];
-  else if (verdict === 'still') [target, reason] = ['still', 'lagged'];
-  else if (remembered === 'still' && verdict === null) [target, reason] = ['still', 'remembered'];
-  else if (lowPower) [target, reason] = ['still', 'low-power'];
-  else [target, reason] = ['live', verdict === 'live' ? 'smooth' : 'starting'];
+  const [target, reason] = chooseView({
+    solid,
+    failed,
+    mode,
+    reduced,
+    verdict,
+    remembered,
+    lowPower,
+  });
 
   const owner = useWebGlClaim('stage', target !== 'flat' && onScreen);
   const drawing = owner && target !== 'flat';
   const painting = drawing && ready;
   const view: SeaGlassView = painting ? target : 'flat';
-  const shownReason: SeaGlassReason = target !== 'flat' && !painting ? 'waiting' : reason;
+  const shownReason = shownReasonOf(target, painting, reason);
   const auto = mode === 'auto';
   const engineMode: 'live' | 'still' = target === 'still' ? 'still' : 'live';
   const modeRef = useRef(engineMode);
@@ -312,34 +393,7 @@ export function SeaGlassStage({
     engineRef.current?.setPieces(ordered());
   }, [piecesVersion, ordered]);
 
-  // a still frame follows the layout: any change inside the stage draws it again
-  // biome-ignore lint/correctness/useExhaustiveDependencies: observe the current pieces again whenever the set changes
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!drawing || !root) return;
-    let raf = 0;
-    const later = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        engineRef.current?.invalidate();
-      });
-    };
-    const mo = new MutationObserver(later);
-    mo.observe(root, { childList: true, subtree: true, characterData: true, attributes: true });
-    let ro: ResizeObserver | undefined;
-    if (typeof ResizeObserver === 'function') {
-      ro = new ResizeObserver(later);
-      for (const h of handles.current) ro.observe(h.el);
-    }
-    root.addEventListener('transitionend', later);
-    return () => {
-      cancelAnimationFrame(raf);
-      mo.disconnect();
-      ro?.disconnect();
-      root.removeEventListener('transitionend', later);
-    };
-  }, [drawing, piecesVersion]);
+  useRedrawOnLayout(rootRef, drawing, piecesVersion, handles, invalidate);
 
   const value = useMemo(
     () => ({ register, painting, invalidate }),
@@ -351,13 +405,7 @@ export function SeaGlassStage({
       <Tag
         {...props}
         ref={rootRef as Ref<HTMLDivElement>}
-        className={cn(
-          'ui-seaglass relative isolate',
-          paper && 'bg-seaglass-paper text-fg',
-          variant === 'panel' &&
-            'overflow-hidden rounded-[24px] border border-solid border-border-subtle p-5 sm:p-8',
-          className,
-        )}
+        className={stageClass(paper, variant, className)}
         data-view={view}
         data-symmetric={symmetric || undefined}
       >

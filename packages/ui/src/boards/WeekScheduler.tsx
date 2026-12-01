@@ -1,6 +1,9 @@
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type Ref,
+  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -113,6 +116,328 @@ type Drag =
   | { kind: 'size'; id: string; y0: number; end: number; start: number }
   | { kind: 'new'; day: number; from: number; to: number };
 
+interface Bounds {
+  h0: number;
+  h1: number;
+  snap: number;
+  dayCount: number;
+}
+
+/** What an arrow key does to a focused event: Up and Down move it by `snap` minutes (with
+    Shift, change its length), Left and Right move it a day. Null for any other key. */
+function keyChange(
+  e: { key: string; shiftKey: boolean },
+  len: number,
+  { h0, h1, snap, dayCount }: Bounds,
+): ((x: ScheduleEvent) => ScheduleEvent) | null {
+  const clamp = (m: number) => Math.max(h0 * 60, Math.min(h1 * 60, m));
+  if (e.shiftKey && e.key === 'ArrowDown') return (x) => ({ ...x, end: clamp(x.end + snap) });
+  if (e.shiftKey && e.key === 'ArrowUp')
+    return (x) => ({ ...x, end: Math.max(x.start + snap, x.end - snap) });
+  switch (e.key) {
+    case 'ArrowDown':
+      return (x) => ({
+        ...x,
+        start: Math.min(h1 * 60 - len, x.start + snap),
+        end: Math.min(h1 * 60, x.end + snap),
+      });
+    case 'ArrowUp':
+      return (x) => ({
+        ...x,
+        start: Math.max(h0 * 60, x.start - snap),
+        end: Math.max(h0 * 60 + len, x.end - snap),
+      });
+    case 'ArrowLeft':
+      return (x) => ({ ...x, day: Math.max(0, x.day - 1) });
+    case 'ArrowRight':
+      return (x) => ({ ...x, day: Math.min(dayCount - 1, x.day + 1) });
+    default:
+      return null;
+  }
+}
+
+function DayHead({ name, date, today }: { name: string; date: number; today: boolean }) {
+  return (
+    <div className="flex flex-col items-center gap-0.5 py-2">
+      <span className="text-[13px] font-semibold text-fg-muted">{name}</span>
+      <span
+        className={cn(
+          'inline-flex size-8 items-center justify-center rounded-full text-[15px] font-semibold tabular-nums',
+          today ? 'bg-brand text-on-primary' : 'text-fg',
+        )}
+      >
+        {date}
+      </span>
+    </div>
+  );
+}
+
+/** One event on its day: a button that drags (Enter opens its card), with a handle to resize. */
+function EventBlock({
+  ev,
+  dayName,
+  lane: l,
+  top,
+  height,
+  helpId,
+  editable,
+  open,
+  moving,
+  onMoveStart,
+  onSizeStart,
+  onKeyDown,
+  onClick,
+}: {
+  ev: ScheduleEvent;
+  dayName: string;
+  lane: { lane: number; of: number };
+  top: number;
+  height: number;
+  helpId: string;
+  editable: boolean;
+  open: boolean;
+  moving: boolean;
+  onMoveStart: (e: ReactPointerEvent<HTMLElement>) => void;
+  onSizeStart: (e: ReactPointerEvent<HTMLElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => void;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-event-id={ev.id}
+      aria-describedby={helpId}
+      aria-label={`${ev.title}, ${dayName} ${clockOf(ev.start)} to ${clockOf(ev.end)}${ev.where ? `, ${ev.where}` : ''}`}
+      aria-expanded={open}
+      onPointerDown={onMoveStart}
+      onKeyDown={onKeyDown}
+      onClick={onClick}
+      className={cn(
+        'ui-week-event group/ev absolute flex pointer-coarse:min-h-12 flex-col overflow-hidden rounded-md border-0 p-0 text-start outline-none focus-visible:z-20 focus-visible:[box-shadow:var(--ring)]',
+        editable ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer',
+        open && 'z-20 [box-shadow:var(--ring)]',
+        moving
+          ? 'z-30 [box-shadow:var(--elev-3)]'
+          : 'z-10 transition-[top,height] duration-(--dur-base) ease-(--ease-out) motion-reduce:transition-none',
+      )}
+      style={{
+        top,
+        height,
+        insetInlineStart: `calc(${(l.lane / l.of) * 100}% + 2px)`,
+        width: `calc(${100 / l.of}% - 4px)`,
+      }}
+    >
+      <span aria-hidden="true" className={cn('absolute inset-0 opacity-25', TINT[ev.tone ?? 1])} />
+      <span
+        aria-hidden="true"
+        className={cn('absolute inset-y-0 start-0 w-[3px]', TINT[ev.tone ?? 1])}
+      />
+      <span className="relative flex min-w-0 flex-col px-2 py-1 ps-2.5">
+        <span className="truncate text-[13px] leading-tight font-semibold text-fg">{ev.title}</span>
+        {/* a block under 45 minutes has room for its name only: the time is in its label */}
+        {ev.end - ev.start >= 45 && (
+          <span className="truncate text-[13px] leading-tight text-fg-muted tabular-nums">
+            {clockOf(ev.start)}–{clockOf(ev.end)}
+          </span>
+        )}
+      </span>
+      {editable && (
+        <span
+          aria-hidden="true"
+          onPointerDown={onSizeStart}
+          className="absolute inset-x-0 bottom-0 flex h-2 cursor-ns-resize items-center justify-center opacity-0 group-hover/ev:opacity-100"
+        >
+          <span className="h-0.5 w-6 rounded-pill bg-fg-muted" />
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** What an event is, in a card by it (wide) or at the foot of the screen (a phone). */
+function EventCard({
+  ref,
+  ev,
+  day,
+  wide,
+  fromEnd,
+  place,
+  onClose,
+}: {
+  ref: Ref<HTMLDivElement>;
+  ev: ScheduleEvent;
+  day: { name: string; date: number };
+  wide: boolean;
+  fromEnd: boolean;
+  place: CSSProperties | undefined;
+  onClose: () => void;
+}) {
+  const body = (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-label={ev.title}
+      className={cn(
+        'ui-week-card z-40 flex flex-col gap-1 rounded-lg border border-solid border-border bg-raised p-3 text-start [box-shadow:var(--elev-3)] glass-chrome',
+        // a phone's week scrolls sideways, so the card sits at the foot of the
+        // screen instead, where it is always whole
+        wide
+          ? cn('absolute w-60', fromEnd ? 'end-0.5' : 'start-0.5')
+          : 'fixed inset-x-4 bottom-4 z-[60]',
+      )}
+      style={place}
+    >
+      <div className="flex items-start gap-2">
+        <span
+          aria-hidden="true"
+          className={cn('mt-1 size-2.5 shrink-0 rounded-full', TINT[ev.tone ?? 1])}
+        />
+        <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-fg">
+          {ev.title}
+        </span>
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className="-me-1 -mt-1 inline-flex size-7 pointer-coarse:size-12 pointer-coarse:-me-2.5 pointer-coarse:-mt-2.5 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-fg-muted outline-none hover:bg-hover hover:text-fg focus-visible:[box-shadow:var(--ring)]"
+        >
+          <Icon name="x" size={14} />
+        </button>
+      </div>
+      <span className="text-[13px] text-fg-muted tabular-nums">
+        {day.name} {day.date}, {clockOf(ev.start)}–{clockOf(ev.end)}
+      </span>
+      {ev.where && <span className="text-[13px] text-fg-muted">{ev.where}</span>}
+      {ev.detail && <p className="m-0 pt-1 text-[13px] leading-snug text-fg">{ev.detail}</p>}
+    </div>
+  );
+  return wide || typeof document === 'undefined' ? body : createPortal(body, document.body);
+}
+
+function focusEvent(grid: RefObject<HTMLDivElement | null>, id: string) {
+  grid.current?.querySelector<HTMLButtonElement>(`[data-event-id="${CSS.escape(id)}"]`)?.focus();
+}
+
+// below the event, or above it near the bottom of the day; it opens towards the middle of the
+// week so it stays on the board
+function cardPlace(ev: ScheduleEvent, h0: number, h1: number) {
+  const px = HOUR_PX / 60;
+  return ev.end - h0 * 60 < (h1 - h0) * 60 - 150
+    ? { top: (ev.end - h0 * 60) * px + 4 }
+    : { bottom: (h1 * 60 - ev.start) * px + 4 };
+}
+
+/** The board's own copy of the events, with undo and a spoken summary of the last change. */
+function useBoard(
+  events: readonly ScheduleEvent[],
+  days: WeekSchedulerProps['days'],
+  onChange: WeekSchedulerProps['onChange'],
+) {
+  const [list, setList] = useState<ScheduleEvent[]>(() => [...events]);
+  const [history, setHistory] = useState<ScheduleEvent[][]>([]);
+  const [said, setSaid] = useState('');
+  // new events from the app (a filter, a save) replace the board; compared by content, since an
+  // app may build a fresh array on every render
+  const signature = events
+    .map((e) => `${e.id}@${e.day}:${e.start}-${e.end}:${e.title}:${e.tone ?? ''}`)
+    .join('|');
+  const [seen, setSeen] = useState(signature);
+  if (seen !== signature) {
+    setSeen(signature);
+    setList([...events]);
+    setHistory([]);
+  }
+  const commit = (next: ScheduleEvent[], e?: ScheduleEvent) => {
+    setHistory((h) => [...h.slice(-19), list]);
+    setList(next);
+    onChange?.(next);
+    if (e)
+      setSaid(`${e.title}, ${days[e.day]?.name ?? ''} ${clockOf(e.start)} to ${clockOf(e.end)}`);
+  };
+  const undo = () => {
+    const prev = history[history.length - 1];
+    if (!prev) return;
+    setHistory((h) => h.slice(0, -1));
+    setList(prev);
+    onChange?.(prev);
+    setSaid('Change undone');
+    playSound('tick');
+  };
+  return { list, history, said, commit, undo };
+}
+
+/** The open card closes on Esc (focus back on its event) or a press anywhere outside it. */
+function useCardDismiss(
+  openId: string | null,
+  setOpenId: (id: string | null) => void,
+  card: RefObject<HTMLDivElement | null>,
+  grid: RefObject<HTMLDivElement | null>,
+) {
+  useEffect(() => {
+    if (openId === null) return;
+    const onDoc = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (card.current?.contains(t)) return;
+      if ((t as Element).closest?.(`[data-event-id="${CSS.escape(openId)}"]`)) return;
+      setOpenId(null);
+    };
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpenId(null);
+      focusEvent(grid, openId);
+    };
+    document.addEventListener('pointerdown', onDoc);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('pointerdown', onDoc);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [openId, setOpenId, card, grid]);
+}
+
+function HourLines({ marks, h0 }: { marks: number[]; h0: number }) {
+  return marks
+    .slice(0, -1)
+    .map((h) => (
+      <span
+        key={h}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 border-0 border-t border-solid border-border-subtle"
+        style={{ top: (h - h0) * HOUR_PX }}
+      />
+    ));
+}
+
+/** The event being drawn by dragging down an empty part of a day. */
+function NewGhost({ from, to, h0 }: { from: number; to: number; h0: number }) {
+  const px = HOUR_PX / 60;
+  const a = Math.min(from, to);
+  const b = Math.max(from, to);
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col rounded-md border-2 border-dashed border-brand bg-brand-soft px-2 py-1 text-[13px] font-semibold text-fg tabular-nums"
+      style={{ top: (a - h0 * 60) * px, height: Math.max(16, (b - a) * px) }}
+    >
+      {clockOf(a)}–{clockOf(b)}
+    </span>
+  );
+}
+
+/** Today's red line at the current time, while it is inside the shown hours. */
+function NowLine({ now, h0, h1 }: { now: number | undefined; h0: number; h1: number }) {
+  if (now === undefined || now < h0 * 60 || now > h1 * 60) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="ui-week-now pointer-events-none absolute -inset-x-px z-20 h-0.5 bg-danger"
+      style={{ top: (now - h0 * 60) * (HOUR_PX / 60) }}
+    >
+      <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-danger" />
+    </span>
+  );
+}
+
 export function WeekScheduler({
   events,
   onChange,
@@ -127,21 +452,8 @@ export function WeekScheduler({
 }: WeekSchedulerProps) {
   const editable = onChange !== undefined;
   const wide = useMinWidth('sm');
-  const [list, setList] = useState<ScheduleEvent[]>(() => [...events]);
-  const [history, setHistory] = useState<ScheduleEvent[][]>([]);
-  // new events from the app (a filter, a save) replace the board; compared by content, since an
-  // app may build a fresh array on every render
-  const signature = events
-    .map((e) => `${e.id}@${e.day}:${e.start}-${e.end}:${e.title}:${e.tone ?? ''}`)
-    .join('|');
-  const [seen, setSeen] = useState(signature);
-  if (seen !== signature) {
-    setSeen(signature);
-    setList([...events]);
-    setHistory([]);
-  }
+  const { list, history, said, commit, undo } = useBoard(events, days, onChange);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [said, setSaid] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const dragged = useRef(false);
   const grid = useRef<HTMLDivElement>(null);
@@ -153,46 +465,7 @@ export function WeekScheduler({
   const clamp = (m: number) => Math.max(h0 * 60, Math.min(h1 * 60, m));
   const round = (m: number) => Math.round(m / snap) * snap;
 
-  const commit = (next: ScheduleEvent[], e?: ScheduleEvent) => {
-    setHistory((h) => [...h.slice(-19), list]);
-    setList(next);
-    onChange?.(next);
-    if (e) setSaid(`${e.title}, ${dayName(e.day)} ${clockOf(e.start)} to ${clockOf(e.end)}`);
-  };
-  const dayName = (d: number) => days[d]?.name ?? '';
-  const undo = () => {
-    const prev = history[history.length - 1];
-    if (!prev) return;
-    setHistory((h) => h.slice(0, -1));
-    setList(prev);
-    onChange?.(prev);
-    setSaid('Change undone');
-    playSound('tick');
-  };
-
-  // the open card closes on Esc or a press anywhere outside it
-  useEffect(() => {
-    if (openId === null) return;
-    const onDoc = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (card.current?.contains(t)) return;
-      if ((t as Element).closest?.(`[data-event-id="${CSS.escape(openId)}"]`)) return;
-      setOpenId(null);
-    };
-    const onEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setOpenId(null);
-      grid.current
-        ?.querySelector<HTMLButtonElement>(`[data-event-id="${CSS.escape(openId)}"]`)
-        ?.focus();
-    };
-    document.addEventListener('pointerdown', onDoc);
-    document.addEventListener('keydown', onEsc);
-    return () => {
-      document.removeEventListener('pointerdown', onDoc);
-      document.removeEventListener('keydown', onEsc);
-    };
-  }, [openId]);
+  useCardDismiss(openId, setOpenId, card, grid);
   const update = (id: string, f: (e: ScheduleEvent) => ScheduleEvent) => {
     const old = list.find((e) => e.id === id);
     const changed = old ? f(old) : undefined;
@@ -303,26 +576,7 @@ export function WeekScheduler({
       undo();
       return;
     }
-    const len = ev.end - ev.start;
-    let f: ((x: ScheduleEvent) => ScheduleEvent) | null = null;
-    if (e.shiftKey && e.key === 'ArrowDown') f = (x) => ({ ...x, end: clamp(x.end + snap) });
-    else if (e.shiftKey && e.key === 'ArrowUp')
-      f = (x) => ({ ...x, end: Math.max(x.start + snap, x.end - snap) });
-    else if (e.key === 'ArrowDown')
-      f = (x) => ({
-        ...x,
-        start: Math.min(h1 * 60 - len, x.start + snap),
-        end: Math.min(h1 * 60, x.end + snap),
-      });
-    else if (e.key === 'ArrowUp')
-      f = (x) => ({
-        ...x,
-        start: Math.max(h0 * 60, x.start - snap),
-        end: Math.max(h0 * 60 + len, x.end - snap),
-      });
-    else if (e.key === 'ArrowLeft') f = (x) => ({ ...x, day: Math.max(0, x.day - 1) });
-    else if (e.key === 'ArrowRight')
-      f = (x) => ({ ...x, day: Math.min(days.length - 1, x.day + 1) });
+    const f = keyChange(e, ev.end - ev.start, { h0, h1, snap, dayCount: days.length });
     if (!f) return;
     e.preventDefault();
     update(ev.id, f);
@@ -366,17 +620,7 @@ export function WeekScheduler({
           >
             <span />
             {days.map((d, i) => (
-              <div key={d.name} className="flex flex-col items-center gap-0.5 py-2">
-                <span className="text-[13px] font-semibold text-fg-muted">{d.name}</span>
-                <span
-                  className={cn(
-                    'inline-flex size-8 items-center justify-center rounded-full text-[15px] font-semibold tabular-nums',
-                    i === today ? 'bg-brand text-on-primary' : 'text-fg',
-                  )}
-                >
-                  {d.date}
-                </span>
-              </div>
+              <DayHead key={d.name} name={d.name} date={d.date} today={i === today} />
             ))}
           </div>
           <div
@@ -418,172 +662,54 @@ export function WeekScheduler({
                     setDrag({ kind: 'new', day: di, from: m, to: m + snap });
                   }}
                 >
-                  {hourMarks.slice(0, -1).map((h) => (
-                    <span
-                      key={h}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 border-0 border-t border-solid border-border-subtle"
-                      style={{ top: (h - h0) * HOUR_PX }}
+                  <HourLines marks={hourMarks} h0={h0} />
+                  {todays.map((ev) => (
+                    <EventBlock
+                      key={ev.id}
+                      ev={ev}
+                      dayName={d.name}
+                      lane={lane.get(ev.id) ?? { lane: 0, of: 1 }}
+                      top={(ev.start - h0 * 60) * px}
+                      height={Math.max(20, (ev.end - ev.start) * px - 2)}
+                      helpId={helpId}
+                      editable={editable}
+                      open={openId === ev.id}
+                      moving={live?.id === ev.id}
+                      onMoveStart={(e) => startMove(e, ev, 'move')}
+                      onSizeStart={(e) => startMove(e, ev, 'size')}
+                      onKeyDown={(e) => onKey(e, ev)}
+                      onClick={() => {
+                        if (dragged.current) {
+                          dragged.current = false;
+                          return;
+                        }
+                        setOpenId((o) => (o === ev.id ? null : ev.id));
+                      }}
                     />
                   ))}
-                  {todays.map((ev) => {
-                    const l = lane.get(ev.id) ?? { lane: 0, of: 1 };
-                    const moving = live?.id === ev.id;
-                    return (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        data-event-id={ev.id}
-                        aria-describedby={helpId}
-                        aria-label={`${ev.title}, ${d.name} ${clockOf(ev.start)} to ${clockOf(ev.end)}${ev.where ? `, ${ev.where}` : ''}`}
-                        aria-expanded={openId === ev.id}
-                        onPointerDown={(e) => startMove(e, ev, 'move')}
-                        onKeyDown={(e) => onKey(e, ev)}
-                        onClick={() => {
-                          if (dragged.current) {
-                            dragged.current = false;
-                            return;
-                          }
-                          setOpenId((o) => (o === ev.id ? null : ev.id));
-                        }}
-                        className={cn(
-                          'ui-week-event group/ev absolute flex pointer-coarse:min-h-12 flex-col overflow-hidden rounded-md border-0 p-0 text-start outline-none focus-visible:z-20 focus-visible:[box-shadow:var(--ring)]',
-                          editable
-                            ? 'cursor-grab touch-none active:cursor-grabbing'
-                            : 'cursor-pointer',
-                          openId === ev.id && 'z-20 [box-shadow:var(--ring)]',
-                          moving
-                            ? 'z-30 [box-shadow:var(--elev-3)]'
-                            : 'z-10 transition-[top,height] duration-(--dur-base) ease-(--ease-out) motion-reduce:transition-none',
-                        )}
-                        style={{
-                          top: (ev.start - h0 * 60) * px,
-                          height: Math.max(20, (ev.end - ev.start) * px - 2),
-                          insetInlineStart: `calc(${(l.lane / l.of) * 100}% + 2px)`,
-                          width: `calc(${100 / l.of}% - 4px)`,
-                        }}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn('absolute inset-0 opacity-25', TINT[ev.tone ?? 1])}
-                        />
-                        <span
-                          aria-hidden="true"
-                          className={cn('absolute inset-y-0 start-0 w-[3px]', TINT[ev.tone ?? 1])}
-                        />
-                        <span className="relative flex min-w-0 flex-col px-2 py-1 ps-2.5">
-                          <span className="truncate text-[13px] leading-tight font-semibold text-fg">
-                            {ev.title}
-                          </span>
-                          {/* a block under 45 minutes has room for its name only: the time is in its label */}
-                          {ev.end - ev.start >= 45 && (
-                            <span className="truncate text-[13px] leading-tight text-fg-muted tabular-nums">
-                              {clockOf(ev.start)}–{clockOf(ev.end)}
-                            </span>
-                          )}
-                        </span>
-                        {editable && (
-                          <span
-                            aria-hidden="true"
-                            onPointerDown={(e) => startMove(e, ev, 'size')}
-                            className="absolute inset-x-0 bottom-0 flex h-2 cursor-ns-resize items-center justify-center opacity-0 group-hover/ev:opacity-100"
-                          >
-                            <span className="h-0.5 w-6 rounded-pill bg-fg-muted" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
                   {(() => {
                     const ev = openId ? todays.find((x) => x.id === openId) : undefined;
                     if (!ev) return null;
-                    // below the event, or above it near the bottom of the day; it opens towards
-                    // the middle of the week so it stays on the board
-                    const below = ev.end - h0 * 60 < span - 150;
-                    const fromEnd = di >= days.length / 2;
-                    const body = (
-                      <div
+                    const place = wide ? cardPlace(ev, h0, h1) : undefined;
+                    return (
+                      <EventCard
                         ref={card}
-                        role="dialog"
-                        aria-label={ev.title}
-                        className={cn(
-                          'ui-week-card z-40 flex flex-col gap-1 rounded-lg border border-solid border-border bg-raised p-3 text-start [box-shadow:var(--elev-3)] glass-chrome',
-                          // a phone's week scrolls sideways, so the card sits at the foot of the
-                          // screen instead, where it is always whole
-                          wide
-                            ? cn('absolute w-60', fromEnd ? 'end-0.5' : 'start-0.5')
-                            : 'fixed inset-x-4 bottom-4 z-[60]',
-                        )}
-                        style={
-                          !wide
-                            ? undefined
-                            : below
-                              ? { top: (ev.end - h0 * 60) * px + 4 }
-                              : { bottom: (h1 * 60 - ev.start) * px + 4 }
-                        }
-                      >
-                        <div className="flex items-start gap-2">
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'mt-1 size-2.5 shrink-0 rounded-full',
-                              TINT[ev.tone ?? 1],
-                            )}
-                          />
-                          <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-fg">
-                            {ev.title}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="Close"
-                            onClick={() => {
-                              setOpenId(null);
-                              grid.current
-                                ?.querySelector<HTMLButtonElement>(
-                                  `[data-event-id="${CSS.escape(ev.id)}"]`,
-                                )
-                                ?.focus();
-                            }}
-                            className="-me-1 -mt-1 inline-flex size-7 pointer-coarse:size-12 pointer-coarse:-me-2.5 pointer-coarse:-mt-2.5 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-fg-muted outline-none hover:bg-hover hover:text-fg focus-visible:[box-shadow:var(--ring)]"
-                          >
-                            <Icon name="x" size={14} />
-                          </button>
-                        </div>
-                        <span className="text-[13px] text-fg-muted tabular-nums">
-                          {d.name} {d.date}, {clockOf(ev.start)}–{clockOf(ev.end)}
-                        </span>
-                        {ev.where && <span className="text-[13px] text-fg-muted">{ev.where}</span>}
-                        {ev.detail && (
-                          <p className="m-0 pt-1 text-[13px] leading-snug text-fg">{ev.detail}</p>
-                        )}
-                      </div>
+                        ev={ev}
+                        day={d}
+                        wide={wide}
+                        fromEnd={di >= days.length / 2}
+                        place={place}
+                        onClose={() => {
+                          setOpenId(null);
+                          focusEvent(grid, ev.id);
+                        }}
+                      />
                     );
-                    return wide || typeof document === 'undefined'
-                      ? body
-                      : createPortal(body, document.body);
                   })()}
                   {drag?.kind === 'new' && drag.day === di && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col rounded-md border-2 border-dashed border-brand bg-brand-soft px-2 py-1 text-[13px] font-semibold text-fg tabular-nums"
-                      style={{
-                        top: (Math.min(drag.from, drag.to) - h0 * 60) * px,
-                        height: Math.max(16, Math.abs(drag.to - drag.from) * px),
-                      }}
-                    >
-                      {clockOf(Math.min(drag.from, drag.to))}–
-                      {clockOf(Math.max(drag.from, drag.to))}
-                    </span>
+                    <NewGhost from={drag.from} to={drag.to} h0={h0} />
                   )}
-                  {di === today && now !== undefined && now >= h0 * 60 && now <= h1 * 60 && (
-                    <span
-                      aria-hidden="true"
-                      className="ui-week-now pointer-events-none absolute -inset-x-px z-20 h-0.5 bg-danger"
-                      style={{ top: (now - h0 * 60) * px }}
-                    >
-                      <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-danger" />
-                    </span>
-                  )}
+                  {di === today && <NowLine now={now} h0={h0} h1={h1} />}
                 </div>
               );
             })}

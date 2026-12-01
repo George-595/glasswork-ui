@@ -438,7 +438,8 @@ const ORB_STATES: readonly { value: AgentOrbState; label: string }[] = [
 ];
 
 const gbpK = (n: number) => `£${n}k`;
-const gbp = (n: number) => `£${new Intl.NumberFormat('en-GB').format(n)}`;
+const GROUPED = new Intl.NumberFormat('en-GB');
+const gbp = (n: number) => `£${GROUPED.format(n)}`;
 
 export function StudioSection() {
   return (

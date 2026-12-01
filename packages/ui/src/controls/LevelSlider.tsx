@@ -73,6 +73,79 @@ function endLabel(text: string) {
   return <span className="font-sans text-[13px] text-fg-muted">{text}</span>;
 }
 
+/* The slider hands over a number or a one-item array; the callback wants the number. */
+const single = (fn: ((n: number) => void) | undefined) => (v: number | readonly number[]) => {
+  const n = Array.isArray(v) ? v[0] : v;
+  if (n !== undefined) fn?.(n as number);
+};
+const percentOf = (n: number, min: number, span: number) =>
+  Math.min(100, Math.max(0, ((n - min) / span) * 100));
+
+function TrackParts({
+  vertical,
+  size,
+  ghostPct,
+  chip,
+  labelId,
+  describedBy,
+}: {
+  vertical: boolean;
+  size: NonNullable<LevelSliderProps['size']>;
+  ghostPct: number | null;
+  chip: string;
+  labelId: string;
+  describedBy: string | undefined;
+}) {
+  return (
+    <>
+      <SliderIndicator
+        className={cn(
+          'border-solid border-brand bg-brand-soft data-disabled:border-disabled-border data-disabled:bg-disabled-fg',
+          'before:absolute before:bg-brand-soft before:content-[""] data-disabled:before:bg-disabled-fg',
+          vertical
+            ? 'border-t-2 before:inset-x-0 before:-bottom-2 before:h-2'
+            : 'border-r-2 before:inset-y-0 before:-left-2 before:w-2',
+          'forced-colors:bg-[Highlight] forced-colors:before:bg-[Highlight]',
+        )}
+      />
+      {ghostPct !== null && (
+        <span
+          aria-hidden="true"
+          data-ghost=""
+          style={vertical ? { bottom: `${ghostPct}%` } : { left: `${ghostPct}%` }}
+          className={cn(
+            'pointer-events-none absolute bg-fg-muted',
+            vertical ? 'inset-x-0 h-0.5' : 'inset-y-0 w-0.5',
+          )}
+        />
+      )}
+      <span
+        aria-hidden="true"
+        data-chip=""
+        className={cn(
+          'pointer-events-none absolute rounded-pill bg-surface-solid px-2 py-0.5 font-sans text-[13px] font-semibold tabular-nums text-fg',
+          vertical ? 'bottom-2 left-1/2 -translate-x-1/2' : 'top-1/2 left-0 -translate-y-1/2',
+        )}
+      >
+        {chip}
+      </span>
+      <SliderThumb
+        aria-labelledby={labelId}
+        aria-describedby={describedBy}
+        className={cn(
+          'ui-level-slider-thumb box-border block cursor-grab rounded-pill border-2 border-solid border-brand bg-raised [box-shadow:var(--elev-2)]',
+          'has-focus-visible:[box-shadow:var(--ring)] active:cursor-grabbing data-dragging:cursor-grabbing',
+          'data-disabled:cursor-not-allowed data-disabled:border-disabled-border data-disabled:bg-disabled',
+          // a 48px target at every size
+          'after:absolute after:top-1/2 after:left-1/2 after:size-12 after:-translate-1/2 after:content-[""]',
+          vertical ? GRIP_V[size] : GRIP_H[size],
+          'forced-colors:border-[Highlight]',
+        )}
+      />
+    </>
+  );
+}
+
 export function LevelSlider({
   label,
   value,
@@ -96,8 +169,8 @@ export function LevelSlider({
   const ghostId = useId();
   const vertical = orientation === 'vertical';
   const span = max - min || 1;
-  const showGhost = ghost !== null && ghost !== undefined;
-  const ghostPct = showGhost ? Math.min(100, Math.max(0, ((ghost - min) / span) * 100)) : 0;
+  const ghostPct = ghost === null || ghost === undefined ? null : percentOf(ghost, min, span);
+  const describedBy = ghostPct !== null && ghostLabel ? ghostId : undefined;
 
   return (
     <div
@@ -117,7 +190,7 @@ export function LevelSlider({
       >
         {label}
       </span>
-      {vertical && ends && endLabel(ends.max)}
+      {vertical && <SliderEnds ends={ends} at="top" />}
       <SliderRoot
         min={min}
         max={max}
@@ -125,21 +198,10 @@ export function LevelSlider({
         orientation={orientation}
         disabled={disabled}
         value={value}
-        onValueChange={(v) => {
-          const n = Array.isArray(v) ? v[0] : v;
-          if (n !== undefined) onValueChange?.(n);
-        }}
-        onValueCommit={(v) => {
-          const n = Array.isArray(v) ? v[0] : v;
-          if (n !== undefined) onValueCommit?.(n);
-        }}
+        onValueChange={single(onValueChange)}
+        onValueCommit={single(onValueCommit)}
         format={(v) => formatValue(v)}
-        className={cn(
-          'ui-level-slider-root flex',
-          vertical
-            ? cn('min-h-0 flex-1 justify-center', THICK_W[size])
-            : cn('w-full', THICK_H[size]),
-        )}
+        className={rootClass(vertical, size)}
       >
         {/* the bar: the press area and the visible track; the rail inside it is inset by half the grip, so the grip
             stays on the bar at both ends, and the fill reaches back over that inset to the bar's edge */}
@@ -150,67 +212,49 @@ export function LevelSlider({
           )}
         >
           <SliderTrack className={cn('relative grow', vertical ? 'my-2' : 'mx-2')}>
-            <SliderIndicator
-              className={cn(
-                'border-solid border-brand bg-brand-soft data-disabled:border-disabled-border data-disabled:bg-disabled-fg',
-                'before:absolute before:bg-brand-soft before:content-[""] data-disabled:before:bg-disabled-fg',
-                vertical
-                  ? 'border-t-2 before:inset-x-0 before:-bottom-2 before:h-2'
-                  : 'border-r-2 before:inset-y-0 before:-left-2 before:w-2',
-                'forced-colors:bg-[Highlight] forced-colors:before:bg-[Highlight]',
-              )}
-            />
-            {showGhost && (
-              <span
-                aria-hidden="true"
-                data-ghost=""
-                style={vertical ? { bottom: `${ghostPct}%` } : { left: `${ghostPct}%` }}
-                className={cn(
-                  'pointer-events-none absolute bg-fg-muted',
-                  vertical ? 'inset-x-0 h-0.5' : 'inset-y-0 w-0.5',
-                )}
-              />
-            )}
-            <span
-              aria-hidden="true"
-              data-chip=""
-              className={cn(
-                'pointer-events-none absolute rounded-pill bg-surface-solid px-2 py-0.5 font-sans text-[13px] font-semibold tabular-nums text-fg',
-                vertical ? 'bottom-2 left-1/2 -translate-x-1/2' : 'top-1/2 left-0 -translate-y-1/2',
-              )}
-            >
-              {formatValue(value)}
-            </span>
-            <SliderThumb
-              aria-labelledby={labelId}
-              aria-describedby={showGhost && ghostLabel ? ghostId : undefined}
-              className={cn(
-                'ui-level-slider-thumb box-border block cursor-grab rounded-pill border-2 border-solid border-brand bg-raised [box-shadow:var(--elev-2)]',
-                'has-focus-visible:[box-shadow:var(--ring)] active:cursor-grabbing data-dragging:cursor-grabbing',
-                'data-disabled:cursor-not-allowed data-disabled:border-disabled-border data-disabled:bg-disabled',
-                // a 48px target at every size
-                'after:absolute after:top-1/2 after:left-1/2 after:size-12 after:-translate-1/2 after:content-[""]',
-                vertical ? GRIP_V[size] : GRIP_H[size],
-                'forced-colors:border-[Highlight]',
-              )}
+            <TrackParts
+              vertical={vertical}
+              size={size}
+              ghostPct={ghostPct}
+              chip={formatValue(value)}
+              labelId={labelId}
+              describedBy={describedBy}
             />
           </SliderTrack>
         </SliderControl>
       </SliderRoot>
-      {showGhost && ghostLabel && (
+      {describedBy && (
         <span id={ghostId} className="sr-only">
           {ghostLabel}
         </span>
       )}
-      {ends &&
-        (vertical ? (
-          endLabel(ends.min)
-        ) : (
-          <span className="flex justify-between">
-            {endLabel(ends.min)}
-            {endLabel(ends.max)}
-          </span>
-        ))}
+      <SliderEnds ends={ends} at={vertical ? 'bottom' : 'both'} />
     </div>
+  );
+}
+
+function rootClass(vertical: boolean, size: keyof typeof THICK_W): string {
+  return cn(
+    'ui-level-slider-root flex',
+    vertical ? cn('min-h-0 flex-1 justify-center', THICK_W[size]) : cn('w-full', THICK_H[size]),
+  );
+}
+
+/** The words at the ends of the bar: above and below when vertical, either side under it when not. */
+function SliderEnds({
+  ends,
+  at,
+}: {
+  ends: LevelSliderProps['ends'];
+  at: 'top' | 'bottom' | 'both';
+}) {
+  if (!ends) return null;
+  if (at === 'top') return endLabel(ends.max);
+  if (at === 'bottom') return endLabel(ends.min);
+  return (
+    <span className="flex justify-between">
+      {endLabel(ends.min)}
+      {endLabel(ends.max)}
+    </span>
   );
 }

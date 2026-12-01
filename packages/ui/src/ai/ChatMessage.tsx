@@ -60,33 +60,23 @@ function toDate(value: Date | string | number): Date {
 
 export function ChatMessage({
   from = 'assistant',
-  name,
-  timestamp,
   children,
-  copyText,
-  copyable,
-  onCopied,
-  streaming = false,
-  markdown,
-  onRetry,
-  onBranch,
   className,
-  ...props
+  ...rest
 }: ChatMessageProps) {
-  const labelId = useId();
-  const hydrated = useHydrated();
-  const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const author = name ?? (from === 'user' ? 'You' : 'Assistant');
-  const when = timestamp === undefined ? undefined : toDate(timestamp);
-  const text = copyText ?? (typeof children === 'string' ? children : undefined);
-  const showCopy =
-    (copyable ?? true) && text !== undefined && text !== '' && from !== 'system' && !streaming;
-  const asMarkdown = markdown ?? from === 'assistant';
-
   if (from === 'system') {
+    const {
+      name: _name,
+      timestamp: _timestamp,
+      copyText: _copyText,
+      copyable: _copyable,
+      onCopied: _onCopied,
+      streaming: _streaming,
+      markdown: _markdown,
+      onRetry: _onRetry,
+      onBranch: _onBranch,
+      ...props
+    } = rest;
     return (
       <div
         role="note"
@@ -101,21 +91,42 @@ export function ChatMessage({
       </div>
     );
   }
+  return (
+    <Turn from={from} className={className} {...rest}>
+      {children}
+    </Turn>
+  );
+}
 
-  const copy = async () => {
-    if (text === undefined) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied('copied');
-      onCopied?.(text);
-    } catch {
-      setCopied('failed');
-    }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied('idle'), 2000);
-  };
+/** The text the copy button copies: `copyText`, or a plain string child. */
+function textOf(copyText: string | undefined, children: ReactNode): string | undefined {
+  if (copyText !== undefined) return copyText;
+  return typeof children === 'string' ? children : undefined;
+}
 
+function Turn({
+  from,
+  name,
+  timestamp,
+  children,
+  copyText,
+  copyable = true,
+  onCopied,
+  streaming = false,
+  markdown,
+  onRetry,
+  onBranch,
+  className,
+  ...props
+}: ChatMessageProps & { from: 'user' | 'assistant' }) {
+  const labelId = useId();
   const mine = from === 'user';
+  const author = name ?? (mine ? 'You' : 'Assistant');
+  const text = textOf(copyText, children);
+  const showCopy = copyable && !streaming && Boolean(text);
+  const { copied, copy } = useCopy(text, onCopied);
+  const showActions = showCopy || (Boolean(onRetry || onBranch) && !streaming);
+
   return (
     <article
       {...props}
@@ -136,88 +147,168 @@ export function ChatMessage({
         aria-hidden="true"
         className={cn('mt-0.5', !mine && 'max-sm:hidden')}
       />
-      <div
-        className={cn(
-          'flex min-w-0 flex-col gap-1',
-          mine ? 'max-w-[85%] items-end' : 'max-w-full sm:max-w-[85%]',
-        )}
-      >
-        <p
-          id={labelId}
-          className="m-0 flex items-baseline gap-2 font-sans text-[13px] leading-[1.3] text-fg-muted"
-        >
-          <span className="font-semibold text-fg">{author}</span>
-          {when && !Number.isNaN(when.getTime()) && (
-            <time dateTime={when.toISOString()}>{(hydrated ? TIME : TIME_UTC).format(when)}</time>
-          )}
-        </p>
+      <div className={cn('flex min-w-0 flex-col gap-1', SIDE[from].column)}>
+        <MessageHeader labelId={labelId} author={author} timestamp={timestamp} />
         <div
           className={cn(
             'flex min-w-0 flex-col items-start gap-2 font-sans text-[15px] leading-normal text-fg',
-            mine
-              ? 'rounded-lg rounded-se-xs border border-solid border-border-subtle bg-sunken px-3 py-2'
-              : 'py-0.5',
+            SIDE[from].body,
           )}
         >
           {typeof children === 'string' ? (
-            asMarkdown ? (
-              <Markdown streaming={streaming}>{children}</Markdown>
-            ) : (
-              <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {children}
-                {streaming && (
-                  <span
-                    aria-hidden="true"
-                    className="ui-md-caret ms-0.5 inline-block h-[1.05em] w-[0.5em] translate-y-[0.15em] rounded-[1px] bg-brand"
-                  />
-                )}
-              </span>
-            )
+            <MessageText text={children} markdown={markdown ?? !mine} streaming={streaming} />
           ) : (
             children
           )}
         </div>
-        {(showCopy || ((onRetry || onBranch) && !streaming)) && (
-          <div className="ui-chat-actions flex items-center gap-0.5 transition-opacity duration-(--dur-fast) motion-reduce:transition-none pointer-fine:opacity-0 pointer-fine:group-hover/msg:opacity-100 pointer-fine:group-focus-within/msg:opacity-100 pointer-fine:group-last/msg:opacity-100">
-            {onRetry && (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Retry reply"
-                onClick={onRetry}
-                className="px-1.5"
-              >
-                <Icon name="rotate-ccw" size={14} />
-              </Button>
-            )}
-            {onBranch && (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Branch from here"
-                onClick={onBranch}
-                className="px-1.5"
-              >
-                <BranchGlyph size={14} />
-              </Button>
-            )}
-            {showCopy && (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={mine ? 'Copy your message' : 'Copy reply'}
-                onClick={copy}
-                className="px-1.5"
-              >
-                {copied === 'copied' ? <Icon name="check" size={14} /> : <CopyGlyph size={14} />}
-              </Button>
-            )}
-            <span role="status" className="sr-only">
-              {copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Could not copy' : ''}
-            </span>
-          </div>
+        {showActions && (
+          <MessageActions
+            mine={mine}
+            onRetry={onRetry}
+            onBranch={onBranch}
+            onCopy={showCopy ? copy : undefined}
+            copied={copied}
+          />
         )}
       </div>
     </article>
+  );
+}
+
+const SIDE = {
+  user: {
+    column: 'max-w-[85%] items-end',
+    body: 'rounded-lg rounded-se-xs border border-solid border-border-subtle bg-sunken px-3 py-2',
+  },
+  assistant: { column: 'max-w-full sm:max-w-[85%]', body: 'py-0.5' },
+} as const;
+
+type CopyState = 'idle' | 'copied' | 'failed';
+
+/** Copies the text and says so for two seconds. */
+function useCopy(text: string | undefined, onCopied?: (text: string) => void) {
+  const [copied, setCopied] = useState<CopyState>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    if (text === undefined) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied('copied');
+      onCopied?.(text);
+    } catch {
+      setCopied('failed');
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied('idle'), 2000);
+  };
+  return { copied, copy };
+}
+
+function MessageHeader({
+  labelId,
+  author,
+  timestamp,
+}: {
+  labelId: string;
+  author: string;
+  timestamp: Date | string | number | undefined;
+}) {
+  const hydrated = useHydrated();
+  const when = timestamp === undefined ? undefined : toDate(timestamp);
+  return (
+    <p
+      id={labelId}
+      className="m-0 flex items-baseline gap-2 font-sans text-[13px] leading-[1.3] text-fg-muted"
+    >
+      <span className="font-semibold text-fg">{author}</span>
+      {when && !Number.isNaN(when.getTime()) && (
+        <time dateTime={when.toISOString()}>{(hydrated ? TIME : TIME_UTC).format(when)}</time>
+      )}
+    </p>
+  );
+}
+
+function MessageText({
+  text,
+  markdown,
+  streaming,
+}: {
+  text: string;
+  markdown: boolean;
+  streaming: boolean;
+}) {
+  if (markdown) return <Markdown streaming={streaming}>{text}</Markdown>;
+  return (
+    <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+      {text}
+      {streaming && (
+        <span
+          aria-hidden="true"
+          className="ui-md-caret ms-0.5 inline-block h-[1.05em] w-[0.5em] translate-y-[0.15em] rounded-[1px] bg-brand"
+        />
+      )}
+    </span>
+  );
+}
+
+const COPY_SAID: Record<CopyState, string> = {
+  idle: '',
+  copied: 'Copied',
+  failed: 'Could not copy',
+};
+
+function MessageActions({
+  mine,
+  onRetry,
+  onBranch,
+  onCopy,
+  copied,
+}: {
+  mine: boolean;
+  onRetry?: () => void;
+  onBranch?: () => void;
+  onCopy?: () => void;
+  copied: CopyState;
+}) {
+  return (
+    <div className="ui-chat-actions flex items-center gap-0.5 transition-opacity duration-(--dur-fast) motion-reduce:transition-none pointer-fine:opacity-0 pointer-fine:group-hover/msg:opacity-100 pointer-fine:group-focus-within/msg:opacity-100 pointer-fine:group-last/msg:opacity-100">
+      {onRetry && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Retry reply"
+          onClick={onRetry}
+          className="px-1.5"
+        >
+          <Icon name="rotate-ccw" size={14} />
+        </Button>
+      )}
+      {onBranch && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Branch from here"
+          onClick={onBranch}
+          className="px-1.5"
+        >
+          <BranchGlyph size={14} />
+        </Button>
+      )}
+      {onCopy && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={mine ? 'Copy your message' : 'Copy reply'}
+          onClick={onCopy}
+          className="px-1.5"
+        >
+          {copied === 'copied' ? <Icon name="check" size={14} /> : <CopyGlyph size={14} />}
+        </Button>
+      )}
+      <span role="status" className="sr-only">
+        {COPY_SAID[copied]}
+      </span>
+    </div>
   );
 }

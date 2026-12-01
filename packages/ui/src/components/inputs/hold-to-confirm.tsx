@@ -127,13 +127,9 @@ export function HoldToConfirm({
     arm.current = setTimeout(() => setArmed(false), ARM_MS);
   };
 
-  const text = done
-    ? confirmedLabel
-    : holding
-      ? holdingLabel
-      : armed
-        ? 'Press again to confirm'
-        : label;
+  const state = stateOf(done, holding, armed);
+  const said = { done: confirmedLabel, holding: holdingLabel, armed: AGAIN, idle: '' };
+  const text = state === 'idle' ? label : said[state];
   return (
     <>
       <Button
@@ -145,8 +141,8 @@ export function HoldToConfirm({
         )}
         disabled={disabled}
         aria-disabled={done || undefined}
-        aria-describedby={done ? undefined : description ? `${hintId} ${descId}` : hintId}
-        data-state={done ? 'done' : holding ? 'holding' : armed ? 'armed' : 'idle'}
+        aria-describedby={describedBy(done, description, hintId, descId)}
+        data-state={state}
         onPointerDown={(e) => {
           if (e.button > 0) return;
           begin('pointer');
@@ -173,30 +169,9 @@ export function HoldToConfirm({
           if (e.detail === 0 && !source.current && Date.now() - keyUpAt.current > 150) tapped();
         }}
       >
-        <span
-          aria-hidden="true"
-          data-fill
-          className="pointer-events-none absolute inset-0 motion-reduce:hidden"
-        >
-          <span
-            className={cn(
-              'block h-full w-full origin-left ease-linear motion-safe:transition-transform',
-              FILL[variant],
-            )}
-            style={{
-              transform: holding || done ? 'scaleX(1)' : 'scaleX(0)',
-              transitionDuration: holding ? `${duration}ms` : done ? '0ms' : '180ms',
-            }}
-          />
-        </span>
+        <HoldFill variant={variant} holding={holding} done={done} duration={duration} />
         <span className="relative inline-flex items-center gap-1.5">
-          {done ? (
-            <Icon name="check" size={size === 'xl' ? 20 : 14} />
-          ) : icon ? (
-            <Icon name={icon} size={size === 'xl' ? 20 : 14} />
-          ) : (
-            <Glyph name="trash" size={size === 'xl' ? 20 : 14} />
-          )}
+          <HoldIcon done={done} icon={icon} size={size === 'xl' ? 20 : 14} />
           {text}
         </span>
       </Button>
@@ -209,8 +184,59 @@ export function HoldToConfirm({
         </span>
       )}
       <span role="status" className="sr-only">
-        {done ? confirmedLabel : holding ? holdingLabel : armed ? 'Press again to confirm' : ''}
+        {said[state]}
       </span>
     </>
   );
+}
+
+const AGAIN = 'Press again to confirm';
+
+function stateOf(done: boolean, holding: boolean, armed: boolean) {
+  if (done) return 'done';
+  if (holding) return 'holding';
+  if (armed) return 'armed';
+  return 'idle';
+}
+
+function describedBy(done: boolean, description: unknown, hintId: string, descId: string) {
+  if (done) return undefined;
+  return description ? `${hintId} ${descId}` : hintId;
+}
+
+function HoldFill({
+  variant,
+  holding,
+  done,
+  duration,
+}: {
+  variant: ButtonLevel;
+  holding: boolean;
+  done: boolean;
+  duration: number;
+}) {
+  let transitionDuration = '180ms';
+  if (holding) transitionDuration = `${duration}ms`;
+  else if (done) transitionDuration = '0ms';
+  return (
+    <span
+      aria-hidden="true"
+      data-fill
+      className="pointer-events-none absolute inset-0 motion-reduce:hidden"
+    >
+      <span
+        className={cn(
+          'block h-full w-full origin-left ease-linear motion-safe:transition-transform',
+          FILL[variant],
+        )}
+        style={{ transform: holding || done ? 'scaleX(1)' : 'scaleX(0)', transitionDuration }}
+      />
+    </span>
+  );
+}
+
+function HoldIcon({ done, icon, size }: { done: boolean; icon?: IconName; size: number }) {
+  if (done) return <Icon name="check" size={size} />;
+  if (icon) return <Icon name={icon} size={size} />;
+  return <Glyph name="trash" size={size} />;
 }

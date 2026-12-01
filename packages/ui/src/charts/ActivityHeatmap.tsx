@@ -1,6 +1,15 @@
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { SegmentedControl } from '../components/segmented-control';
 import { cn } from '../lib/cn';
+import { COARSE_POINTER } from '../lib/touch';
 import { type ChartCommonProps, ChartFigure } from './ChartFrame';
 import { useMeasuredWidth } from './useMeasuredWidth';
 
@@ -101,6 +110,111 @@ interface Cell {
   col: number;
 }
 
+const subscribeCoarse = (onChange: () => void) => {
+  const query = window.matchMedia?.(COARSE_POINTER);
+  query?.addEventListener?.('change', onChange);
+  return () => query?.removeEventListener?.('change', onChange);
+};
+const isCoarse = () => window.matchMedia?.(COARSE_POINTER).matches ?? false;
+const notCoarse = () => false;
+
+function buildModel(
+  days: ActivityHeatmapProps['days'],
+  thresholds: ActivityHeatmapProps['thresholds'],
+  weekStartsOn: number,
+) {
+  if (days.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const d of days) counts.set(d.date, (counts.get(d.date) ?? 0) + Math.max(0, d.count));
+  const stamps = days.map((d) => parseDay(d.date)).filter((n) => !Number.isNaN(n));
+  if (stamps.length === 0) return null;
+  const first = Math.min(...stamps);
+  const last = Math.max(...stamps);
+  const max = Math.max(...counts.values());
+  const total = Array.from(counts.values()).reduce((a, b) => a + b, 0);
+  // weekday of the first day, as a row (0 = the week's first day)
+  const rowOf = (ms: number) => (new Date(ms).getUTCDay() - weekStartsOn + 7) % 7;
+  const startCol0 = first - rowOf(first) * DAY; // the first day of the first week
+  const cells: Cell[] = [];
+  for (let ms = first; ms <= last; ms += DAY) {
+    const date = isoOf(ms);
+    const count = counts.get(date) ?? 0;
+    cells.push({
+      date,
+      ms,
+      count,
+      level: heatLevel(count, max, thresholds),
+      row: rowOf(ms),
+      col: Math.round((ms - rowOf(ms) * DAY - startCol0) / (7 * DAY)),
+    });
+  }
+  const weeks = (cells[cells.length - 1]?.col ?? 0) + 1;
+  const busiest = cells.reduce((a, c) => (c.count > a.count ? c : a), cells[0] as Cell);
+  return { cells, weeks, max, total, busiest, first, last };
+}
+
+function rowsOf(cells: readonly Cell[]): Cell[][] {
+  const out: Cell[][] = Array.from({ length: 7 }, () => []);
+  for (const c of cells) out[c.row]?.push(c);
+  return out;
+}
+
+/** A month label over the first column whose first day falls in a new month. */
+function monthLabels(cells: readonly Cell[]) {
+  const top = new Map<number, Cell>();
+  for (const c of cells) if (!top.has(c.col)) top.set(c.col, c);
+  const seen: { col: number; text: string }[] = [];
+  let lastMonth = -1;
+  for (const [col, c] of Array.from(top).toSorted((x, y) => x[0] - y[0])) {
+    const m = new Date(c.ms).getUTCMonth();
+    if (m !== lastMonth) {
+      seen.push({ col, text: monthName.format(c.ms) });
+      lastMonth = m;
+    }
+  }
+  return seen;
+}
+
+/** Where an arrow, Home or End key moves from a cell (a date), or null for any other key. */
+function keyTarget(
+  e: KeyboardEvent,
+  c: Cell,
+  rowCells: readonly Cell[],
+  cells: readonly Cell[],
+): string | undefined | null {
+  const shift = (n: number) => isoOf(c.ms + n * DAY);
+  switch (e.key) {
+    case 'ArrowUp':
+      return shift(-1);
+    case 'ArrowDown':
+      return shift(1);
+    case 'ArrowLeft':
+      return shift(-7);
+    case 'ArrowRight':
+      return shift(7);
+    case 'Home':
+      return e.ctrlKey ? cells[0]?.date : rowCells[0]?.date;
+    case 'End':
+      return e.ctrlKey ? cells[cells.length - 1]?.date : rowCells[rowCells.length - 1]?.date;
+    default:
+      return null;
+  }
+}
+
+function HeatKey() {
+  return (
+    <div className="ui-heatmap-key flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-fg-muted">
+      <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+        Less
+        {([0, 1, 2, 3, 4] as const).map((l) => (
+          <span key={l} className={cn('size-3.5 rounded-[3px] border border-solid', LEVEL[l])} />
+        ))}
+        More
+      </span>
+    </div>
+  );
+}
+
 export function ActivityHeatmap({
   days,
   title,
@@ -116,72 +230,26 @@ export function ActivityHeatmap({
 }: ActivityHeatmapProps) {
   const [viewInner, setViewInner] = useState(viewProp);
   const view = viewSwitch ? viewInner : viewProp;
-  const [coarse, setCoarse] = useState(false);
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- the pointer type is only known once mounted, so hydration matches
-    setCoarse(window.matchMedia?.('(pointer: coarse)').matches ?? false);
-  }, []);
+  // the server and a hydrating render say "fine pointer", so hydration matches; a client-only
+  // render reads the pointer at once
+  const coarse = useSyncExternalStore(subscribeCoarse, isCoarse, notCoarse);
   const grid = useRef<HTMLDivElement>(null);
   const { width: boxWidth, ref: boxRef } = useMeasuredWidth(0);
   const [active, setActive] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
 
-  const model = useMemo(() => {
-    if (days.length === 0) return null;
-    const counts = new Map<string, number>();
-    for (const d of days) counts.set(d.date, (counts.get(d.date) ?? 0) + Math.max(0, d.count));
-    const stamps = days.map((d) => parseDay(d.date)).filter((n) => !Number.isNaN(n));
-    if (stamps.length === 0) return null;
-    const first = Math.min(...stamps);
-    const last = Math.max(...stamps);
-    const max = Math.max(...counts.values());
-    const total = Array.from(counts.values()).reduce((a, b) => a + b, 0);
-    // weekday of the first day, as a row (0 = the week's first day)
-    const rowOf = (ms: number) => (new Date(ms).getUTCDay() - weekStartsOn + 7) % 7;
-    const startCol0 = first - rowOf(first) * DAY; // the first day of the first week
-    const cells: Cell[] = [];
-    for (let ms = first; ms <= last; ms += DAY) {
-      const date = isoOf(ms);
-      const count = counts.get(date) ?? 0;
-      cells.push({
-        date,
-        ms,
-        count,
-        level: heatLevel(count, max, thresholds),
-        row: rowOf(ms),
-        col: Math.round((ms - rowOf(ms) * DAY - startCol0) / (7 * DAY)),
-      });
-    }
-    const weeks = (cells[cells.length - 1]?.col ?? 0) + 1;
-    const busiest = cells.reduce((a, c) => (c.count > a.count ? c : a), cells[0] as Cell);
-    return { cells, weeks, max, total, busiest, first, last };
-  }, [days, thresholds, weekStartsOn]);
+  const model = useMemo(
+    () => buildModel(days, thresholds, weekStartsOn),
+    [days, thresholds, weekStartsOn],
+  );
 
   const noun = (n: number) => (n === 1 ? unit.one : unit.other);
   const nameOf = (c: Cell) =>
     `${fullDate.format(c.ms)}: ${grouped.format(c.count)} ${noun(c.count)}`;
 
-  const rows = useMemo(() => {
-    const out: Cell[][] = Array.from({ length: 7 }, () => []);
-    for (const c of model?.cells ?? []) out[c.row]?.push(c);
-    return out;
-  }, [model]);
+  const rows = useMemo(() => rowsOf(model?.cells ?? []), [model]);
 
-  const months = useMemo(() => {
-    // a month label over the first column whose first day falls in a new month
-    const top = new Map<number, Cell>();
-    for (const c of model?.cells ?? []) if (!top.has(c.col)) top.set(c.col, c);
-    const seen: { col: number; text: string }[] = [];
-    let lastMonth = -1;
-    for (const [col, c] of Array.from(top).toSorted((x, y) => x[0] - y[0])) {
-      const m = new Date(c.ms).getUTCMonth();
-      if (m !== lastMonth) {
-        seen.push({ col, text: monthName.format(c.ms) });
-        lastMonth = m;
-      }
-    }
-    return seen;
-  }, [model]);
+  const months = useMemo(() => monthLabels(model?.cells ?? []), [model]);
 
   // open scrolled to the latest weeks when the year does not fit (a phone)
   const scrollBox = useRef<HTMLDivElement | null>(null);
@@ -222,40 +290,15 @@ export function ActivityHeatmap({
     grid.current?.querySelector<HTMLElement>(`[data-date="${date}"]`)?.focus();
   };
   const onKey = (e: KeyboardEvent, c: Cell) => {
-    const shift = (days: number) => isoOf(c.ms + days * DAY);
-    const rowCells = rows[c.row] ?? [];
-    let to: string | undefined;
-    switch (e.key) {
-      case 'ArrowUp':
-        to = shift(-1);
-        break;
-      case 'ArrowDown':
-        to = shift(1);
-        break;
-      case 'ArrowLeft':
-        to = shift(-7);
-        break;
-      case 'ArrowRight':
-        to = shift(7);
-        break;
-      case 'Home':
-        to = e.ctrlKey ? model.cells[0]?.date : rowCells[0]?.date;
-        break;
-      case 'End':
-        to = e.ctrlKey
-          ? model.cells[model.cells.length - 1]?.date
-          : rowCells[rowCells.length - 1]?.date;
-        break;
-      case 'Enter':
-      case ' ':
-        if (onSelectDate) {
-          e.preventDefault();
-          onSelectDate(c.date);
-        }
-        return;
-      default:
-        return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (onSelectDate) {
+        e.preventDefault();
+        onSelectDate(c.date);
+      }
+      return;
     }
+    const to = keyTarget(e, c, rows[c.row] ?? [], model.cells);
+    if (to === null) return;
     e.preventDefault();
     focusDate(to);
   };
@@ -284,20 +327,7 @@ export function ActivityHeatmap({
         headers: ['Date', unit.other.charAt(0).toUpperCase() + unit.other.slice(1)],
         rows: model.cells.map((c) => [fullDate.format(c.ms), grouped.format(c.count)]),
       }}
-      legend={
-        <div className="ui-heatmap-key flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-fg-muted">
-          <span className="inline-flex items-center gap-1.5" aria-hidden="true">
-            Less
-            {([0, 1, 2, 3, 4] as const).map((l) => (
-              <span
-                key={l}
-                className={cn('size-3.5 rounded-[3px] border border-solid', LEVEL[l])}
-              />
-            ))}
-            More
-          </span>
-        </div>
-      }
+      legend={<HeatKey />}
     >
       <div className="ui-heatmap flex min-w-0 flex-col gap-2">
         {viewSwitch && (

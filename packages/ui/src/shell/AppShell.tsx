@@ -159,30 +159,11 @@ export interface AppShellProps {
   live?: ReactNode;
 }
 
-export function AppShell({
-  brand,
-  sidebar,
-  topbar,
-  banner,
-  bottomNav,
-  children,
-  background,
-  collapsed: collapsedProp,
-  onCollapsedChange,
-  home,
-  breadcrumbs,
-  onRefresh,
-  floating,
-  backToTop = true,
-  live,
-  collapsible = true,
-  railLabels = false,
-  railSize = 'normal',
-}: AppShellProps) {
-  const skin = useDocumentSkin();
-  const [preferred] = useBackdrop();
-  const backdrop = background ?? preferred;
-  const sidebarId = useId();
+/** The desktop sidebar's collapse: controlled, or kept by the shell in localStorage. */
+function useCollapsed(
+  collapsedProp: boolean | undefined,
+  onCollapsedChange: ((collapsed: boolean) => void) | undefined,
+) {
   // Expanded on the server and for hydration; the saved choice is read once mounted, so the
   // first client render matches the server's HTML.
   const [ownCollapsed, setOwnCollapsed] = useState(false);
@@ -191,15 +172,23 @@ export function AppShell({
     if (readCollapsed()) setOwnCollapsed(true);
   }, []);
   const collapsed = collapsedProp ?? ownCollapsed;
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => true);
+  const toggle = () => {
+    const next = !collapsed;
+    if (collapsedProp === undefined) {
+      writeCollapsed(next);
+      setOwnCollapsed(next);
+    }
+    onCollapsedChange?.(next);
+  };
+  return [collapsed, toggle] as const;
+}
+
+/** The phone's navigation drawer: open, focus in and back out, and the ways it closes. */
+function useDrawer() {
   const [drawerOpen, setDrawerOpenState] = useState(false);
   const aside = useRef<HTMLElement>(null);
-  // In the glass skin from 768px the sidebar is a floating pane of Liquid Glass (iOS 26's sidebar).
-  const sideGlass = useLiquidGlass<HTMLElement>({ fill: 'surface', band: 14, refraction: 40 });
-  const sideRef = useMergedRef<HTMLElement>(aside, sideGlass.ref);
   const scrim = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const main = useRef<HTMLElement>(null);
   // set when the drawer is closed by the user; focus goes back to the menu
   // button once the column is no longer inert (an inert button takes no focus)
   const refocusMenu = useRef(false);
@@ -214,22 +203,6 @@ export function AppShell({
     refocusMenu.current = false;
     menuButton.current?.focus();
   }, [drawerOpen]);
-
-  // the skip link moves focus itself: in a hash-routed app, following
-  // href="#main" would change the route instead
-  const skipToMain = (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    main.current?.focus();
-  };
-
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    if (collapsedProp === undefined) {
-      writeCollapsed(next);
-      setOwnCollapsed(next);
-    }
-    onCollapsedChange?.(next);
-  };
 
   // drawer open: focus its first link (else the close button; the collapse
   // button is hidden in the drawer); Esc, a scrim click or a followed link close it
@@ -272,9 +245,201 @@ export function AppShell({
   const registerMenuButton = useCallback((el: HTMLButtonElement | null) => {
     menuButton.current = el;
   }, []);
-  const hasSidebar = sidebar !== null && sidebar !== undefined && sidebar !== false;
+  return { drawerOpen, setDrawerOpen, aside, scrim, registerMenuButton };
+}
+
+function present(node: ReactNode): boolean {
+  return node !== null && node !== undefined && node !== false;
+}
+
+function shellClass(hasSidebar: boolean, railLabels: boolean, railSize: 'normal' | 'distance') {
+  return cn(
+    'ui-shell group/shell relative isolate grid min-h-dvh overflow-clip grid-cols-[minmax(0,1fr)] [--bottom-nav-h:64px] [--sidebar-w:240px]',
+    railLabels && railSize === 'distance'
+      ? 'data-[collapsed]:md:[--sidebar-w:104px]'
+      : 'data-[collapsed]:md:[--sidebar-w:64px]',
+    hasSidebar && 'md:grid-cols-[var(--sidebar-w)_minmax(0,1fr)]',
+  );
+}
+
+function mainClass(hasBottomNav: boolean, live: boolean) {
+  return cn(
+    // the end pads by the floating stack's height too, so the last row scrolls clear of it
+    'ui-main min-w-0 flex-1 scroll-mt-14 p-4 pb-[calc(1rem_+_var(--ui-float-inset,0px))] outline-none md:p-6 md:pb-[calc(1.5rem_+_var(--ui-float-inset,0px))]',
+    hasBottomNav &&
+      'max-md:pb-[calc(var(--bottom-nav-h)_+_env(safe-area-inset-bottom)_+_16px_+_var(--ui-float-inset,0px))]',
+    live && 'pt-14 md:pt-16',
+  );
+}
+
+function ShellLive({ children }: { children: ReactNode }) {
+  return (
+    <div className="ui-shell-live pointer-events-none sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-15 flex h-0 justify-center overflow-visible">
+      <div className="pointer-events-auto pt-2">{children}</div>
+    </div>
+  );
+}
+
+function ShellPage({
+  onRefresh,
+  children,
+}: {
+  onRefresh: (() => unknown) | undefined;
+  children: ReactNode;
+}) {
+  if (!onRefresh) return children;
+  return (
+    <PullToRefresh onRefresh={onRefresh} button="focus">
+      {children}
+    </PullToRefresh>
+  );
+}
+
+function thresholdOf(backToTop: true | number) {
+  return typeof backToTop === 'number' ? { threshold: backToTop } : {};
+}
+
+/** The glass skin's animated backdrop: what the glass refracts. */
+function ShellBackdrop({ backdrop }: { backdrop: Backdrop | false }) {
+  if (backdrop === false) return null;
+  if (isShaderPreset(backdrop)) return <ShaderBackdrop preset={backdrop} />;
+  return <AnimatedBackground variant={backdrop} />;
+}
+
+function SidebarPane({
+  brand,
+  sidebarId,
+  collapsed,
+  collapsible,
+  onToggleCollapsed,
+  onClose,
+  home,
+  homeLabel,
+  children,
+}: {
+  brand: ReactNode;
+  sidebarId: string;
+  collapsed: boolean;
+  collapsible: boolean;
+  onToggleCollapsed: () => void;
+  onClose: () => void;
+  home: ShellHome | undefined;
+  homeLabel: string;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <div className="ui-sidebar-head box-border flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-solid border-border pt-[calc(0.5rem+env(safe-area-inset-top))] pr-2.5 pb-2 pl-[max(1rem,env(safe-area-inset-left))] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-2">
+        <div className="ui-sidebar-brand flex min-w-0 items-center gap-2 text-[15px]/[1.2] font-semibold text-fg group-data-[collapsed]/shell:md:sr-only">
+          {brand}
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn('ui-sidebar-collapse max-md:hidden', !collapsible && 'md:hidden')}
+          aria-label="Full sidebar"
+          aria-expanded={!collapsed}
+          aria-controls={sidebarId}
+          onClick={onToggleCollapsed}
+        >
+          <Icon name="panel-left" size={16} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ui-sidebar-close md:hidden"
+          aria-label="Close navigation"
+          onClick={onClose}
+        >
+          <Icon name="x" size={16} />
+        </Button>
+      </div>
+      <div className="ui-sidebar-body min-h-0 flex-1 overflow-y-auto px-2.5 pt-2 pb-4 group-data-[collapsed]/shell:md:px-2">
+        {children}
+      </div>
+      {home && (
+        <div className="ui-sidebar-foot border-t border-solid border-border px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-data-[collapsed]/shell:md:px-2">
+          <a
+            href={home.href}
+            className="ui-sidebar-home flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold text-fg-muted no-underline hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-0"
+          >
+            <Icon name="chevron-left" size={16} />
+            <span className="group-data-[collapsed]/shell:md:sr-only">Back to {homeLabel}</span>
+          </a>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Where the page is (after the hub, when `home` is set), or just the way back to the hub. */
+function ShellCrumbs({
+  breadcrumbs,
+  home,
+  homeLabel,
+}: {
+  breadcrumbs: readonly BreadcrumbItem[] | undefined;
+  home: ShellHome | undefined;
+  homeLabel: string;
+}) {
+  if (breadcrumbs && breadcrumbs.length > 0) {
+    const trail = home ? [{ label: homeLabel, href: home.href }, ...breadcrumbs] : breadcrumbs;
+    return <Breadcrumbs items={trail} className="ui-shell-crumbs mb-3" />;
+  }
+  if (!home) return null;
+  return (
+    <a
+      href={home.href}
+      className="ui-shell-home mb-3 inline-flex min-h-6 items-center gap-1 rounded-xs text-[13px] font-semibold text-brand no-underline hover:underline focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] pointer-coarse:min-h-11"
+    >
+      <Icon name="chevron-left" size={14} />
+      {homeLabel}
+    </a>
+  );
+}
+
+export function AppShell({
+  brand,
+  sidebar,
+  topbar,
+  banner,
+  bottomNav,
+  children,
+  background,
+  collapsed: collapsedProp,
+  onCollapsedChange,
+  home,
+  breadcrumbs,
+  onRefresh,
+  floating,
+  backToTop = true,
+  live,
+  collapsible = true,
+  railLabels = false,
+  railSize = 'normal',
+}: AppShellProps) {
+  const skin = useDocumentSkin();
+  const [preferred] = useBackdrop();
+  const backdrop = background ?? preferred;
+  const sidebarId = useId();
+  const [collapsed, toggleCollapsed] = useCollapsed(collapsedProp, onCollapsedChange);
+  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => true);
+  const { drawerOpen, setDrawerOpen, aside, scrim, registerMenuButton } = useDrawer();
+  // In the glass skin from 768px the sidebar is a floating pane of Liquid Glass (iOS 26's sidebar).
+  const sideGlass = useLiquidGlass<HTMLElement>({ fill: 'surface', band: 14, refraction: 40 });
+  const sideRef = useMergedRef<HTMLElement>(aside, sideGlass.ref);
+  const main = useRef<HTMLElement>(null);
+
+  // the skip link moves focus itself: in a hash-routed app, following
+  // href="#main" would change the route instead
+  const skipToMain = (e: ReactMouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    main.current?.focus();
+  };
+
+  const hasSidebar = present(sidebar);
   const rail = hasSidebar && collapsed && desktop;
-  const hasBottomNav = bottomNav !== undefined && bottomNav !== null && bottomNav !== false;
+  const hasBottomNav = present(bottomNav);
   const ctx = useMemo(
     () => ({
       rail,
@@ -300,43 +465,18 @@ export function AppShell({
     ],
   );
   const homeLabel = home?.label ?? 'Hub';
-  const trail: readonly BreadcrumbItem[] | undefined =
-    breadcrumbs && breadcrumbs.length > 0
-      ? home
-        ? [{ label: homeLabel, href: home.href }, ...breadcrumbs]
-        : breadcrumbs
-      : undefined;
-  const page = onRefresh ? (
-    <PullToRefresh onRefresh={onRefresh} button="focus">
-      {children}
-    </PullToRefresh>
-  ) : (
-    children
-  );
 
   return (
     <ShellContext.Provider value={ctx}>
       <FloatingRoot>
         <div
-          className={cn(
-            'ui-shell group/shell relative isolate grid min-h-dvh overflow-clip grid-cols-[minmax(0,1fr)] [--bottom-nav-h:64px] [--sidebar-w:240px]',
-            railLabels && railSize === 'distance'
-              ? 'data-[collapsed]:md:[--sidebar-w:104px]'
-              : 'data-[collapsed]:md:[--sidebar-w:64px]',
-            hasSidebar && 'md:grid-cols-[var(--sidebar-w)_minmax(0,1fr)]',
-          )}
+          className={shellClass(hasSidebar, railLabels, railSize)}
           data-collapsed={(hasSidebar && collapsed) || undefined}
           data-drawer-open={drawerOpen || undefined}
           data-generate-host=""
         >
           {/* the glass skin's animated backdrop: what the glass refracts */}
-          {skin === 'glass' &&
-            backdrop !== false &&
-            (isShaderPreset(backdrop) ? (
-              <ShaderBackdrop preset={backdrop} />
-            ) : (
-              <AnimatedBackground variant={backdrop} />
-            ))}
+          {skin === 'glass' && <ShellBackdrop backdrop={backdrop} />}
           {/* Visually hidden until a keyboard focuses it: moved off screen it still showed in iOS's
             pull-down overscroll and after a tap (George, 16 Nov 2026). */}
           {/* biome-ignore lint/a11y/useValidAnchor: a skip link is a link (and works without JS); the click handler only keeps a hash router from taking #main as a route */}
@@ -368,47 +508,18 @@ export function AppShell({
               aria-label="Sidebar"
             >
               {sideGlass.layers}
-              <div className="ui-sidebar-head box-border flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-solid border-border pt-[calc(0.5rem+env(safe-area-inset-top))] pr-2.5 pb-2 pl-[max(1rem,env(safe-area-inset-left))] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-2">
-                <div className="ui-sidebar-brand flex min-w-0 items-center gap-2 text-[15px]/[1.2] font-semibold text-fg group-data-[collapsed]/shell:md:sr-only">
-                  {brand}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={cn('ui-sidebar-collapse max-md:hidden', !collapsible && 'md:hidden')}
-                  aria-label="Full sidebar"
-                  aria-expanded={!collapsed}
-                  aria-controls={sidebarId}
-                  onClick={toggleCollapsed}
-                >
-                  <Icon name="panel-left" size={16} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="ui-sidebar-close md:hidden"
-                  aria-label="Close navigation"
-                  onClick={() => setDrawerOpen(false)}
-                >
-                  <Icon name="x" size={16} />
-                </Button>
-              </div>
-              <div className="ui-sidebar-body min-h-0 flex-1 overflow-y-auto px-2.5 pt-2 pb-4 group-data-[collapsed]/shell:md:px-2">
+              <SidebarPane
+                brand={brand}
+                sidebarId={sidebarId}
+                collapsed={collapsed}
+                collapsible={collapsible}
+                onToggleCollapsed={toggleCollapsed}
+                onClose={() => setDrawerOpen(false)}
+                home={home}
+                homeLabel={homeLabel}
+              >
                 {sidebar}
-              </div>
-              {home && (
-                <div className="ui-sidebar-foot border-t border-solid border-border px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-data-[collapsed]/shell:md:px-2">
-                  <a
-                    href={home.href}
-                    className="ui-sidebar-home flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold text-fg-muted no-underline hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-0"
-                  >
-                    <Icon name="chevron-left" size={16} />
-                    <span className="group-data-[collapsed]/shell:md:sr-only">
-                      Back to {homeLabel}
-                    </span>
-                  </a>
-                </div>
-              )}
+              </SidebarPane>
             </aside>
           )}
           {hasSidebar && (
@@ -424,42 +535,18 @@ export function AppShell({
           >
             {topbar}
             {banner}
-            {live && (
-              <div className="ui-shell-live pointer-events-none sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-15 flex h-0 justify-center overflow-visible">
-                <div className="pointer-events-auto pt-2">{live}</div>
-              </div>
-            )}
+            {live && <ShellLive>{live}</ShellLive>}
             <main
               ref={main}
               id="main"
-              className={cn(
-                // the end pads by the floating stack's height too, so the last row scrolls clear of it
-                'ui-main min-w-0 flex-1 scroll-mt-14 p-4 pb-[calc(1rem_+_var(--ui-float-inset,0px))] outline-none md:p-6 md:pb-[calc(1.5rem_+_var(--ui-float-inset,0px))]',
-                hasBottomNav &&
-                  'max-md:pb-[calc(var(--bottom-nav-h)_+_env(safe-area-inset-bottom)_+_16px_+_var(--ui-float-inset,0px))]',
-                live && 'pt-14 md:pt-16',
-              )}
+              className={mainClass(hasBottomNav, Boolean(live))}
               tabIndex={-1}
             >
-              {trail ? (
-                <Breadcrumbs items={trail} className="ui-shell-crumbs mb-3" />
-              ) : (
-                home && (
-                  <a
-                    href={home.href}
-                    className="ui-shell-home mb-3 inline-flex min-h-6 items-center gap-1 rounded-xs text-[13px] font-semibold text-brand no-underline hover:underline focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] pointer-coarse:min-h-11"
-                  >
-                    <Icon name="chevron-left" size={14} />
-                    {homeLabel}
-                  </a>
-                )
-              )}
-              {page}
+              <ShellCrumbs breadcrumbs={breadcrumbs} home={home} homeLabel={homeLabel} />
+              <ShellPage onRefresh={onRefresh}>{children}</ShellPage>
             </main>
             <FloatingStack>
-              {backToTop !== false && (
-                <BackToTop {...(typeof backToTop === 'number' ? { threshold: backToTop } : {})} />
-              )}
+              {backToTop !== false && <BackToTop {...thresholdOf(backToTop)} />}
               {floating}
             </FloatingStack>
             {hasBottomNav && bottomNav}

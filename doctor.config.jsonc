@@ -1,0 +1,175 @@
+{
+  // React Doctor (react.doctor) settings, for both projects here (packages/ui and base-app; each
+  // path is relative to its project). Ignores are only for a rule that is wrong about one file,
+  // each with the reason; nothing here switches a rule off everywhere.
+  "ignore": {
+    "overrides": [
+      // ---- packages/ui ----
+      {
+        // The timer is set inside the pointerup handler and the effect's cleanup clears it
+        // (`clearTimeout(t)`); the rule cannot follow a timer started in a nested handler.
+        "files": ["src/components/deferred-tooltip.tsx"],
+        "rules": ["react-doctor/effect-needs-cleanup"]
+      },
+      {
+        // The idle timer is (re)started by `arm()` and the effect's cleanup clears it
+        // (`clearTimeout(idle)`); the rule cannot follow a timer started in a nested function.
+        "files": ["src/display/Screensaver.tsx"],
+        "rules": ["react-doctor/effect-needs-cleanup"]
+      },
+      {
+        // The scroll listener goes on `scroller ?? window` and the cleanup removes it from the
+        // same target with the same capture flag; the rule cannot match a computed target.
+        "files": ["src/shell/Floating.tsx"],
+        "rules": ["react-doctor/effect-needs-cleanup"]
+      },
+      {
+        // relax() and separate() copy the positions they are given and move only that copy, so
+        // the updater that calls them is pure; the rule reads the copy's writes as side effects.
+        "files": ["src/charts/NetworkGraph.tsx"],
+        "rules": ["react-doctor/no-side-effect-in-state-updater-function"]
+      },
+      {
+        // The flagged `.includes()` is String.prototype.includes (a word in a haystack), not an
+        // array lookup.
+        "files": ["src/components/command-palette.tsx", "src/components/data-table/table-core.ts"],
+        "rules": ["react-doctor/js-set-map-lookups"]
+      },
+      {
+        // Each preview URL is revoked when it is replaced and on unmount (AvatarPicker: an
+        // effect keyed on the URL; photo-cropper: `last` plus an unmount effect).
+        "files": ["src/account/AvatarPicker.tsx", "src/components/photo-cropper.tsx"],
+        "rules": ["react-doctor/no-create-object-url-without-revoke"]
+      },
+      {
+        // Positional lists that are only ever rendered in order, never reordered or filtered in
+        // place (parsed Markdown blocks, a table's static rows, a breadcrumb trail, an avatar
+        // stack, term/description pairs, unlabelled sidebar groups); content keys could repeat.
+        "files": [
+          "src/ai/Markdown.tsx",
+          "src/charts/ChartFrame.tsx",
+          "src/components/avatar-group.tsx",
+          "src/components/breadcrumbs.tsx",
+          "src/components/description-list.tsx",
+          "src/shell/AppShell.tsx"
+        ],
+        "rules": ["react-doctor/no-array-index-as-key"]
+      },
+      {
+        // A native <meter> cannot carry the tone fill, the segments or a reliable
+        // aria-valuetext across browsers, so these draw their own bar with role="meter" and the
+        // full ARIA value set (the tests assert that role).
+        "files": [
+          "src/components/meter.tsx",
+          "src/charts/Gauge.tsx",
+          "src/charts/UsageMeter.tsx",
+          "src/account/PasswordStrength.tsx"
+        ],
+        "rules": ["react-doctor/prefer-tag-over-role"]
+      },
+      {
+        // Layers <dialog> would change: an inline confirm inside the copilot panel and a card
+        // anchored to its event (both non-modal, positioned in the flow of their board), and the
+        // screensaver, which already makes the page behind it inert and moves focus itself;
+        // showModal() would move them to the top layer and break their placement.
+        "files": [
+          "src/ai/AgentCopilot.tsx",
+          "src/boards/WeekScheduler.tsx",
+          "src/display/Screensaver.tsx"
+        ],
+        "rules": ["react-doctor/prefer-html-dialog"]
+      },
+      {
+        // The reels wind back in a layout effect, before paint, on the client only; doing it
+        // during render would make the server and first client render disagree.
+        "files": ["src/effects/RollingNumber.tsx"],
+        "rules": ["react-doctor/no-adjust-state-on-prop-change"]
+      },
+      {
+        // The live line glides every frame for as long as it is mounted, so the hint is never
+        // stale.
+        "files": ["src/charts/LiveLineChart.tsx"],
+        "rules": ["react-doctor/no-permanent-will-change"]
+      },
+      {
+        // onViewChange reports which view the engine settled on (WebGL, fallback, paused): state
+        // only the engine knows, so the effect that learns it is the only place to tell the app.
+        "files": ["src/seaglass/SeaGlassStage.tsx"],
+        "rules": [
+          "react-doctor/no-pass-data-to-parent",
+          "react-doctor/no-pass-live-state-to-parent",
+          "react-doctor/no-prop-callback-in-effect"
+        ]
+      },
+      {
+        // The saved collapse choice is read after mount so the server and first client render
+        // match; useSyncExternalStore would stop the toggle working when storage is blocked.
+        "files": ["src/shell/AppShell.tsx"],
+        "rules": ["react-doctor/no-initialize-state"]
+      },
+      {
+        // One browser tab runs the passes in turn: each pass re-skins the same page.
+        "files": ["scripts/a11y-check.mjs"],
+        "rules": ["react-doctor/async-await-in-loop"]
+      },
+
+      // ---- base-app ----
+      {
+        // The stream's listeners live on the EventSource the effect owns; the cleanup's
+        // `enter({ kind: 'stopped' })` closes that source, which releases them all.
+        "files": ["src/core/realtime/RealtimeProvider.tsx"],
+        "rules": ["react-doctor/effect-needs-cleanup"]
+      },
+      {
+        // The busy flag is reset in `finally`, but only by the request that still owns it: a
+        // newer send has taken it over and will reset it itself.
+        "files": ["src/core/agent/useAgentChat.ts"],
+        "rules": ["react-doctor/no-loading-flag-reset-outside-finally"]
+      },
+      {
+        // These loops must run one at a time: writes inside one database transaction (one
+        // connection), after-commit hooks in the order they were queued, job claims that race
+        // other workers, prefetches that each wait for an idle moment, and a bulk suspend that
+        // reports each person in turn without flooding the API.
+        "files": [
+          "server/infra/db/after-commit.ts",
+          "server/services/jobs.ts",
+          "server/services/notifications.ts",
+          "server/services/seed.ts",
+          "server/services/settings.ts",
+          "src/app/prefetch.ts",
+          "src/pages/admin/users/AdminUsersPage.tsx"
+        ],
+        "rules": ["react-doctor/async-await-in-loop"]
+      },
+      {
+        // The new-device check must read the sessions that existed before this sign-in opens
+        // its own, inside the same transaction.
+        "files": ["server/services/auth.ts"],
+        "rules": ["react-doctor/server-sequential-independent-await"]
+      },
+      {
+        // Positional lists that are only ever rendered in order (a shortcut's keys, where
+        // "g g" repeats; the parts of one message; an answer's blocks).
+        "files": [
+          "src/app/ShortcutsHelp.tsx",
+          "src/core/ui/LinkedText.tsx",
+          "src/pages/graph-chat/Blocks.tsx"
+        ],
+        "rules": ["react-doctor/no-array-index-as-key"]
+      },
+      {
+        // The section nav is real links to the kit page (they work without script and open in a
+        // new tab); a click stays on the route and moves focus to the section, which a URL
+        // fragment cannot do under hash routing.
+        "files": ["src/pages/kit/KitPage.tsx"],
+        "rules": ["react-doctor/no-prevent-default"]
+      },
+      {
+        // The build's own one-line size report, printed by a Vite plugin at build time.
+        "files": ["vite.config.ts"],
+        "rules": ["eslint/no-console"]
+      }
+    ]
+  }
+}

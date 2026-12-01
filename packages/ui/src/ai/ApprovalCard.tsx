@@ -1,4 +1,12 @@
-import { type HTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type HTMLAttributes,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../components/button';
 import { type DescriptionItem, DescriptionList } from '../components/description-list';
 import { Kbd } from '../components/kbd';
@@ -107,18 +115,7 @@ export function ApprovalCard({
   const titleId = useId();
   const receipt = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
-  // one clock reading for the countdown's first value and its full span, so the bar starts at
-  // exactly 100% (two readings put it a hair over, and the server and client disagreed)
-  const [start] = useState(() => Date.now());
-  const left = useCountdown(expiresAt, !decision, start);
-  const span = expiresAt === undefined ? 0 : expiresAt - start;
-  const expired = useRef(false);
-  useEffect(() => {
-    if (left === 0 && !decision && !expired.current) {
-      expired.current = true;
-      onExpire?.();
-    }
-  }, [left, decision, onExpire]);
+  const { left, span } = useExpiry(expiresAt, decision, onExpire);
 
   // a decision made with a button moves focus to the receipt, so the keyboard user is not dropped
   const decide = (fn?: () => void) => () => {
@@ -128,31 +125,13 @@ export function ApprovalCard({
 
   // Y and N are shortcuts for the two buttons inside (which stay the real controls), heard
   // while focus is anywhere in the card
-  const card = useRef<HTMLDivElement>(null);
-  const keys = useRef<(e: globalThis.KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    keys.current = (e) => {
-      if (!shortcuts || readOnly || decision || e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement;
-      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
-      const key = e.key.toLowerCase();
-      if (key === 'y') {
-        e.preventDefault();
-        decide(onApprove)();
-      } else if (key === 'n') {
-        e.preventDefault();
-        decide(onDeny)();
-      }
-    };
+  const card = useCardKeys((key) => {
+    if (!shortcuts || readOnly || decision) return false;
+    if (key === 'y') decide(onApprove)();
+    else if (key === 'n') decide(onDeny)();
+    else return false;
+    return true;
   });
-
-  useEffect(() => {
-    const el = card.current;
-    if (!el) return;
-    const on = (e: globalThis.KeyboardEvent) => keys.current(e);
-    el.addEventListener('keydown', on);
-    return () => el.removeEventListener('keydown', on);
-  }, []);
 
   useEffect(() => {
     if (decision && hadFocus.current) receipt.current?.focus();
@@ -172,106 +151,264 @@ export function ApprovalCard({
         className,
       )}
     >
-      <div className="flex items-start gap-2.5">
-        <span
-          aria-hidden="true"
-          className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-solid border-border bg-sunken text-fg-muted"
-        >
-          <Icon name={destructive ? 'alert' : 'shield'} size={15} />
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <p id={titleId} className="m-0 font-sans text-[15px] leading-[1.35] font-semibold">
-            {title}
-          </p>
-          {description && (
-            <p className="m-0 font-sans text-[13px] leading-normal text-fg-muted">{description}</p>
-          )}
-        </div>
-      </div>
+      <ApprovalHead
+        titleId={titleId}
+        title={title}
+        description={description}
+        destructive={destructive}
+      />
 
-      {details && details.length > 0 && <DescriptionList items={details} />}
+      <ApprovalBody details={details} changes={changes} preview={preview} />
 
-      {changes && changes.length > 0 && (
-        <ul className="ui-approval-changes m-0 flex list-none flex-col gap-1.5 rounded-md border border-solid border-border-subtle bg-sunken p-2.5 font-sans text-[13px]">
-          {changes.map((c) => (
-            <li key={c.label} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-semibold text-fg">{c.label}</span>
-              {c.before !== undefined && (
-                <span className="text-fg-muted">
-                  <span className="ui-sr-only">was </span>
-                  <del className="decoration-danger decoration-2">{c.before}</del>
-                </span>
-              )}
-              {c.before !== undefined && (
-                <Icon name="chevron-right" size={12} className="self-center text-fg-subtle" />
-              )}
-              <span className="text-fg">
-                <span className="ui-sr-only">becomes </span>
-                <ins className="rounded-xs bg-success-soft px-1 no-underline">{c.after}</ins>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {preview && <div className="ui-approval-preview min-w-0">{preview}</div>}
-
-      {!decision && left !== null && (
-        <div className="ui-approval-expiry flex flex-col gap-1">
-          <span className="font-sans text-[13px] text-fg-muted tabular-nums">
-            {left > 0 ? `Expires in ${clock(left)}` : 'Expired'}
-          </span>
-          <span aria-hidden="true" className="h-1 overflow-hidden rounded-pill bg-sunken">
-            <span
-              className={cn(
-                'block h-full rounded-pill transition-[width] duration-1000 ease-linear motion-reduce:transition-none',
-                left < 15_000 ? 'bg-warning' : 'bg-brand',
-              )}
-              style={{ width: `${span > 0 ? Math.min(100, (left / span) * 100) : 0}%` }}
-            />
-          </span>
-        </div>
-      )}
+      {!decision && left !== null && <Expiry left={left} span={span} />}
 
       {decision ? (
-        <div
-          ref={receipt}
-          role="status"
-          tabIndex={-1}
-          className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2 font-sans text-[13px] focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
-        >
-          <Icon
-            name={decision === 'approved' ? 'check' : decision === 'expired' ? 'clock' : 'x'}
-            size={15}
-            className={decision === 'approved' ? 'text-success' : 'text-fg-muted'}
+        <Receipt ref={receipt} decision={decision} note={resolvedNote} />
+      ) : (
+        !readOnly && (
+          <DecideButtons
+            destructive={destructive}
+            disabled={left === 0}
+            shortcuts={shortcuts}
+            approveLabel={approveLabel}
+            denyLabel={denyLabel}
+            onApprove={decide(onApprove)}
+            onDeny={decide(onDeny)}
           />
-          <span className="font-semibold">
-            {decision === 'approved' ? 'Approved' : decision === 'expired' ? 'Expired' : 'Denied'}
-          </span>
-          {resolvedNote && <span className="text-fg-muted">{resolvedNote}</span>}
-        </div>
-      ) : readOnly ? null : (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="neutral"
-            onClick={decide(onDeny)}
-            disabled={left === 0}
-            aria-keyshortcuts={shortcuts ? 'N' : undefined}
-          >
-            {denyLabel}
-            {shortcuts && <Kbd aria-hidden="true">N</Kbd>}
-          </Button>
-          <Button
-            variant={destructive ? 'danger' : 'success'}
-            onClick={decide(onApprove)}
-            disabled={left === 0}
-            aria-keyshortcuts={shortcuts ? 'Y' : undefined}
-          >
-            {approveLabel}
-            {shortcuts && <Kbd aria-hidden="true">Y</Kbd>}
-          </Button>
-        </div>
+        )
       )}
     </div>
+  );
+}
+
+/** The countdown to `expiresAt`, and `onExpire` called once when it runs out undecided. */
+function useExpiry(
+  expiresAt: number | undefined,
+  decision: ApprovalDecision | undefined,
+  onExpire: (() => void) | undefined,
+) {
+  // one clock reading for the countdown's first value and its full span, so the bar starts at
+  // exactly 100% (two readings put it a hair over, and the server and client disagreed)
+  const [start] = useState(() => Date.now());
+  const left = useCountdown(expiresAt, !decision, start);
+  const span = expiresAt === undefined ? 0 : expiresAt - start;
+  const expired = useRef(false);
+  useEffect(() => {
+    if (left === 0 && !decision && !expired.current) {
+      expired.current = true;
+      onExpire?.();
+    }
+  }, [left, decision, onExpire]);
+  return { left, span };
+}
+
+/** Plain-letter shortcuts heard while focus is anywhere in the card; `handle` returns true when
+    it used the key. */
+function useCardKeys(handle: (key: string | null) => boolean) {
+  const card = useRef<HTMLDivElement>(null);
+  const keys = useRef(handle);
+  useEffect(() => {
+    keys.current = handle;
+  });
+  useEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const on = (e: globalThis.KeyboardEvent) => {
+      if (keys.current(shortcutKey(e))) e.preventDefault();
+    };
+    el.addEventListener('keydown', on);
+    return () => el.removeEventListener('keydown', on);
+  }, []);
+  return card;
+}
+
+function ApprovalBody({
+  details,
+  changes,
+  preview,
+}: {
+  details?: readonly DescriptionItem[];
+  changes?: readonly ApprovalChange[];
+  preview?: ReactNode;
+}) {
+  return (
+    <>
+      {details && details.length > 0 && <DescriptionList items={details} />}
+      {changes && changes.length > 0 && <ChangeList changes={changes} />}
+      {preview && <div className="ui-approval-preview min-w-0">{preview}</div>}
+    </>
+  );
+}
+
+function DecideButtons({
+  destructive,
+  disabled,
+  shortcuts,
+  approveLabel,
+  denyLabel,
+  onApprove,
+  onDeny,
+}: {
+  destructive: boolean;
+  disabled: boolean;
+  shortcuts: boolean;
+  approveLabel: string;
+  denyLabel: string;
+  onApprove: () => void;
+  onDeny: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      <DecideButton
+        variant="neutral"
+        onClick={onDeny}
+        disabled={disabled}
+        shortcut={shortcuts ? 'N' : undefined}
+      >
+        {denyLabel}
+      </DecideButton>
+      <DecideButton
+        variant={destructive ? 'danger' : 'success'}
+        onClick={onApprove}
+        disabled={disabled}
+        shortcut={shortcuts ? 'Y' : undefined}
+      >
+        {approveLabel}
+      </DecideButton>
+    </div>
+  );
+}
+
+/** The plain letter pressed, or null for a chord or a key typed into a field. */
+function shortcutKey(e: globalThis.KeyboardEvent): string | null {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  const target = e.target as HTMLElement;
+  if (target.closest('input, textarea, select, [contenteditable="true"]')) return null;
+  return e.key.toLowerCase();
+}
+
+function ApprovalHead({
+  titleId,
+  title,
+  description,
+  destructive,
+}: {
+  titleId: string;
+  title: ReactNode;
+  description: ReactNode;
+  destructive: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span
+        aria-hidden="true"
+        className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-solid border-border bg-sunken text-fg-muted"
+      >
+        <Icon name={destructive ? 'alert' : 'shield'} size={15} />
+      </span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p id={titleId} className="m-0 font-sans text-[15px] leading-[1.35] font-semibold">
+          {title}
+        </p>
+        {description && (
+          <p className="m-0 font-sans text-[13px] leading-normal text-fg-muted">{description}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ChangeList({ changes }: { changes: readonly ApprovalChange[] }) {
+  return (
+    <ul className="ui-approval-changes m-0 flex list-none flex-col gap-1.5 rounded-md border border-solid border-border-subtle bg-sunken p-2.5 font-sans text-[13px]">
+      {changes.map((c) => (
+        <li key={c.label} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="font-semibold text-fg">{c.label}</span>
+          {c.before !== undefined && (
+            <span className="text-fg-muted">
+              <span className="ui-sr-only">was </span>
+              <del className="decoration-danger decoration-2">{c.before}</del>
+            </span>
+          )}
+          {c.before !== undefined && (
+            <Icon name="chevron-right" size={12} className="self-center text-fg-subtle" />
+          )}
+          <span className="text-fg">
+            <span className="ui-sr-only">becomes </span>
+            <ins className="rounded-xs bg-success-soft px-1 no-underline">{c.after}</ins>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Expiry({ left, span }: { left: number; span: number }) {
+  return (
+    <div className="ui-approval-expiry flex flex-col gap-1">
+      <span className="font-sans text-[13px] text-fg-muted tabular-nums">
+        {left > 0 ? `Expires in ${clock(left)}` : 'Expired'}
+      </span>
+      <span aria-hidden="true" className="h-1 overflow-hidden rounded-pill bg-sunken">
+        <span
+          className={cn(
+            'block h-full rounded-pill transition-[width] duration-1000 ease-linear motion-reduce:transition-none',
+            left < 15_000 ? 'bg-warning' : 'bg-brand',
+          )}
+          style={{ width: `${span > 0 ? Math.min(100, (left / span) * 100) : 0}%` }}
+        />
+      </span>
+    </div>
+  );
+}
+
+const RECEIPT = {
+  approved: { icon: 'check', word: 'Approved', tone: 'text-success' },
+  expired: { icon: 'clock', word: 'Expired', tone: 'text-fg-muted' },
+  denied: { icon: 'x', word: 'Denied', tone: 'text-fg-muted' },
+} as const;
+
+function Receipt({
+  ref,
+  decision,
+  note,
+}: {
+  ref: Ref<HTMLDivElement>;
+  decision: ApprovalDecision;
+  note: ReactNode;
+}) {
+  const r = RECEIPT[decision];
+  return (
+    <div
+      ref={ref}
+      role="status"
+      tabIndex={-1}
+      className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2 font-sans text-[13px] focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
+    >
+      <Icon name={r.icon} size={15} className={r.tone} />
+      <span className="font-semibold">{r.word}</span>
+      {note && <span className="text-fg-muted">{note}</span>}
+    </div>
+  );
+}
+
+function DecideButton({
+  variant,
+  onClick,
+  disabled,
+  shortcut,
+  children,
+}: {
+  variant: 'neutral' | 'danger' | 'success';
+  onClick: () => void;
+  disabled: boolean;
+  shortcut: 'Y' | 'N' | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <Button variant={variant} onClick={onClick} disabled={disabled} aria-keyshortcuts={shortcut}>
+      {children}
+      {shortcut && <Kbd aria-hidden="true">{shortcut}</Kbd>}
+    </Button>
   );
 }

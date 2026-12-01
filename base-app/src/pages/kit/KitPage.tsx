@@ -16,7 +16,7 @@ import {
 } from '~/core/ui';
 import { ButtonsSection, DisplaySection, InputsSection } from './KitControls';
 import { ChartsSection, EffectsSection, TablesSection } from './KitData';
-import { KitLoadingContext } from './KitParts';
+import { KitLoadingContext } from './KitLoading';
 import { CardsSection, FeedbackSection, OverlaysSection } from './KitSurfaces';
 import { AiSection } from './sections/KitAi';
 import { BeamSection } from './sections/KitBeam';

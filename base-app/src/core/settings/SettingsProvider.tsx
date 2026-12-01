@@ -1,5 +1,4 @@
 import {
-  createContext,
   type ReactNode,
   useCallback,
   useContext,
@@ -19,6 +18,7 @@ import {
 } from '~/core/api';
 import { AuthContext } from '~/core/auth';
 import { config } from '~/core/config';
+import { SettingsContext } from './SettingsContext';
 
 /* SettingsProvider — the server-side settings (workspace name, maintenance mode), for the whole
    app. Per-viewer look-and-feel (skin, mode, backdrop) is NOT here: that stays in the browser.
@@ -49,8 +49,6 @@ const DEFAULTS = {
   workspaceName: config.appName,
   maintenance: { enabled: false, message: '' },
 };
-
-export const SettingsContext = createContext<SettingsState | null>(null);
 
 const FALLBACK: SettingsState = {
   status: 'idle',

@@ -86,6 +86,7 @@ export function createSettingsService(db: DbClient, opts: SettingsOptions = {}) 
   const cacheMs = opts.cacheMs ?? 2_000;
   const repos = createRepositories(db);
   const keys = Object.keys(registry) as SettingKey[];
+  const known = new Set<string>(keys);
 
   let snapshot: { at: number; values: SettingsValues } | null = null;
 
@@ -156,7 +157,7 @@ export function createSettingsService(db: DbClient, opts: SettingsOptions = {}) 
       }
       const clean: [SettingKey, unknown][] = [];
       for (const [key, raw] of entries) {
-        if (!keys.includes(key as SettingKey)) {
+        if (!known.has(key)) {
           throw new ServiceError(
             'invalid',
             'invalid_setting',

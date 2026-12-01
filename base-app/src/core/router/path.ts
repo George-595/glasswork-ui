@@ -57,3 +57,13 @@ export function navigate(to: string, opts: { replace?: boolean } = {}): void {
   else window.history.pushState(null, '', next);
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
 }
+
+/** Calls `onChange` on Back, Forward and every in-app navigation; returns the unsubscribe. */
+export function subscribeToLocation(onChange: () => void): () => void {
+  window.addEventListener('popstate', onChange);
+  window.addEventListener(NAVIGATE_EVENT, onChange);
+  return () => {
+    window.removeEventListener('popstate', onChange);
+    window.removeEventListener(NAVIGATE_EVENT, onChange);
+  };
+}

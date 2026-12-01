@@ -3,6 +3,7 @@
 import {
   forwardRef,
   type InputHTMLAttributes,
+  type KeyboardEvent,
   type ReactNode,
   useMemo,
   useRef,
@@ -77,6 +78,85 @@ export function stepValue(
   return round(clamped, Math.max(decimalsOf(size), decimalsOf(from)));
 }
 
+const within = (n: number, min?: number, max?: number) =>
+  (min === undefined || n >= min) && (max === undefined || n <= max);
+const clampTo = (n: number, min?: number, max?: number) =>
+  Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(min ?? Number.NEGATIVE_INFINITY, n));
+/* Whether the value sits on its lower and upper bound. */
+const atBounds = (value: number | null, min?: number, max?: number): [boolean, boolean] => [
+  value !== null && min !== undefined && value <= min,
+  value !== null && max !== undefined && value >= max,
+];
+
+/* Reads what a person typed in this locale ("1,234.5", "12 %"): null when it is not a number. */
+function useNumberParser(locale: string, percent: boolean) {
+  const seps = useMemo(() => {
+    const parts = new Intl.NumberFormat(locale).formatToParts(11111.1);
+    return {
+      group: parts.find((p) => p.type === 'group')?.value ?? ',',
+      decimal: parts.find((p) => p.type === 'decimal')?.value ?? '.',
+    };
+  }, [locale]);
+  return (text: string): number | null => {
+    const cleaned = text
+      .split(seps.group)
+      .join('')
+      .replace(seps.decimal, '.')
+      .replace(/[^0-9.\-−]/g, '')
+      .replace('−', '-');
+    if (cleaned === '' || cleaned === '-' || cleaned === '.') return null;
+    const n = Number(cleaned);
+    if (!Number.isFinite(n)) return null;
+    return percent ? n / 100 : n;
+  };
+}
+
+/* What a key does: step by an amount, jump to a bound, or nothing (null). */
+function keyTarget(
+  key: string,
+  { step, big, min, max }: { step: number; big: number; min?: number; max?: number },
+): { by: number } | { to: number } | null {
+  if (key === 'ArrowUp') return { by: step };
+  if (key === 'ArrowDown') return { by: -step };
+  if (key === 'PageUp') return { by: big };
+  if (key === 'PageDown') return { by: -big };
+  if (key === 'Home' && min !== undefined) return { to: min };
+  if (key === 'End' && max !== undefined) return { to: max };
+  return null;
+}
+
+function StepButton({
+  direction,
+  label,
+  off,
+  onStep,
+}: {
+  direction: 1 | -1;
+  label: string;
+  off: boolean;
+  onStep: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={label}
+      aria-disabled={off || undefined}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        if (!off) onStep();
+      }}
+      className={cn(
+        'inline-grid size-7 pointer-coarse:size-12 shrink-0 cursor-pointer place-items-center rounded-xs border-0 bg-transparent text-fg-muted',
+        'transition-colors duration-(--dur-fast) hover:bg-hover hover:text-fg motion-reduce:transition-none',
+        'aria-disabled:cursor-not-allowed aria-disabled:text-disabled-fg aria-disabled:hover:bg-transparent',
+      )}
+    >
+      {direction === 1 ? <Icon name="plus" size={14} /> : <Glyph name="minus" size={14} />}
+    </button>
+  );
+}
+
 export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(function NumberField(
   {
     value,
@@ -105,36 +185,14 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
   const [draft, setDraft] = useState<string | null>(null);
 
   const fmt = useMemo(() => new Intl.NumberFormat(locale, formatOptions), [locale, formatOptions]);
-  const seps = useMemo(() => {
-    const parts = new Intl.NumberFormat(locale).formatToParts(11111.1);
-    return {
-      group: parts.find((p) => p.type === 'group')?.value ?? ',',
-      decimal: parts.find((p) => p.type === 'decimal')?.value ?? '.',
-    };
-  }, [locale]);
   const percent = formatOptions?.style === 'percent';
   const places = Math.max(decimalsOf(step), formatOptions?.maximumFractionDigits ?? 0);
-
-  const parse = (text: string): number | null => {
-    const cleaned = text
-      .split(seps.group)
-      .join('')
-      .replace(seps.decimal, '.')
-      .replace(/[^0-9.\-−]/g, '')
-      .replace('−', '-');
-    if (cleaned === '' || cleaned === '-' || cleaned === '.') return null;
-    const n = Number(cleaned);
-    if (!Number.isFinite(n)) return null;
-    return percent ? n / 100 : n;
-  };
-  const inRange = (n: number) => (min === undefined || n >= min) && (max === undefined || n <= max);
-  const clamp = (n: number) =>
-    Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(min ?? Number.NEGATIVE_INFINITY, n));
+  const parse = useNumberParser(locale, percent);
 
   const shown = draft ?? (value === null ? '' : fmt.format(value));
   const commit = (n: number | null) => {
     setDraft(null);
-    onValueChange(n === null ? null : round(clamp(n), places + (percent ? 2 : 0)));
+    onValueChange(n === null ? null : round(clampTo(n, min, max), places + (percent ? 2 : 0)));
   };
   const stepBy = (direction: 1 | -1, size: number) => {
     if (disabled || readOnly) return;
@@ -142,31 +200,29 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
     commit(base + direction * size);
   };
 
-  const atMin = value !== null && min !== undefined && value <= min;
-  const atMax = value !== null && max !== undefined && value >= max;
-  const stepButton = (direction: 1 | -1) => {
-    const off = disabled || readOnly || (direction === 1 ? atMax : atMin);
-    return (
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={direction === 1 ? incrementLabel : decrementLabel}
-        aria-disabled={off || undefined}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          if (off) return;
-          stepBy(direction, step);
-          input.current?.focus();
-        }}
-        className={cn(
-          'inline-grid size-7 pointer-coarse:size-12 shrink-0 cursor-pointer place-items-center rounded-xs border-0 bg-transparent text-fg-muted',
-          'transition-colors duration-(--dur-fast) hover:bg-hover hover:text-fg motion-reduce:transition-none',
-          'aria-disabled:cursor-not-allowed aria-disabled:text-disabled-fg aria-disabled:hover:bg-transparent',
-        )}
-      >
-        {direction === 1 ? <Icon name="plus" size={14} /> : <Glyph name="minus" size={14} />}
-      </button>
-    );
+  const [atMin, atMax] = atBounds(value, min, max);
+  const stepButton = (direction: 1 | -1) => (
+    <StepButton
+      direction={direction}
+      label={direction === 1 ? incrementLabel : decrementLabel}
+      off={Boolean(disabled || readOnly || (direction === 1 ? atMax : atMin))}
+      onStep={() => {
+        stepBy(direction, step);
+        input.current?.focus();
+      }}
+    />
+  );
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    const target = keyTarget(e.key, { step, big: largeStep ?? step * 10, min, max });
+    if (target === null) {
+      if (e.key !== 'Enter') return;
+      const n = draft === null ? null : parse(draft);
+      if (n !== null) commit(n);
+      return;
+    }
+    e.preventDefault();
+    if ('to' in target) commit(target.to);
+    else stepBy(target.by > 0 ? 1 : -1, Math.abs(target.by));
   };
 
   return (
@@ -196,7 +252,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
           setDraft(e.target.value);
           const n = parse(e.target.value);
           if (e.target.value.trim() === '') onValueChange(null);
-          else if (n !== null && inRange(n)) onValueChange(n);
+          else if (n !== null && within(n, min, max)) onValueChange(n);
         }}
         onBlur={(e) => {
           onBlur?.(e);
@@ -207,45 +263,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
             if (draft.trim() === '') onValueChange(null);
           } else commit(n);
         }}
-        onKeyDown={(e) => {
-          const big = largeStep ?? step * 10;
-          switch (e.key) {
-            case 'ArrowUp':
-              e.preventDefault();
-              stepBy(1, step);
-              break;
-            case 'ArrowDown':
-              e.preventDefault();
-              stepBy(-1, step);
-              break;
-            case 'PageUp':
-              e.preventDefault();
-              stepBy(1, big);
-              break;
-            case 'PageDown':
-              e.preventDefault();
-              stepBy(-1, big);
-              break;
-            case 'Home':
-              if (min !== undefined) {
-                e.preventDefault();
-                commit(min);
-              }
-              break;
-            case 'End':
-              if (max !== undefined) {
-                e.preventDefault();
-                commit(max);
-              }
-              break;
-            case 'Enter': {
-              const n = draft === null ? null : parse(draft);
-              if (n !== null) commit(n);
-              break;
-            }
-            default:
-          }
-        }}
+        onKeyDown={onKey}
       />
       {suffix && (
         <span aria-hidden="true" className="pe-1 text-[13px] text-fg-muted">

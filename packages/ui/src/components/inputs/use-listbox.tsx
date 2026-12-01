@@ -194,6 +194,7 @@ export function useListbox({
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
   };
 
+  const chosenSet = new Set(chosen);
   const popup: ReactNode = (
     <>
       <div
@@ -209,7 +210,7 @@ export function useListbox({
         onMouseDown={(e) => e.preventDefault()}
       >
         {shown.map((o, i) => {
-          const selected = chosen.includes(o.value);
+          const selected = chosenSet.has(o.value);
           return (
             <div
               key={o.value}

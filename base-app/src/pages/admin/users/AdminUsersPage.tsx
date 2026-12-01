@@ -114,6 +114,144 @@ type Pending =
   | { kind: 'suspend'; users: readonly User[] }
   | { kind: 'bulk-suspend'; users: readonly User[]; skipped: number };
 
+type UserHandlers = Record<'changeRole' | 'resend' | 'reactivate' | 'suspend', (u: User) => void>;
+
+function userRowActions(
+  user: User,
+  me: { id: string; email: string } | null,
+  on: UserHandlers,
+): readonly MenuItem[] {
+  if (isSelf(user, me)) return [];
+  const items: MenuItem[] = [
+    { id: 'role', label: 'Change role…', icon: 'user', onSelect: () => on.changeRole(user) },
+  ];
+  if (user.status === 'invited') {
+    items.push({ id: 'resend', label: 'Resend invite', onSelect: () => on.resend(user) });
+  }
+  if (user.status === 'suspended') {
+    items.push({ id: 'reactivate', label: 'Reactivate', onSelect: () => on.reactivate(user) });
+  } else {
+    items.push(
+      { separator: true },
+      { id: 'suspend', label: 'Suspend', danger: true, onSelect: () => on.suspend(user) },
+    );
+  }
+  return items;
+}
+
+interface UserDetailSheetProps {
+  user: User | null;
+  me: { id: string; email: string } | null;
+  now: Date;
+  onClose: () => void;
+  onChangeRole: (u: User) => void;
+  onReactivate: (u: User) => void;
+  onSuspend: (u: User) => void;
+}
+
+function UserDetailActions({
+  user,
+  onClose,
+  onChangeRole,
+  onReactivate,
+  onSuspend,
+}: Omit<UserDetailSheetProps, 'user' | 'me' | 'now'> & { user: User }) {
+  // each action closes the sheet first, then acts
+  const then = (act: (u: User) => void) => () => {
+    act(user);
+    onClose();
+  };
+  return (
+    <>
+      <Button variant="outline" onClick={then(onChangeRole)}>
+        Change role…
+      </Button>
+      {user.status === 'suspended' ? (
+        <Button onClick={then(onReactivate)}>Reactivate</Button>
+      ) : (
+        <Button variant="danger" onClick={then(onSuspend)}>
+          Suspend
+        </Button>
+      )}
+    </>
+  );
+}
+
+function UserDetailSheet({ user, me, now, ...actions }: UserDetailSheetProps) {
+  return (
+    <DetailSheet
+      open={user !== null}
+      onOpenChange={(open) => !open && actions.onClose()}
+      title={user?.name ?? 'User'}
+      subtitle={user?.email}
+      badges={
+        user && (
+          <>
+            <Badge variant="neutral">{ROLE_LABEL[user.role]}</Badge>
+            <Badge variant={STATUS_BADGE[user.status].variant}>
+              {STATUS_BADGE[user.status].label}
+            </Badge>
+          </>
+        )
+      }
+      actions={
+        user && !isSelf(user, me) ? <UserDetailActions user={user} {...actions} /> : undefined
+      }
+    >
+      {user && (
+        <DetailSection
+          title="Account"
+          items={[
+            { term: 'Email', detail: user.email },
+            { term: 'Role', detail: ROLE_LABEL[user.role] },
+            { term: 'Status', detail: STATUS_LABEL[user.status] },
+            { term: 'Team', detail: user.team },
+            {
+              term: 'Last active',
+              detail: user.status === 'invited' ? 'Never' : formatRelative(user.lastActiveAt, now),
+            },
+            { term: 'ID', detail: <Code>{user.id}</Code> },
+          ]}
+        />
+      )}
+    </DetailSheet>
+  );
+}
+
+function SuspendDialog({
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  pending: Pending | null;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const title =
+    pending?.kind === 'suspend'
+      ? `Suspend ${pending.users[0]?.name}?`
+      : `Suspend ${pending?.users.length ?? 0} users?`;
+  return (
+    <ConfirmDialog
+      open={pending !== null && pending.users.length > 0}
+      onClose={onClose}
+      title={title}
+      description="They are signed out straight away and cannot sign in until you reactivate them."
+      confirmLabel="Suspend"
+      pendingLabel="Suspending…"
+      destructive
+      onConfirm={onConfirm}
+    >
+      {pending?.kind === 'bulk-suspend' && pending.skipped > 0 && (
+        <Text size="small" tone="muted">
+          {pending.skipped} selected {pending.skipped === 1 ? 'user is' : 'users are'} left out:
+          already suspended, or you.
+        </Text>
+      )}
+    </ConfirmDialog>
+  );
+}
+
 export default function AdminUsersPage() {
   const { user: me } = useAuth();
   const query = useApiQuery(() => api.users().then((r) => r.users), 'users');
@@ -249,29 +387,13 @@ export default function AdminUsersPage() {
     }
   }
 
-  function rowActions(user: User): readonly MenuItem[] {
-    if (isSelf(user, me)) return [];
-    const items: MenuItem[] = [
-      { id: 'role', label: 'Change role…', icon: 'user', onSelect: () => setRoleTarget(user) },
-    ];
-    if (user.status === 'invited') {
-      items.push({ id: 'resend', label: 'Resend invite', onSelect: () => void resend(user) });
-    }
-    if (user.status === 'suspended') {
-      items.push({ id: 'reactivate', label: 'Reactivate', onSelect: () => void reactivate(user) });
-    } else {
-      items.push(
-        { separator: true },
-        {
-          id: 'suspend',
-          label: 'Suspend',
-          danger: true,
-          onSelect: () => setPending({ kind: 'suspend', users: [user] }),
-        },
-      );
-    }
-    return items;
-  }
+  const rowActions = (user: User) =>
+    userRowActions(user, me, {
+      changeRole: setRoleTarget,
+      resend: (u) => void resend(u),
+      reactivate: (u) => void reactivate(u),
+      suspend: (u) => setPending({ kind: 'suspend', users: [u] }),
+    });
 
   function askBulkSuspend(keys: ReadonlySet<string>) {
     const picked = list.filter((u) => keys.has(u.id));
@@ -284,11 +406,6 @@ export default function AdminUsersPage() {
     const invitedCount = list.filter((u) => u.status === 'invited').length;
     return `${list.length} users · ${admins} admins · ${invitedCount} awaiting acceptance`;
   }, [list]);
-
-  const confirmTitle =
-    pending?.kind === 'suspend'
-      ? `Suspend ${pending.users[0]?.name}?`
-      : `Suspend ${pending?.users.length ?? 0} users?`;
 
   return (
     <Page
@@ -331,77 +448,15 @@ export default function AdminUsersPage() {
           </Button>
         )}
         detail={
-          <DetailSheet
-            open={detail !== null}
-            onOpenChange={(open) => !open && setDetailId(null)}
-            title={detail?.name ?? 'User'}
-            subtitle={detail?.email}
-            badges={
-              detail && (
-                <>
-                  <Badge variant="neutral">{ROLE_LABEL[detail.role]}</Badge>
-                  <Badge variant={STATUS_BADGE[detail.status].variant}>
-                    {STATUS_BADGE[detail.status].label}
-                  </Badge>
-                </>
-              )
-            }
-            actions={
-              detail && !isSelf(detail, me) ? (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setRoleTarget(detail);
-                      setDetailId(null);
-                    }}
-                  >
-                    Change role…
-                  </Button>
-                  {detail.status === 'suspended' ? (
-                    <Button
-                      onClick={() => {
-                        void reactivate(detail);
-                        setDetailId(null);
-                      }}
-                    >
-                      Reactivate
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="danger"
-                      onClick={() => {
-                        setPending({ kind: 'suspend', users: [detail] });
-                        setDetailId(null);
-                      }}
-                    >
-                      Suspend
-                    </Button>
-                  )}
-                </>
-              ) : undefined
-            }
-          >
-            {detail && (
-              <DetailSection
-                title="Account"
-                items={[
-                  { term: 'Email', detail: detail.email },
-                  { term: 'Role', detail: ROLE_LABEL[detail.role] },
-                  { term: 'Status', detail: STATUS_LABEL[detail.status] },
-                  { term: 'Team', detail: detail.team },
-                  {
-                    term: 'Last active',
-                    detail:
-                      detail.status === 'invited'
-                        ? 'Never'
-                        : formatRelative(detail.lastActiveAt, now),
-                  },
-                  { term: 'ID', detail: <Code>{detail.id}</Code> },
-                ]}
-              />
-            )}
-          </DetailSheet>
+          <UserDetailSheet
+            user={detail}
+            me={me}
+            now={now}
+            onClose={() => setDetailId(null)}
+            onChangeRole={setRoleTarget}
+            onReactivate={(u) => void reactivate(u)}
+            onSuspend={(u) => setPending({ kind: 'suspend', users: [u] })}
+          />
         }
       />
       <InviteUserDialog
@@ -413,23 +468,11 @@ export default function AdminUsersPage() {
         error={invite.state.status === 'error' ? invite.state.error : null}
       />
       <ChangeRoleDialog user={roleTarget} onClose={() => setRoleTarget(null)} onSave={changeRole} />
-      <ConfirmDialog
-        open={pending !== null && pending.users.length > 0}
+      <SuspendDialog
+        pending={pending}
         onClose={() => setPending(null)}
-        title={confirmTitle}
-        description="They are signed out straight away and cannot sign in until you reactivate them."
-        confirmLabel="Suspend"
-        pendingLabel="Suspending…"
-        destructive
         onConfirm={confirmSuspend}
-      >
-        {pending?.kind === 'bulk-suspend' && pending.skipped > 0 && (
-          <Text size="small" tone="muted">
-            {pending.skipped} selected {pending.skipped === 1 ? 'user is' : 'users are'} left out:
-            already suspended, or you.
-          </Text>
-        )}
-      </ConfirmDialog>
+      />
     </Page>
   );
 }

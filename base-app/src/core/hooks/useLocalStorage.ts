@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 function read<T>(key: string, initial: T): T {
   try {
@@ -23,7 +23,14 @@ export function useLocalStorage<T>(
   key: string,
   initial: T,
 ): readonly [T, (next: T | ((current: T) => T)) => void] {
-  const [value, setValue] = useState<T>(initial);
+  const [value, setStateValue] = useState<T>(initial);
+  /* The latest value, kept beside the state so `set` can resolve an updater and save it
+     outside React's updater function (which React may call twice: saving belongs out here). */
+  const latest = useRef(value);
+  const setValue = useCallback((next: T) => {
+    latest.current = next;
+    setStateValue(next);
+  }, []);
   // `initial` is only a fallback: a fresh object each render must not resubscribe the listener
   const onExternalChange = useEffectEvent((e: StorageEvent) => {
     if (e.key !== key) return;
@@ -32,17 +39,15 @@ export function useLocalStorage<T>(
 
   const set = useCallback(
     (next: T | ((current: T) => T)) => {
-      setValue((current) => {
-        const resolved = typeof next === 'function' ? (next as (c: T) => T)(current) : next;
-        try {
-          window.localStorage.setItem(key, JSON.stringify(resolved));
-        } catch {
-          // not saved; the value still holds for this visit
-        }
-        return resolved;
-      });
+      const resolved = typeof next === 'function' ? (next as (c: T) => T)(latest.current) : next;
+      setValue(resolved);
+      try {
+        window.localStorage.setItem(key, JSON.stringify(resolved));
+      } catch {
+        // not saved; the value still holds for this visit
+      }
     },
-    [key],
+    [key, setValue],
   );
 
   const readSaved = useEffectEvent(() => read(key, initial));
@@ -50,7 +55,7 @@ export function useLocalStorage<T>(
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- the saved value can only be read after hydration
     setValue(readSaved());
-  }, [key]);
+  }, [key, setValue]);
 
   useEffect(() => {
     window.addEventListener('storage', onExternalChange);

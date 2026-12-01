@@ -6,6 +6,16 @@
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}(?:T|$)/;
 const DAY_MS = 86_400_000;
 const isoTime = (s: string) => Date.parse(`${s.slice(0, 10)}T00:00:00Z`);
+const MONTH_YEAR = new Intl.DateTimeFormat('en-GB', {
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'UTC',
+});
+const DAY_MONTH = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
 
 /** True when every label is an ISO date (or date-time), so it can be shown as a date. */
 export const allIsoDates = (labels: readonly string[]) =>
@@ -17,11 +27,7 @@ export function defaultXFormat(labels: readonly string[]): (label: string) => st
   if (!allIsoDates(labels)) return (l) => l;
   const times = labels.map(isoTime);
   const span = Math.max(...times) - Math.min(...times);
-  const options: Intl.DateTimeFormatOptions =
-    span >= 300 * DAY_MS
-      ? { month: 'short', year: '2-digit', timeZone: 'UTC' }
-      : { day: 'numeric', month: 'short', timeZone: 'UTC' };
-  const fmt = new Intl.DateTimeFormat('en-GB', options);
+  const fmt = span >= 300 * DAY_MS ? MONTH_YEAR : DAY_MONTH;
   return (l) => (ISO_DAY.test(l) ? fmt.format(new Date(isoTime(l))) : l);
 }
 

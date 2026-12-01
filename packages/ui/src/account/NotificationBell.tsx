@@ -81,6 +81,67 @@ const BellButton = forwardRef<
   );
 });
 
+const linkClass =
+  'inline-flex min-h-6 pointer-coarse:min-h-12 pointer-coarse:min-w-12 pointer-coarse:justify-center items-center rounded-sm text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] [font:var(--t-small)]';
+
+function PanelFooter({
+  viewAllHref,
+  settingsHref,
+  renderLink,
+}: Pick<NotificationBellProps, 'viewAllHref' | 'settingsHref' | 'renderLink'>) {
+  const footerLink = (href: string | undefined, text: string) => {
+    if (!href) return null;
+    if (renderLink) return renderLink({ href, className: linkClass, children: text });
+    return (
+      <a href={href} className={linkClass}>
+        {text}
+      </a>
+    );
+  };
+  const viewAll = footerLink(viewAllHref, 'View all');
+  const settings = footerLink(settingsHref, 'Settings');
+  if (!viewAll && !settings) return null;
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2 border-0 border-t border-solid border-border-subtle px-3 py-2',
+        viewAll && settings ? 'justify-between' : 'justify-center',
+      )}
+    >
+      {viewAll}
+      {settings}
+    </div>
+  );
+}
+
+function PanelBody<T extends NotificationEntry>({
+  loading,
+  error,
+  onRetry,
+  label,
+  ...list
+}: Pick<
+  NotificationBellProps<T>,
+  'loading' | 'error' | 'onRetry' | 'items' | 'group' | 'now' | 'onSelect' | 'onMarkRead'
+> & { label: string }) {
+  if (loading)
+    return (
+      <div role="status" aria-busy="true" className="flex flex-col gap-3 p-3">
+        <span className="ui-sr-only">Loading notifications…</span>
+        {[0, 1, 2].map((n) => (
+          <Skeleton key={n} height={44} />
+        ))}
+      </div>
+    );
+  if (error)
+    return (
+      <div className="p-3">
+        <ErrorState what="notifications" error={error} onRetry={onRetry} />
+      </div>
+    );
+  return <NotificationList {...list} label={label} />;
+}
+
 export function NotificationBell<T extends NotificationEntry = NotificationEntry>({
   items,
   unreadCount,
@@ -120,21 +181,6 @@ export function NotificationBell<T extends NotificationEntry = NotificationEntry
     return () => clearTimeout(timer);
   }, [ringing]);
 
-  const linkClass =
-    'inline-flex min-h-6 pointer-coarse:min-h-12 pointer-coarse:min-w-12 pointer-coarse:justify-center items-center rounded-sm text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] [font:var(--t-small)]';
-  const footerLink = (href: string | undefined, text: string) =>
-    href ? (
-      renderLink ? (
-        renderLink({ href, className: linkClass, children: text })
-      ) : (
-        <a href={href} className={linkClass}>
-          {text}
-        </a>
-      )
-    ) : null;
-  const viewAll = footerLink(viewAllHref, 'View all');
-  const settings = footerLink(settingsHref, 'Settings');
-
   return (
     <>
       <Popover
@@ -165,39 +211,23 @@ export function NotificationBell<T extends NotificationEntry = NotificationEntry
             </Button>
           </div>
           <div className="max-h-96 overflow-y-auto">
-            {loading ? (
-              <div role="status" aria-busy="true" className="flex flex-col gap-3 p-3">
-                <span className="ui-sr-only">Loading notifications…</span>
-                {[0, 1, 2].map((n) => (
-                  <Skeleton key={n} height={44} />
-                ))}
-              </div>
-            ) : error ? (
-              <div className="p-3">
-                <ErrorState what="notifications" error={error} onRetry={onRetry} />
-              </div>
-            ) : (
-              <NotificationList
-                items={items}
-                group={group}
-                now={now}
-                onSelect={onSelect}
-                onMarkRead={onMarkRead}
-                label={title}
-              />
-            )}
+            <PanelBody
+              loading={loading}
+              error={error}
+              onRetry={onRetry}
+              items={items}
+              group={group}
+              now={now}
+              onSelect={onSelect}
+              onMarkRead={onMarkRead}
+              label={title}
+            />
           </div>
-          {(viewAll || settings) && (
-            <div
-              className={cn(
-                'flex items-center gap-2 border-0 border-t border-solid border-border-subtle px-3 py-2',
-                viewAll && settings ? 'justify-between' : 'justify-center',
-              )}
-            >
-              {viewAll}
-              {settings}
-            </div>
-          )}
+          <PanelFooter
+            viewAllHref={viewAllHref}
+            settingsHref={settingsHref}
+            renderLink={renderLink}
+          />
         </div>
       </Popover>
       <span role="status" className="ui-sr-only">

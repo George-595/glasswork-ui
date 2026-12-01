@@ -40,6 +40,183 @@ const PADDING = 30;
 const FILL = ['fill-heat-0', 'fill-heat-1', 'fill-heat-2', 'fill-heat-3', 'fill-heat-4'] as const;
 const KEY = ['bg-heat-0', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4'] as const;
 
+/** Where an arrow, Home or End key moves in an R × C grid, or null for any other key. */
+function cellMove(key: string, r: number, c: number, R: number, C: number) {
+  switch (key) {
+    case 'ArrowRight':
+      return [r, Math.min(C - 1, c + 1)];
+    case 'ArrowLeft':
+      return [r, Math.max(0, c - 1)];
+    case 'ArrowDown':
+      return [Math.min(R - 1, r + 1), c];
+    case 'ArrowUp':
+      return [Math.max(0, r - 1), c];
+    case 'Home':
+      return [r, 0];
+    case 'End':
+      return [r, C - 1];
+    default:
+      return null;
+  }
+}
+
+/** The grid as the city faces after `turn` quarter turns: (row, column) -> (i, j) on the
+    ground, and the labels along the two near edges. */
+function facing(turn: number, rows: readonly string[], columns: readonly string[]) {
+  const R = rows.length;
+  const C = columns.length;
+  switch (turn) {
+    case 1:
+      return {
+        place: (r: number, c: number): [number, number] => [R - 1 - r, c],
+        iLabel: (i: number) => rows[R - 1 - i],
+        jLabel: (j: number) => columns[j],
+      };
+    case 2:
+      return {
+        place: (r: number, c: number): [number, number] => [C - 1 - c, R - 1 - r],
+        iLabel: (i: number) => columns[C - 1 - i],
+        jLabel: (j: number) => rows[R - 1 - j],
+      };
+    case 3:
+      return {
+        place: (r: number, c: number): [number, number] => [r, C - 1 - c],
+        iLabel: (i: number) => rows[i],
+        jLabel: (j: number) => columns[C - 1 - j],
+      };
+    default:
+      return {
+        place: (r: number, c: number): [number, number] => [c, r],
+        iLabel: (i: number) => columns[i],
+        jLabel: (j: number) => rows[j],
+      };
+  }
+}
+
+function HeatKey() {
+  return (
+    <span
+      className="ms-auto inline-flex items-center gap-1 text-[13px] text-fg-muted"
+      aria-hidden="true"
+    >
+      Less
+      {KEY.map((k) => (
+        <i key={k} className={cn('size-3 rounded-[3px] border border-solid border-border', k)} />
+      ))}
+      More
+    </span>
+  );
+}
+
+type ItemProps = {
+  role: 'listitem';
+  'data-cell': number;
+  tabIndex: number;
+  'aria-label': string;
+  onFocus: () => void;
+  onBlur: () => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
+};
+
+/** One cell as a block in the city, `grown` of the way up (0 to 1), lifted when `on`. */
+function Block({
+  item,
+  cx,
+  cy,
+  v,
+  max,
+  grown,
+  on,
+}: {
+  item: ItemProps;
+  cx: number;
+  cy: number;
+  v: number;
+  max: number;
+  grown: number;
+  on: boolean;
+}) {
+  const level = heatLevel(v, max);
+  const h = (v > 0 ? 3 + (v / (max || 1)) * TALL : 1.5) * grown + (on ? 10 : 0);
+  const top = `M${cx} ${cy - h}l${TW / 2} ${TH / 2}l${-TW / 2} ${TH / 2}l${-TW / 2} ${-TH / 2}Z`;
+  const left = `M${cx - TW / 2} ${cy - h + TH / 2}l${TW / 2} ${TH / 2}v${h}l${-TW / 2} ${-TH / 2}Z`;
+  const right = `M${cx + TW / 2} ${cy - h + TH / 2}l${-TW / 2} ${TH / 2}v${h}l${TW / 2} ${-TH / 2}Z`;
+  return (
+    <g
+      {...item}
+      className="group/cell cursor-default outline-none forced-colors:[forced-color-adjust:none]"
+    >
+      <path d={left} className={FILL[level]} />
+      <path d={left} className="fill-fg" fillOpacity={0.12} />
+      <path d={right} className={FILL[level]} />
+      <path d={right} className="fill-fg" fillOpacity={0.28} />
+      <path
+        d={top}
+        className={cn(
+          FILL[level],
+          on ? 'stroke-focus' : 'stroke-border',
+          'group-focus-visible/cell:stroke-focus',
+        )}
+        strokeWidth={on ? 2 : 0.5}
+      />
+      {level > 0 && (
+        <path
+          d={`M${cx - TW / 2 + 1.5} ${cy - h + TH / 2}l${TW / 2 - 1.5} ${TH / 2 - 0.75}l${TW / 2 - 1.5} ${-TH / 2 + 0.75}`}
+          className="pointer-events-none stroke-seaglass-paper"
+          strokeOpacity={0.75}
+          strokeWidth={1}
+          fill="none"
+        />
+      )}
+    </g>
+  );
+}
+
+interface HeatCell {
+  r: number;
+  c: number;
+  v: number;
+}
+
+function HeatReadout({
+  cell,
+  peak,
+  max,
+  rows,
+  columns,
+  valueFormat,
+  noun,
+  say,
+}: {
+  cell: HeatCell | undefined;
+  peak: HeatCell | undefined;
+  max: number;
+  rows: readonly string[];
+  columns: readonly string[];
+  valueFormat: (n: number) => string;
+  noun: string;
+  say: (x: HeatCell) => string;
+}) {
+  if (cell)
+    return (
+      <>
+        <strong className="font-semibold text-fg">
+          {rows[cell.r]} · {columns[cell.c]}
+        </strong>{' '}
+        {valueFormat(cell.v)} {noun}
+        {cell.v === max && max > 0 ? ' · the peak' : ''}
+      </>
+    );
+  if (!peak) return null;
+  return (
+    <>
+      Peak <strong className="font-semibold text-fg">{say(peak)}</strong>
+    </>
+  );
+}
+
 export function GlassHeatmap({
   rows,
   columns,
@@ -77,27 +254,14 @@ export function GlassHeatmap({
   const onKey = (e: KeyboardEvent, k: number) => {
     const r = Math.floor(k / C);
     const c = k % C;
-    const next =
-      e.key === 'ArrowRight'
-        ? [r, Math.min(C - 1, c + 1)]
-        : e.key === 'ArrowLeft'
-          ? [r, Math.max(0, c - 1)]
-          : e.key === 'ArrowDown'
-            ? [Math.min(R - 1, r + 1), c]
-            : e.key === 'ArrowUp'
-              ? [Math.max(0, r - 1), c]
-              : e.key === 'Home'
-                ? [r, 0]
-                : e.key === 'End'
-                  ? [r, C - 1]
-                  : null;
+    const next = cellMove(e.key, r, c, R, C);
     if (!next) return;
     e.preventDefault();
     const to = (next[0] ?? 0) * C + (next[1] ?? 0);
     setActive(to);
     list.current?.querySelector<SVGElement>(`[data-cell="${to}"]`)?.focus();
   };
-  const itemProps = (x: { k: number; r: number; c: number; v: number }) => ({
+  const itemProps = (x: { k: number; r: number; c: number; v: number }): ItemProps => ({
     role: 'listitem' as const,
     'data-cell': x.k,
     tabIndex: x.k === active ? 0 : -1,
@@ -116,30 +280,7 @@ export function GlassHeatmap({
   const odd = turn % 2 === 1;
   const gc = odd ? R : C;
   const gr = odd ? C : R;
-  const place = (r: number, c: number): [number, number] =>
-    turn === 0
-      ? [c, r]
-      : turn === 1
-        ? [R - 1 - r, c]
-        : turn === 2
-          ? [C - 1 - c, R - 1 - r]
-          : [r, C - 1 - c];
-  const iLabel = (i: number) =>
-    turn === 0
-      ? columns[i]
-      : turn === 1
-        ? rows[R - 1 - i]
-        : turn === 2
-          ? columns[C - 1 - i]
-          : rows[i];
-  const jLabel = (j: number) =>
-    turn === 0
-      ? rows[j]
-      : turn === 1
-        ? columns[j]
-        : turn === 2
-          ? rows[R - 1 - j]
-          : columns[C - 1 - j];
+  const { place, iLabel, jLabel } = facing(turn, rows, columns);
   const width = (gc + gr) * (TW / 2) + PADDING * 2 + 40;
   const height = (gc + gr) * (TH / 2) + TALL + PADDING * 2;
   const ox = gr * (TW / 2) + PADDING + 20;
@@ -186,19 +327,7 @@ export function GlassHeatmap({
               Turn
             </Button>
           )}
-          <span
-            className="ms-auto inline-flex items-center gap-1 text-[13px] text-fg-muted"
-            aria-hidden="true"
-          >
-            Less
-            {KEY.map((k) => (
-              <i
-                key={k}
-                className={cn('size-3 rounded-[3px] border border-solid border-border', k)}
-              />
-            ))}
-            More
-          </span>
+          <HeatKey />
         </div>
         <div className="min-w-0 overflow-x-auto">
           {view === '3d' && (
@@ -241,42 +370,18 @@ export function GlassHeatmap({
                 {city.map((x) => {
                   const [i, j] = x.ij;
                   const [cx, cy] = iso(i, j);
-                  const level = heatLevel(x.v, max);
                   const g = Math.max(0, Math.min(1, rise * 1.9 - ((i + j) / span) * 0.9));
-                  const on = x.k === lit;
-                  const h = (x.v > 0 ? 3 + (x.v / (max || 1)) * TALL : 1.5) * g + (on ? 10 : 0);
-                  const top = `M${cx} ${cy - h}l${TW / 2} ${TH / 2}l${-TW / 2} ${TH / 2}l${-TW / 2} ${-TH / 2}Z`;
-                  const left = `M${cx - TW / 2} ${cy - h + TH / 2}l${TW / 2} ${TH / 2}v${h}l${-TW / 2} ${-TH / 2}Z`;
-                  const right = `M${cx + TW / 2} ${cy - h + TH / 2}l${-TW / 2} ${TH / 2}v${h}l${TW / 2} ${-TH / 2}Z`;
                   return (
-                    <g
+                    <Block
                       key={x.k}
-                      {...itemProps(x)}
-                      className="group/cell cursor-default outline-none forced-colors:[forced-color-adjust:none]"
-                    >
-                      <path d={left} className={FILL[level]} />
-                      <path d={left} className="fill-fg" fillOpacity={0.12} />
-                      <path d={right} className={FILL[level]} />
-                      <path d={right} className="fill-fg" fillOpacity={0.28} />
-                      <path
-                        d={top}
-                        className={cn(
-                          FILL[level],
-                          on ? 'stroke-focus' : 'stroke-border',
-                          'group-focus-visible/cell:stroke-focus',
-                        )}
-                        strokeWidth={on ? 2 : 0.5}
-                      />
-                      {level > 0 && (
-                        <path
-                          d={`M${cx - TW / 2 + 1.5} ${cy - h + TH / 2}l${TW / 2 - 1.5} ${TH / 2 - 0.75}l${TW / 2 - 1.5} ${-TH / 2 + 0.75}`}
-                          className="pointer-events-none stroke-seaglass-paper"
-                          strokeOpacity={0.75}
-                          strokeWidth={1}
-                          fill="none"
-                        />
-                      )}
-                    </g>
+                      item={itemProps(x)}
+                      cx={cx}
+                      cy={cy}
+                      v={x.v}
+                      max={max}
+                      grown={g}
+                      on={x.k === lit}
+                    />
                   );
                 })}
               </g>
@@ -349,19 +454,16 @@ export function GlassHeatmap({
           )}
         </div>
         <p aria-hidden="true" className="m-0 min-h-5 text-[13px] text-fg-muted tabular-nums">
-          {litCell ? (
-            <>
-              <strong className="font-semibold text-fg">
-                {rows[litCell.r]} · {columns[litCell.c]}
-              </strong>{' '}
-              {valueFormat(litCell.v)} {noun}
-              {litCell.v === max && max > 0 ? ' · the peak' : ''}
-            </>
-          ) : peak ? (
-            <>
-              Peak <strong className="font-semibold text-fg">{say(peak)}</strong>
-            </>
-          ) : null}
+          <HeatReadout
+            cell={litCell}
+            peak={peak}
+            max={max}
+            rows={rows}
+            columns={columns}
+            valueFormat={valueFormat}
+            noun={noun}
+            say={say}
+          />
         </p>
       </div>
     </ChartFigure>

@@ -2,7 +2,7 @@ import type { EmailStatus } from '~/core/api';
 import { Badge } from '~/core/ui';
 
 /* An email's status as a word first and a tone second (never colour alone). */
-export const STATUS_LABEL: Record<EmailStatus, string> = {
+const STATUS_LABEL: Record<EmailStatus, string> = {
   queued: 'Queued',
   sent: 'Sent',
   failed: 'Failed',
