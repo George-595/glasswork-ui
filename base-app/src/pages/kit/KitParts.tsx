@@ -1,16 +1,9 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import type { ReactNode } from 'react';
 import { Card, Grid, GridItem, Section } from '~/core/ui';
 
 /* The two layout pieces every kit section is built from, so all nine read the same way.
    Section: an anchor target with an h2 (the in-page nav moves focus to it).
    Block: one titled specimen inside a section (h3), with an optional one-line note. */
-
-/* Whether the page is previewing its loading states. Loading regions are aria-busy, which a
-   screen reader (and the shell's a11y gate) reads as "this page is still loading", so they are
-   shown only when the reader switches them on; the rest of the time each specimen shows its
-   loaded form. */
-export const KitLoadingContext = createContext(false);
-export const useKitLoading = () => useContext(KitLoadingContext);
 
 export interface KitSectionProps {
   id: string;

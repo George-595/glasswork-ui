@@ -1,6 +1,15 @@
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { SegmentedControl } from '../components/segmented-control';
 import { cn } from '../lib/cn';
+import { COARSE_POINTER } from '../lib/touch';
 import { type ChartCommonProps, ChartFigure } from './ChartFrame';
 import { useMeasuredWidth } from './useMeasuredWidth';
 
@@ -101,6 +110,14 @@ interface Cell {
   col: number;
 }
 
+const subscribeCoarse = (onChange: () => void) => {
+  const query = window.matchMedia?.(COARSE_POINTER);
+  query?.addEventListener?.('change', onChange);
+  return () => query?.removeEventListener?.('change', onChange);
+};
+const isCoarse = () => window.matchMedia?.(COARSE_POINTER).matches ?? false;
+const notCoarse = () => false;
+
 export function ActivityHeatmap({
   days,
   title,
@@ -116,11 +133,9 @@ export function ActivityHeatmap({
 }: ActivityHeatmapProps) {
   const [viewInner, setViewInner] = useState(viewProp);
   const view = viewSwitch ? viewInner : viewProp;
-  const [coarse, setCoarse] = useState(false);
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- the pointer type is only known once mounted, so hydration matches
-    setCoarse(window.matchMedia?.('(pointer: coarse)').matches ?? false);
-  }, []);
+  // the server and a hydrating render say "fine pointer", so hydration matches; a client-only
+  // render reads the pointer at once
+  const coarse = useSyncExternalStore(subscribeCoarse, isCoarse, notCoarse);
   const grid = useRef<HTMLDivElement>(null);
   const { width: boxWidth, ref: boxRef } = useMeasuredWidth(0);
   const [active, setActive] = useState<string | null>(null);

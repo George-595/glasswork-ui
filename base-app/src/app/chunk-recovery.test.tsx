@@ -11,9 +11,9 @@ import { mockApi } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
 import { App } from './App';
 import { resetChunkRecovery } from './chunk-errors';
+import { loadSignedIn } from './loadSignedIn';
 import { reloadApp } from './reload';
 import { PUBLIC_ROUTES, ROUTES } from './routes';
-import { loadSignedIn } from './SignedInGate';
 
 vi.mock('./reload', () => ({ reloadApp: vi.fn<() => void>() }));
 

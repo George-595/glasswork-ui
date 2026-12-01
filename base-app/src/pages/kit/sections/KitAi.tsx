@@ -11,7 +11,8 @@ import {
   Thinking,
   ToolChip,
 } from '~/core/ui';
-import { KitBlock, KitSection, useKitLoading } from '../KitParts';
+import { useKitLoading } from '../KitLoading';
+import { KitBlock, KitSection } from '../KitParts';
 
 /* The AI-interface section: a conversation, the reasoning trace, tool chips, approvals, the
    composer and the empty assistant screen. The streaming specimens (aria-busy) show only while

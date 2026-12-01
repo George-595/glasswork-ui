@@ -218,11 +218,13 @@ export default function GraphChatPage({ now }: { now?: () => Date } = {}) {
     setDraft('');
     const at = now?.() ?? new Date();
     const a = answer(graph, planner, q, { todayId: WEEK[at.getDay()] ?? 'mon', now: at });
-    setMessages((m) => {
-      const id = m.length;
-      setSelected(id + 1);
-      return [...m, { id, from: 'user', text: q }, { id: id + 1, from: 'assistant', answer: a }];
-    });
+    const id = messages.length;
+    setMessages([
+      ...messages,
+      { id, from: 'user', text: q },
+      { id: id + 1, from: 'assistant', answer: a },
+    ]);
+    setSelected(id + 1);
     setLog((l) => [a.log, ...l].slice(0, 6));
   };
   const held = (when: string) =>

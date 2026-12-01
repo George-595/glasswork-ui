@@ -25,7 +25,8 @@ import {
 } from '~/core/ui';
 import { formatDateTime } from '~/core/utils';
 import { JobSheet } from './JobSheet';
-import { JobStatusBadge, RETRYABLE, STATUS_LABEL, STATUSES } from './status';
+import { JobStatusBadge } from './status';
+import { RETRYABLE, STATUS_LABEL, STATUSES } from './statuses';
 
 /* The job queue: the work waiting to run, running, done and broken. Counts by status across the
    top, then a page of jobs (newest run time first) with a status filter. A failed or dead job has

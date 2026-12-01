@@ -1,12 +1,4 @@
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
   apiPaths,
@@ -18,6 +10,7 @@ import {
 } from '~/core/api';
 import { navigate } from '~/core/router';
 import { effectiveRole, viewAsOptions } from '~/core/utils';
+import { AuthContext } from './AuthContext';
 
 /* AuthProvider — who is signed in, for the whole app. It asks GET /api/auth/me once on
    mount. Login and logout write the answer straight into state and win over any check
@@ -63,8 +56,6 @@ type Session =
   | { status: 'loading' }
   | { status: 'signed-out' }
   | { status: 'signed-in'; user: SessionUser };
-
-export const AuthContext = createContext<AuthState | null>(null);
 
 function sameUser(a: SessionUser, b: SessionUser): boolean {
   return (

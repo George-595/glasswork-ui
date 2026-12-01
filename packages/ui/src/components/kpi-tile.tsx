@@ -66,13 +66,19 @@ export interface KpiTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chil
 
 /* The default: en-GB grouping at the decimals of the figure itself (Intl's own default keeps up
    to three decimals, so a whole number would grow fraction digits it does not have). */
+const fixed = (decimals: number): Intl.NumberFormatOptions => ({
+  minimumFractionDigits: decimals,
+  maximumFractionDigits: decimals,
+});
+const AT_DECIMALS: readonly Intl.NumberFormat[] = [
+  new Intl.NumberFormat('en-GB', fixed(0)),
+  new Intl.NumberFormat('en-GB', fixed(1)),
+  new Intl.NumberFormat('en-GB', fixed(2)),
+  new Intl.NumberFormat('en-GB', fixed(3)),
+];
 function figureFormat(value: number): (n: number) => string {
   const [, fraction = ''] = String(value).split('.');
-  const decimals = Math.min(fraction.length, 3);
-  const nf = new Intl.NumberFormat('en-GB', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const nf = AT_DECIMALS[Math.min(fraction.length, 3)] as Intl.NumberFormat;
   return (n) => nf.format(n);
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { hrefFor } from '~/core/router';
 import {
-  buttonAttrs,
+  Button,
   Cluster,
   Page,
   PageGrid,
@@ -16,7 +15,7 @@ import {
 } from '~/core/ui';
 import { ButtonsSection, DisplaySection, InputsSection } from './KitControls';
 import { ChartsSection, EffectsSection, TablesSection } from './KitData';
-import { KitLoadingContext } from './KitParts';
+import { KitLoadingContext } from './KitLoading';
 import { CardsSection, FeedbackSection, OverlaysSection } from './KitSurfaces';
 import { AiSection } from './sections/KitAi';
 import { BeamSection } from './sections/KitBeam';
@@ -139,18 +138,17 @@ export default function KitPage() {
           <nav aria-label="Kit sections">
             <Stack gap={1}>
               {SECTIONS.map((s) => (
-                <a
+                <Button
                   key={s.id}
-                  href={hrefFor('/kit')}
-                  {...buttonAttrs(active === s.id ? 'secondary' : 'ghost', 'sm')}
+                  type="button"
+                  variant={active === s.id ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="justify-start"
                   aria-current={active === s.id ? 'location' : undefined}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    goTo(s.id);
-                  }}
+                  onClick={() => goTo(s.id)}
                 >
                   {s.label}
-                </a>
+                </Button>
               ))}
             </Stack>
           </nav>

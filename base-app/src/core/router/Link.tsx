@@ -1,23 +1,6 @@
-import type { ComponentPropsWithRef, JSX, MouseEvent } from 'react';
+import type { ComponentPropsWithRef, JSX } from 'react';
+import { isPlainLeftClick } from './links';
 import { hrefFor, isAppHref, navigate } from './path';
-
-/* Is this a plain left click (not a new-tab, new-window or download gesture, and nobody has
-   handled it yet)? Anything else keeps the browser's behaviour. */
-export function isPlainLeftClick(
-  event: Pick<
-    MouseEvent,
-    'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'
-  >,
-): boolean {
-  return (
-    !event.defaultPrevented &&
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
-}
 
 /* A real anchor to a page of the app: it has its href (open in a new tab, copy the address, work
    without JavaScript), and a plain left click moves within the app instead of reloading it. */

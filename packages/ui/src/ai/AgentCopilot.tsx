@@ -239,40 +239,44 @@ export function AgentCopilot({
     setLines(fresh);
     const mark = (i: number, state: LineState, note?: string) =>
       setLines((ls) => ls.map((l, j) => (j === i ? { ...l, state, note } : l)));
-    for (const [i, s] of plan.steps.entries()) {
-      const target = find(agent, s.ref);
-      if (!target) {
-        mark(i, 'failed', 'Not on the page');
-        continue;
+    // a step that throws must not leave the panel busy for good
+    try {
+      for (const [i, s] of plan.steps.entries()) {
+        const target = find(agent, s.ref);
+        if (!target) {
+          mark(i, 'failed', 'Not on the page');
+          continue;
+        }
+        try {
+          const el = elementOf(target.ref);
+          el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          await wait(120);
+          pointAt(el);
+        } catch {
+          /* nothing to point at: the step still runs */
+        }
+        const needs = confirmRef.current.some((c) => same(c, target.label));
+        mark(i, needs ? 'asking' : 'working');
+        await wait(needs ? 0 : pace * 0.6);
+        const res = await agent.act({
+          steps: [{ ref: target.ref, action: s.action, args: s.args ? [...s.args] : undefined }],
+        });
+        if (res.ok) {
+          mark(i, 'done');
+          playSound('tick');
+          setCanUndo(true);
+        } else {
+          const refused = /refus|not allowed|denied|allow/i.test(res.error?.message ?? '');
+          mark(i, refused ? 'refused' : 'failed', refused ? 'You said no' : res.error?.message);
+        }
+        await wait(pace * 0.4);
       }
-      try {
-        const el = elementOf(target.ref);
-        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        await wait(120);
-        pointAt(el);
-      } catch {
-        /* nothing to point at: the step still runs */
-      }
-      const needs = confirmRef.current.some((c) => same(c, target.label));
-      mark(i, needs ? 'asking' : 'working');
-      await wait(needs ? 0 : pace * 0.6);
-      const res = await agent.act({
-        steps: [{ ref: target.ref, action: s.action, args: s.args ? [...s.args] : undefined }],
-      });
-      if (res.ok) {
-        mark(i, 'done');
-        playSound('tick');
-        setCanUndo(true);
-      } else {
-        const refused = /refus|not allowed|denied|allow/i.test(res.error?.message ?? '');
-        mark(i, refused ? 'refused' : 'failed', refused ? 'You said no' : res.error?.message);
-      }
-      await wait(pace * 0.4);
+      playSound('success');
+    } finally {
+      setCursor((c) => (c ? { ...c, on: false } : c));
+      setRing(null);
+      setBusy(false);
     }
-    setCursor((c) => (c ? { ...c, on: false } : c));
-    setRing(null);
-    setBusy(false);
-    playSound('success');
   };
 
   const undo = async () => {

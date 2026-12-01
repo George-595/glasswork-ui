@@ -1,5 +1,5 @@
 import { useContext, useEffect, useEffectEvent } from 'react';
-import { RealtimeContext, type RealtimeStatus } from './RealtimeProvider';
+import { RealtimeContext, type RealtimeStatus } from './context';
 
 /* useEventStream('notification', (data) => …) — runs the handler for each such event on the
    shared stream while the component is mounted. `data` is the parsed JSON the server sent; type it

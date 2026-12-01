@@ -26,6 +26,8 @@ export interface HistogramRangeProps {
   className?: string;
 }
 
+const nf = new Intl.NumberFormat('en-GB');
+
 export function HistogramRange({
   label,
   values,
@@ -53,7 +55,6 @@ export function HistogramRange({
   }, [values, min, max, bins]);
   const peak = Math.max(1, ...counts);
   const matches = values.filter((v) => v >= range[0] && v <= range[1]).length;
-  const nf = new Intl.NumberFormat('en-GB');
   return (
     <div
       className={cn('ui-histogram-range flex w-full min-w-0 flex-col gap-1 font-sans', className)}

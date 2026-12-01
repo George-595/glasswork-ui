@@ -22,9 +22,9 @@ export function prefersTouch(): boolean {
     `ref.current?.focus()` of a sign-in field or a dialog's first input; leave error focus
     (after a failed submit) as it is: that follows a tap, and the person is typing. */
 export function useInitialFocus(ref: RefObject<HTMLElement | null>, active = true) {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the ref's current is read when `active` flips; a ref object is stable
+  // the ref's current is read when `active` flips; a ref object is stable
   useEffect(() => {
     if (!active || prefersTouch()) return;
     ref.current?.focus();
-  }, [active]);
+  }, [active, ref]);
 }

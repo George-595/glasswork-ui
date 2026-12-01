@@ -113,6 +113,13 @@ export function FrostReveal({
           onPointerUp={() => {
             wiping.current = false;
           }}
+          // a cancelled or stolen pointer (a scroll took over, a system gesture) ends the wipe too
+          onPointerCancel={() => {
+            wiping.current = false;
+          }}
+          onLostPointerCapture={() => {
+            wiping.current = false;
+          }}
         >
           <span className="ui-frost-grain" aria-hidden="true" />
           <span className="relative flex flex-col items-center gap-2 text-center">

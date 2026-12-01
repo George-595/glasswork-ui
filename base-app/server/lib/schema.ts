@@ -140,7 +140,8 @@ function check(s: Schema, v: unknown, path: string): { value: unknown } | { erro
       const record = v as Record<string, unknown>;
       if (!s.properties) return { value: record };
       const out: Record<string, unknown> = {};
-      for (const key of s.required ?? []) {
+      const required = new Set(s.required);
+      for (const key of required) {
         if (record[key] === undefined || record[key] === null)
           return { error: `${path === '' ? key : `${path}.${key}`}: is required` };
       }
@@ -152,7 +153,7 @@ function check(s: Schema, v: unknown, path: string): { value: unknown } | { erro
           continue;
         }
         // a model often sends null for "not given"; an optional field treats it as absent
-        if (item === null && !(s.required ?? []).includes(key)) continue;
+        if (item === null && !required.has(key)) continue;
         const r = check(prop, item, sub);
         if ('error' in r) return r;
         out[key] = r.value;

@@ -74,12 +74,12 @@ export const param = {
     values: readonly V[],
     def: readonly V[] = [],
   ): UrlParam<readonly V[]> {
-    const known = values as readonly string[];
+    const known = new Set<string>(values);
     return {
       default: def,
       read(raw) {
         if (raw === null) return def;
-        const items = raw.split(',').filter((s): s is V => known.includes(s));
+        const items = raw.split(',').filter((s): s is V => known.has(s));
         return items.length === 0 ? def : [...new Set(items)];
       },
       write: (v) => (sameList(v, def) || v.length === 0 ? null : v.join(',')),

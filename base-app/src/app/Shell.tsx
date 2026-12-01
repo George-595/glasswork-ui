@@ -74,22 +74,92 @@ function trail(route: RouteDef): ReactNode {
   );
 }
 
-export function Shell({ route, children }: { route: RouteDef; children: ReactNode }) {
+/* Under 640px the top bar holds icon buttons only (Ask, search, Admin, the bell, the person), and
+   no light/dark switch: a phone follows the device's own setting. Six 48px touch targets beside
+   the menu button pushed the bell and the person off a 390px screen. */
+function TopbarActions({ canAsk, onSearch }: { canAsk: boolean; onSearch: () => void }) {
   const { theme, toggleTheme, skin, setSkin } = useAppTheme();
   const { isAdmin } = useAuth();
-  const { workspaceName, maintenance } = useSettings();
+  const roomy = useMediaQuery('(min-width: 640px)');
+  return (
+    <>
+      {canAsk && (
+        <Button
+          variant="ghost"
+          size={roomy ? 'sm' : 'icon'}
+          onClick={() => setAskOpen(true)}
+          onPointerEnter={loadAskPanel}
+          onFocus={loadAskPanel}
+          {...(roomy ? {} : { 'aria-label': 'Ask' })}
+        >
+          <Icon name="sparkles" size={roomy ? 16 : 18} />
+          {roomy && 'Ask'}
+        </Button>
+      )}
+      <CommandPaletteButton
+        onClick={onSearch}
+        {...(roomy ? {} : ({ variant: 'ghost', size: 'icon' } as const))}
+      />
+      <Show from="sm">
+        <ApiStatusBadge />
+      </Show>
+      {roomy && (
+        <Cluster gap={1} nowrap data-appearance-controls>
+          <Show from="lg">
+            <SegmentedControl
+              label="Theme"
+              size="sm"
+              options={SKIN_OPTIONS}
+              value={skin}
+              onValueChange={(v) => setSkin(v as Skin)}
+            />
+          </Show>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </Cluster>
+      )}
+      {isAdmin && <AdminMenu compact={!roomy} />}
+      {appFeatures.notifications && <NotificationsMenu />}
+      <UserMenu />
+    </>
+  );
+}
+
+function ShellBanners() {
+  const { isAdmin } = useAuth();
+  const { maintenance } = useSettings();
+  return (
+    <>
+      <ViewAsBanner />
+      <OfflineBanner />
+      {isAdmin && maintenance.enabled && (
+        <Banner
+          tone="warning"
+          title="Maintenance mode is on."
+          action={
+            <a href={hrefFor('/admin/settings')} {...buttonAttrs('outline', 'sm')}>
+              Open settings
+            </a>
+          }
+        >
+          Only admins can use the app.
+        </Banner>
+      )}
+    </>
+  );
+}
+
+export function Shell({ route, children }: { route: RouteDef; children: ReactNode }) {
+  const { isAdmin } = useAuth();
+  const { workspaceName } = useSettings();
   const [collapsed, setCollapsed] = useLocalStorage('app-sidebar-collapsed', false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
   const [helpOpen, setHelpOpen] = useState(false);
   const commands = useCommands();
   const canAsk = route.id !== 'assistant';
   const { open: askOpen } = useAsk();
   const [askMounted, setAskMounted] = useState(false);
   if (askOpen && !askMounted) setAskMounted(true);
-  // Under 640px the top bar holds icon buttons only (Ask, search, Admin, the bell, the person), and
-  // no light/dark switch: a phone follows the device's own setting. Six 48px touch targets beside
-  // the menu button pushed the bell and the person off a 390px screen.
-  const roomy = useMediaQuery('(min-width: 640px)');
 
   useShortcuts({
     onToggleSidebar: useCallback(() => setCollapsed((c) => !c), [setCollapsed]),
@@ -111,68 +181,10 @@ export function Shell({ route, children }: { route: RouteDef; children: ReactNod
         topbar={
           <Topbar
             title={trail(route)}
-            actions={
-              <>
-                {canAsk && (
-                  <Button
-                    variant="ghost"
-                    size={roomy ? 'sm' : 'icon'}
-                    onClick={() => setAskOpen(true)}
-                    onPointerEnter={loadAskPanel}
-                    onFocus={loadAskPanel}
-                    {...(roomy ? {} : { 'aria-label': 'Ask' })}
-                  >
-                    <Icon name="sparkles" size={roomy ? 16 : 18} />
-                    {roomy && 'Ask'}
-                  </Button>
-                )}
-                <CommandPaletteButton
-                  onClick={() => setPaletteOpen(true)}
-                  {...(roomy ? {} : ({ variant: 'ghost', size: 'icon' } as const))}
-                />
-                <Show from="sm">
-                  <ApiStatusBadge />
-                </Show>
-                {roomy && (
-                  <Cluster gap={1} nowrap data-appearance-controls>
-                    <Show from="lg">
-                      <SegmentedControl
-                        label="Theme"
-                        size="sm"
-                        options={SKIN_OPTIONS}
-                        value={skin}
-                        onValueChange={(v) => setSkin(v as Skin)}
-                      />
-                    </Show>
-                    <ThemeToggle theme={theme} onToggle={toggleTheme} />
-                  </Cluster>
-                )}
-                {isAdmin && <AdminMenu compact={!roomy} />}
-                {appFeatures.notifications && <NotificationsMenu />}
-                <UserMenu />
-              </>
-            }
+            actions={<TopbarActions canAsk={canAsk} onSearch={openPalette} />}
           />
         }
-        banner={
-          <>
-            <ViewAsBanner />
-            <OfflineBanner />
-            {isAdmin && maintenance.enabled && (
-              <Banner
-                tone="warning"
-                title="Maintenance mode is on."
-                action={
-                  <a href={hrefFor('/admin/settings')} {...buttonAttrs('outline', 'sm')}>
-                    Open settings
-                  </a>
-                }
-              >
-                Only admins can use the app.
-              </Banner>
-            )}
-          </>
-        }
+        banner={<ShellBanners />}
       >
         {children}
       </AppShell>

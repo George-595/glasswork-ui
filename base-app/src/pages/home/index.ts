@@ -1,1 +1,2 @@
-export { default, ready } from './HomePage';
+export { default } from './HomePage';
+export { ready } from './panels';

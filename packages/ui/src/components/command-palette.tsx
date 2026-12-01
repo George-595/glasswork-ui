@@ -172,7 +172,8 @@ export function CommandPalette({
         .map((id) => byId.get(id))
         .filter((c): c is CommandItem => c !== undefined)
         .slice(0, RECENT_MAX);
-      const rest = commands.filter((c) => !recents.includes(c));
+      const shown = new Set(recents);
+      const rest = commands.filter((c) => !shown.has(c));
       return [
         ...recents.map((item) => ({ item, group: RECENT_GROUP })),
         ...rest.map((item) => ({ item, group: item.group ?? DEFAULT_GROUP })),

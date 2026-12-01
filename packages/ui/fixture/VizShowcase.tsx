@@ -20,7 +20,8 @@ export const HEAT_DAYS = Array.from({ length: 150 }, (_, i) => ({
   count: (i * 7 + (i % 5) * 3) % 9 < 3 ? 0 : ((i * 13) % 8) + 1,
 }));
 
-const money = (n: number) => `£${new Intl.NumberFormat('en-GB').format(n)}`;
+const GROUPED = new Intl.NumberFormat('en-GB');
+const money = (n: number) => `£${GROUPED.format(n)}`;
 
 export function VizShowcase() {
   return (

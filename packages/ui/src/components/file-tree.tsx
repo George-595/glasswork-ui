@@ -18,6 +18,8 @@ export interface FileTreeNode {
 }
 
 /** Folders first, then files, each A to Z (case-insensitive, numbers in order). */
+const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
 export function buildFileTree(paths: readonly string[]): FileTreeNode[] {
   const root: FileTreeNode = { name: '', path: '', children: [] };
   for (const path of paths) {
@@ -35,7 +37,6 @@ export function buildFileTree(paths: readonly string[]): FileTreeNode[] {
       node = next;
     });
   }
-  const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
   const sort = (nodes: FileTreeNode[]): FileTreeNode[] =>
     nodes
       .map((n) => (n.children ? { ...n, children: sort(n.children) } : n))

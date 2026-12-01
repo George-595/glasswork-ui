@@ -78,6 +78,7 @@ function order(nodes: readonly WorkflowNode[], edges: readonly WorkflowEdge[]) {
   const into = new Map(nodes.map((n) => [n.id, 0]));
   for (const e of edges) into.set(e.to, (into.get(e.to) ?? 0) + 1);
   const ready = nodes.filter((n) => !into.get(n.id)).sort((a, b) => a.x - b.x || a.y - b.y);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
   const out: WorkflowNode[] = [];
   while (ready.length) {
     const n = ready.shift();
@@ -86,7 +87,7 @@ function order(nodes: readonly WorkflowNode[], edges: readonly WorkflowEdge[]) {
     for (const e of edges.filter((x) => x.from === n.id)) {
       const left = (into.get(e.to) ?? 1) - 1;
       into.set(e.to, left);
-      const t = nodes.find((x) => x.id === e.to);
+      const t = byId.get(e.to);
       if (left === 0 && t) ready.push(t);
     }
   }
@@ -113,7 +114,7 @@ export function WorkflowCanvas({
   const [run, setRun] = useState<{
     done: Set<string>;
     active: string | null;
-    beads: string[];
+    beads: Set<string>;
   } | null>(null);
   const [said, setSaid] = useState('');
   const [size, setSize] = useState({ w: 800, h: 420 });
@@ -145,14 +146,16 @@ export function WorkflowCanvas({
     onChange?.(n, e);
   };
 
-  const zoomBy = (f: number, cx?: number, cy?: number) =>
+  const zoomBy = (f: number, cx?: number, cy?: number) => {
+    // measured here, not in the updater: React may run an updater twice
+    const r = box.current?.getBoundingClientRect();
     setView((v) => {
       const k = Math.min(2, Math.max(0.4, v.k * f));
-      const r = box.current?.getBoundingClientRect();
       const ox = cx === undefined ? (r?.width ?? 0) / 2 : cx - (r?.left ?? 0);
       const oy = cy === undefined ? (r?.height ?? 0) / 2 : cy - (r?.top ?? 0);
       return { k, x: ox - ((ox - v.x) * k) / v.k, y: oy - ((oy - v.y) * k) / v.k };
     });
+  };
   const fit = (most = 1.4) => {
     const xs = ns.map((n) => n.x);
     const ys = ns.map((n) => n.y);
@@ -264,16 +267,16 @@ export function WorkflowCanvas({
         .filter((x) => x.to === n.id && done.has(x.from))
         .map((x) => `${x.from}>${x.to}`);
       if (into.length && !reduce) {
-        setRun({ done: new Set(done), active: null, beads: into });
+        setRun({ done: new Set(done), active: null, beads: new Set(into) });
         await new Promise((r) => setTimeout(r, 650));
       }
-      setRun({ done: new Set(done), active: n.id, beads: [] });
+      setRun({ done: new Set(done), active: n.id, beads: new Set() });
       setSaid(`Running ${n.title}`);
       await new Promise((r) => setTimeout(r, 520));
       done.add(n.id);
       playSound('tick');
     }
-    setRun({ done, active: null, beads: [] });
+    setRun({ done, active: null, beads: new Set() });
     setSaid('Run finished: every step succeeded');
     playSound('success');
     setTimeout(() => setRun(null), 2400);
@@ -342,7 +345,7 @@ export function WorkflowCanvas({
               const key = `${e.from}>${e.to}`;
               const lit =
                 run?.done.has(e.from) &&
-                (run.done.has(e.to) || run.active === e.to || run.beads.includes(key));
+                (run.done.has(e.to) || run.active === e.to || run.beads.has(key));
               return (
                 <g key={key}>
                   <path
@@ -362,7 +365,7 @@ export function WorkflowCanvas({
                     strokeWidth={2}
                     strokeDasharray="4 10"
                   />
-                  {run?.beads.includes(key) && (
+                  {run?.beads.has(key) && (
                     <circle r="5" className="ui-wire-bead fill-brand">
                       <animateMotion dur="0.65s" path={d} fill="freeze" />
                     </circle>

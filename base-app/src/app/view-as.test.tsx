@@ -15,7 +15,7 @@ import { ADMIN, type MockApiOptions, mockApi, VIEWER } from '~/test/mockApi';
 import { flush, type Rendered, render, type TestMode, type TestSkin } from '~/test/render';
 import type { Role, SessionUser } from '../../shared/api';
 import { App } from './App';
-import { loadSignedIn } from './SignedInGate';
+import { loadSignedIn } from './loadSignedIn';
 
 const EDITOR: SessionUser = {
   id: 'usr_editor',

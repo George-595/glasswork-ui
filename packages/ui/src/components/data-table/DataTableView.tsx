@@ -140,6 +140,7 @@ export function DataTableView<T>({
     void widthKey;
     const row = headRow.current;
     if (!row || (pinKey === '' && !resizable)) return;
+    const pins = new Set(pinKey.split(','));
     const measure = () => {
       const next: Record<string, number> = {};
       const all: Record<string, number> = {};
@@ -149,7 +150,7 @@ export function DataTableView<T>({
         const key = th.dataset.col;
         const w = th.getBoundingClientRect().width;
         if (key !== undefined) all[key] = Math.round(w);
-        if (key !== undefined && !pinKey.split(',').includes(key)) pinning = false;
+        if (key !== undefined && !pins.has(key)) pinning = false;
         if (pinning && key !== undefined) next[key] = x;
         x += w;
       }
@@ -163,8 +164,9 @@ export function DataTableView<T>({
     return () => ro.disconnect();
   }, [pinKey, widthKey, resizable]);
   const lastPin = pinned.filter((k) => columns.some((c) => c.key === k)).at(-1);
+  const pinnedKeys = new Set(pinned);
   const pinCls = (key: string, head = false) =>
-    pinned.includes(key) &&
+    pinnedKeys.has(key) &&
     cn(
       'sticky z-[2] bg-surface-solid',
       head && 'z-[3]',
@@ -367,7 +369,7 @@ export function DataTableView<T>({
                       {pinnable && (
                         <button
                           type="button"
-                          aria-pressed={pinned.includes(c.key)}
+                          aria-pressed={pinnedKeys.has(c.key)}
                           aria-label={`Pin ${c.header}`}
                           onClick={() => table.togglePinned(c.key)}
                           className={cn(

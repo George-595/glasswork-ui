@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useEffectEvent, useState } from 'react';
 import { syncThemeColor } from '../lib/theme-color';
 import {
   DEFAULT_PREFS,
@@ -114,13 +114,14 @@ export function useTheme(seedProp?: ThemePrefs) {
 
   // A server painted this page from a cookie. A visitor from before the cookie existed has only
   // localStorage: adopt it once, so what is stored and what is shown agree.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on mount
-  useEffect(() => {
+  const adoptStored = useEffectEvent(() => {
     if (seed === null || readThemeCookie() !== null) return;
     const old = readStoredPrefs();
-    // oxlint-disable-next-line react/set-state-in-effect -- adopts what only this browser knows, once mounted
     if (old.mode !== undefined) setModeState(old.mode);
     if (old.skin !== undefined) setSkinState(old.skin);
+  });
+  useEffect(() => {
+    adoptStored();
   }, []);
 
   useEffect(() => {

@@ -1,8 +1,7 @@
-import { type ComponentType, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useInitialData } from '~/core/api';
 import { useAuth } from '~/core/auth';
 import { useHydrated } from '~/core/hooks';
-import { lazyResolved } from '~/core/lazy';
 import { Link } from '~/core/router';
 import {
   ActionItem,
@@ -20,6 +19,7 @@ import {
   Skeleton,
 } from '~/core/ui';
 import { toISODate } from '~/core/utils';
+import { activity, insights, kpis, revenue, spend } from './panels';
 import { RANGE_OPTIONS, RANGES, type Range } from './range';
 
 /* The overview. A greeting and a 7/30/90-day range at the top; below it four KPI tiles,
@@ -30,34 +30,18 @@ import { RANGE_OPTIONS, RANGES, type Range } from './range';
    The figures (HomeSections.tsx) are a file of their own: the chart library and the tiles'
    sparklines are most of what this page weighs, and the frame, the greeting and the range need
    none of it. Each panel is behind its own Suspense boundary, over that one shared file. The
-   server and the browser wait for the file before the first render (`ready`, below), so the page
+   server and the browser wait for the file before the first render (`ready`, panels.ts), so the page
    is sent, and hydrated, with every panel drawn and no fallback. Reaching this page from another
    starts the file's fetch with the page's own, and the skeletons stand in until it arrives.
 
    The clock is a prop (`now`) so a test can fix the greeting and the relative times; the
    page itself never reads Date.now. */
 
-const loadSections = () => import('./HomeSections');
-const part = <P extends object>(
-  pick: (m: Awaited<ReturnType<typeof loadSections>>) => ComponentType<P>,
-) => lazyResolved<P>(() => loadSections().then((m) => ({ default: pick(m) })));
-const kpis = part((m) => m.KpiSection);
-const revenue = part((m) => m.RevenuePanel);
-const spend = part((m) => m.SpendPanel);
-const insights = part((m) => m.TransactionInsights);
-const activity = part((m) => m.ActivityPanel);
 const KpiSection = kpis.Component;
 const RevenuePanel = revenue.Component;
 const SpendPanel = spend.Component;
 const TransactionInsights = insights.Component;
 const ActivityPanel = activity.Component;
-// start fetching the figures now, in step with this file, not when the first panel asks
-void loadSections();
-
-/** Settles when every panel's file has arrived. A server render awaits it before rendering and the
-    browser before it hydrates (routes.ts `PageModule`), so the panels are drawn in place. */
-export const ready = () =>
-  Promise.all([kpis, revenue, spend, insights, activity].map((p) => p.load()));
 
 /* What stands in for a panel until its file arrives: the panel's size, so nothing jumps. */
 function KpiFallback() {

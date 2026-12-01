@@ -29,7 +29,8 @@ import {
   Textarea,
 } from '~/core/ui';
 import { DEMO_PEOPLE } from './demo-data';
-import { KitBlock, KitSection, useKitLoading } from './KitParts';
+import { useKitLoading } from './KitLoading';
+import { KitBlock, KitSection } from './KitParts';
 
 /* Sections 1 to 3: buttons, form controls, and small display parts. Every control is shown in
    the states a reader will meet: default, selected, invalid, disabled. */

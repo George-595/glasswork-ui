@@ -284,6 +284,258 @@ export interface ToolOnePageProps {
   csvSink?: CsvSink;
 }
 
+type FieldIds = Record<keyof SavingsRaw, string>;
+
+function ToolActions({ onReset }: { onReset: () => void }) {
+  return (
+    <>
+      <CopyButton
+        text={() => window.location.href}
+        label="Copy link"
+        onCopy={() =>
+          toast.success('Link copied', { description: 'Anyone with it sees this calculation.' })
+        }
+        onError={() =>
+          toast.error('Could not copy the link', {
+            description: 'Copy the address from the browser bar instead.',
+          })
+        }
+      />
+      <Button variant="outline" size="sm" onClick={onReset}>
+        Reset
+      </Button>
+    </>
+  );
+}
+
+function SavingsForm({
+  ids,
+  raw,
+  errors,
+  update,
+}: {
+  ids: FieldIds;
+  raw: SavingsRaw;
+  errors: SavingsErrors;
+  update: (key: keyof SavingsRaw, value: string) => void;
+}) {
+  return (
+    <Stack as="form" aria-label="Savings inputs" gap={4} onSubmit={(e) => e.preventDefault()}>
+      {FIELDS.map((f) => (
+        <Stack key={f.key} gap={2}>
+          <FormField id={ids[f.key]} label={f.label} error={errors[f.key]}>
+            <Input
+              inputMode={f.inputMode}
+              value={raw[f.key]}
+              onChange={(e) => update(f.key, e.target.value)}
+            />
+          </FormField>
+          <Slider
+            hideLabel
+            label={f.sliderLabel}
+            min={f.min}
+            max={f.max}
+            step={f.step}
+            value={sliderValue(raw[f.key], f)}
+            formatValue={f.format}
+            showValue={false}
+            onValueChange={(v) => update(f.key, String(v))}
+          />
+        </Stack>
+      ))}
+      <FormField id={ids.compounding} label="Compounding" error={errors.compounding}>
+        {(c) => (
+          <SegmentedControl
+            id={c.id}
+            label="Compounding"
+            options={COMPOUNDING}
+            value={raw.compounding}
+            aria-describedby={c['aria-describedby']}
+            onValueChange={(v) => update('compounding', v)}
+            fullWidth
+          />
+        )}
+      </FormField>
+    </Stack>
+  );
+}
+
+function ProjectionFigures({ projection }: { projection: SavingsResult }) {
+  const byYear = (pick: (y: SavingsYear) => number) =>
+    projection.years.map((y) => ({ x: String(y.year), y: pick(y) }));
+  return (
+    <>
+      <KpiRow
+        label="Projection figures"
+        cols={{ base: 1, sm: 3 }}
+        items={[
+          { label: 'Final balance', value: projection.finalMinor, format: money },
+          { label: 'Total contributed', value: projection.contributedMinor, format: money },
+          { label: 'Interest earned', value: projection.interestMinor, format: money },
+        ]}
+      />
+      <Panel gap={2}>
+        <Meter
+          label="Interest share"
+          value={
+            projection.finalMinor > 0 ? (projection.interestMinor / projection.finalMinor) * 100 : 0
+          }
+          formatValue={(v) => formatPercent(v / 100)}
+        />
+        <Text size="small" tone="muted">
+          Share of the final balance that came from interest.
+        </Text>
+      </Panel>
+      <ChartCard
+        title="Contributions and interest by year"
+        description="What you paid in, and the interest on top, at each year end."
+        headingLevel="h3"
+        height={260}
+      >
+        <AreaChart
+          title="Contributions and interest by year"
+          height={260}
+          yFormat={moneyCompact}
+          stacked
+          series={[
+            { name: 'Contributions', points: byYear((y) => y.contributedMinor) },
+            { name: 'Interest', points: byYear((y) => y.interestMinor) },
+          ]}
+        />
+      </ChartCard>
+    </>
+  );
+}
+
+function ScenarioCard({
+  scenario: s,
+  run,
+  onLoad,
+  onRemove,
+}: {
+  scenario: Scenario;
+  run: ScenarioRun | undefined;
+  onLoad: (s: Scenario) => void;
+  onRemove: (s: Scenario) => void;
+}) {
+  return (
+    <Panel gap={1} fullHeight>
+      <Heading level={4} size={4}>
+        {s.name}
+      </Heading>
+      <Text size="title">{run ? <Money minor={run.result.finalMinor} /> : 'Not valid'}</Text>
+      {run && (
+        <Text size="small" tone="muted">
+          {describeInput(run.input)}
+        </Text>
+      )}
+      <Cluster gap={2}>
+        <Button variant="outline" size="sm" aria-label={`Load ${s.name}`} onClick={() => onLoad(s)}>
+          Load
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Remove ${s.name}`}
+          onClick={() => onRemove(s)}
+        >
+          Remove
+        </Button>
+      </Cluster>
+    </Panel>
+  );
+}
+
+function ScenarioList({
+  scenarios,
+  runs,
+  onLoad,
+  onRemove,
+}: {
+  scenarios: readonly Scenario[];
+  runs: readonly ScenarioRun[];
+  onLoad: (s: Scenario) => void;
+  onRemove: (s: Scenario) => void;
+}) {
+  if (scenarios.length === 0)
+    return (
+      <Text size="small" tone="muted">
+        Save up to {MAX_SCENARIOS} versions of the numbers to compare them side by side.
+      </Text>
+    );
+  const runById = new Map(runs.map((r) => [r.id, r]));
+  return (
+    <Grid as="ul" minItemWidth={208} gap={3} aria-label="Saved scenarios">
+      {scenarios.map((s) => (
+        <li key={s.id}>
+          <ScenarioCard scenario={s} run={runById.get(s.id)} onLoad={onLoad} onRemove={onRemove} />
+        </li>
+      ))}
+    </Grid>
+  );
+}
+
+function ScenarioComparison({ runs }: { runs: ScenarioRun[] }) {
+  const series: LineSeries[] = runs.map((r) => ({
+    name: r.name,
+    points: r.result.years.map((y) => ({ x: String(y.year), y: y.balanceMinor })),
+  }));
+  return (
+    <>
+      <ChartCard
+        title="Scenario comparison"
+        description="Balance at each year end, one line per scenario."
+        headingLevel="h4"
+        height={260}
+      >
+        <LineChart
+          title="Scenario comparison"
+          height={260}
+          yFormat={moneyCompact}
+          series={series}
+        />
+      </ChartCard>
+      <Panel>
+        <DataTable
+          caption="Scenario comparison table"
+          columns={COMPARE_COLUMNS}
+          rows={runs}
+          rowKey={(r) => String(r.id)}
+          pageSize={0}
+          facets={false}
+          dense
+        />
+      </Panel>
+    </>
+  );
+}
+
+function YearByYear({ projection, onExport }: { projection: SavingsResult; onExport: () => void }) {
+  return (
+    <Panel>
+      <Section
+        title="Year by year"
+        level={3}
+        gap={3}
+        actions={
+          <Button variant="outline" size="sm" onClick={onExport}>
+            Export CSV
+          </Button>
+        }
+      >
+        <DataTable
+          caption="Balance by year"
+          columns={YEAR_COLUMNS}
+          rows={projection.years}
+          rowKey={(y) => String(y.year)}
+          pageSize={projection.years.length <= 15 ? 0 : 10}
+          initialSort={{ key: 'year', dir: 'asc' }}
+        />
+      </Section>
+    </Panel>
+  );
+}
+
 export default function ToolOnePage({ csvSink }: ToolOnePageProps = {}) {
   const base = useId();
   const [url, setUrl] = useUrlState(URL_SCHEMA);
@@ -357,10 +609,6 @@ export default function ToolOnePage({ csvSink }: ToolOnePageProps = {}) {
       }),
     [scenarios],
   );
-  const compareSeries: LineSeries[] = runs.map((r) => ({
-    name: r.name,
-    points: r.result.years.map((y) => ({ x: String(y.year), y: y.balanceMinor })),
-  }));
 
   const exportCsv = () => {
     if (!projection) return;
@@ -373,72 +621,13 @@ export default function ToolOnePage({ csvSink }: ToolOnePageProps = {}) {
       title="Savings calculator"
       eyebrow="Tool 1"
       description="Project a savings balance from a starting amount, a monthly contribution and a rate."
-      actions={
-        <>
-          <CopyButton
-            text={() => window.location.href}
-            label="Copy link"
-            onCopy={() =>
-              toast.success('Link copied', { description: 'Anyone with it sees this calculation.' })
-            }
-            onError={() =>
-              toast.error('Could not copy the link', {
-                description: 'Copy the address from the browser bar instead.',
-              })
-            }
-          />
-          <Button variant="outline" size="sm" onClick={reset}>
-            Reset
-          </Button>
-        </>
-      }
+      actions={<ToolActions onReset={reset} />}
     >
       <ToolLayout
         inputsTitle="Your numbers"
         inputs={
           <>
-            <Stack
-              as="form"
-              aria-label="Savings inputs"
-              gap={4}
-              onSubmit={(e) => e.preventDefault()}
-            >
-              {FIELDS.map((f) => (
-                <Stack key={f.key} gap={2}>
-                  <FormField id={ids[f.key]} label={f.label} error={errors[f.key]}>
-                    <Input
-                      inputMode={f.inputMode}
-                      value={raw[f.key]}
-                      onChange={(e) => update(f.key, e.target.value)}
-                    />
-                  </FormField>
-                  <Slider
-                    hideLabel
-                    label={f.sliderLabel}
-                    min={f.min}
-                    max={f.max}
-                    step={f.step}
-                    value={sliderValue(raw[f.key], f)}
-                    formatValue={f.format}
-                    showValue={false}
-                    onValueChange={(v) => update(f.key, String(v))}
-                  />
-                </Stack>
-              ))}
-              <FormField id={ids.compounding} label="Compounding" error={errors.compounding}>
-                {(c) => (
-                  <SegmentedControl
-                    id={c.id}
-                    label="Compounding"
-                    options={COMPOUNDING}
-                    value={raw.compounding}
-                    aria-describedby={c['aria-describedby']}
-                    onValueChange={(v) => update('compounding', v)}
-                    fullWidth
-                  />
-                )}
-              </FormField>
-            </Stack>
+            <SavingsForm ids={ids} raw={raw} errors={errors} update={update} />
             <Stack gap={2} align="start">
               <Button
                 onClick={() => setNaming(true)}
@@ -462,68 +651,7 @@ export default function ToolOnePage({ csvSink }: ToolOnePageProps = {}) {
               {announced}
             </Text>
             {projection && check.ok ? (
-              <>
-                <KpiRow
-                  label="Projection figures"
-                  cols={{ base: 1, sm: 3 }}
-                  items={[
-                    { label: 'Final balance', value: projection.finalMinor, format: money },
-                    {
-                      label: 'Total contributed',
-                      value: projection.contributedMinor,
-                      format: money,
-                    },
-                    {
-                      label: 'Interest earned',
-                      value: projection.interestMinor,
-                      format: money,
-                    },
-                  ]}
-                />
-                <Panel gap={2}>
-                  <Meter
-                    label="Interest share"
-                    value={
-                      projection.finalMinor > 0
-                        ? (projection.interestMinor / projection.finalMinor) * 100
-                        : 0
-                    }
-                    formatValue={(v) => formatPercent(v / 100)}
-                  />
-                  <Text size="small" tone="muted">
-                    Share of the final balance that came from interest.
-                  </Text>
-                </Panel>
-                <ChartCard
-                  title="Contributions and interest by year"
-                  description="What you paid in, and the interest on top, at each year end."
-                  headingLevel="h3"
-                  height={260}
-                >
-                  <AreaChart
-                    title="Contributions and interest by year"
-                    height={260}
-                    yFormat={moneyCompact}
-                    stacked
-                    series={[
-                      {
-                        name: 'Contributions',
-                        points: projection.years.map((y) => ({
-                          x: String(y.year),
-                          y: y.contributedMinor,
-                        })),
-                      },
-                      {
-                        name: 'Interest',
-                        points: projection.years.map((y) => ({
-                          x: String(y.year),
-                          y: y.interestMinor,
-                        })),
-                      },
-                    ]}
-                  />
-                </ChartCard>
-              </>
+              <ProjectionFigures projection={projection} />
             ) : (
               <Panel>
                 <Text size="small" tone="muted">
@@ -533,105 +661,16 @@ export default function ToolOnePage({ csvSink }: ToolOnePageProps = {}) {
             )}
 
             <Section title="Scenarios" level={3} gap={3}>
-              {scenarios.length === 0 ? (
-                <Text size="small" tone="muted">
-                  Save up to {MAX_SCENARIOS} versions of the numbers to compare them side by side.
-                </Text>
-              ) : (
-                <Grid as="ul" minItemWidth={208} gap={3} aria-label="Saved scenarios">
-                  {scenarios.map((s) => {
-                    const run = runs.find((r) => r.id === s.id);
-                    return (
-                      <li key={s.id}>
-                        <Panel gap={1} fullHeight>
-                          <Heading level={4} size={4}>
-                            {s.name}
-                          </Heading>
-                          <Text size="title">
-                            {run ? <Money minor={run.result.finalMinor} /> : 'Not valid'}
-                          </Text>
-                          {run && (
-                            <Text size="small" tone="muted">
-                              {describeInput(run.input)}
-                            </Text>
-                          )}
-                          <Cluster gap={2}>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              aria-label={`Load ${s.name}`}
-                              onClick={() => setUrl(rawToUrl(s.raw))}
-                            >
-                              Load
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              aria-label={`Remove ${s.name}`}
-                              onClick={() => remove(s)}
-                            >
-                              Remove
-                            </Button>
-                          </Cluster>
-                        </Panel>
-                      </li>
-                    );
-                  })}
-                </Grid>
-              )}
-              {runs.length >= 2 && (
-                <>
-                  <ChartCard
-                    title="Scenario comparison"
-                    description="Balance at each year end, one line per scenario."
-                    headingLevel="h4"
-                    height={260}
-                  >
-                    <LineChart
-                      title="Scenario comparison"
-                      height={260}
-                      yFormat={moneyCompact}
-                      series={compareSeries}
-                    />
-                  </ChartCard>
-                  <Panel>
-                    <DataTable
-                      caption="Scenario comparison table"
-                      columns={COMPARE_COLUMNS}
-                      rows={runs}
-                      rowKey={(r) => String(r.id)}
-                      pageSize={0}
-                      facets={false}
-                      dense
-                    />
-                  </Panel>
-                </>
-              )}
+              <ScenarioList
+                scenarios={scenarios}
+                runs={runs}
+                onLoad={(s) => setUrl(rawToUrl(s.raw))}
+                onRemove={remove}
+              />
+              {runs.length >= 2 && <ScenarioComparison runs={runs} />}
             </Section>
 
-            {projection && check.ok && (
-              <Panel>
-                <Section
-                  title="Year by year"
-                  level={3}
-                  gap={3}
-                  actions={
-                    <Button variant="outline" size="sm" onClick={exportCsv}>
-                      Export CSV
-                    </Button>
-                  }
-                >
-                  <DataTable
-                    caption="Balance by year"
-                    columns={YEAR_COLUMNS}
-                    rows={projection.years}
-                    rowKey={(y) => String(y.year)}
-                    pageSize={projection.years.length <= 15 ? 0 : 10}
-                    initialSort={{ key: 'year', dir: 'asc' }}
-                  />
-                </Section>
-              </Panel>
-            )}
+            {projection && check.ok && <YearByYear projection={projection} onExport={exportCsv} />}
           </>
         }
       />

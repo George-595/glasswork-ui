@@ -139,14 +139,13 @@ export function filterRows<T>(
 ): T[] {
   const needle = norm(query.search.trim());
   const searched = needle ? searchedColumns(columns) : [];
-  const active = columns.filter((c) => c.key !== except && (query.facets[c.key]?.length ?? 0) > 0);
+  const active = columns
+    .filter((c) => c.key !== except && (query.facets[c.key]?.length ?? 0) > 0)
+    .map((c) => ({ c, want: new Set(query.facets[c.key]) }));
   if (!needle && active.length === 0) return [...rows];
   return rows.filter((row) => {
     if (needle && !searched.some((c) => norm(searchText(c, row)).includes(needle))) return false;
-    return active.every((c) => {
-      const want = query.facets[c.key] ?? [];
-      return facetValues(c, row).some((v) => want.includes(v));
-    });
+    return active.every(({ c, want }) => facetValues(c, row).some((v) => want.has(v)));
   });
 }
 
@@ -169,7 +168,12 @@ export function facetCounts<T>(
   }
   const chosen = query.facets[columnKey] ?? [];
   const values = col.facetOptions ? col.facetOptions.map((o) => o.value) : [...counts.keys()];
-  for (const v of chosen) if (!values.includes(v)) values.push(v);
+  const listed = new Set(values);
+  for (const v of chosen) {
+    if (listed.has(v)) continue;
+    listed.add(v);
+    values.push(v);
+  }
   const ordered = col.facetOptions
     ? values
     : values.toSorted((a, b) => compare(label(a), label(b)));

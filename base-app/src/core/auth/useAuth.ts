@@ -1,5 +1,6 @@
 import { useContext } from 'react';
-import { AuthContext, type AuthState } from './AuthProvider';
+import { AuthContext } from './AuthContext';
+import type { AuthState } from './AuthProvider';
 
 /* The current session and the sign-in, sign-out and refresh actions. Needs <AuthProvider> above it. */
 export function useAuth(): AuthState {

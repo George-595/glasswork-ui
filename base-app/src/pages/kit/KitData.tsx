@@ -34,20 +34,21 @@ import {
   type DemoOrder,
   type OrderStatus,
 } from './demo-data';
-import { KitBlock, KitSection, useKitLoading } from './KitParts';
+import { useKitLoading } from './KitLoading';
+import { KitBlock, KitSection } from './KitParts';
 
 /* Sections 7 to 9: the table, the charts, and the effects. The table and chart data are local
    static arrays (demo-data.ts), because this page is a component reference rather than a data
    page. Every chart sits in a ChartCard, as it would in a real page. */
 
-const money = (n: number) =>
-  new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    maximumFractionDigits: 0,
-  }).format(n);
-const compact = (n: number) =>
-  `£${new Intl.NumberFormat('en-GB', { notation: 'compact' }).format(n)}`;
+const GBP = new Intl.NumberFormat('en-GB', {
+  style: 'currency',
+  currency: 'GBP',
+  maximumFractionDigits: 0,
+});
+const money = (n: number) => GBP.format(n);
+const COMPACT = new Intl.NumberFormat('en-GB', { notation: 'compact' });
+const compact = (n: number) => `£${COMPACT.format(n)}`;
 
 const STATUS_BADGE: Record<OrderStatus, BadgeVariant> = {
   paid: 'up',

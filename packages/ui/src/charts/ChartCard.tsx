@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -86,6 +86,7 @@ export function ChartCard({
   const isEmpty = empty !== undefined && empty !== false && empty !== null;
   const blocked = Boolean(loading) || hasError || isEmpty;
   const table = (showTable ?? inner) && !blocked;
+  const tableContext = useMemo(() => ({ showTable: table }), [table]);
   const card = useRef<HTMLDivElement>(null);
   useGenerate(card, !blocked, { traceSvg: true, maxParts: 90, render: generate });
   const setTable = (next: boolean) => {
@@ -152,7 +153,7 @@ export function ChartCard({
         )}
       </CardHeader>
       <CardContent>
-        <ChartCardContext.Provider value={{ showTable: table }}>{body}</ChartCardContext.Provider>
+        <ChartCardContext.Provider value={tableContext}>{body}</ChartCardContext.Provider>
       </CardContent>
       <CardFooter className="ui-chart-card-footer flex-wrap justify-between">
         <Switch

@@ -1,5 +1,23 @@
-import { isPlainLeftClick } from './Link';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { isAppHref, navigate } from './path';
+
+/* Is this a plain left click (not a new-tab, new-window or download gesture, and nobody has
+   handled it yet)? Anything else keeps the browser's behaviour. */
+export function isPlainLeftClick(
+  event: Pick<
+    ReactMouseEvent,
+    'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'
+  >,
+): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
 
 /* The page of this app a click on an anchor leads to ('/table?page=2'), or null when the click
    should keep the browser's own behaviour (a modified click, another site, a file, `target`,

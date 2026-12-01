@@ -12,7 +12,7 @@ import {
   Text,
 } from '~/core/ui';
 import { formatDate } from '~/core/utils';
-import { STATUS_BADGE, STATUS_LABEL } from './columns';
+import { STATUS_BADGE, STATUS_LABEL } from './vocab';
 
 /* The detail drawer: one transaction from GET /api/transactions/:id, with the same
    customer's other transactions the endpoint sends. It loads when it opens (the

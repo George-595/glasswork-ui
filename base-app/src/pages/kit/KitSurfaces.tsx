@@ -38,18 +38,19 @@ import {
   toast,
 } from '~/core/ui';
 import { DEMO_TREND, DEMO_TREND_DOWN } from './demo-data';
-import { KitBlock, KitSection, useKitLoading } from './KitParts';
+import { useKitLoading } from './KitLoading';
+import { KitBlock, KitSection } from './KitParts';
 
 /* Sections 4 to 6: cards and tiles, feedback states, and overlays. Overlays are opened by
    buttons here, so each one can be tried with the keyboard: Esc closes, focus returns to the
    button that opened it. */
 
-const money = (n: number) =>
-  new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    maximumFractionDigits: 0,
-  }).format(n);
+const GBP = new Intl.NumberFormat('en-GB', {
+  style: 'currency',
+  currency: 'GBP',
+  maximumFractionDigits: 0,
+});
+const money = (n: number) => GBP.format(n);
 
 export function CardsSection() {
   const loading = useKitLoading();

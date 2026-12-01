@@ -104,14 +104,14 @@ function remove(id: string) {
 /** Close a toast (it animates out, then is removed). An undo toast that goes without being
     undone runs its onExpire, once. */
 export function dismiss(id?: string) {
-  const ids = id ? [id] : items.map((t) => t.id);
+  const ids = new Set(id ? [id] : items.map((t) => t.id));
   for (const t of items) {
-    if (!ids.includes(t.id) || !t.undo || settled.has(t.id)) continue;
+    if (!ids.has(t.id) || !t.undo || settled.has(t.id)) continue;
     settled.add(t.id);
     t.undo.onExpire?.();
   }
   for (const x of ids) clearExpiry(x);
-  emit(items.map((t) => (ids.includes(t.id) ? { ...t, open: false } : t)));
+  emit(items.map((t) => (ids.has(t.id) ? { ...t, open: false } : t)));
   setTimeout(() => {
     for (const x of ids) remove(x);
   }, EXIT_MS);

@@ -158,8 +158,10 @@ export function createAccountService(deps: AccountDeps) {
           'newPassword',
         );
       }
-      const passwordHash = await hashPassword(input.newPassword);
-      const keepId = await currentSessionId(sessionToken);
+      const [passwordHash, keepId] = await Promise.all([
+        hashPassword(input.newPassword),
+        currentSessionId(sessionToken),
+      ]);
 
       const ended = await db.transaction(async (tx) => {
         const r = createRepositories(tx);
@@ -204,8 +206,10 @@ export function createAccountService(deps: AccountDeps) {
       actor: SessionUser,
       sessionToken: string | undefined,
     ): Promise<AccountSession[]> {
-      const current = await currentSessionId(sessionToken);
-      const rows = await repos.sessions.listActiveForUser(actor.id, now());
+      const [current, rows] = await Promise.all([
+        currentSessionId(sessionToken),
+        repos.sessions.listActiveForUser(actor.id, now()),
+      ]);
       return rows.map((s) => ({
         id: s.id,
         userAgent: s.userAgent,

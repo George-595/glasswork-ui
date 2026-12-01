@@ -12,8 +12,8 @@ import { setLocation } from '~/test/location';
 import { mockApi, VIEWER } from '~/test/mockApi';
 import { flush, render } from '~/test/render';
 import { App } from './App';
+import { loadSignedIn } from './loadSignedIn';
 import { NOT_FOUND_ROUTE, ROUTES, type RouteDef } from './routes';
-import { loadSignedIn } from './SignedInGate';
 
 const SKINS = ['enterprise', 'glass'] as const;
 const MODES = ['light', 'dark'] as const;

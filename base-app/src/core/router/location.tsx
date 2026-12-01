@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useSyncExternalStore } from 'react';
-import { NAVIGATE_EVENT, normalizePath } from './path';
+import { normalizePath, subscribeToLocation } from './path';
 
 /* Where the app is. Three readers of one thing:
    - `usePath()`: the normalised pathname ('/admin/users');
@@ -13,15 +13,6 @@ const LocationContext = createContext<string | null>(null);
 /** `url` is the request's path and query ('/table?page=2'). */
 export function LocationProvider({ url, children }: { url: string; children: ReactNode }) {
   return <LocationContext.Provider value={url}>{children}</LocationContext.Provider>;
-}
-
-export function subscribeToLocation(onChange: () => void): () => void {
-  window.addEventListener('popstate', onChange);
-  window.addEventListener(NAVIGATE_EVENT, onChange);
-  return () => {
-    window.removeEventListener('popstate', onChange);
-    window.removeEventListener(NAVIGATE_EVENT, onChange);
-  };
 }
 
 function searchOf(url: string): string {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 /* One-time secrets in the address, like the `token` of an emailed link: `/reset-password#token=…`.
    They live in the FRAGMENT, which a browser never sends to a server or in a Referer header, so
@@ -56,13 +56,16 @@ export function removeHashParam(name: string): void {
 export function useHashSecret(name: string): string | null {
   const read = useRef<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read once, on mount
-  useEffect(() => {
+  const take = useEffectEvent(() => {
     if (read.current === null) {
       read.current = readHashParam(name);
       removeHashParam(name);
     }
     setSecret(read.current);
+  });
+  // read once, on mount
+  useEffect(() => {
+    take();
   }, []);
   return secret;
 }
