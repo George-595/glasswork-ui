@@ -13,10 +13,12 @@ import {
 } from 'react';
 import { type BreadcrumbItem, Breadcrumbs } from '../components/breadcrumbs';
 import { Button } from '../components/button';
+import { useMergedRef } from '../components/useMergedRef';
 import { AnimatedBackground } from '../effects/AnimatedBackground';
 import { isShaderPreset } from '../effects/shaders/presets';
 import { ShaderBackdrop } from '../effects/shaders/ShaderBackdrop';
 import { type Backdrop, useBackdrop } from '../effects/useBackdrop';
+import { useLiquidGlass } from '../glass/LiquidGlass';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { type SectionDef, SectionNav } from '../nav/SectionNav';
@@ -192,6 +194,9 @@ export function AppShell({
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => true);
   const [drawerOpen, setDrawerOpenState] = useState(false);
   const aside = useRef<HTMLElement>(null);
+  // In the glass skin from 768px the sidebar is a floating pane of Liquid Glass (iOS 26's sidebar).
+  const sideGlass = useLiquidGlass<HTMLElement>({ fill: 'surface', band: 14, refraction: 40 });
+  const sideRef = useMergedRef<HTMLElement>(aside, sideGlass.ref);
   const scrim = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -342,14 +347,19 @@ export function AppShell({
           >
             Skip to main content
           </a>
-          {/* The sidebar and top bar are frosted (the CSS blur material), not lensed: a lens
+          {/* In the glass skin from 768px the sidebar and the top bar float as rounded panes of
+            Liquid Glass, so the page scrolls under the top bar's bent rim. Edge to edge, a lens
             rim round full-height chrome reads as a grey bevel and a halo (§14). */}
           {hasSidebar && (
             <aside
-              ref={aside}
+              ref={sideRef}
               id={sidebarId}
+              data-lg={sideGlass.props['data-lg']}
+              style={sideGlass.props.style}
               className={cn(
+                sideGlass.props.className,
                 'ui-sidebar glass-chrome sticky top-0 box-border flex h-dvh flex-col border-r border-solid border-border bg-surface [box-shadow:var(--glass-rim)]',
+                'md:glass:top-3 md:glass:m-3 md:glass:mr-0 md:glass:h-[calc(100dvh-1.5rem)] md:glass:rounded-[22px] md:glass:border',
                 // under 768px: an off-canvas drawer over the scrim
                 'max-md:invisible max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[min(280px,85vw)] max-md:-translate-x-full max-md:bg-surface-solid! max-md:[box-shadow:var(--shadow-lg)]',
                 'group-data-[drawer-open]/shell:max-md:visible group-data-[drawer-open]/shell:max-md:translate-x-0',
@@ -357,6 +367,7 @@ export function AppShell({
               )}
               aria-label="Sidebar"
             >
+              {sideGlass.layers}
               <div className="ui-sidebar-head box-border flex min-h-14 items-center justify-between gap-2 pt-[calc(0.625rem+env(safe-area-inset-top))] pr-2.5 pb-2.5 pl-[max(1rem,env(safe-area-inset-left))] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-2">
                 <div className="ui-sidebar-brand flex min-w-0 items-center gap-2 text-[15px]/[1.2] font-semibold text-fg group-data-[collapsed]/shell:md:sr-only">
                   {brand}
@@ -533,15 +544,28 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
   const shell = useContext(ShellContext);
   const menuButton = useRef<HTMLButtonElement>(null);
   const register = shell?.registerMenuButton;
+  const {
+    ref: setBar,
+    props: barProps,
+    layers: barLayers,
+  } = useLiquidGlass<HTMLElement>({ fill: 'bar', band: 12, refraction: 40 });
   useEffect(() => {
     register?.(menuButton.current);
     return () => register?.(null);
   }, [register]);
   return (
     <header
-      className="ui-topbar glass-chrome sticky top-0 z-20 box-border flex min-h-14 items-center gap-3 max-[359px]:gap-2 border-b border-solid border-border bg-bar pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.25rem,env(safe-area-inset-left))] [box-shadow:var(--glass-rim)]"
+      ref={setBar}
+      data-lg={barProps['data-lg']}
+      style={barProps.style}
+      className={cn(
+        barProps.className,
+        'ui-topbar glass-chrome sticky top-0 z-20 box-border flex min-h-14 items-center gap-3 max-[359px]:gap-2 border-b border-solid border-border bg-bar pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.25rem,env(safe-area-inset-left))] [box-shadow:var(--glass-rim)]',
+        'md:glass:top-3 md:glass:mx-3 md:glass:mt-3 md:glass:rounded-[22px] md:glass:border',
+      )}
       data-variant={variant}
     >
+      {barLayers}
       {shell?.hasSidebar && !shell.hasBottomNav && variant !== 'flow' && (
         <Button
           ref={menuButton}
