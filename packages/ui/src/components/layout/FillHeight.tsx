@@ -10,13 +10,25 @@ import { cn } from '../../lib/cn';
 
    The room is measured, not guessed, because a banner (offline, "viewing as") or the safe area
    changes it; it is measured again when the window, the visual viewport, the page's height or
-   the bar's height changes. */
+   the bar's height changes. Measuring waits for the page to run, so a server-drawn page first shows
+   the column at its content's height and it then grows, pushing what is under it down: give
+   `estimatedTop` and the first paint already fills the room, the measurement only correcting it. */
 export interface FillHeightProps extends HTMLAttributes<HTMLDivElement> {
   /** The gap left under it (AppShell's padding under <main>'s content). Default 16. */
   reserve?: number;
+  /** Where the column usually starts on a phone, CSS px from the top of the screen (under the
+      safe area): the top bar and whatever the page puts above it. Used for the first paint only,
+      before the room can be measured. Unset, the first paint is the content's own height. */
+  estimatedTop?: number;
 }
 
-export function FillHeight({ reserve = 16, className, ...props }: FillHeightProps) {
+export function FillHeight({
+  reserve = 16,
+  estimatedTop,
+  className,
+  style,
+  ...props
+}: FillHeightProps) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -50,7 +62,21 @@ export function FillHeight({ reserve = 16, className, ...props }: FillHeightProp
       resize?.disconnect();
     };
   }, [reserve]);
+  // the room as CSS can tell it before anything runs: the screen less the top, the tab bar
+  // (AppShell's --bottom-nav-h), both safe areas and the reserve
+  const first =
+    estimatedTop === undefined
+      ? style
+      : {
+          minHeight: `calc(100svh - ${estimatedTop + reserve}px - var(--bottom-nav-h, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
+          ...style,
+        };
   return (
-    <div {...props} ref={ref} className={cn('ui-fill-height flex min-w-0 flex-col', className)} />
+    <div
+      {...props}
+      ref={ref}
+      style={first}
+      className={cn('ui-fill-height flex min-w-0 flex-col', className)}
+    />
   );
 }
