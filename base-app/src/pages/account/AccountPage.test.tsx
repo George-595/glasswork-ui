@@ -106,9 +106,12 @@ describe('AccountPage', () => {
     });
     await changeValue(field('name'), 'Ada B');
     await click(getByRole(document.body, 'button', 'Save profile'));
-    await flush(4);
-    expect(sent).toEqual({ name: 'Ada B' });
-    expect(document.body.textContent).toContain('Profile updated');
+    // the save, its toast and the shell's own refresh take a few turns: wait for them, not a fixed count
+    await vi.waitFor(async () => {
+      await flush(1);
+      expect(sent).toEqual({ name: 'Ada B' });
+      expect(document.body.textContent).toContain('Profile updated');
+    });
     // the shell's own copy of who you are is asked again
     expect(api.calls.filter((c) => c === 'GET /api/auth/me').length).toBeGreaterThan(1);
   });
