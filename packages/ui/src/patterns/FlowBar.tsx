@@ -53,7 +53,7 @@ export function FlowBar({
         className,
       )}
     >
-      <p aria-live="polite" className="m-0 min-h-5 text-[14px] leading-[1.4] text-fg-muted">
+      <p aria-live="polite" className="m-0 min-h-5 text-[15px] leading-[1.4] text-fg-muted">
         {status}
       </p>
       <div className="flex items-stretch gap-3">

@@ -164,7 +164,7 @@ export function Coverflow({
         })}
       </div>
       <div className="flex min-h-11 flex-col items-center text-center" aria-live="polite">
-        <span key={front?.id} className="ui-coverflow-caption text-base font-semibold text-fg">
+        <span key={front?.id} className="ui-coverflow-caption text-[15px] font-semibold text-fg">
           {front?.title}
         </span>
         {front?.subtitle && (
@@ -232,7 +232,7 @@ function Cover({ item }: { item: CoverflowItem }) {
           )}
         >
           <span className="ui-cover-shine" aria-hidden="true" />
-          <span className="relative self-start rounded-md bg-surface-solid px-2.5 py-1 text-[22px]/[1.1] font-bold tracking-tight text-fg [box-shadow:var(--elev-1)]">
+          <span className="relative self-start rounded-md bg-surface-solid px-2.5 py-1 text-[20px]/[1.1] font-semibold tracking-tight text-fg [box-shadow:var(--elev-1)]">
             {item.mark ?? item.title}
           </span>
         </span>

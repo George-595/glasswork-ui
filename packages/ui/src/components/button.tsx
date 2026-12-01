@@ -89,7 +89,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const base = [
   'ui-button relative box-border inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center gap-1.5',
   'rounded-sm border border-solid',
-  'font-sans font-medium whitespace-nowrap no-underline',
+  'font-sans font-semibold whitespace-nowrap no-underline',
   '[box-shadow:var(--btn-shadow,0_0_transparent)]',
   'transition-[background-color,color,border-color,transform] duration-(--dur-fast) ease-(--ease-out) motion-reduce:transition-none',
   'active:translate-y-px motion-reduce:active:translate-y-0',
@@ -174,10 +174,10 @@ const cvaButton = cva(base, {
       // button of a dense bar (a card's action, a dialog's footer), and is 48 square at least on
       // a phone too, so an icon-only one is a full target. xl is the one primary action of a
       // flow: 56px, at home full width.
-      sm: 'min-h-8 px-2.5 py-1 text-[12.5px] leading-[1.2] pointer-coarse:min-h-12 pointer-coarse:min-w-12',
+      sm: 'min-h-8 px-2.5 py-1 text-[13px] leading-[1.2] pointer-coarse:min-h-12 pointer-coarse:min-w-12',
       md: 'min-h-9 px-3.5 py-1.5 text-[13px] leading-[1.2] pointer-coarse:min-h-12',
-      lg: 'min-h-10 rounded-md px-4 py-2 text-[14px] leading-[1.2] pointer-coarse:min-h-12',
-      xl: 'min-h-14 rounded-md px-5 py-3 text-[16px] leading-[1.2] font-semibold',
+      lg: 'min-h-10 rounded-md px-4 py-2 text-[15px] leading-[1.2] pointer-coarse:min-h-12',
+      xl: 'min-h-14 rounded-md px-5 py-3 text-[15px] leading-[1.2] font-semibold',
       icon: 'size-9 p-0 text-[13px] leading-[1.2] pointer-coarse:size-12',
     },
   },

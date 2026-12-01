@@ -45,9 +45,9 @@ export function Progress({
   return (
     <div {...props} className={cn('ui-progress flex w-full flex-col gap-1.5', className)}>
       <div className="flex items-baseline justify-between gap-3 font-sans text-[13px]">
-        <span className="ui-progress-label font-medium text-fg">{label}</span>
+        <span className="ui-progress-label font-semibold text-fg">{label}</span>
         {showValue && determinate && (
-          <span className="ui-progress-value text-[12.5px] text-fg-muted tabular-nums">
+          <span className="ui-progress-value text-[13px] text-fg-muted tabular-nums">
             {percent}
           </span>
         )}
@@ -198,8 +198,8 @@ export function ProgressSteps({ label, steps, current, className, ...props }: Pr
   return (
     <div className={cn('ui-progress-steps flex w-full flex-col gap-1.5', className)}>
       <div className="flex items-baseline justify-between gap-3 font-sans text-[13px]">
-        <span className="font-medium text-fg">{label}</span>
-        <span className="text-[12.5px] text-fg-muted tabular-nums" aria-hidden="true">
+        <span className="font-semibold text-fg">{label}</span>
+        <span className="text-[13px] text-fg-muted tabular-nums" aria-hidden="true">
           {at >= steps.length ? 'Done' : `Step ${at + 1} of ${steps.length}`}
         </span>
       </div>
@@ -230,7 +230,7 @@ export function ProgressSteps({ label, steps, current, className, ...props }: Pr
               />
               <span
                 className={cn(
-                  'truncate text-[12px]',
+                  'truncate text-[13px]',
                   state === 'todo' ? 'text-fg-subtle' : 'text-fg',
                   state === 'current' && 'font-semibold',
                 )}

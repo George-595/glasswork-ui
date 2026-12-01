@@ -534,7 +534,7 @@ export function BulkActionBar({
         className,
       )}
     >
-      <span role="status" className="mr-1 [font:var(--t-small)] font-medium text-fg tabular-nums">
+      <span role="status" className="mr-1 [font:var(--t-small)] font-semibold text-fg tabular-nums">
         {count} selected
       </span>
       {children}
@@ -633,7 +633,7 @@ export function SavedViews<T>({
   };
   const current = snapshotView(table.state);
   const chip =
-    'ui-view-chip inline-flex min-h-8 pointer-coarse:min-h-12 cursor-pointer items-center gap-1.5 rounded-full border border-solid px-3 text-[13px] font-medium focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]';
+    'ui-view-chip inline-flex min-h-8 pointer-coarse:min-h-12 cursor-pointer items-center gap-1.5 rounded-full border border-solid px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]';
 
   return (
     <div className={cn('ui-saved-views flex flex-wrap items-center gap-1.5', className)}>

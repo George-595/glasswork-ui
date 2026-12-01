@@ -308,7 +308,7 @@ export function AgentCopilot({
           <h3 id={`${panelId}-t`} className="m-0 font-sans text-[15px] font-semibold text-fg">
             {name}
           </h3>
-          <p className="m-0 font-sans text-[12px] text-fg-muted" aria-live="polite">
+          <p className="m-0 font-sans text-[13px] text-fg-muted" aria-live="polite">
             {busy ? (
               <TextShimmer>Working on the page…</TextShimmer>
             ) : (
@@ -370,7 +370,7 @@ export function AgentCopilot({
           </Button>
         </form>
       )}
-      {hint && <p className="relative m-0 font-sans text-[12px] text-fg-muted">{hint}</p>}
+      {hint && <p className="relative m-0 font-sans text-[13px] text-fg-muted">{hint}</p>}
 
       {lines.length > 0 && (
         <ol
@@ -422,7 +422,7 @@ export function AgentCopilot({
                   }[l.state]
                 }
               </span>
-              {l.note && <span className="shrink-0 text-[12px] text-fg-muted">{l.note}</span>}
+              {l.note && <span className="shrink-0 text-[13px] text-fg-muted">{l.note}</span>}
             </li>
           ))}
         </ol>
@@ -435,7 +435,7 @@ export function AgentCopilot({
           className="ui-copilot-ask relative flex flex-wrap items-center gap-2 rounded-lg border border-solid border-warning bg-warning-soft p-2.5 ps-3 font-sans text-[13px] text-fg"
         >
           <Icon name="shield" size={15} />
-          <span className="min-w-0 flex-1 font-medium">{asking.text}</span>
+          <span className="min-w-0 flex-1 font-semibold">{asking.text}</span>
           <Button size="sm" variant="neutral" onClick={() => asking.answer(false)}>
             Skip
           </Button>
@@ -447,14 +447,12 @@ export function AgentCopilot({
 
       {seen.length > 0 && (
         <div className="relative flex flex-col gap-1">
-          <span className="font-sans text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
-            Seen
-          </span>
+          <span className="font-sans text-[13px] font-semibold text-fg-muted">Seen</span>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
             {seen.map((s) => (
               <li
                 key={s}
-                className="rounded-pill border border-solid border-border-subtle bg-raised px-2.5 py-0.5 font-sans text-[12px] text-fg-muted"
+                className="rounded-pill border border-solid border-border-subtle bg-raised px-2.5 py-0.5 font-sans text-[13px] text-fg-muted"
               >
                 {s}
               </li>
@@ -482,7 +480,7 @@ export function AgentCopilot({
               .map((c) => (
                 <li
                   key={c.ref}
-                  className="flex flex-wrap items-baseline gap-x-2 rounded-sm bg-sunken px-2 py-1 font-mono text-[11.5px]"
+                  className="flex flex-wrap items-baseline gap-x-2 rounded-sm bg-sunken px-2 py-1 font-mono text-[13px]"
                 >
                   <span className="text-fg-muted">{c.component}</span>
                   <span className="font-semibold text-fg">{c.label}</span>
@@ -510,7 +508,7 @@ export function AgentCopilot({
               strokeLinejoin="round"
             />
           </svg>
-          <span className="mt-3 rounded-pill bg-brand px-2 py-0.5 font-sans text-[11px] font-semibold whitespace-nowrap text-on-primary [box-shadow:var(--elev-2)]">
+          <span className="mt-3 rounded-pill bg-brand px-2 py-0.5 font-sans text-[13px] font-semibold whitespace-nowrap text-on-primary [box-shadow:var(--elev-2)]">
             {name}
           </span>
         </span>

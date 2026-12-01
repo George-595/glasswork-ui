@@ -259,7 +259,9 @@ export function RadarChart({
                     x={x}
                     y={y + 4}
                     textAnchor={anchor}
-                    className={on ? 'fill-fg text-xs font-semibold' : 'fill-fg-muted text-xs'}
+                    className={
+                      on ? 'fill-fg text-[13px] font-semibold' : 'fill-fg-muted text-[13px]'
+                    }
                   >
                     {a}
                   </text>
@@ -271,7 +273,7 @@ export function RadarChart({
         {shown !== null && (
           <div
             {...HIDDEN}
-            className="ui-radar-card pointer-events-none absolute top-2 right-2 flex min-w-36 flex-col gap-1 rounded-md border border-solid border-border bg-surface-solid px-3 py-2 text-xs tabular-nums [box-shadow:var(--elev-2)] glass:bg-overlay glass-chrome"
+            className="ui-radar-card pointer-events-none absolute top-2 right-2 flex min-w-36 flex-col gap-1 rounded-md border border-solid border-border bg-surface-solid px-3 py-2 text-[13px] tabular-nums [box-shadow:var(--elev-2)] glass:bg-overlay glass-chrome"
           >
             <strong className="text-[13px] font-semibold text-fg">{axes[shown]}</strong>
             {series.map((s, si) =>

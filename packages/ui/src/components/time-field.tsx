@@ -79,7 +79,7 @@ function Clock({ minutes }: { minutes: number | null }) {
 }
 
 const segments =
-  'ui-time-input inline-flex min-h-9 items-center rounded-md border border-solid border-border-input bg-surface-solid px-2.5 text-[14px] text-fg tabular-nums transition-[border-color,box-shadow] duration-(--dur-fast) pointer-coarse:min-h-12 focus-within:border-brand focus-within:[box-shadow:var(--ring)] data-invalid:border-danger glass:bg-surface ' +
+  'ui-time-input inline-flex min-h-9 items-center rounded-md border border-solid border-border-input bg-surface-solid px-2.5 text-[15px] text-fg tabular-nums transition-[border-color,box-shadow] duration-(--dur-fast) pointer-coarse:min-h-12 focus-within:border-brand focus-within:[box-shadow:var(--ring)] data-invalid:border-danger glass:bg-surface ' +
   '[&_[data-slot=time-input-segment]]:rounded-xs [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-brand [&_[data-slot=time-input-segment]:focus]:text-on-primary [&_[data-slot=time-input-segment][data-empty]]:text-fg-muted [&_[data-slot=time-input-segment][data-type=literal]]:text-fg-muted pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:inline-flex pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:min-h-12 pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-12 pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:items-center pointer-coarse:[&_[data-slot=time-input-segment]:not([data-type=literal])]:justify-center';
 
 export function TimeField({
@@ -102,7 +102,7 @@ export function TimeField({
     m !== null && ((min && m < (toMin(min) ?? 0)) || (max && m > (toMin(max) ?? 1440)));
   return (
     <div className={cn('ui-time-field flex flex-col gap-1.5 font-sans', className)}>
-      <span id={`${id}-l`} className="text-[13px] font-medium text-fg">
+      <span id={`${id}-l`} className="text-[13px] font-semibold text-fg">
         {label}
       </span>
       <div className="flex items-center gap-3">
@@ -125,7 +125,7 @@ export function TimeField({
       {(hint || invalid) && (
         <span
           id={`${id}-h`}
-          className={cn('text-[12px]', invalid ? 'text-danger' : 'text-fg-muted')}
+          className={cn('text-[13px]', invalid ? 'text-danger' : 'text-fg-muted')}
         >
           {invalid ? `Choose a time between ${min ?? '00:00'} and ${max ?? '23:59'}.` : hint}
         </span>
@@ -171,7 +171,7 @@ export function TimeRange({
         className,
       )}
     >
-      <legend className="mb-1.5 p-0 text-[13px] font-medium text-fg">{label}</legend>
+      <legend className="mb-1.5 p-0 text-[13px] font-semibold text-fg">{label}</legend>
       <div className="flex flex-wrap items-center gap-2">
         <TimeInput
           aria-label="Starts"
@@ -197,7 +197,7 @@ export function TimeRange({
           className={segments}
         />
         <output
-          className="ms-1 rounded-pill bg-brand-soft px-2.5 py-0.5 text-[12px] font-semibold text-fg tabular-nums"
+          className="ms-1 rounded-pill bg-brand-soft px-2.5 py-0.5 text-[13px] font-semibold text-fg tabular-nums"
           aria-live="polite"
         >
           {length === null ? '—' : spanWords(length)}
@@ -227,7 +227,7 @@ export function TimeRange({
         {[0, 6, 12, 18, 24].map((h) => (
           <span
             key={h}
-            className="absolute top-5.5 -translate-x-1/2 text-[10px] text-fg-subtle tabular-nums first:translate-x-0 last:-translate-x-full"
+            className="absolute top-5.5 -translate-x-1/2 text-[13px] text-fg-subtle tabular-nums first:translate-x-0 last:-translate-x-full"
             style={{ insetInlineStart: `${(h / 24) * 100}%` }}
           >
             {String(h).padStart(2, '0')}

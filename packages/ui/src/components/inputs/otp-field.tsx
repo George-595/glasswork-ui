@@ -85,7 +85,7 @@ export const OtpField = forwardRef<HTMLInputElement, OtpFieldProps>(function Otp
             data-active={i === active ? '' : undefined}
             data-filled={i < code.length ? '' : undefined}
             className={cn(
-              'ui-otp-box relative grid size-10 shrink pointer-coarse:size-12 place-items-center rounded-sm border border-solid border-border-input bg-sunken font-mono text-lg font-semibold text-fg tabular-nums',
+              'ui-otp-box relative grid size-10 shrink pointer-coarse:size-12 place-items-center rounded-sm border border-solid border-border-input bg-sunken font-mono text-[20px] font-semibold text-fg tabular-nums',
               'transition-[border-color] duration-(--dur-fast) ease-(--ease-out) motion-reduce:transition-none',
               'group-hover/otp:border-fg-muted',
               'group-focus-within/otp:data-[active]:border-primary group-focus-within/otp:data-[active]:[box-shadow:var(--ring)]',
@@ -129,7 +129,7 @@ export const OtpField = forwardRef<HTMLInputElement, OtpFieldProps>(function Otp
         }}
         className={cn(
           'ui-otp-input absolute inset-0 m-0 size-full cursor-text appearance-none rounded-sm border-0 bg-transparent p-0',
-          'font-mono text-base text-transparent caret-transparent outline-none selection:bg-transparent',
+          'font-mono text-[15px] text-transparent caret-transparent outline-none selection:bg-transparent',
           'disabled:cursor-not-allowed',
         )}
       />

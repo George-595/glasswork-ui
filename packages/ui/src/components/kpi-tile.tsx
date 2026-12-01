@@ -86,8 +86,7 @@ const surface = cn(
   '[box-shadow:var(--elev-card)]',
 );
 
-const labelClasses =
-  'ui-kpi-label m-0 font-sans text-[12px] leading-[1.3] font-medium tracking-[0.08em] uppercase';
+const labelClasses = 'ui-kpi-label m-0 font-sans text-[13px] leading-[1.3] font-semibold ';
 
 export function KpiTile({
   label,
@@ -160,7 +159,7 @@ export function KpiTile({
                 onClick={onClick}
                 className={cn(
                   stretch,
-                  'm-0 cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] tracking-[inherit] text-fg-subtle uppercase hover:text-fg',
+                  'm-0 cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-fg-subtle hover:text-fg',
                 )}
               >
                 {labelText}
@@ -169,7 +168,7 @@ export function KpiTile({
               labelText
             )}
           </p>
-          <p className="ui-kpi-value m-0 text-[30px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg tabular-nums">
+          <p className="ui-kpi-value m-0 [font:var(--t-display)] leading-[1.15] font-semibold tracking-[-0.01em] text-fg tabular-nums">
             {typeof value === 'number' ? (
               countUp ? (
                 <RollingNumber to={value} format={format} />
@@ -189,7 +188,7 @@ export function KpiTile({
                 </span>
               )}
               {target !== undefined && (
-                <span className="ui-kpi-target text-[12.5px] text-fg-subtle tabular-nums">
+                <span className="ui-kpi-target text-[13px] text-fg-subtle tabular-nums">
                   Target {format(target)}
                 </span>
               )}
@@ -213,7 +212,7 @@ export function KpiTile({
             </Suspense>
           )}
           {footnote && (
-            <p className="ui-kpi-footnote m-0 text-[12px] leading-normal text-fg-subtle">
+            <p className="ui-kpi-footnote m-0 text-[13px] leading-normal text-fg-subtle">
               {footnote}
             </p>
           )}

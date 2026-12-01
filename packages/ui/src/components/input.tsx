@@ -71,7 +71,7 @@ export function Label({ className, htmlFor, children, ...props }: LabelProps) {
   return (
     <label
       className={cn(
-        'ui-label font-sans text-[12px] leading-[1.3] font-medium text-fg-muted',
+        'ui-label font-sans text-[13px] leading-[1.3] font-semibold text-fg-muted',
         className,
       )}
       htmlFor={htmlFor}

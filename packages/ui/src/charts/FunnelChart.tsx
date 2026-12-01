@@ -104,7 +104,7 @@ export function FunnelChart({
                       fillOpacity={0.22}
                     />
                   </svg>
-                  <p className="m-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 py-1 text-center text-xs/[1.4] text-fg-muted tabular-nums">
+                  <p className="m-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 py-1 text-center text-[13px]/[1.4] text-fg-muted tabular-nums">
                     <span>
                       {wentOn === null ? 'None to go on' : `${percent.format(wentOn)} went on`}
                       {lost > 0 && ` · ${valueFormat(lost)} dropped`}
@@ -119,7 +119,7 @@ export function FunnelChart({
               )}
               <div className="ui-funnel-row flex min-w-0 flex-col gap-1.5">
                 <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 text-[13px]/[1.4]">
-                  <span className="ui-funnel-label min-w-0 font-medium text-fg">{s.label}</span>
+                  <span className="ui-funnel-label min-w-0 font-semibold text-fg">{s.label}</span>
                   <span className="ui-funnel-value text-fg-muted tabular-nums">
                     <strong className="font-semibold text-fg">{valueFormat(s.value)}</strong>
                     {i > 0 && first > 0 && (

@@ -86,7 +86,7 @@ export function StepList({ steps, helper, label = 'Steps', className }: StepList
                   {s.title}
                 </span>
                 {s.status === 'done' && s.summary !== undefined && (
-                  <span className="truncate text-[14px] leading-[1.3] text-fg-muted">
+                  <span className="truncate text-[15px] leading-[1.3] text-fg-muted">
                     {s.summary}
                   </span>
                 )}
@@ -116,7 +116,7 @@ export function StepList({ steps, helper, label = 'Steps', className }: StepList
       {helper !== undefined && (
         <p
           aria-live="polite"
-          className="ui-step-helper m-0 min-h-5 text-[14px] leading-[1.4] text-fg-muted"
+          className="ui-step-helper m-0 min-h-5 text-[15px] leading-[1.4] text-fg-muted"
         >
           {helper}
         </p>

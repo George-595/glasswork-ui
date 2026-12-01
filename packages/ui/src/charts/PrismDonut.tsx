@@ -232,11 +232,11 @@ export function PrismDonut({
               x={CX}
               y={CY + 12}
               textAnchor="middle"
-              className="fill-fg text-[26px] font-semibold tabular-nums"
+              className="fill-fg text-[20px] font-semibold tabular-nums"
             >
               {valueFormat(whole ? Math.round(shownValue ?? 0) : (shownValue ?? 0))}
             </text>
-            <text x={CX} y={CY + 32} textAnchor="middle" className="fill-fg-muted text-xs">
+            <text x={CX} y={CY + 32} textAnchor="middle" className="fill-fg-muted text-[13px]">
               {litSlice ? `${litSlice.label} · ${percent.format(shownShare ?? 0)}` : totalLabel}
             </text>
           </g>

@@ -97,7 +97,7 @@ export function ToolChip({
   const label = (
     <>
       <StatusIcon status={status} />
-      <code className="font-mono text-[12.5px] text-fg">{name}</code>
+      <code className="font-mono text-[13px] text-fg">{name}</code>
       <span className="text-fg-muted">
         {STATUS_WORD[status]}
         {summary ? ` · ${summary}` : ''}
@@ -116,7 +116,7 @@ export function ToolChip({
     </>
   );
   const chip = cn(
-    'inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-pill border border-solid bg-sunken px-2.5 py-0.5 font-sans text-[12.5px] leading-[1.3]',
+    'inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-pill border border-solid bg-sunken px-2.5 py-0.5 font-sans text-[13px] leading-[1.3]',
     status === 'failed' ? 'border-danger' : 'border-border-strong',
   );
 
@@ -146,7 +146,7 @@ export function ToolChip({
         <div
           id={panelId}
           hidden={!open}
-          className="w-full min-w-0 rounded-md border border-solid border-border-subtle bg-sunken p-2.5 font-mono text-[12.5px] leading-normal whitespace-pre-wrap text-fg [overflow-wrap:anywhere]"
+          className="w-full min-w-0 rounded-md border border-solid border-border-subtle bg-sunken p-2.5 font-mono text-[13px] leading-normal whitespace-pre-wrap text-fg [overflow-wrap:anywhere]"
         >
           {hasArgs && args && <ArgRows args={args} />}
           {hasArgs && detail !== undefined && detail !== null && (
@@ -201,7 +201,7 @@ export function ToolTimeline({
             <span className="flex min-w-0 flex-wrap items-start justify-between gap-x-3">
               <ToolChip {...step} />
               {durationMs !== undefined && (
-                <span className="pt-0.5 text-[12px] text-fg-subtle tabular-nums">
+                <span className="pt-0.5 text-[13px] text-fg-subtle tabular-nums">
                   {formatDuration(durationMs)}
                 </span>
               )}
@@ -210,7 +210,7 @@ export function ToolTimeline({
         ))}
       </ol>
       {timed && (
-        <p className="m-0 ps-7 text-[12px] text-fg-muted">
+        <p className="m-0 ps-7 text-[13px] text-fg-muted">
           {steps.length} {steps.length === 1 ? 'step' : 'steps'} · {formatDuration(total)} in all
         </p>
       )}

@@ -168,7 +168,7 @@ export function ProjectStage({
     >
       <div className="flex flex-col gap-2">
         <HudLabel>{eyebrow}</HudLabel>
-        <h2 className="m-0 font-sans text-[clamp(1.75rem,5vw,3rem)] leading-none font-bold tracking-[-0.04em] text-fg">
+        <h2 className="m-0 font-sans text-[clamp(1.75rem,5vw,3rem)] leading-none font-semibold tracking-[-0.04em] text-fg">
           {title}
         </h2>
       </div>
@@ -186,7 +186,7 @@ export function ProjectStage({
                   onClick={() => setIndex(i)}
                   aria-current={i === index ? 'true' : undefined}
                   className={cn(
-                    'flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-1 text-left font-mono text-[12px] tracking-[0.08em] uppercase focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
+                    'flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-1 text-left font-mono text-[13px] tracking-[0.08em] uppercase focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
                     i === index ? 'text-fg' : 'text-fg-subtle hover:text-fg-muted',
                   )}
                 >
@@ -259,23 +259,23 @@ export function ProjectStage({
               {project.tags.map((t) => (
                 <li
                   key={t}
-                  className="border border-solid border-border-strong px-2 py-0.5 font-mono text-[11px] tracking-[0.1em] text-fg-muted uppercase"
+                  className="border border-solid border-border-strong px-2 py-0.5 font-mono text-[13px] tracking-[0.1em] text-fg-muted uppercase"
                 >
                   {t}
                 </li>
               ))}
             </ul>
-            <h3 className="m-0 font-sans text-[clamp(2rem,6vw,3.5rem)] leading-[0.95] font-light tracking-[-0.03em] text-fg">
+            <h3 className="m-0 font-sans text-[clamp(2rem,6vw,3.5rem)] leading-[0.95] font-normal tracking-[-0.03em] text-fg">
               {project.title}
             </h3>
-            <p className="m-0 max-w-[34ch] font-sans text-[16px] leading-snug text-fg-muted">
+            <p className="m-0 max-w-[34ch] font-sans text-[15px] leading-snug text-fg-muted">
               {project.subtitle}
             </p>
             {project.href && (
               <a
                 href={project.href}
                 rel="noopener"
-                className="inline-flex min-h-11 pointer-coarse:min-h-12 items-center gap-2 self-start font-mono text-[12px] tracking-[0.1em] text-fg uppercase no-underline hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
+                className="inline-flex min-h-11 pointer-coarse:min-h-12 items-center gap-2 self-start font-mono text-[13px] tracking-[0.1em] text-fg uppercase no-underline hover:text-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
               >
                 <span aria-hidden="true">→</span> {project.linkLabel ?? 'View project'}
               </a>
@@ -305,7 +305,7 @@ export function ProjectStage({
               />
             ))}
           </div>
-          <span className="font-mono text-[12px] tracking-[0.1em] text-fg-muted tabular-nums">
+          <span className="font-mono text-[13px] tracking-[0.1em] text-fg-muted tabular-nums">
             {pad2(index + 1)} / {pad2(n)}
           </span>
           <button

@@ -56,8 +56,8 @@ const HEADING_CLASS: Record<number, string> = {
   2: '[font:var(--t-h2)] tracking-[-0.01em] mt-6',
   3: '[font:var(--t-h3)] mt-5',
   4: 'text-[15px] leading-[1.3] font-semibold mt-4',
-  5: 'text-[14px] leading-[1.3] font-semibold mt-3',
-  6: 'text-[13px] leading-[1.3] font-semibold uppercase tracking-wide text-fg-muted mt-3',
+  5: 'text-[15px] leading-[1.3] font-semibold mt-3',
+  6: 'text-[13px] leading-[1.3] font-semibold text-fg-muted mt-3',
 };
 
 const CALLOUT_TONE: Record<string, NoticeTone> = {

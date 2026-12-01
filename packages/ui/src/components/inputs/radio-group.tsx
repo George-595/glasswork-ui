@@ -84,20 +84,20 @@ function Group({
     >
       <legend
         className={cn(
-          'mb-1.5 p-0 font-sans text-[12px] leading-[1.3] font-medium text-fg-muted',
+          'mb-1.5 p-0 font-sans text-[13px] leading-[1.3] font-semibold text-fg-muted',
           hideLegend && 'sr-only',
         )}
       >
         {legend}
       </legend>
       {description && (
-        <p id={`${id}-d`} className="m-0 mb-1.5 text-[12px] text-fg-subtle">
+        <p id={`${id}-d`} className="m-0 mb-1.5 text-[13px] text-fg-subtle">
           {description}
         </p>
       )}
       {children}
       <div aria-live="polite" id={`${id}-e`}>
-        {hasError && <p className="m-0 mt-1.5 text-[12px] text-danger">{error}</p>}
+        {hasError && <p className="m-0 mt-1.5 text-[13px] text-danger">{error}</p>}
       </div>
     </fieldset>
   );
@@ -138,7 +138,7 @@ export function RadioGroup({
             <span className="pt-0.5">
               {o.label}
               {o.description && (
-                <span className="block text-[12px] text-fg-muted">{o.description}</span>
+                <span className="block text-[13px] text-fg-muted">{o.description}</span>
               )}
             </span>
           </label>
@@ -209,7 +209,7 @@ export function RadioCards({
                   {o.label}
                 </span>
                 {o.description && (
-                  <span className="mt-0.5 block text-[12px] leading-[1.35] text-fg-muted">
+                  <span className="mt-0.5 block text-[13px] leading-[1.35] text-fg-muted">
                     {o.description}
                   </span>
                 )}

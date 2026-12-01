@@ -127,7 +127,7 @@ export function AvatarPicker({
   return (
     <div className={cn('ui-avatar-picker flex flex-col gap-3', className)}>
       <div className="flex flex-wrap items-center gap-4">
-        <Avatar name={name} src={shown} className="size-20 text-[26px]" />
+        <Avatar name={name} src={shown} className="size-20 text-[20px]" />
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={input}

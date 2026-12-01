@@ -86,7 +86,7 @@ function VariantIcon({ variant }: { variant: ToastVariant }) {
     );
   if (variant === 'info')
     return (
-      <span className="inline-flex size-4 items-center justify-center rounded-full border-[1.5px] border-solid border-current font-serif text-[10px] leading-none font-bold">
+      <span className="inline-flex size-4 items-center justify-center rounded-full border-[1.5px] border-solid border-current font-serif text-[10px] leading-none font-semibold">
         i
       </span>
     );
@@ -195,7 +195,7 @@ export function ToasterView({ label = 'Notifications', className }: ToasterProps
 const DEFAULT_DURATION = 5000;
 
 const ACTION =
-  'mt-1 inline-flex min-h-6 pointer-coarse:min-h-12 w-fit cursor-pointer items-center rounded-sm border border-solid border-border-strong bg-transparent px-2.5 py-0.5 font-sans text-[12.5px] font-medium text-brand hover:border-primary hover:text-fg active:bg-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]';
+  'mt-1 inline-flex min-h-6 pointer-coarse:min-h-12 w-fit cursor-pointer items-center rounded-sm border border-solid border-border-strong bg-transparent px-2.5 py-0.5 font-sans text-[13px] font-semibold text-brand hover:border-primary hover:text-fg active:bg-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]';
 
 function ToastRow({ t }: { t: ToastItem }) {
   const variant = t.variant ?? 'default';

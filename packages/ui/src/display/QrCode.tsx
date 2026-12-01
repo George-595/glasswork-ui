@@ -52,7 +52,7 @@ export function QrCode({ value, label, size = 'md', className, ...rest }: QrCode
   }, [value]);
   if (!code) {
     return (
-      <span {...rest} className={cn('text-sm text-fg-muted', className)}>
+      <span {...rest} className={cn('text-[15px] text-fg-muted', className)}>
         This is too long for a QR code.
       </span>
     );

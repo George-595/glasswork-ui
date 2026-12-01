@@ -10,7 +10,7 @@ const Table = React.forwardRef<HTMLTableElement, React.TableHTMLAttributes<HTMLT
     <table
       ref={ref}
       className={cn(
-        'w-full border-collapse font-sans text-[14px] leading-[1.45] text-fg',
+        'w-full border-collapse font-sans text-[15px] leading-[1.45] text-fg',
         className,
       )}
       {...props}
@@ -75,7 +75,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      'h-11 whitespace-nowrap px-4 text-left align-middle font-sans text-[12px] font-medium uppercase leading-[1.3] tracking-[0.06em] text-fg-muted',
+      'h-11 whitespace-nowrap px-4 text-left align-middle font-sans text-[13px] font-semibold leading-[1.3] text-fg-muted',
       className,
     )}
     {...props}

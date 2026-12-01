@@ -60,9 +60,9 @@ export function toneOf(name: string): number {
 
 export const AVATAR_SIZE: Record<AvatarSize, string> = {
   xs: 'size-6 text-[10px]',
-  sm: 'size-8 text-[12px]',
-  md: 'size-10 text-[14px]',
-  lg: 'size-14 text-[19px]',
+  sm: 'size-8 text-[13px]',
+  md: 'size-10 text-[15px]',
+  lg: 'size-14 text-[20px]',
 };
 
 /** Fill and edge per hue: the roles avatar-N and avatar-N-edge. */

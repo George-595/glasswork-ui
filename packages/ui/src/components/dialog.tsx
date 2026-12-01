@@ -169,7 +169,7 @@ export function Dialog({
         <h2
           ref={titleRef}
           id={titleId}
-          className="ui-dialog-title m-0 outline-none font-sans text-[16px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg"
+          className="ui-dialog-title m-0 outline-none font-sans text-[15px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg"
         >
           {title}
         </h2>

@@ -308,7 +308,7 @@ export function CommandPalette({
                 >
                   <div
                     id={headId}
-                    className="px-2.5 pt-2 pb-1 font-sans text-[11px] leading-none font-semibold tracking-[0.12em] text-fg-subtle uppercase"
+                    className="px-2.5 pt-2 pb-1 font-sans text-[13px] leading-none font-semibold text-fg-subtle"
                   >
                     {g.name}
                   </div>
@@ -333,7 +333,7 @@ export function CommandPalette({
                       onPointerMove={() => index !== active && setActive(index)}
                       onClick={() => run(row)}
                       className={cn(
-                        'ui-palette-option flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md border border-solid border-transparent px-2.5 py-1.5 font-sans text-[13.5px] text-fg-muted',
+                        'ui-palette-option flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md border border-solid border-transparent px-2.5 py-1.5 font-sans text-[13px] text-fg-muted',
                         'aria-selected:border-brand aria-selected:bg-selected aria-selected:text-fg',
                         'forced-colors:aria-selected:[outline:2px_solid_Highlight]',
                       )}
@@ -356,12 +356,12 @@ export function CommandPalette({
         ) : (
           <p
             aria-hidden="true"
-            className="m-0 px-4 py-8 text-center font-sans text-[13.5px] text-fg-subtle"
+            className="m-0 px-4 py-8 text-center font-sans text-[13px] text-fg-subtle"
           >
             {emptyMessage}
           </p>
         )}
-        <div className="ui-palette-hints hidden items-center gap-4 border-0 border-t border-solid border-border px-4 py-2 font-sans text-[12px] text-fg-subtle sm:flex">
+        <div className="ui-palette-hints hidden items-center gap-4 border-0 border-t border-solid border-border px-4 py-2 font-sans text-[13px] text-fg-subtle sm:flex">
           <Hint keys={['↑', '↓']} text="to move" />
           <Hint keys={['↵']} text="to run" />
           <Hint keys={['Esc']} text="to close" />

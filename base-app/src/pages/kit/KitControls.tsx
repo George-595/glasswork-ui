@@ -72,7 +72,7 @@ export function ButtonsSection() {
         <Stack gap={4}>
           {VARIANTS.map((v) => (
             <Stack key={v} gap={2} data-level={v}>
-              <Eyebrow>{v}</Eyebrow>
+              <Eyebrow>{v.charAt(0).toUpperCase() + v.slice(1)}</Eyebrow>
               <Cluster gap={3}>
                 {SIZES.map((s) => (
                   <Button key={s} variant={v} size={s}>

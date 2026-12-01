@@ -260,7 +260,7 @@ export function DataTableView<T>({
         <>
           <div
             id={captionId}
-            className="ui-table-caption px-3.5 pt-3 pb-2 font-sans text-[14px] font-semibold leading-[1.3] text-fg"
+            className="ui-table-caption px-3.5 pt-3 pb-2 font-sans text-[15px] font-semibold leading-[1.3] text-fg"
           >
             {caption}
           </div>
@@ -335,7 +335,7 @@ export function DataTableView<T>({
                         <button
                           type="button"
                           className={cn(
-                            'ui-sort -mx-1.5 -my-1 inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-1.5 py-1 [font:inherit] tracking-[inherit] text-inherit uppercase hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
+                            'ui-sort -mx-1.5 -my-1 inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-1.5 py-1 [font:inherit] text-inherit hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
                             info && 'text-fg',
                             c.align === 'end' && 'flex-row-reverse',
                           )}
@@ -555,7 +555,7 @@ export function DataTableView<T>({
             )}
           </TableBody>
           {hasFooter && (
-            <tfoot className="ui-table-foot border-0 border-t border-solid border-border-strong font-medium">
+            <tfoot className="ui-table-foot border-0 border-t border-solid border-border-strong font-semibold">
               <tr>
                 {lead > 0 && <TableCell colSpan={lead} />}
                 {columns.map((c) => (

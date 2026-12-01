@@ -372,7 +372,7 @@ export function WorkflowCanvas({
                       x={(a.x + W + b.x) / 2}
                       y={(a.y + b.y) / 2 + H / 2 - 8}
                       textAnchor="middle"
-                      className="fill-fg-muted font-sans text-[11px] font-medium"
+                      className="fill-fg-muted font-sans text-[13px] font-semibold"
                     >
                       {e.label}
                     </text>
@@ -430,12 +430,10 @@ export function WorkflowCanvas({
                     <Icon name={n.icon ?? k.icon} size={17} className="relative" />
                   </span>
                   <span className="flex min-w-0 flex-col">
-                    <span className="text-[10.5px] font-semibold tracking-wider text-fg-muted uppercase">
-                      {k.name}
-                    </span>
+                    <span className="text-[13px] font-semibold text-fg-muted">{k.name}</span>
                     <span className="truncate text-[13px] font-semibold text-fg">{n.title}</span>
                     {n.detail && (
-                      <span className="truncate text-[11.5px] text-fg-muted">{n.detail}</span>
+                      <span className="truncate text-[13px] text-fg-muted">{n.detail}</span>
                     )}
                   </span>
                   <span aria-hidden="true" className="absolute top-2 end-2">
@@ -496,7 +494,7 @@ export function WorkflowCanvas({
         >
           <Icon name="maximize" size={16} />
         </button>
-        <span className="min-w-11 px-1 text-center text-[11px] font-medium text-fg-muted tabular-nums">
+        <span className="min-w-11 px-1 text-center text-[13px] font-semibold text-fg-muted tabular-nums">
           {Math.round(view.k * 100)}%
         </span>
       </div>

@@ -250,7 +250,7 @@ export function ColourPicker({
             <span className="text-[13px] font-semibold text-fg tabular-nums">
               {ratio.toFixed(2)}:1 on the surface
             </span>
-            <span className="flex gap-1.5 text-[11px]">
+            <span className="flex gap-1.5 text-[13px]">
               <Verdict ok={ratio >= 4.5} label="AA text" />
               <Verdict ok={ratio >= 3} label="AA large & UI" />
             </span>
@@ -265,7 +265,7 @@ function Verdict({ ok, label }: { ok: boolean; label: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-pill px-1.5 font-medium',
+        'inline-flex items-center gap-0.5 rounded-pill px-1.5 font-semibold',
         ok ? 'bg-success-soft text-fg' : 'bg-danger-soft text-fg',
       )}
     >

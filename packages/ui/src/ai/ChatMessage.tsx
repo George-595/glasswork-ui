@@ -93,7 +93,7 @@ export function ChatMessage({
         {...(props as HTMLAttributes<HTMLDivElement>)}
         data-role="system"
         className={cn(
-          'ui-chat-message mx-auto max-w-prose text-center font-sans text-[12.5px] leading-normal text-fg-muted',
+          'ui-chat-message mx-auto max-w-prose text-center font-sans text-[13px] leading-normal text-fg-muted',
           className,
         )}
       >
@@ -144,7 +144,7 @@ export function ChatMessage({
       >
         <p
           id={labelId}
-          className="m-0 flex items-baseline gap-2 font-sans text-[12px] leading-[1.3] text-fg-muted"
+          className="m-0 flex items-baseline gap-2 font-sans text-[13px] leading-[1.3] text-fg-muted"
         >
           <span className="font-semibold text-fg">{author}</span>
           {when && !Number.isNaN(when.getTime()) && (
@@ -153,7 +153,7 @@ export function ChatMessage({
         </p>
         <div
           className={cn(
-            'flex min-w-0 flex-col items-start gap-2 font-sans text-[14px] leading-normal text-fg',
+            'flex min-w-0 flex-col items-start gap-2 font-sans text-[15px] leading-normal text-fg',
             mine
               ? 'rounded-lg rounded-se-xs border border-solid border-border-subtle bg-sunken px-3 py-2'
               : 'py-0.5',

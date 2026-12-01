@@ -78,14 +78,14 @@ export function ConversationList({
                   aria-current={active ? 'page' : undefined}
                   onClick={() => onSelect(c.id)}
                   className={cn(
-                    'flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-fg outline-none',
+                    'flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[15px] text-fg outline-none',
                     'hover:bg-ghost-hover focus-visible:ring-2 focus-visible:ring-focus',
-                    active && 'bg-selected font-medium',
+                    active && 'bg-selected font-semibold',
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{c.title}</span>
                   {c.pending && <Badge variant="warning">Waiting</Badge>}
-                  <span className="shrink-0 text-xs text-fg-muted tabular-nums">
+                  <span className="shrink-0 text-[13px] text-fg-muted tabular-nums">
                     {whenLabel(c.updatedAt, now)}
                   </span>
                 </button>

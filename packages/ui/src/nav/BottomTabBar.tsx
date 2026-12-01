@@ -63,7 +63,7 @@ export function BottomTabBar({ tabs, current, label = 'Main', onNavigate }: Bott
                 }}
                 className={cn(
                   'ui-bottom-tab relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1',
-                  'font-sans text-[11.5px] leading-[1.2] font-medium text-fg-muted no-underline',
+                  'font-sans text-[13px] leading-[1.2] font-semibold text-fg-muted no-underline',
                   'transition-colors duration-[120ms] motion-reduce:transition-none',
                   'hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
                   'aria-[current=page]:text-fg',

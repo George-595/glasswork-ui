@@ -222,10 +222,10 @@ describe('Text, Eyebrow, Num and Code', () => {
     expect(first().tagName).toBe('P');
   });
 
-  it('Eyebrow is the muted uppercase label', () => {
+  it('Eyebrow is the muted small label, in sentence case', () => {
     render(<Eyebrow>Revenue</Eyebrow>);
     expect(classes(first())).toEqual(
-      expect.arrayContaining(['uppercase', 'text-fg-muted', '[font:var(--t-label)]']),
+      expect.arrayContaining(['text-fg-muted', '[font:var(--t-label)]']),
     );
   });
 

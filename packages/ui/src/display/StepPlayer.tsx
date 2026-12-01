@@ -103,7 +103,7 @@ export function StepPlayer({
       summary: when,
       hint: s.detail ? `${when} · ${s.detail}` : when,
       content: (
-        <span className="text-[14px] text-fg-muted">
+        <span className="text-[15px] text-fg-muted">
           <span className="tabular-nums">{when}</span>
           {s.detail ? ` · ${s.detail}` : ''}
         </span>
@@ -128,10 +128,10 @@ export function StepPlayer({
       )}
     >
       <div className="flex flex-col gap-1">
-        <span id={titleId} className="text-[16px] leading-[1.3] font-semibold text-fg">
+        <span id={titleId} className="text-[15px] leading-[1.3] font-semibold text-fg">
           {title}
         </span>
-        {description && <span className="text-[14px] text-fg-muted">{description}</span>}
+        {description && <span className="text-[15px] text-fg-muted">{description}</span>}
       </div>
 
       <div className="flex items-center gap-3">

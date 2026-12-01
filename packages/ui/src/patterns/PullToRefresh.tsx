@@ -197,7 +197,7 @@ export function PullToRefresh({
       >
         <div
           ref={pill}
-          className="ui-ptr-pill flex h-9 items-center gap-2 rounded-full border border-solid border-border bg-raised px-3.5 text-[13px] font-medium text-fg-muted opacity-0 [box-shadow:var(--elev-2)] motion-reduce:!transition-none"
+          className="ui-ptr-pill flex h-9 items-center gap-2 rounded-full border border-solid border-border bg-raised px-3.5 text-[13px] font-semibold text-fg-muted opacity-0 [box-shadow:var(--elev-2)] motion-reduce:!transition-none"
         >
           <span
             ref={arrow}

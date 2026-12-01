@@ -80,8 +80,8 @@ export function UsageMeter({
     <div {...props} className={cn('ui-usage flex w-full min-w-0 flex-col gap-2', className)}>
       <PatternDefs prefix={prefix} />
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[13px]">
-        <span className="ui-usage-label font-medium text-fg">{label}</span>
-        <span className="ui-usage-figure text-[12.5px] text-fg-muted tabular-nums">
+        <span className="ui-usage-label font-semibold text-fg">{label}</span>
+        <span className="ui-usage-figure text-[13px] text-fg-muted tabular-nums">
           {formatValue(used)} of {formatValue(limit)} used
           {state !== 'ok' && (
             <span

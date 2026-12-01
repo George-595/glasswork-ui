@@ -409,7 +409,7 @@ function LineChartPlot({
           <button
             type="button"
             onClick={() => setZoom(null)}
-            className="ui-chart-zoom-reset absolute end-1 top-0 inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center rounded-xs border border-border bg-surface-solid px-2 text-xs text-fg hover:bg-ghost-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
+            className="ui-chart-zoom-reset absolute end-1 top-0 inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center rounded-xs border border-border bg-surface-solid px-2 text-[13px] text-fg hover:bg-ghost-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
           >
             Show all ({fmtX(view[0] ?? '')} to {fmtX(view[view.length - 1] ?? '')} shown)
           </button>

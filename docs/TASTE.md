@@ -17,19 +17,16 @@ only with a **stated reason**, in a code comment or the PR body beside the chang
 | 8 | Don't animate stuff | motion that explains a change of state, always under `prefers-reduced-motion` |
 | 9 | No complex line art | |
 | 10 | No micro text under components | a hint that prevents an error. No uppercase eyebrow that repeats the title (base-app's Home dropped four, 1.0.18) |
-| 11 | Two weights, Regular and Bold | **the kit uses several**, from 400 to 700: open, see below |
-| 12 | At most 4 type sizes on a screen | **the kit's scale has eight steps**: open, see below |
+| 11 | Two weights, Regular and Bold | the kit's two are 400 and 600 (its bold cut). Chart labels inside the plot follow the chart |
+| 12 | At most 4 type sizes on a screen | the scale is 13, 15, 20 and 30 px (`--t-small`, `--t-body`, `--t-h2`, `--t-display`/`--t-h1`). Kept outside it, each for a reason: 16px inputs on touch screens (iOS zooms the page below 16px), 10px glyphs inside fixed boxes (avatar initials, count badges, the collapsed rail's labels) and chart tick labels |
 | 13 | At most 2 colours and 3 shades | chart series colours and up/down green and red |
 | 14 | No dividers | menus with groups of actions, toolbars |
 
 ## Open, kit-wide
 
-These change how every app looks, so each waits for a decision with a before/after picture:
+These change how every app looks, so each waits for a decision with a before/after picture (the weights and the type scale were settled this way: two weights and four sizes, with the small uppercase labels turned into sentence case to fit):
 
 - the sans (Geist) and the mono (Geist Mono);
-- the weights, down to two;
-- the type scale, down to four sizes a screen uses (display and h1 are rarely on one screen);
-- the uppercase tracked label (`--t-label`, `Eyebrow`), used on stat tiles and page heads;
 - pill-shaped segmented controls and status badges in the top bar.
 
 ## How to check a screen

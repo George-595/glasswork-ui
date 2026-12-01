@@ -348,14 +348,14 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
           {attachments.map((a) => (
             <li
               key={a.id}
-              className="ui-composer-attachment flex max-w-60 items-center gap-2 rounded-md border border-solid border-border bg-surface py-1 ps-1 pe-0.5 text-[12.5px]"
+              className="ui-composer-attachment flex max-w-60 items-center gap-2 rounded-md border border-solid border-border bg-surface py-1 ps-1 pe-0.5 text-[13px]"
             >
               <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-sm bg-sunken text-fg-muted [&>img]:size-full [&>img]:object-cover">
                 {a.preview ?? <PaperclipGlyph size={14} />}
               </span>
               <span className="flex min-w-0 flex-col leading-[1.25]">
                 <span className="truncate text-fg">{a.name}</span>
-                {a.detail && <span className="text-[11.5px] text-fg-muted">{a.detail}</span>}
+                {a.detail && <span className="text-[13px] text-fg-muted">{a.detail}</span>}
               </span>
               {onRemoveAttachment && (
                 <button
@@ -409,7 +409,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
                   {o.value}
                 </span>
                 {(o.label || o.description) && (
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-fg-muted">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-fg-muted">
                     {o.description ?? o.label}
                   </span>
                 )}
@@ -435,7 +435,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
       </div>
       <p
         id={hintId}
-        className="m-0 flex justify-between gap-3 font-sans text-[12px] leading-[1.3] text-fg-subtle"
+        className="m-0 flex justify-between gap-3 font-sans text-[13px] leading-[1.3] text-fg-subtle"
       >
         <span>{hint ?? 'Enter to send, Shift+Enter for a new line'}</span>
         {maxLength !== undefined && (

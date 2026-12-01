@@ -142,7 +142,7 @@ export function InlineEdit({
           />
         </button>
       )}
-      <div id={errId} role="alert" className="text-[12px] text-danger empty:hidden">
+      <div id={errId} role="alert" className="text-[13px] text-danger empty:hidden">
         {problem}
       </div>
       <div role="status" className="sr-only">

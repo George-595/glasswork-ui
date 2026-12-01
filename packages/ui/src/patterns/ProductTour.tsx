@@ -275,7 +275,7 @@ export function ProductTour({
             style={phone ? undefined : { transform: `translate(${spot.x}px, ${spot.y}px)` }}
           >
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px]/[1.2] font-semibold tracking-[0.06em] text-fg-muted uppercase">
+              <span className="text-[13px]/[1.2] font-semibold text-fg-muted">
                 Step {at + 1} of {steps.length}
               </span>
               <span aria-hidden="true" className="flex gap-1">
@@ -295,7 +295,7 @@ export function ProductTour({
               ref={heading}
               id={titleId}
               tabIndex={-1}
-              className="m-0 font-sans text-[16px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg outline-none"
+              className="m-0 font-sans text-[15px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg outline-none"
             >
               {step.title}
             </h2>

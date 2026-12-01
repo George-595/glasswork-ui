@@ -121,7 +121,7 @@ function Rows({ nodes, checkable }: { nodes: readonly TreeNode[]; checkable: boo
           </span>
           <span className="min-w-0 flex-1 truncate">{n.label}</span>
           {n.badge !== undefined && (
-            <span className="shrink-0 rounded-pill bg-sunken px-1.5 text-[11px] leading-[18px] font-medium text-fg-muted tabular-nums">
+            <span className="shrink-0 rounded-pill bg-sunken px-1.5 text-[13px] leading-[18px] font-semibold text-fg-muted tabular-nums">
               {n.badge}
             </span>
           )}

@@ -18,7 +18,7 @@ export type ToggleAppearance = 'ghost' | 'outline';
 export const toggleVariants = cva(
   [
     'ui-toggle box-border inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center gap-1.5',
-    'rounded-sm border border-solid font-sans font-medium whitespace-nowrap',
+    'rounded-sm border border-solid font-sans font-semibold whitespace-nowrap',
     'text-on-ghost transition-[background-color,color,border-color] duration-(--dur-fast) ease-(--ease-out) motion-reduce:transition-none',
     'hover:bg-ghost-hover active:bg-ghost-active',
     'focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
@@ -35,9 +35,9 @@ export const toggleVariants = cva(
         outline: 'border-outline-border bg-transparent',
       },
       size: {
-        sm: 'min-h-8 px-2.5 py-1 text-[12.5px] leading-[1.2] pointer-coarse:min-h-12',
+        sm: 'min-h-8 px-2.5 py-1 text-[13px] leading-[1.2] pointer-coarse:min-h-12',
         md: 'min-h-9 px-3.5 py-1.5 text-[13px] leading-[1.2] pointer-coarse:min-h-12',
-        lg: 'min-h-10 rounded-md px-4 py-2 text-[14px] leading-[1.2] pointer-coarse:min-h-12',
+        lg: 'min-h-10 rounded-md px-4 py-2 text-[15px] leading-[1.2] pointer-coarse:min-h-12',
         icon: 'size-9 p-0 text-[13px] leading-[1.2] pointer-coarse:size-12',
       },
     },

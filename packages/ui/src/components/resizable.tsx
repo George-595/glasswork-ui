@@ -98,7 +98,7 @@ export function ResizableHandle({ className, ...props }: ResizableHandleProps) {
 /** A pane's title row, for the common case of labelled panes. */
 export function PaneHeader({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="ui-pane-header sticky top-0 z-[1] flex min-h-10 items-center justify-between gap-2 border-0 border-b border-solid border-border-subtle bg-surface px-3 font-sans text-[12px] font-semibold tracking-wide text-fg-muted uppercase glass-chrome">
+    <div className="ui-pane-header sticky top-0 z-[1] flex min-h-10 items-center justify-between gap-2 border-0 border-b border-solid border-border-subtle bg-surface px-3 font-sans text-[13px] font-semibold text-fg-muted glass-chrome">
       <span className="min-w-0 truncate">{title}</span>
       {actions}
     </div>

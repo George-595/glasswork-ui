@@ -176,7 +176,7 @@ export function LiveLineChart({
       <div className="ui-live-chart flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums">
-            <span className="ui-live-value text-2xl/[1.2] font-semibold text-fg">
+            <span className="ui-live-value text-[20px]/[1.2] font-semibold text-fg">
               {latest ? valueFormat(latest.value) : '—'}
             </span>
             {showDelta && latest && first && first.value !== 0 && (
@@ -186,7 +186,7 @@ export function LiveLineChart({
               />
             )}
             {latest && (
-              <span className="text-xs text-fg-subtle">
+              <span className="text-[13px] text-fg-subtle">
                 at <time dateTime={new Date(latest.t).toISOString()}>{clock.format(latest.t)}</time>
               </span>
             )}
@@ -194,7 +194,7 @@ export function LiveLineChart({
           <div className="flex items-center gap-2">
             <span
               className={cn(
-                'ui-live-state inline-flex items-center gap-1.5 text-xs font-semibold',
+                'ui-live-state inline-flex items-center gap-1.5 text-[13px] font-semibold',
                 paused ? 'text-fg-muted' : 'text-success',
               )}
             >
@@ -225,7 +225,7 @@ export function LiveLineChart({
             height={height}
             viewBox={`0 0 ${width} ${height}`}
             aria-label={summary}
-            className="block overflow-visible font-sans text-[11px] tabular-nums"
+            className="block overflow-visible font-sans text-[13px] tabular-nums"
           >
             <defs>
               <clipPath id={clip}>

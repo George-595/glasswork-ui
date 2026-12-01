@@ -88,9 +88,9 @@ export function StateTimeline({
             <li key={row.id} aria-label={story} className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3" aria-hidden="true">
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium text-fg">{row.label}</span>
+                  <span className="truncate font-semibold text-fg">{row.label}</span>
                   {row.detail && (
-                    <span className="truncate text-[12px] text-fg-muted">{row.detail}</span>
+                    <span className="truncate text-[13px] text-fg-muted">{row.detail}</span>
                   )}
                 </span>
                 <span className="shrink-0 text-[13px] text-fg-muted">
@@ -117,12 +117,12 @@ export function StateTimeline({
           );
         })}
       </ul>
-      <div aria-hidden="true" className="flex justify-between text-[12px] text-fg-muted">
+      <div aria-hidden="true" className="flex justify-between text-[13px] text-fg-muted">
         {ticks.map((t) => (
           <span key={t.f}>{t.text}</span>
         ))}
       </div>
-      <div aria-hidden="true" className="flex flex-wrap gap-4 text-[12px] text-fg-muted">
+      <div aria-hidden="true" className="flex flex-wrap gap-4 text-[13px] text-fg-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block size-3 rounded-xs bg-success-solid" />
           {words.on.charAt(0).toUpperCase() + words.on.slice(1)}

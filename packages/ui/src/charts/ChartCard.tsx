@@ -136,7 +136,7 @@ export function ChartCard({
       <CardHeader className="ui-chart-card-header flex-row items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           {eyebrow && (
-            <span className="ui-chart-card-eyebrow text-[11px]/[1.2] font-semibold tracking-[0.06em] text-fg-muted uppercase">
+            <span className="ui-chart-card-eyebrow text-[13px]/[1.2] font-semibold text-fg-muted">
               {eyebrow}
             </span>
           )}

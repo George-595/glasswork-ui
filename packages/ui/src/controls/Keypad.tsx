@@ -67,7 +67,7 @@ export function Keypad({
   };
 
   const key = cn(
-    'font-sans text-[24px] font-semibold tabular-nums',
+    'font-sans text-[20px] font-semibold tabular-nums',
     size === 'lg' ? 'h-20 w-20' : 'h-16 w-16',
   );
   const keyProps = (extra: object = {}) => ({
@@ -86,7 +86,7 @@ export function Keypad({
       data-size={size}
       className={cn('ui-keypad inline-flex w-max flex-col items-center gap-4', className)}
     >
-      <span id={labelId} className="font-sans text-[15px] font-medium text-fg">
+      <span id={labelId} className="font-sans text-[15px] font-semibold text-fg">
         {label}
       </span>
       <div className="relative flex min-h-13 items-center justify-center gap-3 rounded-md border border-solid border-border-input bg-sunken px-4 py-3 focus-within:[box-shadow:var(--ring)] forced-colors:border-[CanvasText]">
@@ -141,7 +141,7 @@ export function Keypad({
           </Button>
         ))}
         <Button
-          {...keyProps({ onClick: press(() => setCode('')), className: cn(key, 'text-[14px]') })}
+          {...keyProps({ onClick: press(() => setCode('')), className: cn(key, 'text-[15px]') })}
         >
           Clear
         </Button>

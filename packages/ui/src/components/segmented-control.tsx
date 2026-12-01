@@ -159,7 +159,7 @@ export function SegmentedControl({
           disabled={disabled || o.disabled}
           aria-label={o['aria-label']}
           className={cn(
-            'ui-segmented-item relative z-[1] inline-flex min-w-6 pointer-coarse:min-w-12 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-solid border-transparent bg-transparent font-sans font-medium text-fg-muted',
+            'ui-segmented-item relative z-[1] inline-flex min-w-6 pointer-coarse:min-w-12 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-solid border-transparent bg-transparent font-sans font-semibold text-fg-muted',
             'transition-colors duration-(--dur-fast) ease-(--ease-out) hover:bg-hover hover:text-fg motion-reduce:transition-none',
             'focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] disabled:pointer-events-none disabled:text-disabled-fg data-disabled:pointer-events-none data-disabled:text-disabled-fg',
             'data-checked:font-semibold data-checked:text-fg',
@@ -167,9 +167,9 @@ export function SegmentedControl({
             'data-checked:border-brand data-checked:bg-selected',
             'group-data-[ready]:data-checked:border-transparent group-data-[ready]:data-checked:bg-transparent',
             // a 48px target on a touch screen, a thin one with a mouse
-            size === 'sm' && 'min-h-6 px-2.5 py-0.5 text-[12px] pointer-coarse:min-h-12',
+            size === 'sm' && 'min-h-6 px-2.5 py-0.5 text-[13px] pointer-coarse:min-h-12',
             size === 'md' && 'min-h-7 px-3 py-1 text-[13px] pointer-coarse:min-h-12',
-            size === 'lg' && 'min-h-14 flex-col gap-0.5 px-4 py-1.5 text-[14px]',
+            size === 'lg' && 'min-h-14 flex-col gap-0.5 px-4 py-1.5 text-[15px]',
             // segments keep their width; a row too wide scrolls in the track instead
             fullWidth ? 'flex-1' : 'shrink-0',
           )}

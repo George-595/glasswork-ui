@@ -90,7 +90,7 @@ export function AppearanceControls({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <span aria-hidden className="text-sm font-medium text-fg-muted">
+        <span aria-hidden className="text-[15px] font-semibold text-fg-muted">
           Style
         </span>
         <SegmentedControl
@@ -102,7 +102,7 @@ export function AppearanceControls({
         />
       </div>
       <div className="flex flex-col gap-2">
-        <span aria-hidden className="text-sm font-medium text-fg-muted">
+        <span aria-hidden className="text-[15px] font-semibold text-fg-muted">
           Theme
         </span>
         <SegmentedControl

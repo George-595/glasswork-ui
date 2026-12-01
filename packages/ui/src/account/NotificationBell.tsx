@@ -72,7 +72,7 @@ const BellButton = forwardRef<
           {ringing && (
             <span className="absolute inset-0 rounded-pill bg-danger-solid motion-safe:animate-[ui-bell-ping_1s_var(--ease-out)_2] motion-reduce:hidden" />
           )}
-          <span className="relative inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-danger-solid px-1 font-sans text-[10px] font-bold leading-none text-on-danger tabular-nums forced-colors:border forced-colors:border-[CanvasText]">
+          <span className="relative inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-danger-solid px-1 font-sans text-[10px] font-semibold leading-none text-on-danger tabular-nums forced-colors:border forced-colors:border-[CanvasText]">
             {badgeText(unreadCount)}
           </span>
         </span>

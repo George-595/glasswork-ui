@@ -33,10 +33,10 @@ export function DescriptionList({ items, columns = 1, className, ...props }: Des
           key={i}
           className="ui-description-pair flex flex-col gap-0.5 border-0 border-b border-solid border-border-subtle py-2.5"
         >
-          <dt className="m-0 font-sans text-[10.5px] leading-[1.3] font-medium tracking-[0.1em] text-fg-subtle uppercase">
+          <dt className="m-0 font-sans text-[13px] leading-[1.3] font-semibold text-fg-subtle">
             {item.term}
           </dt>
-          <dd className="m-0 text-[13.5px] leading-normal text-fg">{item.detail}</dd>
+          <dd className="m-0 text-[13px] leading-normal text-fg">{item.detail}</dd>
         </div>
       ))}
     </dl>

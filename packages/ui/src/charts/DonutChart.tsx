@@ -136,7 +136,7 @@ function DonutChartPlot({
               baseline: 'middle',
               fill: PAINT.label,
               fontSize: 11,
-              fontWeight: 500,
+              fontWeight: 400,
             }),
             radialText(
               center.filter((c) => c.id === 'value'),
@@ -150,7 +150,7 @@ function DonutChartPlot({
                 baseline: 'middle',
                 fill: PAINT.strong,
                 fontSize: Math.round(Math.max(16, size * 0.11)),
-                fontWeight: 650,
+                fontWeight: 600,
               },
             ),
             radialText(
@@ -165,7 +165,7 @@ function DonutChartPlot({
                 baseline: 'middle',
                 fill: PAINT.label,
                 fontSize: 12,
-                fontWeight: 500,
+                fontWeight: 400,
               },
             ),
           ],

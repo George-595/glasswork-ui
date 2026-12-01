@@ -55,7 +55,7 @@ function Hint({ children }: { children?: ReactNode }) {
   return (
     <span
       aria-hidden="true"
-      className="ms-auto ps-4 font-mono text-[11px] tracking-wide text-fg-muted"
+      className="ms-auto ps-4 font-mono text-[13px] tracking-wide text-fg-muted"
     >
       {children}
     </span>
@@ -81,7 +81,7 @@ export function MenuEntries({ items }: { items: readonly MenuEntry[] }) {
       case 'label':
         return (
           <MenuGroup key={e.id}>
-            <MenuGroupLabel className="px-2 pt-1.5 pb-1 font-sans text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
+            <MenuGroupLabel className="px-2 pt-1.5 pb-1 font-sans text-[13px] font-semibold text-fg-muted">
               {e.label}
             </MenuGroupLabel>
           </MenuGroup>
@@ -106,7 +106,7 @@ export function MenuEntries({ items }: { items: readonly MenuEntry[] }) {
       case 'radio':
         return (
           <MenuRadioGroup key={e.id} defaultValue={e.defaultValue}>
-            <MenuGroupLabel className="px-2 pt-1.5 pb-1 font-sans text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
+            <MenuGroupLabel className="px-2 pt-1.5 pb-1 font-sans text-[13px] font-semibold text-fg-muted">
               {e.label}
             </MenuGroupLabel>
             {e.options.map((o) => (

@@ -153,7 +153,7 @@ export function ValueStepper({
       data-size={size}
       className={cn('ui-value-stepper inline-flex flex-col items-center gap-1', className)}
     >
-      <span id={labelId} className="font-sans text-[13px] font-medium text-fg-muted">
+      <span id={labelId} className="font-sans text-[13px] font-semibold text-fg-muted">
         {label}
       </span>
       <div className="flex items-center gap-4">
@@ -174,7 +174,7 @@ export function ValueStepper({
           onBlur={flush}
           className={cn(
             'min-w-24 rounded-sm text-center outline-none focus-visible:[box-shadow:var(--ring)]',
-            size === 'lg' && 'text-[40px]',
+            size === 'lg' && '[font:var(--t-display)]',
           )}
         >
           {format(value)}

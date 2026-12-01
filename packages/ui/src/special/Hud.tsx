@@ -18,7 +18,7 @@ export function HudLabel({
     <span
       {...props}
       className={cn(
-        'font-mono text-[11px] font-medium tracking-[0.14em] whitespace-nowrap text-fg-subtle uppercase',
+        'font-mono text-[13px] font-semibold tracking-[0.14em] whitespace-nowrap text-fg-subtle uppercase',
         className,
       )}
     >
@@ -65,11 +65,11 @@ export function HudFrame({ status, place, timeZone }: HudFrameProps) {
       <span className={cn(tick, '-bottom-[2px] -left-[2px]')} />
       <span className={cn(tick, '-right-[2px] -bottom-[2px]')} />
       {status && (
-        <span className="absolute bottom-3 left-4 hidden font-mono text-[11px] tracking-[0.12em] text-fg-subtle uppercase sm:block">
+        <span className="absolute bottom-3 left-4 hidden font-mono text-[13px] tracking-[0.12em] text-fg-subtle uppercase sm:block">
           {status}
         </span>
       )}
-      <span className="absolute right-4 bottom-3 hidden font-mono text-[11px] tracking-[0.12em] text-fg-subtle uppercase tabular-nums sm:block">
+      <span className="absolute right-4 bottom-3 hidden font-mono text-[13px] tracking-[0.12em] text-fg-subtle uppercase tabular-nums sm:block">
         <span className="text-fg-muted">{time ?? '--:--:--'}</span> {place}
       </span>
     </div>

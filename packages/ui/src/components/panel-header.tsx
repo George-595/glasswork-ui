@@ -17,7 +17,7 @@ export function PanelHeader({ className, title, level = 2, children, ...props }:
         `h${level}`,
         {
           className:
-            'ui-panel-title m-0 font-sans text-[11px] leading-[1.3] font-medium tracking-[0.12em] text-fg-subtle uppercase',
+            'ui-panel-title m-0 font-sans text-[13px] leading-[1.3] font-semibold text-fg-subtle',
         },
         title,
       )}

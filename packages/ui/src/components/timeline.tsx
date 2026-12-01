@@ -88,7 +88,7 @@ export function TimelineItem({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span className="[font:var(--t-small)] font-medium text-fg [overflow-wrap:anywhere]">
+          <span className="[font:var(--t-small)] font-semibold text-fg [overflow-wrap:anywhere]">
             {word && <span className="ui-sr-only">{word}: </span>}
             {title}
           </span>

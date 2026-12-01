@@ -61,7 +61,7 @@ export function FlowDiagram({
   return (
     <figure className={cn('ui-flow m-0 flex min-w-0 flex-col gap-2.5', className)}>
       <figcaption className="flex flex-col gap-0.5">
-        <span className="text-sm/[1.3] font-semibold text-fg">{title}</span>
+        <span className="text-[15px]/[1.3] font-semibold text-fg">{title}</span>
         {description && <span className="text-[13px] text-fg-subtle">{description}</span>}
       </figcaption>
       <div ref={ref} className="min-w-0">
@@ -111,7 +111,7 @@ export function FlowDiagram({
                     x={l.mid.x}
                     y={l.mid.y + 4}
                     textAnchor="middle"
-                    className="fill-fg-muted text-[11px]"
+                    className="fill-fg-muted text-[13px]"
                   >
                     {l.text}
                   </text>
@@ -147,7 +147,7 @@ export function FlowDiagram({
                     x={p.x + W / 2}
                     y={p.y + 43}
                     textAnchor="middle"
-                    className="fill-fg-muted text-[11px]"
+                    className="fill-fg-muted text-[13px]"
                   >
                     {clip(n.detail, Math.floor((W - 16) / CHAR_SMALL))}
                   </text>

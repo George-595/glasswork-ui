@@ -488,8 +488,8 @@ export function NetworkGraph({
                           textAnchor="middle"
                           className={
                             isLit
-                              ? 'fill-surface-solid text-[11px] font-semibold'
-                              : 'fill-fg text-[11px] font-medium'
+                              ? 'fill-surface-solid text-[13px] font-semibold'
+                              : 'fill-fg text-[13px] font-semibold'
                           }
                         >
                           {nd.label}

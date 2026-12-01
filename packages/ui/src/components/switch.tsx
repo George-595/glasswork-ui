@@ -62,7 +62,7 @@ export function Switch({
       <span className="ui-switch-text flex flex-col gap-0.5 pt-[3px] pointer-coarse:pt-0">
         <span
           id={labelId}
-          className="ui-switch-label font-sans text-[13px] font-medium leading-[1.3] text-fg"
+          className="ui-switch-label font-sans text-[13px] font-semibold leading-[1.3] text-fg"
         >
           {label}
         </span>

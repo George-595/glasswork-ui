@@ -46,7 +46,7 @@ export function HoverCard({
       <HoverCardTrigger
         href={href}
         className={cn(
-          'ui-hover-card-trigger rounded-xs font-medium text-link underline decoration-1 underline-offset-[3px] hover:text-link-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] data-open:decoration-2',
+          'ui-hover-card-trigger rounded-xs font-semibold text-link underline decoration-1 underline-offset-[3px] hover:text-link-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] data-open:decoration-2',
           className,
         )}
       >
@@ -117,7 +117,7 @@ export function ProfilePreview({
         <dl className="m-0 grid grid-cols-3 gap-2 border-0 border-t border-solid border-border-subtle pt-3">
           {stats.map((s) => (
             <div key={s.label} className="flex flex-col">
-              <dt className="text-[11px] text-fg-muted">{s.label}</dt>
+              <dt className="text-[13px] text-fg-muted">{s.label}</dt>
               <dd className="m-0 text-[15px] font-semibold tabular-nums">{s.value}</dd>
             </div>
           ))}

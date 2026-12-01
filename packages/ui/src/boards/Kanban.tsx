@@ -108,12 +108,12 @@ function CardBody({ card }: { card: KanbanCard }) {
   return (
     <>
       {card.tag && (
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-muted">
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-fg-muted">
           <span aria-hidden="true" className={cn('size-2 rounded-full', TAG[card.tag.tone])} />
           {card.tag.label}
         </span>
       )}
-      <span className="text-[13.5px] leading-snug font-medium text-fg">{card.title}</span>
+      <span className="text-[13px] leading-snug font-semibold text-fg">{card.title}</span>
       {card.progress !== undefined && (
         <span aria-hidden="true" className="block h-1 overflow-hidden rounded-pill bg-sunken">
           <span
@@ -123,7 +123,7 @@ function CardBody({ card }: { card: KanbanCard }) {
         </span>
       )}
       {(card.assignee || card.due) && (
-        <span className="flex items-center justify-between gap-2 text-[11.5px] text-fg-muted">
+        <span className="flex items-center justify-between gap-2 text-[13px] text-fg-muted">
           {card.due ? (
             <span className="inline-flex items-center gap-1">
               <Icon name="calendar" size={12} />
@@ -354,7 +354,7 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
               )}
             >
               {c.title}
-              <span className="rounded-pill bg-raised px-1.5 text-[11px] leading-[18px] tabular-nums text-fg-muted">
+              <span className="rounded-pill bg-raised px-1.5 text-[13px] leading-[18px] tabular-nums text-fg-muted">
                 {c.limit !== undefined ? `${c.cards.length}/${c.limit}` : c.cards.length}
               </span>
             </button>
@@ -389,14 +389,14 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
                       aria-label={`Move ${card.title} to`}
                       className="flex flex-wrap items-center gap-1.5 px-1"
                     >
-                      <span className="text-[12px] font-medium text-fg-muted">Move to</span>
+                      <span className="text-[13px] font-semibold text-fg-muted">Move to</span>
                       {cols.map((c, i) =>
                         i === ci ? null : (
                           <button
                             key={c.id}
                             type="button"
                             onClick={() => moveTo(card.id, i)}
-                            className="inline-flex min-h-9 pointer-coarse:min-h-12 cursor-pointer items-center rounded-pill border border-solid border-border bg-surface px-3 text-[13px] font-medium text-fg outline-none hover:bg-hover focus-visible:[box-shadow:var(--ring)]"
+                            className="inline-flex min-h-9 pointer-coarse:min-h-12 cursor-pointer items-center rounded-pill border border-solid border-border bg-surface px-3 text-[13px] font-semibold text-fg outline-none hover:bg-hover focus-visible:[box-shadow:var(--ring)]"
                           >
                             {c.title}
                           </button>
@@ -445,7 +445,7 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
                 {col.title}
                 <span
                   className={cn(
-                    'rounded-pill px-1.5 text-[11px] leading-[18px] font-semibold tabular-nums',
+                    'rounded-pill px-1.5 text-[13px] leading-[18px] font-semibold tabular-nums',
                     over
                       ? 'bg-danger-soft text-fg'
                       : at

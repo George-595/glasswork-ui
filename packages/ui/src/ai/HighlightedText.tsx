@@ -26,7 +26,7 @@ export interface MarkRule {
 }
 
 export const MARK_TONES: Record<MarkTone, string> = {
-  entity: 'rounded-md border border-border bg-raised px-1.5 py-0.5 font-medium text-fg',
+  entity: 'rounded-md border border-border bg-raised px-1.5 py-0.5 font-semibold text-fg',
   value:
     'rounded-sm bg-selected px-0.5 text-fg underline decoration-primary decoration-2 underline-offset-4',
   positive: 'rounded-sm bg-success-soft px-0.5 text-fg',
@@ -107,7 +107,7 @@ export function RecognisedTerms({
     <div
       {...props}
       aria-live="polite"
-      className={cn('flex flex-wrap items-center gap-1.5 text-[12px] text-fg-muted', className)}
+      className={cn('flex flex-wrap items-center gap-1.5 text-[13px] text-fg-muted', className)}
     >
       {terms.length > 0 && <span>{label}:</span>}
       {terms.map((t) => (
