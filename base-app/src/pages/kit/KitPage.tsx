@@ -19,6 +19,7 @@ import { ChartsSection, EffectsSection, TablesSection } from './KitData';
 import { KitLoadingContext } from './KitParts';
 import { CardsSection, FeedbackSection, OverlaysSection } from './KitSurfaces';
 import { AiSection } from './sections/KitAi';
+import { BeamSection } from './sections/KitBeam';
 import { FrameSection } from './sections/KitFrame';
 import { ImprovedSection } from './sections/KitImproved';
 import { PickersSection } from './sections/KitInputs';
@@ -54,6 +55,7 @@ const SECTIONS = [
   { id: 'charts', label: 'Charts' },
   { id: 'viz', label: 'Data visualisation' },
   { id: 'effects', label: 'Effects' },
+  { id: 'beam', label: 'Border beam' },
   { id: 'sea-glass', label: 'Sea glass' },
   { id: 'sounds', label: 'Sounds' },
   { id: 'ai', label: 'AI interface' },
@@ -169,6 +171,7 @@ export default function KitPage() {
             <ChartsSection />
             <VizSection />
             <EffectsSection />
+            <BeamSection />
             <SeaGlassSection />
             <SoundsSection />
             <AiSection />

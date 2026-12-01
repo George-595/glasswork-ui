@@ -437,6 +437,8 @@ hero. Both are decorative and calm, and the enterprise skin never renders one.
 Colours come from the tokens at runtime (the `canvas` and `chart-1`…`chart-3` roles), mixed toward the page colour
 and re-read when the skin or mode changes; `intensity` (0–1) sets how much colour they carry.
 
+`BorderBeam` is a dotted light that runs round a surface's edge while work is under way: an answer being written, a report being built. `active` runs it and sets `aria-busy`; `surface` draws the card; `color` takes a role (`var(--primary)` by default); `duration` is seconds per lap (3.2). Only `rotate` animates (Web Animations API), it pauses off screen, and under reduced motion the ring of dots shows still and faint. **Mood, opt-in:** `sense` turns on an on-device guess that the reader is frustrated (rage clicks, scrolling back and forth, repeated errors; `reportStrain()` adds an app's own failures). When it fires the beam slows, dims and goes to the muted colour, for ten seconds after the last sign. No camera, nothing stored, nothing sent; off unless asked for, and no app turns it on. `mood` sets it by hand; `useReaderMood(enabled)` reads it.
+
 `ShaderHero` is the host and the accent in one: a centred, bordered panel with a `ShaderAccent` behind its children (`active` switches the accent on, e.g. in the glass skin only). `PointerLight` takes `surface` to draw its own card surface. `RollingNumber` is the odometer figure on its own: every digit a reel that spins up and settles, left to right, announcing only the final value.
 
 **Guards.** Each is a promise the tests hold:
