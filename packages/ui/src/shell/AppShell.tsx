@@ -347,9 +347,10 @@ export function AppShell({
           >
             Skip to main content
           </a>
-          {/* In the glass skin from 768px the sidebar floats as a rounded pane of Liquid Glass.
-            The top bar stays flush with the top, frosted (regular) so nothing scrolled under it
-            can be read through it or show above it (George, 1 Dec 2026). */}
+          {/* One frame: the sidebar runs flush down the left and the top bar flush across the top,
+            both Liquid Glass, their headers the same height and their bottom lines level, so the
+            corner where they meet is one line, not two boxes. The top bar is frosted (regular)
+            so nothing scrolled under it reads through it (George, 1 Dec 2026). */}
           {hasSidebar && (
             <aside
               ref={sideRef}
@@ -359,7 +360,6 @@ export function AppShell({
               className={cn(
                 sideGlass.props.className,
                 'ui-sidebar glass-chrome sticky top-0 box-border flex h-dvh flex-col border-r border-solid border-border bg-surface [box-shadow:var(--glass-rim)]',
-                'md:glass:top-3 md:glass:m-3 md:glass:mr-0 md:glass:h-[calc(100dvh-1.5rem)] md:glass:rounded-[22px] md:glass:border',
                 // under 768px: an off-canvas drawer over the scrim
                 'max-md:invisible max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[min(280px,85vw)] max-md:-translate-x-full max-md:bg-surface-solid! max-md:[box-shadow:var(--shadow-lg)]',
                 'group-data-[drawer-open]/shell:max-md:visible group-data-[drawer-open]/shell:max-md:translate-x-0',
@@ -368,7 +368,7 @@ export function AppShell({
               aria-label="Sidebar"
             >
               {sideGlass.layers}
-              <div className="ui-sidebar-head box-border flex min-h-14 items-center justify-between gap-2 pt-[calc(0.625rem+env(safe-area-inset-top))] pr-2.5 pb-2.5 pl-[max(1rem,env(safe-area-inset-left))] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-2">
+              <div className="ui-sidebar-head box-border flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-solid border-border pt-[calc(0.5rem+env(safe-area-inset-top))] pr-2.5 pb-2 pl-[max(1rem,env(safe-area-inset-left))] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-2">
                 <div className="ui-sidebar-brand flex min-w-0 items-center gap-2 text-[15px]/[1.2] font-semibold text-fg group-data-[collapsed]/shell:md:sr-only">
                   {brand}
                 </div>
