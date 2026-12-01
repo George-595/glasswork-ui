@@ -25,6 +25,8 @@ import { SeaGlassStage } from '../seaglass/SeaGlassStage';
    tall, so a short screen scrolls rather than squeezing the buttons. */
 export interface ActionTilesProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
+  /** Where the tiles usually start on a phone, for a server-drawn first paint (FillHeight). */
+  estimatedTop?: number;
 }
 
 export function ActionTiles({ children, className, ...props }: ActionTilesProps) {
