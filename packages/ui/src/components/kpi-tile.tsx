@@ -169,7 +169,7 @@ export function KpiTile({
               labelText
             )}
           </p>
-          <p className="ui-kpi-value m-0 font-mono text-[30px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg tabular-nums">
+          <p className="ui-kpi-value m-0 text-[30px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg tabular-nums">
             {typeof value === 'number' ? (
               countUp ? (
                 <RollingNumber to={value} format={format} />

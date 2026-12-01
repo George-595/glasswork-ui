@@ -395,6 +395,10 @@ Checks are local only: there is no CI for `apps/`.
   keyframes, the liquid-glass SVG filter layers, and the forced-colours / reduced-motion /
   reduced-transparency rules. Everything else is a component's Tailwind recipe.
 
+- **Taste.** Before and after any UI change, check it against the anti-slop defaults in
+  [`docs/TASTE.md`](docs/TASTE.md): strong defaults (fonts, weights, sizes, colours, borders,
+  pills, dividers, micro text, motion), each broken only with a stated reason.
+
 ## 14. Rules learned (the gap log)
 
 Every hole or bug an audit finds becomes a rule here, with the check that now enforces it

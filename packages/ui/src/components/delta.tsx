@@ -25,7 +25,7 @@ export function formatDelta(ratio: number): string {
 }
 
 const base =
-  'ui-delta font-mono tabular-nums whitespace-nowrap data-[direction=up]:text-up data-[direction=down]:text-down data-[direction=flat]:text-fg-subtle';
+  'ui-delta tabular-nums whitespace-nowrap data-[direction=up]:text-up data-[direction=down]:text-down data-[direction=flat]:text-fg-subtle';
 
 export function Delta({ ratio, format = formatDelta, className, ...props }: DeltaProps) {
   // Round to the 0.1% the label shows, so −0.0004 doesn't read "down −0.0%".

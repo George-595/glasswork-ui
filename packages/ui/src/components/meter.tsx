@@ -96,7 +96,7 @@ export function Meter({
         <span className="ui-meter-label font-medium text-fg">{label}</span>
         {showValue && (
           <span
-            className={cn('ui-meter-value font-mono text-[12.5px] tabular-nums', TEXT[tone])}
+            className={cn('ui-meter-value text-[12.5px] tabular-nums', TEXT[tone])}
             aria-hidden="true"
           >
             {text}

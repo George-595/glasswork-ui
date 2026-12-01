@@ -45,7 +45,7 @@ export function StatTile({
         {label}
       </p>
       <p
-        className="ui-stat-value m-0 inline-flex items-baseline gap-1 font-mono text-[16px] leading-[1.3] font-semibold text-fg tabular-nums data-[direction=down]:text-down data-[direction=up]:text-up"
+        className="ui-stat-value m-0 inline-flex items-baseline gap-1 text-[16px] leading-[1.3] font-semibold text-fg tabular-nums data-[direction=down]:text-down data-[direction=up]:text-up"
         data-direction={direction}
       >
         {direction !== 'neutral' && (

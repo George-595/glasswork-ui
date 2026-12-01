@@ -178,7 +178,7 @@ export default function HomePage({ now: nowProp }: HomePageProps = {}) {
   const firstName = user?.name.split(/\s+/)[0];
 
   return (
-    <Page title="Overview" eyebrow="Dashboard" description="Fake data: seeded, deterministic.">
+    <Page title="Overview" description="Fake data: seeded, deterministic.">
       <PageHero
         title={`${greetingFor(now, zone)}${firstName ? `, ${firstName}` : ''}`}
         subtitle={<time dateTime={toISODate(now)}>{dateLine(now, zone)}</time>}
