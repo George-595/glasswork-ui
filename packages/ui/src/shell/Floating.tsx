@@ -122,7 +122,7 @@ export function Floating({ order = 0, hidden, children }: FloatingProps) {
 /* Shared look of every floating button: solid (never see-through over cards), raised, a 48px
    round target on a phone; from 768px a labelled pill when `extended`. */
 const FLOAT_BUTTON =
-  'ui-float-button inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-solid font-sans text-[14px] font-semibold [box-shadow:var(--elev-3)] focus-visible:outline-none focus-visible:[box-shadow:var(--ring),var(--elev-3)] motion-safe:transition-[background-color,translate,opacity] motion-safe:duration-(--dur-base) motion-safe:active:translate-y-px';
+  'ui-float-button inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-solid font-sans text-[15px] font-semibold [box-shadow:var(--elev-3)] focus-visible:outline-none focus-visible:[box-shadow:var(--ring),var(--elev-3)] motion-safe:transition-[background-color,translate,opacity] motion-safe:duration-(--dur-base) motion-safe:active:translate-y-px';
 
 export interface FabProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   /** The action's name ("Add car"): the button's accessible name, and its text when extended. */

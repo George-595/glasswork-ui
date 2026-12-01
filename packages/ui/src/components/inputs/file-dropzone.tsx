@@ -210,9 +210,9 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(func
           )}
         >
           <Glyph name="upload" size={22} className="text-fg-muted" />
-          <span className="text-[13px] font-medium text-fg">{prompt}</span>
+          <span className="text-[13px] font-semibold text-fg">{prompt}</span>
           {hint && (
-            <span id={hintId} className="text-[12px] text-fg-muted">
+            <span id={hintId} className="text-[13px] text-fg-muted">
               {hint}
             </span>
           )}
@@ -238,7 +238,7 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(func
       {problems.length > 0 && (
         <ul
           role="alert"
-          className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px] text-danger"
+          className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px] text-danger"
         >
           {problems.map((p) => (
             <li key={`${p.file.name}-${p.file.size}`} className="flex items-start gap-1.5">
@@ -290,7 +290,7 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(func
 function FileProgress({ file, value }: { file: File; value: number | undefined }) {
   if (value === undefined)
     return (
-      <span className="shrink-0 text-[12px] tabular-nums text-fg-muted">
+      <span className="shrink-0 text-[13px] tabular-nums text-fg-muted">
         {formatBytes(file.size)}
       </span>
     );
@@ -299,7 +299,7 @@ function FileProgress({ file, value }: { file: File; value: number | undefined }
   return (
     <>
       <span
-        className={cn('shrink-0 text-[12px] tabular-nums', done ? 'text-success' : 'text-fg-muted')}
+        className={cn('shrink-0 text-[13px] tabular-nums', done ? 'text-success' : 'text-fg-muted')}
       >
         {done ? 'Uploaded' : `${pct}%`}
       </span>

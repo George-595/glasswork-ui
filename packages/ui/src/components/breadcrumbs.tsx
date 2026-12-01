@@ -39,7 +39,7 @@ export function Breadcrumbs({
               {last || !item.href ? (
                 <span
                   aria-current={last ? 'page' : undefined}
-                  className={cn('font-medium', last ? 'text-fg' : 'text-fg-muted')}
+                  className={cn('font-semibold', last ? 'text-fg' : 'text-fg-muted')}
                 >
                   {item.label}
                 </span>

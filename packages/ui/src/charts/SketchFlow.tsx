@@ -246,7 +246,7 @@ export function SketchFlow({
   return (
     <figure className={cn('ui-sketch-flow m-0 flex min-w-0 flex-col gap-2.5', className)}>
       <figcaption className="flex flex-col gap-0.5">
-        <span className="text-sm/[1.3] font-semibold text-fg">{title}</span>
+        <span className="text-[15px]/[1.3] font-semibold text-fg">{title}</span>
         {description && <span className="text-[13px] text-fg-subtle">{description}</span>}
       </figcaption>
       <div ref={attach} className="min-w-0">
@@ -311,7 +311,7 @@ export function SketchFlow({
                   x={q.x}
                   y={q.y + 4}
                   textAnchor="middle"
-                  className="fill-fg-muted text-[12px] italic"
+                  className="fill-fg-muted text-[13px] italic"
                 >
                   {q.text}
                 </text>
@@ -381,11 +381,11 @@ export function SketchFlow({
                     ));
                     return (
                       <>
-                        <text textAnchor="middle" className="fill-fg text-[14px] font-semibold">
+                        <text textAnchor="middle" className="fill-fg text-[15px] font-semibold">
                           {label}
                         </text>
                         {detail.length > 0 && (
-                          <text textAnchor="middle" className="fill-fg-muted text-[12px]">
+                          <text textAnchor="middle" className="fill-fg-muted text-[13px]">
                             {detail}
                           </text>
                         )}

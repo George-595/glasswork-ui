@@ -89,7 +89,7 @@ export function MediaTile({
             poster.takenAt ? (
               <span
                 aria-hidden="true"
-                className="block px-1.5 py-0.5 text-[12px] leading-none text-fg tabular-nums"
+                className="block px-1.5 py-0.5 text-[13px] leading-none text-fg tabular-nums"
               >
                 {poster.takenAt}
               </span>
@@ -99,7 +99,7 @@ export function MediaTile({
         {poster.src === null && (
           <span
             data-slot="no-picture"
-            className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-surface-solid px-2 py-1 text-[12px] font-medium text-fg-muted"
+            className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-surface-solid px-2 py-1 text-[13px] font-semibold text-fg-muted"
           >
             No picture
           </span>
@@ -125,7 +125,7 @@ export function MediaTile({
           <div className="pointer-events-none absolute inset-0 grid place-items-center p-3">
             <span
               data-slot="state-chip"
-              className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-solid px-2.5 py-1.5 text-[13px] font-medium text-fg"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-solid px-2.5 py-1.5 text-[13px] font-semibold text-fg"
             >
               <Icon name={shown === 'off' ? 'eye-off' : 'wifi-off'} size={16} />
               <span className="min-w-0 truncate">{word}</span>
@@ -159,7 +159,7 @@ export function MediaTile({
         <span
           className={cn(
             'truncate font-semibold text-fg',
-            size === 'lg' ? 'text-[16px]' : 'text-[14px]',
+            size === 'lg' ? 'text-[15px]' : 'text-[15px]',
           )}
         >
           {title}

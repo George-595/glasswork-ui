@@ -400,7 +400,7 @@ export function AppShell({
                 <div className="ui-sidebar-foot border-t border-solid border-border px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-data-[collapsed]/shell:md:px-2">
                   <a
                     href={home.href}
-                    className="ui-sidebar-home flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium text-fg-muted no-underline hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-0"
+                    className="ui-sidebar-home flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-semibold text-fg-muted no-underline hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-0"
                   >
                     <Icon name="chevron-left" size={16} />
                     <span className="group-data-[collapsed]/shell:md:sr-only">
@@ -447,7 +447,7 @@ export function AppShell({
                 home && (
                   <a
                     href={home.href}
-                    className="ui-shell-home mb-3 inline-flex min-h-6 items-center gap-1 rounded-xs text-[13px] font-medium text-brand no-underline hover:underline focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] pointer-coarse:min-h-11"
+                    className="ui-shell-home mb-3 inline-flex min-h-6 items-center gap-1 rounded-xs text-[13px] font-semibold text-brand no-underline hover:underline focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] pointer-coarse:min-h-11"
                   >
                     <Icon name="chevron-left" size={14} />
                     {homeLabel}
@@ -496,7 +496,7 @@ export function Sidebar({ sections, current, onNavigate }: SidebarProps) {
       {sections.map((g, i) => (
         <div key={g.label ?? `group-${i}`} className="ui-sidebar-group">
           {g.label && (
-            <p className="ui-sidebar-group-label m-0 mb-1.5 flex items-center gap-1.5 px-2.5 text-[10.5px]/[1.3] font-medium tracking-[0.12em] text-fg-subtle uppercase group-data-[collapsed]/shell:md:sr-only">
+            <p className="ui-sidebar-group-label m-0 mb-1.5 flex items-center gap-1.5 px-2.5 text-[13px]/[1.3] font-semibold text-fg-subtle group-data-[collapsed]/shell:md:sr-only">
               {g.icon && <Icon name={g.icon} size={12} />}
               {g.label}
             </p>

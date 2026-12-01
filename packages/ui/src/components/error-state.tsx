@@ -94,7 +94,7 @@ export function ErrorState({ what, error, onRetry, className, ...props }: ErrorS
           )}
           {e.errorId && (
             <>
-              <span className="ui-error-state-ref font-mono text-[12px] text-fg-muted">
+              <span className="ui-error-state-ref font-mono text-[13px] text-fg-muted">
                 Reference: {e.errorId}
               </span>
               <CopyButton text={e.errorId} label="Copy reference" variant="ghost" size="sm" />
@@ -103,7 +103,7 @@ export function ErrorState({ what, error, onRetry, className, ...props }: ErrorS
         </div>
         {!known && e.message && (
           <details className="ui-error-state-more group w-full">
-            <summary className="inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center gap-1 rounded-xs text-[12.5px] text-fg-muted marker:content-none hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]">
+            <summary className="inline-flex min-h-6 pointer-coarse:min-h-12 cursor-pointer items-center gap-1 rounded-xs text-[13px] text-fg-muted marker:content-none hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]">
               <Icon
                 name="chevron-right"
                 size={12}
@@ -111,7 +111,7 @@ export function ErrorState({ what, error, onRetry, className, ...props }: ErrorS
               />
               Details
             </summary>
-            <div className="mt-1 flex flex-col gap-1 rounded-sm bg-sunken px-2.5 py-2 font-mono text-[12px] text-fg-muted">
+            <div className="mt-1 flex flex-col gap-1 rounded-sm bg-sunken px-2.5 py-2 font-mono text-[13px] text-fg-muted">
               {e.message && <span className="ui-error-state-message break-words">{e.message}</span>}
             </div>
           </details>

@@ -187,7 +187,7 @@ export function GlassHeatmap({
             </Button>
           )}
           <span
-            className="ms-auto inline-flex items-center gap-1 text-xs text-fg-muted"
+            className="ms-auto inline-flex items-center gap-1 text-[13px] text-fg-muted"
             aria-hidden="true"
           >
             Less

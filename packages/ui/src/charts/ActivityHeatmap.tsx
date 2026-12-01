@@ -325,7 +325,7 @@ export function ActivityHeatmap({
             className="relative"
             style={{ width: LABEL_W + model.weeks * cell, minWidth: 'min-content' }}
           >
-            <div aria-hidden="true" className="relative h-5 text-xs text-fg-subtle">
+            <div aria-hidden="true" className="relative h-5 text-[13px] text-fg-subtle">
               {months.map((m) => (
                 <span
                   key={`${m.col}-${m.text}`}
@@ -356,7 +356,7 @@ export function ActivityHeatmap({
                 >
                   <span
                     aria-hidden="true"
-                    className="shrink-0 pr-2 text-xs/6 text-fg-subtle"
+                    className="shrink-0 pr-2 text-[13px]/6 text-fg-subtle"
                     style={{ width: LABEL_W }}
                   >
                     {labelRows[r]}

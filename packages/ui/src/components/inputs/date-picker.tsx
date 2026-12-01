@@ -71,7 +71,7 @@ function tabStop(panel: HTMLElement | null) {
 }
 
 const chip =
-  'ui-date-chip inline-flex min-h-7 pointer-coarse:min-h-12 cursor-pointer items-center rounded-pill border border-solid border-border bg-transparent px-3 text-[12.5px] font-medium whitespace-nowrap text-fg-muted ' +
+  'ui-date-chip inline-flex min-h-7 pointer-coarse:min-h-12 cursor-pointer items-center rounded-pill border border-solid border-border bg-transparent px-3 text-[13px] font-semibold whitespace-nowrap text-fg-muted ' +
   'transition-colors duration-(--dur-fast) hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] motion-reduce:transition-none ' +
   'aria-pressed:border-brand aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-fg';
 
@@ -288,7 +288,7 @@ export function DateRangePicker({
                 />
               ))}
             </div>
-            <p role="status" className="m-0 min-h-4 text-[12px] text-fg-muted">
+            <p role="status" className="m-0 min-h-4 text-[13px] text-fg-muted">
               {draft.from && !draft.to
                 ? `Start ${formatDay(draft.from, locale)}. Pick the end day.`
                 : ''}

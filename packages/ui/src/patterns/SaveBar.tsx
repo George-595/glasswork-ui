@@ -70,7 +70,7 @@ export function SaveBar({
           )}
         >
           <Cluster justify="between" gap={3}>
-            <Text size="small" className="font-medium tabular-nums">
+            <Text size="small" className="font-semibold tabular-nums">
               {message}
             </Text>
             <Cluster gap={2}>

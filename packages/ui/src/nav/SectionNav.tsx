@@ -51,7 +51,7 @@ export interface SectionNavProps {
    the desktop layout) the link centres on its icon and the text is visually hidden. */
 const linkClasses = cn(
   'ui-nav-link relative box-border flex min-h-6 pointer-coarse:min-h-12 items-center gap-2 px-2.5 py-[5px]',
-  'border border-solid border-transparent font-sans text-[13px] leading-[1.3] font-medium text-fg-muted no-underline',
+  'border border-solid border-transparent font-sans text-[13px] leading-[1.3] font-semibold text-fg-muted no-underline',
   'transition-[background-color,color,border-color] duration-[120ms] motion-reduce:transition-none',
   'hover:bg-hover hover:text-fg',
   'focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
@@ -96,7 +96,7 @@ export function SectionNav({
                   'group-data-[collapsed]/shell:md:h-auto group-data-[collapsed]/shell:md:min-h-16 group-data-[collapsed]/shell:md:w-22 group-data-[collapsed]/shell:md:flex-col group-data-[collapsed]/shell:md:gap-1 group-data-[collapsed]/shell:md:px-1 group-data-[collapsed]/shell:md:py-2',
                 horizontal
                   ? cn(
-                      'rounded-pill text-[12.5px]',
+                      'rounded-pill text-[13px]',
                       "before:absolute before:inset-x-3 before:bottom-0.5 before:h-0.5 before:rounded-full before:content-[''] aria-[current=page]:before:bg-brand",
                     )
                   : 'rounded-sm aria-[current=page]:font-semibold',
@@ -115,7 +115,7 @@ export function SectionNav({
                 className={cn(
                   'ui-nav-text',
                   distance
-                    ? 'group-data-[collapsed]/shell:md:text-[14px] group-data-[collapsed]/shell:md:leading-[1.15] group-data-[collapsed]/shell:md:text-center group-data-[collapsed]/shell:md:[overflow-wrap:anywhere]'
+                    ? 'group-data-[collapsed]/shell:md:text-[15px] group-data-[collapsed]/shell:md:leading-[1.15] group-data-[collapsed]/shell:md:text-center group-data-[collapsed]/shell:md:[overflow-wrap:anywhere]'
                     : railLabels
                       ? 'group-data-[collapsed]/shell:md:text-[10px] group-data-[collapsed]/shell:md:leading-[1.1] group-data-[collapsed]/shell:md:text-center'
                       : 'group-data-[collapsed]/shell:md:sr-only',

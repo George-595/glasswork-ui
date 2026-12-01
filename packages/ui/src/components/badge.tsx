@@ -51,7 +51,7 @@ export function resolveBadge(
 export const badgeVariants = cva(
   [
     'ui-badge inline-flex shrink-0 items-center rounded-pill border border-solid px-[7px] py-[1.5px]',
-    'font-sans text-[10.5px] leading-[1.4] font-medium tracking-[0.06em] uppercase',
+    'font-sans text-[13px] leading-[1.4] font-semibold ',
   ],
   {
     variants: {

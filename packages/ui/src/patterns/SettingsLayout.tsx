@@ -87,7 +87,7 @@ export function SettingsLayout({
                       'hover:bg-hover active:bg-pressed focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
                       active
                         ? 'bg-selected font-semibold text-fg'
-                        : 'font-medium text-fg-muted hover:text-fg',
+                        : 'font-semibold text-fg-muted hover:text-fg',
                     )}
                   >
                     {s.icon && <Icon name={s.icon} size={16} />}

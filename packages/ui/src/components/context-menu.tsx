@@ -120,7 +120,7 @@ export function Menubar({
             onCheckedChange={(checked, d) => onCheckedChange?.(String(d.value), checked)}
             onValueChange={(value, d) => onValueChange?.(String(d.group ?? ''), value)}
           >
-            <MenuTrigger className="inline-flex min-h-8 cursor-pointer items-center rounded-md border-0 bg-transparent px-3 font-sans text-[13px] font-medium text-fg outline-none pointer-coarse:min-h-12 pointer-coarse:min-w-12 hover:bg-hover focus-visible:[box-shadow:var(--ring-inset)] data-open:bg-selected">
+            <MenuTrigger className="inline-flex min-h-8 cursor-pointer items-center rounded-md border-0 bg-transparent px-3 font-sans text-[13px] font-semibold text-fg outline-none pointer-coarse:min-h-12 pointer-coarse:min-w-12 hover:bg-hover focus-visible:[box-shadow:var(--ring-inset)] data-open:bg-selected">
               {m.label}
             </MenuTrigger>
             <MenuSurface items={m.items} align="start" sideOffset={6} />
@@ -128,7 +128,7 @@ export function Menubar({
         ))}
       </MenubarRoot>
       {end && (
-        <div className="ms-auto flex min-w-0 shrink items-center gap-2 pe-2 font-sans text-[12px] text-fg-muted">
+        <div className="ms-auto flex min-w-0 shrink items-center gap-2 pe-2 font-sans text-[13px] text-fg-muted">
           {end}
         </div>
       )}

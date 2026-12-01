@@ -98,7 +98,7 @@ export const CHART_PLOT = cn(
   `${TS}:font-sans ${TS}:tabular-nums [&_.ts-chart:focus]:outline-none`,
   '[&_.ts-chart-host:has(.ts-chart:focus-visible)]:[box-shadow:var(--ring)]',
   '[&_.ts-chart__grid_line]:stroke-border-subtle [&_.ts-chart__grid_line]:[stroke-opacity:1]',
-  '[&_.ts-chart__axes_text]:fill-fg-subtle [&_.ts-chart__axes_text]:text-[11px]',
+  '[&_.ts-chart__axes_text]:fill-fg-subtle [&_.ts-chart__axes_text]:text-[13px]',
   'motion-reduce:[&_*]:transition-none motion-reduce:[&_*]:animate-none',
   'forced-colors:[&_.ts-chart_path]:[forced-color-adjust:none] forced-colors:[&_.ts-chart_rect]:[forced-color-adjust:none]',
 );
@@ -199,7 +199,7 @@ export function ChartFigure({
       data-in-card={card ? '' : undefined}
     >
       <figcaption className={cn('ui-chart-caption flex flex-col gap-0.5', card && 'ui-sr-only')}>
-        <span className="ui-chart-title text-sm/[1.3] font-semibold text-fg">{title}</span>
+        <span className="ui-chart-title text-[15px]/[1.3] font-semibold text-fg">{title}</span>
         {description && (
           <span className={cn('ui-chart-description text-fg-subtle', TEXT_SMALL)}>
             {description}
@@ -285,7 +285,7 @@ function ChartTable({
                   // biome-ignore lint/suspicious/noArrayIndexKey: cells by position
                   key={j}
                   scope="row"
-                  className={visible ? cn(CELL, 'text-left font-medium') : undefined}
+                  className={visible ? cn(CELL, 'text-left font-semibold') : undefined}
                 >
                   {c}
                 </th>
@@ -551,7 +551,7 @@ export function Readout({ state }: { state: ReadoutState | null }) {
   return (
     <div
       className={cn(
-        'ui-chart-readout pointer-events-none absolute z-[1] ml-3 flex min-w-32 flex-col gap-[3px] whitespace-nowrap rounded-sm border border-border bg-surface-solid px-2.5 py-[7px] font-sans text-xs/[1.4] tabular-nums text-fg [box-shadow:var(--shadow-md)]',
+        'ui-chart-readout pointer-events-none absolute z-[1] ml-3 flex min-w-32 flex-col gap-[3px] whitespace-nowrap rounded-sm border border-border bg-surface-solid px-2.5 py-[7px] font-sans text-[13px]/[1.4] tabular-nums text-fg [box-shadow:var(--shadow-md)]',
         // glass: the readout is a tooltip, which is fixed chrome over the plot, so it may frost
         'glass:bg-overlay glass-chrome',
         'data-[flip]:-ml-3 data-[flip]:-translate-x-full',
@@ -574,7 +574,7 @@ export function Readout({ state }: { state: ReadoutState | null }) {
             />
           )}
           <span className="ui-chart-readout-label col-start-2 text-fg-muted">{r.label}</span>
-          <span className="ui-chart-readout-value font-medium">{r.value}</span>
+          <span className="ui-chart-readout-value font-semibold">{r.value}</span>
         </span>
       ))}
     </div>

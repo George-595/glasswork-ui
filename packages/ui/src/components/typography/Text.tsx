@@ -3,7 +3,7 @@ import { cn } from '../../lib/cn';
 import { TEXT_TONE, type TextTone } from './tones';
 
 /* Text — body copy in the kit's type scale, coloured by meaning (`tone`), not by value.
-   Eyebrow, Num and Code are the same idea for the small uppercase label above a title, a
+   Eyebrow, Num and Code are the same idea for the small label above a title, a
    figure, and inline code. */
 export type TextSize = 'display' | 'body' | 'small' | 'label' | 'mono' | 'title';
 export type TextTag = 'p' | 'span' | 'div' | 'strong' | 'em' | 'small' | 'li' | 'dd' | 'dt';
@@ -29,12 +29,12 @@ export const TEXT_SIZE: Record<TextSize, string> = {
   display: '[font:var(--t-h1)] tracking-[-0.015em] tabular-nums',
   body: '[font:var(--t-body)]',
   small: '[font:var(--t-small)]',
-  label: '[font:var(--t-label)] tracking-[0.14em] uppercase',
+  label: '[font:var(--t-label)] ',
   mono: '[font:var(--t-mono)] tabular-nums',
   title: '[font:var(--t-h2)]',
 };
 
-const TEXT_WEIGHT = { medium: 'font-medium', semibold: 'font-semibold' } as const;
+const TEXT_WEIGHT = { medium: 'font-semibold', semibold: 'font-semibold' } as const;
 
 const TEXT_ALIGN = { start: 'text-start', center: 'text-center', end: 'text-end' } as const;
 

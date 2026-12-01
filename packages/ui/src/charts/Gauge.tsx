@@ -180,7 +180,7 @@ export function Gauge({
         <div className="absolute inset-x-0 bottom-0 flex flex-col items-center leading-tight">
           <span
             aria-hidden="true"
-            className="ui-gauge-value text-2xl font-semibold text-fg tabular-nums"
+            className="ui-gauge-value text-[20px] font-semibold text-fg tabular-nums"
           >
             {text}
           </span>
@@ -194,11 +194,11 @@ export function Gauge({
           )}
         </div>
       </div>
-      <span aria-hidden="true" className="ui-gauge-label text-[13px] font-medium text-fg">
+      <span aria-hidden="true" className="ui-gauge-label text-[13px] font-semibold text-fg">
         {label}
       </span>
       {caption && (
-        <span aria-hidden="true" className="ui-gauge-caption text-xs text-fg-subtle">
+        <span aria-hidden="true" className="ui-gauge-caption text-[13px] text-fg-subtle">
           {caption}
         </span>
       )}

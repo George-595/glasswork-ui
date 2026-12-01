@@ -67,7 +67,7 @@ export function FeedItem({
         <>
           {lead}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="[font:var(--t-small)] font-medium text-fg [overflow-wrap:anywhere]">
+            <span className="[font:var(--t-small)] font-semibold text-fg [overflow-wrap:anywhere]">
               {title}
             </span>
             {meta && <span className="[font:var(--t-small)] text-fg-muted">{meta}</span>}

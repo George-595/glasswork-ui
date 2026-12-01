@@ -148,7 +148,7 @@ export function PhotoCropper({
             )}
           </div>
           <figcaption
-            className="text-center text-[12px] text-fg-muted tabular-nums"
+            className="text-center text-[13px] text-fg-muted tabular-nums"
             aria-live="polite"
           >
             {result ? `${result.w} × ${result.h} px` : 'Move the crop to see the result'}

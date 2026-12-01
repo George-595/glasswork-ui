@@ -12,7 +12,7 @@ export function Kbd({ className, ...props }: KbdProps) {
     <kbd
       {...props}
       className={cn(
-        'ui-kbd inline-flex min-h-5 min-w-5 items-center justify-center rounded-xs border border-solid border-border-strong bg-sunken px-1.5 font-mono text-[11px] leading-none font-medium text-fg-muted',
+        'ui-kbd inline-flex min-h-5 min-w-5 items-center justify-center rounded-xs border border-solid border-border-strong bg-sunken px-1.5 font-mono text-[13px] leading-none font-semibold text-fg-muted',
         'border-b-2 forced-colors:border-[CanvasText]',
         className,
       )}

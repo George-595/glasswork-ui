@@ -52,7 +52,7 @@ export const FieldTrigger = forwardRef<HTMLButtonElement, FieldTriggerProps>(fun
           'ui-input',
           fieldClasses,
           'flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left',
-          size === 'sm' ? 'min-h-8 py-1 text-[12.5px]' : 'py-[7px]',
+          size === 'sm' ? 'min-h-8 py-1 text-[13px]' : 'py-[7px]',
           onClear && display && 'pe-9',
           className,
         )}

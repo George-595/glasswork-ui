@@ -23,7 +23,7 @@ export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
 
 const PX: Record<StatusDotSize, number> = { sm: 12, md: 16, lg: 20 };
 const TEXT: Record<StatusDotSize, string> = {
-  sm: 'text-[12px]',
+  sm: 'text-[13px]',
   md: 'text-[13px]',
   lg: 'text-[15px]',
 };
@@ -130,7 +130,7 @@ export function StatusDot({
       {...props}
       data-tone={tone}
       className={cn(
-        'ui-status-dot inline-flex items-center gap-1.5 font-sans font-medium text-fg',
+        'ui-status-dot inline-flex items-center gap-1.5 font-sans font-semibold text-fg',
         TEXT[size],
         className,
       )}

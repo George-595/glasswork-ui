@@ -70,7 +70,7 @@ const GRIP_V: Record<NonNullable<LevelSliderProps['size']>, string> = {
 };
 
 function endLabel(text: string) {
-  return <span className="font-sans text-[12px] text-fg-muted">{text}</span>;
+  return <span className="font-sans text-[13px] text-fg-muted">{text}</span>;
 }
 
 export function LevelSlider({
@@ -113,7 +113,7 @@ export function LevelSlider({
     >
       <span
         id={labelId}
-        className={cn('font-sans text-[13px] font-medium text-fg', hideLabel && 'sr-only')}
+        className={cn('font-sans text-[13px] font-semibold text-fg', hideLabel && 'sr-only')}
       >
         {label}
       </span>

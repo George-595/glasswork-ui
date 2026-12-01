@@ -180,7 +180,7 @@ export function ApprovalCard({
           <Icon name={destructive ? 'alert' : 'shield'} size={15} />
         </span>
         <div className="flex min-w-0 flex-col gap-1">
-          <p id={titleId} className="m-0 font-sans text-[14px] leading-[1.35] font-semibold">
+          <p id={titleId} className="m-0 font-sans text-[15px] leading-[1.35] font-semibold">
             {title}
           </p>
           {description && (
@@ -195,7 +195,7 @@ export function ApprovalCard({
         <ul className="ui-approval-changes m-0 flex list-none flex-col gap-1.5 rounded-md border border-solid border-border-subtle bg-sunken p-2.5 font-sans text-[13px]">
           {changes.map((c) => (
             <li key={c.label} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-medium text-fg">{c.label}</span>
+              <span className="font-semibold text-fg">{c.label}</span>
               {c.before !== undefined && (
                 <span className="text-fg-muted">
                   <span className="ui-sr-only">was </span>
@@ -218,7 +218,7 @@ export function ApprovalCard({
 
       {!decision && left !== null && (
         <div className="ui-approval-expiry flex flex-col gap-1">
-          <span className="font-sans text-[12px] text-fg-muted tabular-nums">
+          <span className="font-sans text-[13px] text-fg-muted tabular-nums">
             {left > 0 ? `Expires in ${clock(left)}` : 'Expired'}
           </span>
           <span aria-hidden="true" className="h-1 overflow-hidden rounded-pill bg-sunken">

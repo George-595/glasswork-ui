@@ -24,8 +24,8 @@ export interface AvatarGroupProps extends Omit<HTMLAttributes<HTMLUListElement>,
 
 const CHIP: Record<AvatarSize, string> = {
   xs: 'size-6 text-[10px]',
-  sm: 'size-8 text-[11px]',
-  md: 'size-10 text-[12px]',
+  sm: 'size-8 text-[13px]',
+  md: 'size-10 text-[13px]',
   lg: 'size-14 text-[15px]',
 };
 

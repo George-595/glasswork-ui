@@ -157,7 +157,7 @@ export function NotificationItem<T extends NotificationEntry = NotificationEntry
               </>
             )}
             <span className="min-w-0 break-words [font:var(--t-small)]">
-              <span className={unread ? 'font-bold' : 'font-medium'}>{item.title}</span>
+              <span className={unread ? 'font-semibold' : 'font-semibold'}>{item.title}</span>
             </span>
           </span>
           {item.body && (
@@ -283,7 +283,7 @@ export function NotificationList<T extends NotificationEntry = NotificationEntry
               <div key={g.name}>
                 <p
                   id={id}
-                  className="m-0 bg-sunken px-3 py-1.5 text-fg-muted uppercase tracking-[0.14em] [font:var(--t-label)]"
+                  className="m-0 bg-sunken px-3 py-1.5 text-fg-muted [font:var(--t-label)]"
                 >
                   {g.name}
                 </p>

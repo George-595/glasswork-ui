@@ -176,7 +176,7 @@ export function Treemap({
                         <text
                           x={x + 4 + CHIP_PAD}
                           y={y + 4 + 14}
-                          className="fill-fg text-xs font-medium"
+                          className="fill-fg text-[13px] font-semibold"
                         >
                           {text}
                         </text>

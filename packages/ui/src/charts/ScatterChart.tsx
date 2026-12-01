@@ -274,7 +274,7 @@ export function ScatterChart({
                 <rect x={M.l - 6} y={M.t - 6} width={pw + 12} height={ph + 12} />
               </clipPath>
             </defs>
-            <g {...HIDDEN} className="text-[11px] tabular-nums">
+            <g {...HIDDEN} className="text-[13px] tabular-nums">
               {yt.map((t) => (
                 <g key={`y${t}`}>
                   <line x1={M.l} x2={M.l + pw} y1={sy(t)} y2={sy(t)} stroke={PAINT.grid} />
@@ -296,11 +296,11 @@ export function ScatterChart({
                 x={M.l + pw}
                 y={height - 4}
                 textAnchor="end"
-                className="fill-fg-muted text-xs font-medium"
+                className="fill-fg-muted text-[13px] font-semibold"
               >
                 {xLabel} →
               </text>
-              <text x={4} y={M.t - 14} className="fill-fg-muted text-xs font-medium">
+              <text x={4} y={M.t - 14} className="fill-fg-muted text-[13px] font-semibold">
                 ↑ {yLabel}
               </text>
             </g>
@@ -456,7 +456,7 @@ function AxisPill({
         x={rx + w / 2}
         y={ry + 13}
         textAnchor="middle"
-        className="fill-surface-solid text-[11px] font-semibold tabular-nums"
+        className="fill-surface-solid text-[13px] font-semibold tabular-nums"
       >
         {text}
       </text>

@@ -367,9 +367,7 @@ export function WeekScheduler({
             <span />
             {days.map((d, i) => (
               <div key={d.name} className="flex flex-col items-center gap-0.5 py-2">
-                <span className="text-[11px] font-medium tracking-wider text-fg-muted uppercase">
-                  {d.name}
-                </span>
+                <span className="text-[13px] font-semibold text-fg-muted">{d.name}</span>
                 <span
                   className={cn(
                     'inline-flex size-8 items-center justify-center rounded-full text-[15px] font-semibold tabular-nums',
@@ -393,7 +391,7 @@ export function WeekScheduler({
               {hourMarks.map((h) => (
                 <span
                   key={h}
-                  className="absolute end-2 -translate-y-1/2 text-[11px] text-fg-subtle tabular-nums"
+                  className="absolute end-2 -translate-y-1/2 text-[13px] text-fg-subtle tabular-nums"
                   style={{ top: (h - h0) * HOUR_PX + 6 }}
                 >
                   {String(h).padStart(2, '0')}:00
@@ -474,12 +472,12 @@ export function WeekScheduler({
                           className={cn('absolute inset-y-0 start-0 w-[3px]', TINT[ev.tone ?? 1])}
                         />
                         <span className="relative flex min-w-0 flex-col px-2 py-1 ps-2.5">
-                          <span className="truncate text-[12px] leading-tight font-semibold text-fg">
+                          <span className="truncate text-[13px] leading-tight font-semibold text-fg">
                             {ev.title}
                           </span>
                           {/* a block under 45 minutes has room for its name only: the time is in its label */}
                           {ev.end - ev.start >= 45 && (
-                            <span className="truncate text-[11px] leading-tight text-fg-muted tabular-nums">
+                            <span className="truncate text-[13px] leading-tight text-fg-muted tabular-nums">
                               {clockOf(ev.start)}–{clockOf(ev.end)}
                             </span>
                           )}
@@ -532,7 +530,7 @@ export function WeekScheduler({
                               TINT[ev.tone ?? 1],
                             )}
                           />
-                          <span className="min-w-0 flex-1 text-[14px] leading-snug font-semibold text-fg">
+                          <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-fg">
                             {ev.title}
                           </span>
                           <button
@@ -551,10 +549,10 @@ export function WeekScheduler({
                             <Icon name="x" size={14} />
                           </button>
                         </div>
-                        <span className="text-[12px] text-fg-muted tabular-nums">
+                        <span className="text-[13px] text-fg-muted tabular-nums">
                           {d.name} {d.date}, {clockOf(ev.start)}–{clockOf(ev.end)}
                         </span>
-                        {ev.where && <span className="text-[12px] text-fg-muted">{ev.where}</span>}
+                        {ev.where && <span className="text-[13px] text-fg-muted">{ev.where}</span>}
                         {ev.detail && (
                           <p className="m-0 pt-1 text-[13px] leading-snug text-fg">{ev.detail}</p>
                         )}
@@ -567,7 +565,7 @@ export function WeekScheduler({
                   {drag?.kind === 'new' && drag.day === di && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col rounded-md border-2 border-dashed border-brand bg-brand-soft px-2 py-1 text-[11px] font-semibold text-fg tabular-nums"
+                      className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col rounded-md border-2 border-dashed border-brand bg-brand-soft px-2 py-1 text-[13px] font-semibold text-fg tabular-nums"
                       style={{
                         top: (Math.min(drag.from, drag.to) - h0 * 60) * px,
                         height: Math.max(16, Math.abs(drag.to - drag.from) * px),

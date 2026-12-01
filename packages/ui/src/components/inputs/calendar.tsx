@@ -189,7 +189,7 @@ export function Calendar(props: CalendarProps) {
             <div
               key={n.long}
               role="columnheader"
-              className="pb-1 text-center text-[11px] font-medium text-fg-muted"
+              className="pb-1 text-center text-[13px] font-semibold text-fg-muted"
             >
               <span aria-hidden="true">{n.short.slice(0, 2)}</span>
               <span className="sr-only">{n.long}</span>

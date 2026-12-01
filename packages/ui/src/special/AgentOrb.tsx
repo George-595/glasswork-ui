@@ -76,7 +76,7 @@ export function AgentOrb({
   const words = `${label}: ${WORDS[state]}`;
   const text = caption ? (
     <span className="flex min-w-0 flex-col">
-      <span className="text-sm font-semibold text-fg">{label}</span>
+      <span className="text-[15px] font-semibold text-fg">{label}</span>
       <span className="text-[13px] text-fg-muted">{WORDS[state]}</span>
     </span>
   ) : null;

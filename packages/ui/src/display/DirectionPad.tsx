@@ -119,7 +119,7 @@ export function DirectionPad({
             CELL[key],
             'p-0 data-[pressed]:bg-neutral-active',
             size === 'lg' ? 'size-18' : 'size-14',
-            key === 'select' && 'text-[16px] font-semibold',
+            key === 'select' && 'text-[15px] font-semibold',
           )}
         >
           {key === 'select' ? (

@@ -241,13 +241,13 @@ export function useListbox({
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{o.label}</span>
                 {o.description && (
-                  <span className="block truncate text-[12px] font-normal text-fg-muted">
+                  <span className="block truncate text-[13px] font-normal text-fg-muted">
                     {o.description}
                   </span>
                 )}
               </span>
               {o.hint && (
-                <span className="shrink-0 ps-2 text-[12px] font-normal text-fg-muted tabular-nums">
+                <span className="shrink-0 ps-2 text-[13px] font-normal text-fg-muted tabular-nums">
                   {o.hint}
                 </span>
               )}

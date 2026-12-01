@@ -247,7 +247,7 @@ function BarChartPlot({
       text: 'text',
       fill: PAINT.label,
       fontSize: 11,
-      fontWeight: 500,
+      fontWeight: 400,
     } as const;
     const zeroLine = { stroke: PAINT.axisLine, strokeOpacity: 1 } as const;
 

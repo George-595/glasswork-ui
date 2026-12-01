@@ -84,7 +84,7 @@ export function SnapDrawer({
         </DrawerHandle>
         <div className="flex items-start gap-3 px-5 pt-1 pb-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <DrawerTitle className="m-0 font-sans text-[17px] font-semibold text-fg">
+            <DrawerTitle className="m-0 font-sans text-[15px] font-semibold text-fg">
               {title}
             </DrawerTitle>
             <DrawerDescription className="m-0 font-sans text-[13px] text-fg-muted">

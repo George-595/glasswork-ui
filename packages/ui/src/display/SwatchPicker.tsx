@@ -102,7 +102,7 @@ export function SwatchPicker({
       data-size={size}
       className={cn('ui-swatch-picker m-0 flex min-w-0 flex-col gap-2 border-0 p-0', className)}
     >
-      <legend className="mb-2 p-0 text-[13px] font-medium text-fg">{label}</legend>
+      <legend className="mb-2 p-0 text-[13px] font-semibold text-fg">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => {
           const on = o.value === value;

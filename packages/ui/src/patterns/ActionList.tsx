@@ -55,7 +55,7 @@ export function ActionItem({
             </span>
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="[font:var(--t-small)] font-medium text-fg">{title}</span>
+            <span className="[font:var(--t-small)] font-semibold text-fg">{title}</span>
             {description && (
               <span className="[font:var(--t-small)] text-fg-muted">{description}</span>
             )}

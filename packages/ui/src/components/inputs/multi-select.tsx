@@ -40,7 +40,7 @@ function Chip({
   disabled?: boolean;
 }) {
   return (
-    <span className="ui-chip inline-flex max-w-full items-center gap-0.5 rounded-xs border border-solid border-border bg-selected ps-2 pe-0.5 text-[12.5px] leading-[1.2] text-fg">
+    <span className="ui-chip inline-flex max-w-full items-center gap-0.5 rounded-xs border border-solid border-border bg-selected ps-2 pe-0.5 text-[13px] leading-[1.2] text-fg">
       <span className="truncate py-0.5">{label}</span>
       <button
         type="button"
@@ -254,7 +254,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
       <div role="status" className="sr-only">
         {said}
       </div>
-      <div role="alert" className="min-h-0 text-[12px] text-danger empty:hidden">
+      <div role="alert" className="min-h-0 text-[13px] text-danger empty:hidden">
         {problem}
       </div>
     </div>

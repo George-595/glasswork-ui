@@ -116,7 +116,7 @@ export function FrostReveal({
         >
           <span className="ui-frost-grain" aria-hidden="true" />
           <span className="relative flex flex-col items-center gap-2 text-center">
-            <span className="flex items-center gap-1.5 text-[13px] font-medium text-fg">
+            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-fg">
               <Icon name="eye-off" size={14} />
               {hint}
             </span>

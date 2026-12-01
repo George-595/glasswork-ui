@@ -111,13 +111,13 @@ export function ControlTile({
     <span className="flex flex-col gap-0.5 text-start">
       <span
         className={cn(
-          'text-[14px] leading-tight text-fg',
-          pressed ? 'font-semibold' : 'font-medium',
+          'text-[15px] leading-tight text-fg',
+          pressed ? 'font-semibold' : 'font-semibold',
         )}
       >
         {label}
       </span>
-      {context && <span className="text-[12px] leading-tight text-fg-muted">{context}</span>}
+      {context && <span className="text-[13px] leading-tight text-fg-muted">{context}</span>}
     </span>
   );
 
@@ -206,7 +206,7 @@ export function ControlTile({
           id={stateId}
           data-state-text={state}
           className={cn(
-            'm-0 flex items-center gap-1 font-sans text-[12px] leading-tight',
+            'm-0 flex items-center gap-1 font-sans text-[13px] leading-tight',
             state === 'failed' ? 'text-danger' : 'text-fg-muted',
           )}
         >

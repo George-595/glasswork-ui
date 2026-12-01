@@ -88,7 +88,7 @@ export function HistogramRange({
           onValueChange?.(v);
         }}
       />
-      <p className="m-0 text-[12px] text-fg-muted tabular-nums" aria-live="polite">
+      <p className="m-0 text-[13px] text-fg-muted tabular-nums" aria-live="polite">
         <span className="font-semibold text-fg">{nf.format(matches)}</span> of{' '}
         {nf.format(values.length)} {values.length === 1 ? noun[0] : noun[1]} match
       </p>

@@ -93,10 +93,10 @@ export function Meter({
   return (
     <div {...props} className={cn('ui-meter flex w-full flex-col gap-1.5', className)}>
       <div className="flex items-baseline justify-between gap-3 font-sans text-[13px]">
-        <span className="ui-meter-label font-medium text-fg">{label}</span>
+        <span className="ui-meter-label font-semibold text-fg">{label}</span>
         {showValue && (
           <span
-            className={cn('ui-meter-value text-[12.5px] tabular-nums', TEXT[tone])}
+            className={cn('ui-meter-value text-[13px] tabular-nums', TEXT[tone])}
             aria-hidden="true"
           >
             {text}

@@ -138,7 +138,7 @@ export function SeaGlassRating({
       disabled={disabled}
       onMouseLeave={() => setHover(null)}
     >
-      <legend className="mb-1 p-0 text-[13px] font-medium text-fg">{label}</legend>
+      <legend className="mb-1 p-0 text-[13px] font-semibold text-fg">{label}</legend>
       <div className="flex items-center gap-0.5">
         {steps.map((n) => (
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the hover preview is a pointer extra; the radio inside is the control
@@ -231,7 +231,7 @@ export function SeaGlassDock({ items, label = 'Dock', className }: SeaGlassDockP
               />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-full mb-6 rounded-sm border border-solid border-border bg-overlay px-2 py-0.5 text-[12px] whitespace-nowrap text-fg opacity-0 [box-shadow:var(--elev-1)] transition-opacity duration-(--dur-fast) group-hover/dock:opacity-100 group-focus-visible/dock:opacity-100"
+                className="pointer-events-none absolute bottom-full mb-6 rounded-sm border border-solid border-border bg-overlay px-2 py-0.5 text-[13px] whitespace-nowrap text-fg opacity-0 [box-shadow:var(--elev-1)] transition-opacity duration-(--dur-fast) group-hover/dock:opacity-100 group-focus-visible/dock:opacity-100"
               >
                 {it.label}
               </span>

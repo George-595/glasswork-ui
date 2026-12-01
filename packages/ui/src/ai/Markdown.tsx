@@ -157,7 +157,7 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <figure className="ui-md-code m-0 w-full min-w-0 overflow-hidden rounded-md border border-solid border-border bg-sunken">
-      <figcaption className="flex items-center justify-between gap-2 border-0 border-b border-solid border-border-subtle py-1 ps-3 pe-1 font-sans text-[12px] text-fg-muted">
+      <figcaption className="flex items-center justify-between gap-2 border-0 border-b border-solid border-border-subtle py-1 ps-3 pe-1 font-sans text-[13px] text-fg-muted">
         <span>{lang || 'Code'}</span>
         <button
           type="button"
@@ -170,7 +170,7 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
               setCopied(false);
             }
           }}
-          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-1.5 font-sans text-[12px] text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
+          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-1.5 font-sans text-[13px] text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
         >
           {copied ? <Icon name="check" size={13} /> : <CopyGlyph size={13} />}
           {copied ? 'Copied' : 'Copy'}
@@ -179,7 +179,7 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
       </figcaption>
       <pre
         {...SCROLLS}
-        className="m-0 overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-[1.55] text-fg focus-visible:outline-none focus-visible:[box-shadow:inset_var(--ring)]"
+        className="m-0 overflow-x-auto px-3 py-2.5 font-mono text-[13px] leading-[1.55] text-fg focus-visible:outline-none focus-visible:[box-shadow:inset_var(--ring)]"
       >
         <code>{text}</code>
       </pre>
@@ -207,7 +207,7 @@ export function Markdown({ children, streaming = false, className }: MarkdownPro
   return (
     <div
       className={cn(
-        'ui-markdown flex w-full min-w-0 flex-col gap-2.5 font-sans text-[14px] leading-[1.6] text-fg [overflow-wrap:anywhere]',
+        'ui-markdown flex w-full min-w-0 flex-col gap-2.5 font-sans text-[15px] leading-[1.6] text-fg [overflow-wrap:anywhere]',
         className,
       )}
     >
@@ -225,7 +225,7 @@ export function Markdown({ children, streaming = false, className }: MarkdownPro
                 key={k}
                 className={cn(
                   'm-0 mt-1 font-semibold leading-[1.3] text-fg',
-                  b.level === 3 ? 'text-[17px]' : b.level === 4 ? 'text-[15px]' : 'text-[14px]',
+                  b.level === 3 ? 'text-[15px]' : b.level === 4 ? 'text-[15px]' : 'text-[15px]',
                 )}
               >
                 {inline(b.text, k)}

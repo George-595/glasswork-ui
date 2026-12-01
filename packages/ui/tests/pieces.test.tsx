@@ -649,7 +649,7 @@ describe('AppShell', () => {
     expect($('.ui-nav-text').className).toContain('sr-only');
   });
 
-  it('railSize="distance": a rail read from a distance has 14px labels, 24px icons, 64px items and a wider rail; the normal one is unchanged', () => {
+  it('railSize="distance": a rail read from a distance has 15px labels, 24px icons, 64px items and a wider rail; the normal one is unchanged', () => {
     const rail = (size: 'normal' | 'distance') => (
       <AppShell
         brand="App"
@@ -670,7 +670,7 @@ describe('AppShell', () => {
       </AppShell>
     );
     render(rail('distance'));
-    expect($('.ui-nav-text').className).toContain('md:text-[14px]');
+    expect($('.ui-nav-text').className).toContain('md:text-[15px]');
     expect($('.ui-nav-text').className).not.toContain('text-[10px]');
     expect($('.ui-nav-link').className).toContain('md:min-h-16');
     expect($('.ui-nav-link').className).toContain('md:w-22');
@@ -680,7 +680,7 @@ describe('AppShell', () => {
     root = createRoot(host);
     render(rail('normal'));
     expect($('.ui-nav-text').className).toContain('text-[10px]');
-    expect($('.ui-nav-text').className).not.toContain('text-[14px]');
+    expect($('.ui-nav-text').className).not.toContain('text-[15px]');
     expect($('.ui-nav-link svg').getAttribute('width')).toBe('15');
     expect($('.ui-shell').className).toContain('[--sidebar-w:64px]');
   });

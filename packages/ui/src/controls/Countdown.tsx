@@ -160,13 +160,13 @@ export function Countdown({
             aria-labelledby={labelId}
             className={cn(
               'font-sans font-semibold tabular-nums',
-              size === 'lg' ? 'text-[40px] leading-none' : 'text-[24px] leading-none',
+              size === 'lg' ? '[font:var(--t-display)] leading-none' : 'text-[20px] leading-none',
               TEXT[tone],
             )}
           >
             {figure}
           </span>
-          <span id={labelId} className="font-sans text-[12px] text-fg-muted">
+          <span id={labelId} className="font-sans text-[13px] text-fg-muted">
             {label}
           </span>
         </div>
@@ -191,7 +191,7 @@ export function Countdown({
         aria-labelledby={labelId}
         className={cn(
           'font-semibold tabular-nums',
-          size === 'lg' ? 'text-[24px]' : 'text-[15px]',
+          size === 'lg' ? 'text-[20px]' : 'text-[15px]',
           TEXT[tone],
         )}
       >

@@ -69,10 +69,10 @@ export function DropletSlider({
       className={cn('ui-droplet-slider flex w-full min-w-0 flex-col gap-1 font-sans', className)}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-fg">
+        <label htmlFor={id} className="text-[15px] font-semibold text-fg">
           {label}
         </label>
-        <output htmlFor={id} className="text-sm text-fg-muted tabular-nums">
+        <output htmlFor={id} className="text-[15px] text-fg-muted tabular-nums">
           {format(current)}
         </output>
       </div>
@@ -89,7 +89,7 @@ export function DropletSlider({
           <span className="ui-droplet-gloss" />
         </span>
         <span
-          className="ui-droplet-tag pointer-events-none absolute bottom-full grid min-w-10 place-items-center rounded-[50%_50%_50%_6px] bg-fg px-2 py-1 text-xs font-semibold text-surface-solid tabular-nums"
+          className="ui-droplet-tag pointer-events-none absolute bottom-full grid min-w-10 place-items-center rounded-[50%_50%_50%_6px] bg-fg px-2 py-1 text-[13px] font-semibold text-surface-solid tabular-nums"
           aria-hidden="true"
         >
           <span>{format(current)}</span>
@@ -154,7 +154,7 @@ export function DropletSwitch({
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span id={`${id}-l`} className="text-sm font-medium text-fg">
+        <span id={`${id}-l`} className="text-[15px] font-semibold text-fg">
           {label}
         </span>
         {description && (

@@ -138,7 +138,7 @@ export function Sheet({
         }}
       >
         <div className="ui-sheet-header flex flex-col gap-1.5 pr-8">
-          <DialogTitle className="ui-sheet-title m-0 font-sans text-[16px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg">
+          <DialogTitle className="ui-sheet-title m-0 font-sans text-[15px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg">
             {title}
           </DialogTitle>
           <DialogDescription

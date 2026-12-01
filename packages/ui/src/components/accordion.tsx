@@ -88,7 +88,7 @@ export function Accordion({
             aria-hidden="true"
             className="ui-accordion-edge pointer-events-none absolute inset-y-2 start-0 w-[3px] origin-center scale-y-0 rounded-pill bg-brand transition-transform duration-(--dur-base) ease-(--ease-out) group-data-open/acc:scale-y-100 motion-reduce:transition-none"
           />
-          <AccordionHeader className="m-0 font-sans text-[14px] font-semibold leading-snug">
+          <AccordionHeader className="m-0 font-sans text-[15px] font-semibold leading-snug">
             <AccordionTrigger className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-4 py-3 text-start font-[inherit] text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring-inset)] data-disabled:cursor-not-allowed data-disabled:text-disabled-fg">
               {it.icon && (
                 <span
@@ -100,7 +100,7 @@ export function Accordion({
               )}
               <span className="min-w-0 flex-1">{it.title}</span>
               {it.meta && (
-                <span className="shrink-0 text-[12px] font-normal text-fg-muted tabular-nums">
+                <span className="shrink-0 text-[13px] font-normal text-fg-muted tabular-nums">
                   {it.meta}
                 </span>
               )}
@@ -115,7 +115,7 @@ export function Accordion({
           <AccordionPanel className="ui-accordion-panel overflow-hidden">
             <div
               className={cn(
-                'ui-accordion-body pb-4 font-sans text-[14px] leading-relaxed text-fg-muted',
+                'ui-accordion-body pb-4 font-sans text-[15px] leading-relaxed text-fg-muted',
                 it.icon ? 'ps-[3.75rem] pe-4' : 'px-4',
               )}
             >
