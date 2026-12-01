@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Button } from '../components/button';
 import { ErrorState } from '../components/error-state';
-import { KpiTile, type KpiTileProps, KpiTileSkeleton } from '../components/kpi-tile';
+import { KpiTile, type KpiTileProps, KpiTileSkeleton, kpiTileShape } from '../components/kpi-tile';
 import { Grid, type GridCols } from '../components/layout/Grid';
 import type { Responsive } from '../components/layout/responsive';
 import { LoadingRegion } from '../components/loading-region';
@@ -88,10 +88,16 @@ export function KpiRow({
     return (
       <LoadingRegion label={label} className={className}>
         <Grid cols={cols} gap={4}>
-          {Array.from({ length: skeletons }, (_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders
-            <KpiTileSkeleton key={i} />
-          ))}
+          {/* with the items already known (their figures still loading), each skeleton takes its
+              tile's own shape, so the row is as tall loading as loaded */}
+          {items.length > 0
+            ? items.map(({ id, ...tile }) => (
+                <KpiTileSkeleton key={id ?? tile.label} shape={kpiTileShape(tile)} />
+              ))
+            : Array.from({ length: skeletons }, (_, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders
+                <KpiTileSkeleton key={i} />
+              ))}
         </Grid>
       </LoadingRegion>
     );

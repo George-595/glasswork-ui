@@ -283,8 +283,10 @@ export { Kbd, type KbdProps } from './components/kbd';
 export {
   KpiTile,
   type KpiTileProps,
+  type KpiTileShape,
   KpiTileSkeleton,
   type KpiTileSkeletonProps,
+  kpiTileShape,
 } from './components/kpi-tile';
 /* ---- Core components: layout and type (tests/core-components.test.tsx) ---- */
 export { Cluster, type ClusterProps } from './components/layout/Cluster';

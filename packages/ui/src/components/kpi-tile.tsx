@@ -230,7 +230,15 @@ export function KpiTile({
   ...props
 }: KpiTileProps) {
   const format = formatProp ?? figureFormat(typeof value === 'number' ? value : 0);
-  if (loading) return <KpiTileSkeleton label={label} className={className} {...props} />;
+  if (loading)
+    return (
+      <KpiTileSkeleton
+        label={label}
+        shape={kpiTileShape({ delta, previous, target, trend, footnote })}
+        className={className}
+        {...props}
+      />
+    );
 
   const ratio = delta !== undefined ? delta : ratioOf(value, previous);
   const showDelta = delta !== undefined || previous !== undefined;
@@ -281,10 +289,42 @@ export function KpiTile({
 export interface KpiTileSkeletonProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** What is loading; read as "Loading <label>". Omit inside a LoadingRegion. */
   label?: string;
+  /** Which of the tile's optional rows to hold space for. Default all of them, for a tile whose
+      shape is not known; a KpiTile or a KpiRow with its items passes the real tile's shape, so the
+      skeleton is exactly as tall as the tile that replaces it. */
+  shape?: KpiTileShape;
 }
 
-/** The tile's loading shape: same padding and rows, so nothing jumps when the figures arrive. */
-export function KpiTileSkeleton({ label, className, ...props }: KpiTileSkeletonProps) {
+/** The optional rows a tile draws: the delta/target line, the sparkline and the footnote. */
+export interface KpiTileShape {
+  foot?: boolean;
+  trend?: boolean;
+  footnote?: boolean;
+}
+const FULL_SHAPE: KpiTileShape = { foot: true, trend: true, footnote: false };
+
+/** The shape of the tile these props draw (see KpiTileSkeletonProps.shape). */
+export function kpiTileShape(
+  p: Pick<KpiTileProps, 'delta' | 'previous' | 'target' | 'trend' | 'footnote'>,
+): KpiTileShape {
+  return {
+    foot: p.delta !== undefined || p.previous !== undefined || p.target !== undefined,
+    trend: Boolean(p.trend && p.trend.length > 0),
+    footnote: Boolean(p.footnote),
+  };
+}
+
+/* A bar inside a line box of the real row's own type, so each row is exactly as tall as the
+   text it stands in for (the line height decides it, not a guessed pixel height). */
+const bar = 'inline-block h-[0.8em] align-middle';
+
+/** The tile's loading shape: same padding, gap and rows, so nothing jumps when the figures arrive. */
+export function KpiTileSkeleton({
+  label,
+  shape = FULL_SHAPE,
+  className,
+  ...props
+}: KpiTileSkeletonProps) {
   return (
     <div
       {...props}
@@ -292,11 +332,24 @@ export function KpiTileSkeleton({ label, className, ...props }: KpiTileSkeletonP
       className={cn(surface, 'ui-kpi-skeleton', className)}
     >
       {label && <span className="ui-sr-only">Loading {label}…</span>}
-      <div className="flex flex-col gap-2 px-[13px] py-3" aria-hidden="true">
-        <Skeleton radius="sm" height={12} width="40%" />
-        <Skeleton radius="sm" height={30} width="62%" />
-        <Skeleton radius="sm" height={12} width="28%" />
-        <Skeleton radius="sm" height={48} width="100%" />
+      <div className="flex h-full flex-col gap-1.5 px-[13px] py-3" aria-hidden="true">
+        <p className={labelClasses}>
+          <Skeleton radius="sm" width="40%" className={bar} />
+        </p>
+        <p className="m-0 [font:var(--t-display)] leading-[1.15] font-semibold">
+          <Skeleton radius="sm" width="62%" className={bar} />
+        </p>
+        {shape.foot && (
+          <p className="m-0 text-[13px]">
+            <Skeleton radius="sm" width="28%" className={bar} />
+          </p>
+        )}
+        {shape.trend && <Skeleton radius="sm" className="mt-1 block aspect-[5/1] w-full" />}
+        {shape.footnote && (
+          <p className="m-0 text-[13px] leading-normal">
+            <Skeleton radius="sm" width="70%" className={bar} />
+          </p>
+        )}
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -98,23 +99,19 @@ export function useLiquidGlass<T extends HTMLElement = HTMLElement>(
   const bend = env.mode === 'refract' && lens && !lowPower;
   const [element, setElement] = useState<T | null>(null);
   const live = useRef<import('./engine/engine').Glass | null>(null);
-  const settings = {
-    bend,
-    refraction,
-    frost: material === 'regular' ? 8 : 2.5,
-    bezel: 18,
-    rimFill,
-    band,
-    lite: lowPower,
-  };
-  const key = JSON.stringify(settings);
+  const frost = material === 'regular' ? 8 : 2.5;
+  // one object per distinct set of settings (no JSON per render: a page of glass cards re-renders often)
+  const settings = useMemo(
+    () => ({ bend, refraction, frost, bezel: 18, rimFill, band, lite: lowPower }),
+    [bend, refraction, frost, rimFill, band, lowPower],
+  );
 
   useLayout(() => {
     if (!glass || !element) return;
     let gone = false;
     const start = (m: Engine) => {
       if (gone || typeof IntersectionObserver === 'undefined') return;
-      live.current = m.attachGlass(element, JSON.parse(key));
+      live.current = m.attachGlass(element, settings);
     };
     if (engine) start(engine);
     else loadEngine().then(start, () => {});
@@ -126,8 +123,8 @@ export function useLiquidGlass<T extends HTMLElement = HTMLElement>(
     // settings changes go through update() below, without starting over
   }, [glass, element]);
   useEffect(() => {
-    live.current?.update(JSON.parse(key));
-  }, [key]);
+    live.current?.update(settings);
+  }, [settings]);
 
   const ref = useCallback((node: T | null) => setElement(node), []);
   const mode: GlassMode = env.mode === 'refract' && !lens ? 'blur' : env.mode;
