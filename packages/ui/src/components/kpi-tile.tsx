@@ -333,22 +333,22 @@ export function KpiTileSkeleton({
     >
       {label && <span className="ui-sr-only">Loading {label}…</span>}
       <div className="flex h-full flex-col gap-1.5 px-[13px] py-3" aria-hidden="true">
-        <p className={labelClasses}>
+        <div className={labelClasses}>
           <Skeleton radius="sm" width="40%" className={bar} />
-        </p>
-        <p className="m-0 [font:var(--t-display)] leading-[1.15] font-semibold">
+        </div>
+        <div className="m-0 [font:var(--t-display)] leading-[1.15] font-semibold">
           <Skeleton radius="sm" width="62%" className={bar} />
-        </p>
+        </div>
         {shape.foot && (
-          <p className="m-0 text-[13px]">
+          <div className="m-0 text-[13px]">
             <Skeleton radius="sm" width="28%" className={bar} />
-          </p>
+          </div>
         )}
-        {shape.trend && <Skeleton radius="sm" className="mt-1 block aspect-[5/1] w-full" />}
+        {shape.trend && <Skeleton radius="sm" className="mt-1 block aspect-[5/1] h-auto w-full" />}
         {shape.footnote && (
-          <p className="m-0 text-[13px] leading-normal">
+          <div className="m-0 text-[13px] leading-normal">
             <Skeleton radius="sm" width="70%" className={bar} />
-          </p>
+          </div>
         )}
       </div>
     </div>

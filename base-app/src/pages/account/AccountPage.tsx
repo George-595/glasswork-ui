@@ -32,12 +32,29 @@ import {
    - Notifications: a link to the preferences on the notifications page.
    Every call is about the caller; there is no user id anywhere on this page. */
 function ProfileSection() {
-  const { refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const profile = useApiQuery(() => api.account().then((r) => r.account), 'account');
+  /* The signed-in person is already known (the session answer that drew this page), so the form is
+     drawn from it at once, not from a four-line skeleton half its height that pushed every section
+     below down when the account arrived. The account answer, the same facts, takes over when it lands. */
+  const known =
+    profile.status === 'success'
+      ? profile.data
+      : user
+        ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl ?? null }
+        : null;
   return (
     <Panel>
       <Section title="Profile" description="Your name and photo are shown to your team.">
-        <QueryView query={profile} what="your profile" loading={<SkeletonText lines={4} />}>
+        <QueryView
+          query={
+            known && profile.status === 'loading'
+              ? { status: 'success', data: known, reload: profile.reload }
+              : profile
+          }
+          what="your profile"
+          loading={<SkeletonText lines={4} />}
+        >
           {(account) => (
             <ProfileForm
               key={account.id}

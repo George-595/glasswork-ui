@@ -60,9 +60,23 @@ export function SessionList({
     return (
       <div role="status" aria-busy="true" className={cn('flex flex-col gap-3', className)}>
         <span className="ui-sr-only">Loading sessions…</span>
-        {[0, 1].map((n) => (
-          <Skeleton key={n} height={56} />
-        ))}
+        {/* One row built like the real one (there is always this device's session), with bars in
+            line boxes of the real type: the list is as tall loading as it is with one session. Two
+            fixed 56px bars were taller than that, so the list shrank and the page jumped up. */}
+        <div
+          aria-hidden="true"
+          className="flex items-center gap-3 rounded-md border border-solid border-border bg-surface p-3"
+        >
+          <Skeleton radius="circle" width={36} height={36} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="m-0 [font:var(--t-body)]">
+              <Skeleton radius="sm" width="35%" className="inline-block h-[0.8em] align-middle" />
+            </div>
+            <div className="m-0 [font:var(--t-small)]">
+              <Skeleton radius="sm" width="55%" className="inline-block h-[0.8em] align-middle" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
