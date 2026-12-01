@@ -329,7 +329,7 @@ function SidebarPane({
 }) {
   return (
     <>
-      <div className="ui-sidebar-head box-border flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-solid border-border pt-[calc(0.5rem+env(safe-area-inset-top))] pr-2.5 pb-2 pl-[max(1rem,env(safe-area-inset-left))] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-2">
+      <div className="ui-sidebar-head box-border flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-solid border-border pt-[calc(0.25rem+env(safe-area-inset-top))] pr-2.5 pb-1 pl-[max(1rem,env(safe-area-inset-left))] group-data-[collapsed]/shell:md:justify-center group-data-[collapsed]/shell:md:px-2">
         <div className="ui-sidebar-brand flex min-w-0 items-center gap-2 text-[15px]/[1.2] font-semibold text-fg group-data-[collapsed]/shell:md:sr-only">
           {brand}
         </div>
@@ -647,7 +647,7 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
       style={barProps.style}
       className={cn(
         barProps.className,
-        'ui-topbar glass-chrome sticky top-0 z-20 box-border flex min-h-14 items-center gap-3 max-[359px]:gap-2 border-b border-solid border-border bg-bar pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.25rem,env(safe-area-inset-left))] [box-shadow:var(--glass-rim)]',
+        'ui-topbar glass-chrome sticky top-0 z-20 box-border flex min-h-14 items-center gap-3 max-[359px]:gap-2 border-b border-solid border-border bg-bar pt-[calc(0.25rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-1 pl-[max(0.75rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.25rem,env(safe-area-inset-left))] [box-shadow:var(--glass-rim)]',
       )}
       data-variant={variant}
     >
