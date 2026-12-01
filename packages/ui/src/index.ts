@@ -449,6 +449,7 @@ export {
   type LiquidGlassProps,
   useLiquidGlass,
 } from './glass';
+export * as Liquid from './glass/controls';
 export { ICON_NAMES, Icon, type IconName, type IconProps } from './icons/Icon';
 export { cx } from './lib/cx';
 export {

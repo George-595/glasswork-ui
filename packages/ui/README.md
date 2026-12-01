@@ -46,9 +46,19 @@ To change a colour, edit `packages/colors/src/roles.ts` and rebuild (`@apps/colo
 contrast gate must pass). To add a skin, add a theme keyed `<skin>-light` / `<skin>-dark`
 there, then the skin's material here and a pass in the a11y gate.
 
-The glass skin replicates Glass HQ's Liquid Glass "regular" material in CSS (MIT; see
-`THIRD_PARTY_NOTICES.md`) and refracts in Chromium through the ported LiquidGlass (src/glass). The refraction machinery (`glass/refraction.tsx`: optics, maps, PNG, the SVG filter)
-is fetched the first time a surface refracts; until then, or if it cannot be fetched, a surface shows the CSS blur material.
+The glass skin draws Liquid Glass with the kit's glass engine (`src/glass/engine`). Every glass
+surface (`LiquidGlass`, `Card`, menus, popovers, dialogs, tabs) gets its backdrop bent through a
+squircle rim by Snell's law, each colour a little further than the last, over a light frost
+(Chromium: an SVG filter in `backdrop-filter`), a rim light painted once per size, and its fill
+thinned only across the rim band, so text keeps the AA fill. Safari and Firefox get the frost and
+the rim. The engine is loaded only once a surface is glass, fits each size once (shared by every
+surface of that size), works a few milliseconds a frame, surfaces in view first, and runs no loop:
+a still or scrolling page costs it nothing. Glass over more than 240,000 px² only frosts.
+
+`Liquid` holds glass controls for glass over a picture, as iOS 26 draws them: `Liquid.Backdrop`,
+`Liquid.Pane`, `Liquid.Button`, `Liquid.Switch`, `Liquid.Slider`, `Liquid.SegmentedControl` and
+`Liquid.TabBar`. Each is a native control underneath; its moving part is a lens that slides on a
+spring and, while pressed, swells into a magnifier (`liquid-controls.css`, transforms only).
 Three things fall back to solid surfaces:
 `prefers-reduced-transparency`, `forced-colors`, and a browser without `backdrop-filter`.
 
@@ -57,7 +67,7 @@ Three things fall back to solid surfaces:
 Glass is built to be cheap on a phone. Blur is spent only on fixed chrome (`--chrome-filter`);
 cards, tiles and controls are translucent fills with no backdrop filter (`--surface-filter` and
 `--scrim-filter` are `none`); refraction needs a fine pointer; the animated background and the
-sea glass stage draw on demand; the Liquid Glass maps are made in a Web Worker. One signal
+sea glass stage draw on demand; Liquid Glass fits its lenses within a frame budget and runs no loop. One signal
 switches the rest, `useLowPower()` / `isLowPower()` (`src/effects/lowPower.ts`), true for a
 coarse pointer, `deviceMemory <= 4`, `hardwareConcurrency <= 6`, Save-Data, reduced motion or
 transparency, a remembered sea glass fallback, or a page that lagged on a recent load (three
@@ -67,7 +77,7 @@ on `<html data-power="low">` and takes `power="low" | "normal" | "auto"` to forc
 | On low power | What changes |
 |---|---|
 | `AnimatedBackground`, `ShaderBackdrop` | one still frame (the CSS gradient for the shader); never a loop. Fine-pointer devices animate at 30 fps, holding while the page scrolls |
-| `LiquidGlass`, `Card`, tiles | the plain translucent fill, no SVG filter, no maps. `Card` has `lens` (default off) |
+| `LiquidGlass`, `Card`, tiles | the plain translucent fill: no engine, no filter, no rim pictures. `Card` has `lens` (default off) |
 | `generate()` / `useGenerate` / `ChartCard` | a 200 ms fade under reduced motion, Save-Data or a forced `power="low"`; otherwise every reveal plays on every device (one shared scheduler, settled glyphs drawn once, builds queued one per frame), only for what is in view when its data lands, 30 fps, canvas at most 1.5x |
 | `SeaGlassStage` | starts `still` (reason `low-power`), no 5 s lag probe; the engine stops its loop when nothing moves; canvas at most 1.5x (1.25 on touch) |
 | `Sheet`, `Dialog`, `CommandPalette`, `Toast` | the solid role, no blur |

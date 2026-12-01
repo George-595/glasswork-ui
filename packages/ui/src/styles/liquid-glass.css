@@ -1,38 +1,39 @@
 /* ============================================================================
-   @apps/ui — Liquid Glass refraction (src/glass/LiquidGlass.tsx).
+   @apps/ui — Liquid Glass (src/glass/LiquidGlass.tsx, src/glass/engine/).
 
-   Applies only while a surface is in data-lg="refract": glass skin, Chromium,
-   no reduced transparency, no forced colours, maps ready. The backdrop-filter
-   url() and the map images are inline styles set by the component; this file
-   places the two layers it adds beneath the content:
+   The engine marks a surface once it has fitted it, and sets three properties on it:
+     data-lg-lens="bend"   its backdrop is bent (Chromium): --lg-lens is the SVG filter;
+     data-lg-lens="frost"  frost and rim only (Safari, Firefox, very big glass, lens off);
+     data-lg-moving        it is being resized: frost only until it settles;
+     --lg-rim, --lg-fill-mask  the rim light and the fill's mask, pictures painted once per size.
 
-     .ui-lg-fill  the surface's own fill token, masked to thin out across the
-                  rim band only, so the refraction shows at the edge while
-                  text inside keeps exactly the AA fill glass.css specifies;
-     .ui-lg-shade upstream's dark side rim: an alpha mask painted in `lens-shade`;
-     .ui-lg-light upstream's specular highlight: an alpha mask painted in `lens-light`,
-                  over the shade.
-
-   Every other mode (plain / solid / blur) draws nothing from here: the
-   element keeps its own CSS, i.e. enterprise, the solid fallback or the
-   CSS blur material of glass.css. Roles and effects only (the fill is a surface
-   role, the rim the lens-* effects).
+   Two layers sit beneath the content:
+     .ui-lg-fill   the surface's own fill role, thinned across the rim band only, so text
+                   inside keeps exactly the AA fill glass.css specifies;
+     .ui-lg-light  the light the rim catches, painted in `lens-light`.
+   Until the engine has fitted a surface (or where it never runs: enterprise, phones, the
+   solid fallbacks), the layers are hidden and the element keeps its own CSS. Roles and
+   effects only.
 ============================================================================ */
 
-/* The layers are absolutely placed; a surface that is already positioned
-   (sticky topbar, fixed drawer) keeps its own position, and a modal
-   <dialog> keeps the UA's fixed positioning. */
 @layer base {
   /* in the base layer so a surface's own `sticky` / `fixed` utility wins over this default */
-  :where(.ui-lg[data-lg="refract"]:not(dialog)) {
+  :where(.ui-lg[data-lg-lens]:not(dialog)) {
     position: relative;
   }
 }
 
-.ui-lg[data-lg="refract"] {
-  /* The fill moves into .ui-lg-fill; the backdrop-filter is inline. */
+.ui-lg[data-lg-lens] {
+  /* the fill moves into .ui-lg-fill */
   background: transparent;
   isolation: isolate;
+  -webkit-backdrop-filter: blur(6px) saturate(150%);
+  backdrop-filter: blur(6px) saturate(150%);
+}
+
+.ui-lg[data-lg-lens="bend"]:not([data-lg-moving]) {
+  -webkit-backdrop-filter: var(--lg-lens);
+  backdrop-filter: var(--lg-lens);
 }
 
 .ui-lg-defs {
@@ -45,31 +46,38 @@
 
 .ui-lg-layer {
   position: absolute;
-  /* The maps cover the border box plus 2px a side. */
-  inset: -2px;
+  inset: 0;
   z-index: -1;
+  border-radius: inherit;
   pointer-events: none;
-}
-
-.ui-lg-fill {
-  background: var(--lg-fill, var(--surface));
-}
-/* The rim colours are painted as a one-stop gradient, not a background-color: the mask makes
-   them a thin rim, but contrast checkers ignore masks and would read a solid background-color
-   as an opaque wall behind the text. An image is left for review instead (§14). */
-.ui-lg-shade {
-  background-image: linear-gradient(var(--lens-shade), var(--lens-shade));
-}
-.ui-lg-light {
-  background-image: linear-gradient(var(--lens-light), var(--lens-light));
-}
-
-/* the three masked layers share one mask placement */
-.ui-lg-fill,
-.ui-lg-shade,
-.ui-lg-light {
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
+}
+
+.ui-lg:not([data-lg-lens]) > .ui-lg-layer {
+  display: none;
+}
+
+.ui-lg-fill {
+  background: var(--lg-fill, var(--surface));
+  /* the shade along the lower edge, as thick glass darkens where it turns away from the light */
+  box-shadow: inset 0 -1px 2px var(--lens-shade);
+  -webkit-mask-image: var(--lg-fill-mask);
+  mask-image: var(--lg-fill-mask);
+}
+
+/* The rim colour is a one-stop gradient, not a background-color: contrast checkers ignore masks
+   and would read a solid colour as an opaque wall behind the text (§14). */
+.ui-lg-light {
+  background-image: linear-gradient(var(--lens-light), var(--lens-light));
+  -webkit-mask-image: var(--lg-rim);
+  mask-image: var(--lg-rim);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .ui-lg > .ui-lg-layer {
+    display: none;
+  }
 }
