@@ -32,6 +32,9 @@ export interface GlassOptions {
   rimFill: number;
   /** How far in the fill reaches full strength, CSS px. */
   band: number;
+  /** A phone or low-power device: rim and fill only, no backdrop filter of the engine's own
+      (the surface keeps whatever its CSS already gives it). */
+  lite?: boolean;
 }
 
 export interface Glass {
@@ -265,13 +268,13 @@ function fit(surface: Surface): void {
   surface.fitted = state;
   element.style.setProperty('--lg-rim', `url("${p.rim}")`);
   element.style.setProperty('--lg-fill-mask', `url("${p.fill}")`);
-  const bend = options.bend && width * height <= HUGE;
+  const bend = options.bend && !options.lite && width * height <= HUGE;
   const next = bend ? filterFor(p, options.refraction, options.frost) : null;
   if (surface.filter) releaseFilter(surface.filter);
   surface.filter = next;
   if (next) element.style.setProperty('--lg-lens', `url("#${next}")`);
   else element.style.removeProperty('--lg-lens');
-  element.setAttribute('data-lg-lens', next ? 'bend' : 'frost');
+  element.setAttribute('data-lg-lens', next ? 'bend' : options.lite ? 'rim' : 'frost');
 }
 
 /* ---- watching ------------------------------------------------------------------------------- */

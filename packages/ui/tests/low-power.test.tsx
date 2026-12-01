@@ -229,12 +229,13 @@ describe('glass refraction is for a fine pointer on a capable device', () => {
     ['a phone (coarse pointer)', () => (media = { 'pointer: coarse': true })],
     ['reduced motion', () => (media = { 'reduced-motion': true })],
     ['a forced low-power path', () => setPowerPreference('low')],
-  ])('draws the blur material on %s, with no SVG filter and no maps', async (_name, arrange) => {
+  ])('keeps the rim on %s, with no SVG filter and no backdrop filter', async (_name, arrange) => {
     arrange();
     const glass = await renderGlass();
     expect(glass.getAttribute('data-lg')).toBe('blur');
     expect(glass.style.backdropFilter).toBe('');
-    expect(glass.querySelector('filter, .ui-lg-layer')).toBeNull();
+    expect(glass.querySelector('filter')).toBeNull();
+    expect(glass.querySelectorAll('.ui-lg-layer')).toHaveLength(2);
   });
 
   it('draws the blur material on a very dense screen', async () => {

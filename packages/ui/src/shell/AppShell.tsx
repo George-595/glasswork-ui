@@ -347,9 +347,9 @@ export function AppShell({
           >
             Skip to main content
           </a>
-          {/* In the glass skin from 768px the sidebar and the top bar float as rounded panes of
-            Liquid Glass, so the page scrolls under the top bar's bent rim. Edge to edge, a lens
-            rim round full-height chrome reads as a grey bevel and a halo (§14). */}
+          {/* In the glass skin from 768px the sidebar floats as a rounded pane of Liquid Glass.
+            The top bar stays flush with the top, frosted (regular) so nothing scrolled under it
+            can be read through it or show above it (George, 1 Dec 2026). */}
           {hasSidebar && (
             <aside
               ref={sideRef}
@@ -548,7 +548,7 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
     ref: setBar,
     props: barProps,
     layers: barLayers,
-  } = useLiquidGlass<HTMLElement>({ fill: 'bar', band: 12, refraction: 40 });
+  } = useLiquidGlass<HTMLElement>({ fill: 'bar', material: 'regular', band: 12, refraction: 40 });
   useEffect(() => {
     register?.(menuButton.current);
     return () => register?.(null);
@@ -561,7 +561,6 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
       className={cn(
         barProps.className,
         'ui-topbar glass-chrome sticky top-0 z-20 box-border flex min-h-14 items-center gap-3 max-[359px]:gap-2 border-b border-solid border-border bg-bar pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.25rem,env(safe-area-inset-left))] [box-shadow:var(--glass-rim)]',
-        'md:glass:top-3 md:glass:mx-3 md:glass:mt-3 md:glass:rounded-[22px] md:glass:border',
       )}
       data-variant={variant}
     >
