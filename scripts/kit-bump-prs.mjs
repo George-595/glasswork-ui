@@ -4,7 +4,11 @@
 // Glasswork, it should work in all the other repos"). Run by .github/workflows/kit-bump.yml.
 // A PR is left open, not merged, only when the lockfile needs an `npm install` first, when the
 // release newly exports a name the app also exports (a runtime clash), when the app sets
-// "merge": false, or when GitHub refuses the merge.
+// "merge": false, or when GitHub still refuses the merge after retries.
+//
+// No stragglers (George, 2 Dec 2026: "Random unmerged pr's are bad"): a merge refused with
+// "Base branch was modified" is retried with back-off, bringing the branch up to date first, and
+// every older kit/v* pull request still open in an app is closed as superseded by this release.
 //
 //   KIT_BUMP_TOKEN=… node scripts/kit-bump-prs.mjs [version] [--dry-run]
 //
@@ -23,7 +27,7 @@ import { bumpApp } from './kit-bump.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const API = 'https://api.github.com';
 
-const newer = (a, b) => {
+export const newer = (a, b) => {
   const [x, y] = [a, b].map((v) => v.split('.').map(Number));
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
   return false;
@@ -38,6 +42,54 @@ function gitEnv(token) {
     GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
     GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}`,
   };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Merges a pull request, retrying while GitHub says the base moved under it. */
+export async function mergeWithRetry(call, repo, number, sha, { tries = 5, wait = sleep } = {}) {
+  let head = sha;
+  for (let i = 1; ; i++) {
+    try {
+      return await call('PUT', `/repos/${repo}/pulls/${number}/merge`, {
+        merge_method: 'squash',
+        sha: head,
+      });
+    } catch (err) {
+      const retriable = /\b(405|409)\b/.test(String(err.message));
+      if (!retriable || i >= tries) throw err;
+      await wait(2000 * 2 ** (i - 1));
+      if (/Base branch was modified|not mergeable/i.test(String(err.message))) {
+        await call('PUT', `/repos/${repo}/pulls/${number}/update-branch`, {
+          expected_head_sha: head,
+        }).catch(() => {});
+        await wait(2000);
+        head = (await call('GET', `/repos/${repo}/pulls/${number}`)).head.sha;
+      }
+    }
+  }
+}
+
+/** The open kit-bump pull requests a release of `version` supersedes. */
+export function supersededPulls(pulls, version) {
+  return pulls.filter((p) => {
+    const m = /^kit\/v(\d+\.\d+\.\d+)$/.exec(p.head?.ref ?? '');
+    return m && m[1] !== version && !newer(m[1], version);
+  });
+}
+
+async function closeSuperseded(token, repo, version) {
+  const open = await api(token, 'GET', `/repos/${repo}/pulls?state=open&per_page=100`);
+  const closed = [];
+  for (const p of supersededPulls(open, version)) {
+    await api(token, 'POST', `/repos/${repo}/issues/${p.number}/comments`, {
+      body: `Superseded by Glasswork kit ${version}. Closed by the kit-bump workflow so no bump is left behind.`,
+    });
+    await api(token, 'PATCH', `/repos/${repo}/pulls/${p.number}`, { state: 'closed' });
+    await api(token, 'DELETE', `/repos/${repo}/git/refs/heads/${p.head.ref}`).catch(() => {});
+    closed.push(p.number);
+  }
+  return closed;
 }
 
 async function api(token, method, path, body) {
@@ -96,6 +148,10 @@ export async function run({ version, token, dryRun = false, log = console.log })
         .toString()
         .trim();
     try {
+      if (!dryRun) {
+        const closed = await closeSuperseded(token, app.repo, version);
+        if (closed.length) log(`${app.repo}: closed superseded #${closed.join(', #')}`);
+      }
       git('init', '-q');
       git('remote', 'add', 'origin', `https://github.com/${app.repo}.git`);
       if (git('ls-remote', '--heads', 'origin', branch)) {
@@ -146,10 +202,12 @@ export async function run({ version, token, dryRun = false, log = console.log })
         continue;
       }
       try {
-        await api(token, 'PUT', `/repos/${app.repo}/pulls/${pr.number}/merge`, {
-          merge_method: 'squash',
-          sha: git('rev-parse', 'HEAD'),
-        });
+        await mergeWithRetry(
+          (m, p, b) => api(token, m, p, b),
+          app.repo,
+          pr.number,
+          git('rev-parse', 'HEAD'),
+        );
         await api(token, 'DELETE', `/repos/${app.repo}/git/refs/heads/${branch}`).catch(() => {});
         results.push({ repo: app.repo, outcome: `merged ${pr.html_url}` });
       } catch (err) {

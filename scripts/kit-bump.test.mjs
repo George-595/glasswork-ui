@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { bumpApp, exportClashes, releaseFacts, rewritePins, tarballUrl } from './kit-bump.mjs';
+import { mergeWithRetry, supersededPulls } from './kit-bump-prs.mjs';
 
 const RELEASES = new URL('../releases/', import.meta.url).pathname;
 
@@ -126,4 +127,55 @@ test('a new kit export that the app also star-exports is reported as a clash', (
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('mergeWithRetry retries a moved base, updating the branch and using the new head', async () => {
+  const calls = [];
+  let merges = 0;
+  const call = async (method, path, body) => {
+    calls.push([method, path, body]);
+    if (path.endsWith('/merge') && ++merges < 3)
+      throw new Error(`PUT ${path}: 405 Base branch was modified. Review and try the merge again.`);
+    if (method === 'GET') return { head: { sha: `sha${merges}` } };
+    return { merged: true };
+  };
+  const out = await mergeWithRetry(call, 'o/r', 7, 'sha0', { wait: async () => {} });
+  assert.deepEqual(out, { merged: true });
+  const mergeShas = calls.filter(([, p]) => p.endsWith('/merge')).map(([, , b]) => b.sha);
+  assert.deepEqual(mergeShas, ['sha0', 'sha1', 'sha2']);
+  assert.ok(calls.some(([, p]) => p.endsWith('/update-branch')));
+});
+
+const alwaysMoved = async () => {
+  throw new Error('PUT x: 405 Base branch was modified.');
+};
+const kitPr = (number, ref) => ({ number, head: { ref } });
+
+test('mergeWithRetry gives up after its tries and on non-retriable errors', async () => {
+  await assert.rejects(
+    mergeWithRetry(alwaysMoved, 'o/r', 1, 's', { tries: 2, wait: async () => {} }),
+  );
+  let n = 0;
+  const forbidden = async () => {
+    n++;
+    throw new Error('PUT x: 403 Forbidden');
+  };
+  await assert.rejects(mergeWithRetry(forbidden, 'o/r', 1, 's', { wait: async () => {} }));
+  assert.equal(n, 1);
+});
+
+test('supersededPulls picks only older kit bumps', () => {
+  const got = supersededPulls(
+    [
+      kitPr(1, 'kit/v1.0.13'),
+      kitPr(2, 'kit/v1.0.25'),
+      kitPr(3, 'kit/v1.0.30'),
+      kitPr(4, 'feature/x'),
+    ],
+    '1.0.25',
+  );
+  assert.deepEqual(
+    got.map((p) => p.number),
+    [1],
+  );
 });
