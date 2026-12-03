@@ -461,6 +461,7 @@ export {
   type TimeInput,
 } from './lib/relative-time';
 export { COARSE_POINTER, prefersTouch, useInitialFocus } from './lib/touch';
+export { type OptimisticState, useOptimisticState } from './lib/use-optimistic-state';
 export {
   MarkdownDocument,
   type MarkdownDocumentProps,
