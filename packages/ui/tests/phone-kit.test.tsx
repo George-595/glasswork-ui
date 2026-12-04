@@ -137,6 +137,26 @@ describe('BottomTabBar and the AppShell slot (K1)', () => {
     expect($('.ui-topbar-menu')).toBeNull();
   });
 
+  it('groups the top bar into glass pebbles for the phone: start, middle, end', () => {
+    render(
+      <AppShell
+        brand="FF"
+        sidebar={<p>s</p>}
+        topbar={<Topbar title="Stock" brand={<span>FF</span>} actions={<Button>Bell</Button>} />}
+      >
+        <p>page</p>
+      </AppShell>,
+    );
+    const slots = [...document.querySelectorAll<HTMLElement>('.ui-topbar .ui-topbar-glass')].map(
+      (el) => el.dataset.slot,
+    );
+    expect(slots).toEqual(['start', 'middle', 'end']);
+    expect($('.ui-topbar-glass[data-slot="start"] .ui-topbar-menu')).toBeTruthy();
+    expect($('.ui-topbar-glass[data-slot="end"] .ui-topbar-actions')).toBeTruthy();
+    // the title stays outside the pebbles when a brand takes the middle (it is for screen readers)
+    expect($('.ui-topbar-title')?.closest('.ui-topbar-glass')).toBeNull();
+  });
+
   it('without it, the shell is as before: drawer button, no padding', () => {
     render(
       <AppShell brand="FF" sidebar={<p>s</p>} topbar={<Topbar title="Scan in" />}>

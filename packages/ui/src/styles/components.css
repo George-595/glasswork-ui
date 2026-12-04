@@ -100,7 +100,8 @@ html:has(.ui-topbar) {
    menu on the left, the brand or title centred in the room between, the actions on the right. From 768px and in
    enterprise the groups are display: contents and the bar stays flush with the sidebar.
    Unlayered on purpose, so it wins over the bar's own utilities. The `header…[data-variant]`
-   selector also outranks liquid-glass.css's backdrop on the bar. */
+   selector also outranks liquid-glass.css's backdrop on the bar. The pebbles keep that file's
+   backdrop where the engine bends or frosts them; on a phone (rim) they use --chrome-filter. */
 .ui-topbar-glass {
   display: contents;
 }
@@ -113,7 +114,6 @@ html:has(.ui-topbar) {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px;
-    padding-bottom: 6px;
     border-bottom-color: transparent;
     background: transparent;
     box-shadow: none;
@@ -124,19 +124,20 @@ html:has(.ui-topbar) {
     display: none;
   }
   /* the scroll edge: the bar's frosted fill behind the status bar and the controls, fading out
-     a little below them, so content scrolling up softens into the top instead of being cut */
+     over the bar's last 24px, so content scrolling up softens into the top instead of being cut.
+     It ends at the bar's own edge: nothing below the bar is ever frosted (focus rings stay clear) */
   [data-skin="glass"] header.ui-topbar[data-variant]::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
     z-index: -1;
-    height: calc(100% + 16px);
+    height: 100%;
     pointer-events: none;
     background: var(--bar);
     -webkit-backdrop-filter: var(--chrome-filter);
     backdrop-filter: var(--chrome-filter);
-    -webkit-mask-image: linear-gradient(to bottom, var(--canvas) 45%, transparent);
-    mask-image: linear-gradient(to bottom, var(--canvas) 45%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
   }
   [data-skin="glass"] .ui-topbar-glass {
     position: relative;
@@ -170,8 +171,8 @@ html:has(.ui-topbar) {
     grid-column: 3;
     justify-self: end;
   }
-  /* a press inside a pebble lights a round patch, not a square one */
-  [data-skin="glass"] .ui-topbar-glass button {
+  /* a press on an icon button inside a pebble lights a round patch, not a square one */
+  [data-skin="glass"] .ui-topbar-glass button[data-size^="icon"] {
     border-radius: 999px;
   }
 }
