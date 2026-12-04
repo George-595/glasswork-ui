@@ -123,20 +123,23 @@ html:has(.ui-topbar) {
   [data-skin="glass"] header.ui-topbar[data-variant] > .ui-lg-layer {
     display: none;
   }
-  /* the scroll edge: once the page has scrolled, a soft tint of the bar role behind the status
-     bar and the controls, fading out over the bar's last 24px, so content passing under the
-     controls does not fight them. None at the top of the page, and no blur: George, 4 Dec 2026,
-     "too much top blur … not sure if there should be any at all when I haven't scrolled", and a
-     blur here softened the controls themselves on iOS. It fades in over the first 24px of
-     scroll (a scroll-driven animation; where those are not supported it stays off). */
+  /* the scroll edge: once the page has scrolled, the content passing behind the controls is
+     blurred and tinted with the bar role, fading out over the bar's last 24px. Nothing at the top
+     of the page (George, 4 Dec 2026: "too much top blur … not sure if there should be any at all
+     when I haven't scrolled"). It fades in over the first 24px of scroll (a scroll-driven
+     animation; where those are not supported it stays off). Only the page blurs: the pebbles sit
+     above this layer, solid, with no blur of their own ("I don't want it to blur our UI, only
+     like background blur … have the pills sit on top of the blur"). */
   [data-skin="glass"] header.ui-topbar[data-variant]::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
-    z-index: -1;
+    z-index: 0;
     height: 100%;
     pointer-events: none;
     background: var(--bar);
+    -webkit-backdrop-filter: var(--chrome-filter);
+    backdrop-filter: var(--chrome-filter);
     opacity: 0;
     -webkit-mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
     mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
@@ -148,17 +151,27 @@ html:has(.ui-topbar) {
       animation-range: 0 24px;
     }
   }
+  /* the pebbles: solid (the opaque surface role), above the blur layer, never blurring or
+     letting the page show through them. The Liquid Glass rim light stays; its thinned fill and
+     any backdrop filter do not. */
   [data-skin="glass"] .ui-topbar-glass {
     position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     min-width: 0;
     min-height: 44px;
     border-radius: 999px;
-    background: var(--bar);
+    background: var(--surface-solid);
     box-shadow: var(--glass-rim), var(--shadow-sm);
-    -webkit-backdrop-filter: var(--chrome-filter);
-    backdrop-filter: var(--chrome-filter);
+  }
+  [data-skin="glass"] .ui-topbar-glass.ui-topbar-glass[data-lg][data-slot] {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-skin="glass"] .ui-topbar-glass > .ui-lg-fill.ui-lg-layer {
+    display: none;
   }
   [data-skin="glass"] .ui-topbar-glass > .ui-lg-layer {
     display: block;
