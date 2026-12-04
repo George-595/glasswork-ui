@@ -95,7 +95,7 @@ html:has(.ui-topbar) {
    iOS 26 draws no bar across the top of an app: the controls float in Liquid Glass over the
    content, which scrolls under a blur that fades out below them (Apple's scroll edge effect).
    Under 768px in the glass skin the Topbar does the same (George, 4 Dec 2026): the bar itself
-   turns clear, a masked blur of the bar role fills the status bar and fades out under the
+   turns clear, a soft tint of the bar role (only once the page scrolls) fills the status bar and fades out under the
    controls, and each TopbarGlass group (shell/AppShell.tsx) is a glass pebble or capsule: the
    menu on the left, the brand or title centred in the room between, the actions on the right. From 768px and in
    enterprise the groups are display: contents and the bar stays flush with the sidebar.
@@ -123,9 +123,12 @@ html:has(.ui-topbar) {
   [data-skin="glass"] header.ui-topbar[data-variant] > .ui-lg-layer {
     display: none;
   }
-  /* the scroll edge: the bar's frosted fill behind the status bar and the controls, fading out
-     over the bar's last 24px, so content scrolling up softens into the top instead of being cut.
-     It ends at the bar's own edge: nothing below the bar is ever frosted (focus rings stay clear) */
+  /* the scroll edge: once the page has scrolled, a soft tint of the bar role behind the status
+     bar and the controls, fading out over the bar's last 24px, so content passing under the
+     controls does not fight them. None at the top of the page, and no blur: George, 4 Dec 2026,
+     "too much top blur … not sure if there should be any at all when I haven't scrolled", and a
+     blur here softened the controls themselves on iOS. It fades in over the first 24px of
+     scroll (a scroll-driven animation; where those are not supported it stays off). */
   [data-skin="glass"] header.ui-topbar[data-variant]::before {
     content: "";
     position: absolute;
@@ -134,10 +137,16 @@ html:has(.ui-topbar) {
     height: 100%;
     pointer-events: none;
     background: var(--bar);
-    -webkit-backdrop-filter: var(--chrome-filter);
-    backdrop-filter: var(--chrome-filter);
+    opacity: 0;
     -webkit-mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
     mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
+  }
+  @supports (animation-timeline: scroll()) {
+    [data-skin="glass"] header.ui-topbar[data-variant]::before {
+      animation: ui-topbar-edge linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 24px;
+    }
   }
   [data-skin="glass"] .ui-topbar-glass {
     position: relative;
@@ -174,6 +183,11 @@ html:has(.ui-topbar) {
   /* a press on an icon button inside a pebble lights a round patch, not a square one */
   [data-skin="glass"] .ui-topbar-glass button[data-size^="icon"] {
     border-radius: 999px;
+  }
+}
+@keyframes ui-topbar-edge {
+  to {
+    opacity: 1;
   }
 }
 /* the page colour behind the status bar: iOS 26 paints the strip above a home-screen app from

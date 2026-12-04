@@ -503,7 +503,11 @@ export function AppShell({
                 // under 768px: an off-canvas drawer over the scrim
                 'max-md:invisible max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[min(280px,85vw)] max-md:-translate-x-full max-md:bg-surface-solid! max-md:[box-shadow:var(--shadow-lg)]',
                 'group-data-[drawer-open]/shell:max-md:visible group-data-[drawer-open]/shell:max-md:translate-x-0',
-                'motion-safe:max-md:[transition:transform_var(--t-slow),visibility_var(--t-slow)]',
+                // the drawer slides on `translate` (Tailwind 4's translate utilities set that property,
+                // not `transform`, which is why a transform transition never moved it): iOS's sheet
+                // curve, 380ms in and 260ms out (George, 4 Dec 2026: "smooth and fast & premium")
+                'max-md:[transition:translate_var(--dur-drawer-out)_var(--ease-drawer),visibility_var(--dur-drawer-out)]',
+                'group-data-[drawer-open]/shell:max-md:[transition-duration:var(--dur-drawer-in)]',
               )}
               aria-label="Sidebar"
             >
@@ -525,7 +529,13 @@ export function AppShell({
           {hasSidebar && (
             <div
               ref={scrim}
-              className="ui-drawer-scrim hidden bg-scrim group-data-[drawer-open]/shell:max-md:fixed group-data-[drawer-open]/shell:max-md:inset-0 group-data-[drawer-open]/shell:max-md:z-45 group-data-[drawer-open]/shell:max-md:block"
+              // the dim fades with the drawer, on the same curve and timing, and never catches a tap
+              // while closed
+              className={cn(
+                'ui-drawer-scrim hidden bg-scrim max-md:pointer-events-none max-md:invisible max-md:fixed max-md:inset-0 max-md:z-45 max-md:block max-md:opacity-0',
+                'max-md:[transition:opacity_var(--dur-drawer-out)_var(--ease-drawer),visibility_var(--dur-drawer-out)]',
+                'group-data-[drawer-open]/shell:max-md:pointer-events-auto group-data-[drawer-open]/shell:max-md:visible group-data-[drawer-open]/shell:max-md:opacity-100 group-data-[drawer-open]/shell:max-md:[transition-duration:var(--dur-drawer-in)]',
+              )}
               aria-hidden="true"
             />
           )}

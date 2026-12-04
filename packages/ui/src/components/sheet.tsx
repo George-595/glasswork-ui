@@ -112,7 +112,7 @@ export function Sheet({
   }, [panel, stickyFooter]);
   return (
     <DialogRoot open={open} onOpenChange={(next) => onOpenChange(next)}>
-      <DialogBackdrop className="ui-sheet-overlay fixed inset-0 z-50 bg-scrim motion-safe:data-ending-style:animate-[ui-fade-out_var(--dur-base)_var(--ease-in)] motion-safe:data-open:animate-[ui-fade-in_var(--dur-base)_var(--ease-out)]" />
+      <DialogBackdrop className="ui-sheet-overlay fixed inset-0 z-50 bg-scrim motion-safe:data-ending-style:animate-[ui-fade-out_var(--dur-drawer-out)_var(--ease-drawer)] motion-safe:data-open:animate-[ui-fade-in_var(--dur-drawer-in)_var(--ease-drawer)]" />
       <DialogContent
         ref={setContent}
         data-side={side}
@@ -133,8 +133,8 @@ export function Sheet({
           className,
         )}
         style={{
-          ['--ui-sheet-in' as string]: `ui-sheet-in-${side} var(--dur-slow) var(--ease-out)`,
-          ['--ui-sheet-out' as string]: `ui-sheet-out-${side} var(--dur-base) var(--ease-in)`,
+          ['--ui-sheet-in' as string]: `ui-sheet-in-${side} var(--dur-drawer-in) var(--ease-drawer)`,
+          ['--ui-sheet-out' as string]: `ui-sheet-out-${side} var(--dur-drawer-out) var(--ease-drawer)`,
         }}
       >
         <div className="ui-sheet-header flex flex-col gap-1.5 pr-8">
