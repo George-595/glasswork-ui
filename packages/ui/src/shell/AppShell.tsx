@@ -640,6 +640,17 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
     register?.(menuButton.current);
     return () => register?.(null);
   }, [register]);
+  const showMenu = Boolean(shell?.hasSidebar && !shell.hasBottomNav && variant !== 'flow');
+  const titleText = (
+    <p
+      className={cn(
+        'ui-topbar-title m-0 min-w-0 flex-1 truncate text-[15px]/[1.3] font-semibold text-fg',
+        brand && 'max-md:sr-only',
+      )}
+    >
+      {title}
+    </p>
+  );
   return (
     <header
       ref={setBar}
@@ -652,55 +663,99 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
       data-variant={variant}
     >
       {barLayers}
-      {shell?.hasSidebar && !shell.hasBottomNav && variant !== 'flow' && (
-        <Button
-          ref={menuButton}
-          variant="ghost"
-          size="icon"
-          className="ui-topbar-menu shrink-0 md:hidden"
-          aria-label="Navigation"
-          aria-expanded={shell.drawerOpen}
-          aria-controls={shell.sidebarId}
-          onClick={() => shell.setDrawerOpen(!shell.drawerOpen)}
-        >
-          <Icon name="menu" size={18} />
-        </Button>
+      {(showMenu || leading) && (
+        <TopbarGlass slot="start">
+          {showMenu && shell && (
+            <Button
+              ref={menuButton}
+              variant="ghost"
+              size="icon"
+              className="ui-topbar-menu shrink-0 md:hidden"
+              aria-label="Navigation"
+              aria-expanded={shell.drawerOpen}
+              aria-controls={shell.sidebarId}
+              onClick={() => shell.setDrawerOpen(!shell.drawerOpen)}
+            >
+              <Icon name="menu" size={18} />
+            </Button>
+          )}
+          {leading && <div className="ui-topbar-leading flex shrink-0 items-center">{leading}</div>}
+        </TopbarGlass>
       )}
-      {leading && <div className="ui-topbar-leading flex shrink-0 items-center">{leading}</div>}
       {brand && (
-        <div
-          className={cn(
-            'ui-topbar-brand flex min-w-0 items-center',
-            shell?.hasSidebar === false ? 'shrink-0 max-md:flex-1' : 'flex-1 md:hidden',
-          )}
-        >
-          {brand}
-        </div>
+        <TopbarGlass slot="middle">
+          <div
+            className={cn(
+              'ui-topbar-brand flex min-w-0 items-center',
+              shell?.hasSidebar === false ? 'shrink-0 max-md:flex-1' : 'flex-1 md:hidden',
+            )}
+          >
+            {brand}
+          </div>
+        </TopbarGlass>
       )}
-      <p
-        className={cn(
-          'ui-topbar-title m-0 min-w-0 flex-1 truncate text-[15px]/[1.3] font-semibold text-fg',
-          brand && 'max-md:sr-only',
-        )}
-      >
-        {title}
-      </p>
+      {brand ? (
+        titleText
+      ) : (
+        <TopbarGlass slot="middle" pill>
+          {titleText}
+        </TopbarGlass>
+      )}
       {actions && (
-        <div
-          className={cn(
-            'ui-topbar-actions flex shrink-0 flex-nowrap items-center justify-end gap-2',
-            // one size for every icon button on a phone (a 44px target at least; 48px with a touch
-            // screen, which this descendant rule would otherwise shrink the buttons' own 48px to)
-            'max-md:gap-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11',
-            // ...except on the narrowest phones (320px, and WCAG's reflow width), where six 48px
-            // buttons do not fit beside the title: 44px there, still above every target minimum
-            'min-[360px]:max-md:pointer-coarse:[&_button]:min-h-12 min-[360px]:max-md:pointer-coarse:[&_button]:min-w-12',
-            'max-[359px]:pointer-coarse:[&_button]:size-11',
-          )}
-        >
-          {actions}
-        </div>
+        <TopbarGlass slot="end">
+          <div
+            className={cn(
+              'ui-topbar-actions flex shrink-0 flex-nowrap items-center justify-end gap-2',
+              // one size for every icon button on a phone (a 44px target at least; 48px with a touch
+              // screen, which this descendant rule would otherwise shrink the buttons' own 48px to)
+              'max-md:gap-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11',
+              // ...except on the narrowest phones (320px, and WCAG's reflow width), where six 48px
+              // buttons do not fit beside the title: 44px there, still above every target minimum
+              'min-[360px]:max-md:pointer-coarse:[&_button]:min-h-12 min-[360px]:max-md:pointer-coarse:[&_button]:min-w-12',
+              'max-[359px]:pointer-coarse:[&_button]:size-11',
+            )}
+          >
+            {actions}
+          </div>
+        </TopbarGlass>
       )}
     </header>
+  );
+}
+
+/* TopbarGlass — on a phone in the glass skin the top bar is not a bar: it is iOS 26's floating
+   controls (George, 4 Dec 2026, after the Claude app: "properly done like a iOS app"). The menu
+   and leading controls, the brand or title, and the actions each float in their own Liquid Glass
+   pebble or capsule over the page, which scrolls under a fading blur (components.css, "the
+   floating top bar"). Everywhere else (enterprise, and from 768px, where the bar is flush with the
+   sidebar) the wrapper is display: contents and its glass layers are hidden, so the bar's layout is
+   exactly what it was. */
+function TopbarGlass({
+  slot,
+  pill,
+  children,
+}: {
+  slot: 'start' | 'middle' | 'end';
+  pill?: boolean;
+  children: ReactNode;
+}) {
+  const { ref, props, layers } = useLiquidGlass<HTMLDivElement>({
+    fill: 'bar',
+    material: 'regular',
+    band: 8,
+    refraction: 24,
+  });
+  return (
+    <div
+      ref={ref}
+      data-lg={props['data-lg']}
+      data-slot={slot}
+      data-pill={pill ? '' : undefined}
+      style={props.style}
+      className={cn(props.className, 'ui-topbar-glass')}
+    >
+      {layers}
+      {children}
+    </div>
   );
 }

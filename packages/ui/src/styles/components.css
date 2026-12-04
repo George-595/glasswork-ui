@@ -91,6 +91,96 @@ html:has(.ui-topbar) {
   vertical-align: middle;
 }
 
+/* ---- The floating top bar: a phone in the glass skin ------------------------
+   iOS 26 draws no bar across the top of an app: the controls float in Liquid Glass over the
+   content, which scrolls under a blur that fades out below them (Apple's scroll edge effect).
+   Under 768px in the glass skin the Topbar does the same (George, 4 Dec 2026): the bar itself
+   turns clear, a masked blur of the bar role fills the status bar and fades out under the
+   controls, and each TopbarGlass group (shell/AppShell.tsx) is a glass pebble or capsule: the
+   menu on the left, the brand or title centred in the room between, the actions on the right. From 768px and in
+   enterprise the groups are display: contents and the bar stays flush with the sidebar.
+   Unlayered on purpose, so it wins over the bar's own utilities. The `header…[data-variant]`
+   selector also outranks liquid-glass.css's backdrop on the bar. */
+.ui-topbar-glass {
+  display: contents;
+}
+.ui-topbar-glass > .ui-lg-layer {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  [data-skin="glass"] header.ui-topbar[data-variant] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-skin="glass"] header.ui-topbar[data-variant] > .ui-lg-layer {
+    display: none;
+  }
+  /* the scroll edge: the bar's frosted fill behind the status bar and the controls, fading out
+     a little below them, so content scrolling up softens into the top instead of being cut */
+  [data-skin="glass"] header.ui-topbar[data-variant]::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: calc(100% + 16px);
+    pointer-events: none;
+    background: var(--bar);
+    -webkit-backdrop-filter: var(--chrome-filter);
+    backdrop-filter: var(--chrome-filter);
+    -webkit-mask-image: linear-gradient(to bottom, var(--canvas) 45%, transparent);
+    mask-image: linear-gradient(to bottom, var(--canvas) 45%, transparent);
+  }
+  [data-skin="glass"] .ui-topbar-glass {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 44px;
+    border-radius: 999px;
+    background: var(--bar);
+    box-shadow: var(--glass-rim), var(--shadow-sm);
+    -webkit-backdrop-filter: var(--chrome-filter);
+    backdrop-filter: var(--chrome-filter);
+  }
+  [data-skin="glass"] .ui-topbar-glass > .ui-lg-layer {
+    display: block;
+  }
+  [data-skin="glass"] .ui-lg:not([data-lg-lens]).ui-topbar-glass > .ui-lg-layer {
+    display: none;
+  }
+  [data-skin="glass"] .ui-topbar-glass[data-slot="start"] {
+    grid-column: 1;
+    justify-self: start;
+  }
+  [data-skin="glass"] .ui-topbar-glass[data-slot="middle"] {
+    grid-column: 2;
+    justify-self: center;
+    max-width: 100%;
+    padding-inline: 14px;
+  }
+  [data-skin="glass"] .ui-topbar-glass[data-slot="end"] {
+    grid-column: 3;
+    justify-self: end;
+  }
+  /* a press inside a pebble lights a round patch, not a square one */
+  [data-skin="glass"] .ui-topbar-glass button {
+    border-radius: 999px;
+  }
+}
+/* the page colour behind the status bar: iOS 26 paints the strip above a home-screen app from
+   the root's background, so the root carries the canvas, not the browser's white */
+html:has(.ui-app) {
+  background-color: var(--canvas);
+}
+
 /* ---- The glass skin, for the components' classes ------------------------
    `glass:` applies a utility only under <html data-skin="glass">, e.g.
    `glass-chrome` is the CSS material's backdrop blur for FIXED chrome (top
