@@ -145,15 +145,24 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 
 /* Content and footer sit under a header, which carries the top padding. When either is the
    card's first part (no header), it carries the top padding itself, so text never touches the
-   card's top edge. */
+   card's top edge. In the glass skin the card's first children are its two glass layers
+   (.ui-lg-fill, .ui-lg-light), so "first part" also means straight after them. */
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('ui-card-content px-4 pb-4 first:pt-4', className)} {...props} />;
+  return (
+    <div
+      className={cn('ui-card-content px-4 pb-4 first:pt-4 [.ui-lg-light+&]:pt-4', className)}
+      {...props}
+    />
+  );
 }
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('ui-card-footer flex items-center gap-2 px-4 pb-4 first:pt-4', className)}
+      className={cn(
+        'ui-card-footer flex items-center gap-2 px-4 pb-4 first:pt-4 [.ui-lg-light+&]:pt-4',
+        className,
+      )}
       {...props}
     />
   );
