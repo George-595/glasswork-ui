@@ -508,7 +508,6 @@ export function AppShell({
                 // curve, 380ms in and 260ms out (George, 4 Dec 2026: "smooth and fast & premium")
                 'max-md:[transition:translate_var(--dur-drawer-out)_var(--ease-drawer),visibility_var(--dur-drawer-out)]',
                 'group-data-[drawer-open]/shell:max-md:[transition-duration:var(--dur-drawer-in)]',
-                'max-md:will-change-[translate]',
               )}
               aria-label="Sidebar"
             >
