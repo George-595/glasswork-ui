@@ -231,8 +231,9 @@ export function InboxTab() {
             variant="outline"
             aria-disabled={view.more || undefined}
             onClick={() => void loadMore()}
+            loading={view.more}
           >
-            {view.more ? 'Loading…' : 'Load more'}
+            Load more
           </Button>
         </Cluster>
       )}

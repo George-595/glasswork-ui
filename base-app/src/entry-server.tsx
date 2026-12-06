@@ -1,6 +1,7 @@
 import { renderToPipeableStream } from 'react-dom/server';
 import { InitialData } from '~/core/api';
 import { config } from '~/core/config';
+import { widthFromCookie } from '~/core/hooks';
 import { normalizePath } from '~/core/router';
 import { type ThemePrefs, themeFromCookie, themeOf } from '~/core/ui';
 import { Providers } from './app/Providers';
@@ -87,7 +88,8 @@ export function initialState(
   queries: Record<string, unknown>,
   now: string,
 ): InitialState {
-  return { theme: themeFromCookie(cookie), queries, now };
+  const width = widthFromCookie(cookie);
+  return { theme: themeFromCookie(cookie), queries, now, ...(width ? { width } : {}) };
 }
 
 export interface RenderInput {
@@ -121,21 +123,24 @@ export async function render({ url, state, nonce }: RenderInput): Promise<Render
   await loadInitialRoute(new URL(url, 'http://app.invalid').pathname, me?.user != null);
   return new Promise((resolve, reject) => {
     const data = new InitialData(state.queries, state.now);
-    const stream = renderToPipeableStream(<Providers url={url} data={data} theme={state.theme} />, {
-      ...(nonce ? { nonce } : {}),
-      // React moves a finished boundary larger than 12.8 kB out of line (a hidden copy and a script
-      // that swaps it in) even when it completed before anything was sent. The page is that big, and
-      // it is complete, so keep it in place: only a section still waiting streams in behind a fallback.
-      progressiveChunkSize: 1 << 30,
-      onShellReady() {
-        resolve({ pipe: (out) => stream.pipe(out), abort: () => stream.abort() });
+    const stream = renderToPipeableStream(
+      <Providers url={url} data={data} theme={state.theme} width={state.width} />,
+      {
+        ...(nonce ? { nonce } : {}),
+        // React moves a finished boundary larger than 12.8 kB out of line (a hidden copy and a script
+        // that swaps it in) even when it completed before anything was sent. The page is that big, and
+        // it is complete, so keep it in place: only a section still waiting streams in behind a fallback.
+        progressiveChunkSize: 1 << 30,
+        onShellReady() {
+          resolve({ pipe: (out) => stream.pipe(out), abort: () => stream.abort() });
+        },
+        onShellError: reject,
+        onError(error) {
+          console.error(
+            JSON.stringify({ level: 'error', msg: 'render failed', detail: String(error) }),
+          );
+        },
       },
-      onShellError: reject,
-      onError(error) {
-        console.error(
-          JSON.stringify({ level: 'error', msg: 'render failed', detail: String(error) }),
-        );
-      },
-    });
+    );
   });
 }

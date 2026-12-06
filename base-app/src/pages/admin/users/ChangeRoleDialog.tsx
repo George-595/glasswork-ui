@@ -68,8 +68,8 @@ export function ChangeRoleDialog({ user, onClose, onSave }: ChangeRoleDialogProp
           <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" form={FORM_ID} disabled={saving}>
-            {saving ? 'Saving…' : 'Save role'}
+          <Button type="submit" size="sm" form={FORM_ID} disabled={saving} loading={saving}>
+            Save role
           </Button>
         </>
       }

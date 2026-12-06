@@ -112,7 +112,7 @@ export default function ForgotPasswordPage() {
               />
             </FormField>
             <Button type="submit" variant="primary" size="lg" loading={sending}>
-              {sending ? 'Sending…' : 'Send reset link'}
+              Send reset link
             </Button>
           </Stack>
         </form>

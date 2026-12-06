@@ -121,6 +121,24 @@ describe('Tabs', () => {
     { id: 'b', label: 'Beta', content: 'B body' },
     { id: 'c', label: 'Gamma', content: 'C body' },
   ];
+  it('holds a count slot from the first paint, so a count arriving never widens the tab', () => {
+    render(
+      <Tabs
+        tabs={[
+          { id: 'a', label: 'Open', count: null, content: 'x' },
+          { id: 'b', label: 'Drafts', count: 1234, content: 'y' },
+        ]}
+        label="Demo"
+      />,
+    );
+    const slots = $$('.ui-tab-count');
+    expect(slots).toHaveLength(2);
+    for (const s of slots) expect(s.className).toContain('min-w-[3ch]');
+    expect(slots[0]?.textContent).toBe('');
+    expect(slots[0]?.getAttribute('aria-hidden')).toBe('true');
+    expect(slots[1]?.textContent).toBe('99+');
+  });
+
   it('is a 48 px target both ways on a touch screen, even for a short label', () => {
     render(<Tabs tabs={[{ id: 'a', label: 'All', content: 'x' }]} label="Demo" />);
     const cls = $('[role="tab"]').className;
