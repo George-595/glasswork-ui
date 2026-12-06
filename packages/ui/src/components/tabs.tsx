@@ -180,12 +180,15 @@ export function Tabs({
             >
               {t.label}
               {t.count !== undefined && (
-                <span
-                  className="ui-tab-count ms-1.5 inline-block min-w-[3ch] text-start tabular-nums text-fg-muted"
-                  aria-hidden={t.count === null || undefined}
-                >
-                  {t.count === null ? '' : t.count > 99 ? '99+' : t.count}
-                </span>
+                <>
+                  {/* a real space, so the tab's name reads "Open 3", not "Open3" */}{' '}
+                  <span
+                    className="ui-tab-count inline-block min-w-[3ch] text-start tabular-nums text-fg-muted"
+                    aria-hidden={t.count === null || undefined}
+                  >
+                    {t.count === null ? '' : t.count > 99 ? '99+' : t.count}
+                  </span>
+                </>
               )}
             </TabsTrigger>
           ))}
