@@ -41,7 +41,7 @@ export function versionLines(root) {
 export function mismatches(lines) {
   const want = lines.find(([k]) => k === 'packages/ui version')?.[1];
   return lines
-    .filter(([, v]) => v !== want)
+    .filter(([, v]) => typeof want !== 'string' || v !== want)
     .map(([k, v]) => `${k} is ${v ?? 'missing'}, want ${want}`);
 }
 

@@ -41,3 +41,12 @@ test('this repo agrees with itself', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   assert.deepEqual(mismatches(versionLines(root)), []);
 });
+
+test('no packages/ui version at all fails, even if every line is missing', () => {
+  assert.ok(
+    mismatches([
+      ['packages/ui version', undefined],
+      ['base-app -> @apps/ui', undefined],
+    ]).length > 0,
+  );
+});

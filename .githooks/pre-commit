@@ -6,8 +6,14 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 if git diff --cached --quiet -- . ':!*.md'; then exit 0; fi   # docs-only commits skip the gate
-npm run --silent check >/tmp/glasswork-precommit.log 2>&1 || {
-  tail -30 /tmp/glasswork-precommit.log
-  echo "pre-commit: npm run check failed (full log /tmp/glasswork-precommit.log)" >&2
+if [ ! -d node_modules ]; then
+  echo "pre-commit: no node_modules in this checkout, gate skipped; run npm install, then npm run check" >&2
+  exit 0
+fi
+# Checks the working tree, so a partly staged commit is judged on the whole tree.
+log="$(git rev-parse --git-dir)/precommit.log"
+npm run --silent check >"$log" 2>&1 || {
+  tail -30 "$log"
+  echo "pre-commit: npm run check failed (full log $log)" >&2
   exit 1
 }
