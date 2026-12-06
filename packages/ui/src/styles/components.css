@@ -91,6 +91,52 @@ html:has(.ui-topbar) {
   vertical-align: middle;
 }
 
+/* ---- The chrome's blur sits behind its words ------------------------------
+   On George's iPad (Safari, 6 Dec 2026) every word in the flush top bar and the sidebar's head
+   came out soft: WebKit draws the text of an element that carries a backdrop-filter inside the
+   filtered layer. So the top bar and the sidebar no longer carry the blur themselves: a layer
+   behind their content does (::before), and the words stay crisp. The top bar's blur also waits
+   for the page to scroll, as on the phone: at the top of a page there is nothing under the bar to
+   blur ("Still getting the top blur on the hub"). Where scroll-driven animations are missing the
+   blur is simply on. Phones keep their own floating bar below. */
+@media (min-width: 768px) {
+  [data-skin="glass"] header.ui-topbar[data-variant][class] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    isolation: isolate;
+  }
+  [data-skin="glass"] header.ui-topbar[data-variant]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: var(--chrome-filter);
+    backdrop-filter: var(--chrome-filter);
+  }
+  @supports (animation-timeline: scroll()) {
+    [data-skin="glass"] header.ui-topbar[data-variant]::before {
+      animation: ui-topbar-edge linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 24px;
+    }
+  }
+}
+[data-skin="glass"] aside.ui-sidebar[aria-label][id] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  isolation: isolate;
+}
+[data-skin="glass"] aside.ui-sidebar[aria-label]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--chrome-filter);
+  backdrop-filter: var(--chrome-filter);
+}
+
 /* ---- The floating top bar: a phone in the glass skin ------------------------
    iOS 26 draws no bar across the top of an app: the controls float in Liquid Glass over the
    content, which scrolls under a blur that fades out below them (Apple's scroll edge effect).
@@ -199,6 +245,9 @@ html:has(.ui-topbar) {
   }
 }
 @keyframes ui-topbar-edge {
+  from {
+    opacity: 0;
+  }
   to {
     opacity: 1;
   }
