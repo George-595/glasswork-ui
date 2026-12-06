@@ -384,6 +384,16 @@ describe('KpiRow', () => {
     expect($('[role="status"]').textContent).toContain('Loading revenue figures');
   });
 
+  it('holds the rows its tiles will have while their items are unknown (a footnote too)', () => {
+    render(
+      <KpiRow loading skeletons={2} skeletonShape={{ foot: true, trend: false, footnote: true }} />,
+    );
+    const skeletons = $$('.ui-kpi-skeleton');
+    expect(skeletons).toHaveLength(2);
+    for (const s of skeletons) expect(s.querySelector('.text-\\[13px\\]')).not.toBeNull();
+    expect(document.querySelector('.ui-kpi-skeleton .aspect-\\[5\\/1\\]')).toBeNull();
+  });
+
   it('shows the error state instead of the tiles', () => {
     const onRetry = vi.fn<() => void>();
     render(<KpiRow items={items} error={{ what: 'key figures', error: 'down', onRetry }} />);
