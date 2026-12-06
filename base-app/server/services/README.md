@@ -41,7 +41,7 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
 - A service that must tell someone calls `notifier.notify(tx, …)` inside its own transaction; never `realtime.publish`
   in a transaction (use `afterCommit(tx, hook)` for any in-process side effect that must wait for the commit).
 - A service that ends a session calls `realtime.disconnectSession(sessionId)` / `disconnectUser(userId)` after the commit.
-The account and sign-in flows (ENGINEERING §7 "Tokens, passwords and uploads"):
+The account and sign-in flows:
 - `tokens.ts`: the single-use tokens behind emailed links. 32 random bytes, only the SHA-256 stored,
   invite 7 days / reset 1 hour, a new token voids the older unused ones of its purpose, and `consume`
   is one conditional UPDATE inside the transaction of the action it unlocks (two concurrent uses: one

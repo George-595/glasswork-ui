@@ -7,7 +7,7 @@ import type { DbDriver } from '../types.ts';
      const d = dialectFor(driver);
      `CREATE TABLE users (id ${d.id} NOT NULL, created_at ${d.timestamp} NOT NULL, ...)`
 
-   Timestamps (the contract, ENGINEERING §7 "Database design"): the column is native where
+   Timestamps (the contract): the column is native where
    the database has a native type, and every driver hands them back as ISO-8601 UTC text with
    milliseconds (`2026-10-12T08:30:00.123Z`), whatever the column type. */
 export interface Dialect {

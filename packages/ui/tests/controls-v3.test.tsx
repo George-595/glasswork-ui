@@ -108,7 +108,7 @@ describe('Button levels', () => {
     });
   }
 
-  it('has exactly the eight levels of ENGINEERING §5', () => {
+  it('has exactly the eight button levels', () => {
     expect([...BUTTON_LEVELS]).toEqual([
       'primary',
       'secondary',

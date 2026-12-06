@@ -45,15 +45,15 @@
             "patterns": [
               {
                 "group": ["@apps/ui"],
-                "message": "Import UI from ~/core/ui. See apps/ENGINEERING.md §2."
+                "message": "Import UI from ~/core/ui."
               },
               {
                 "group": ["**/server/**", "pg", "mysql2", "node:*"],
-                "message": "The client never imports server code. See apps/ENGINEERING.md §2."
+                "message": "The client never imports server code."
               },
               {
                 "group": ["**/fixtures", "**/fixtures/**"],
-                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures. See apps/ENGINEERING.md §2."
+                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures."
               }
             ]
           }
@@ -69,19 +69,19 @@
             "patterns": [
               {
                 "group": ["@apps/ui"],
-                "message": "Pages import UI from ~/core/ui. See apps/ENGINEERING.md §2."
+                "message": "Pages import UI from ~/core/ui."
               },
               {
                 "group": ["~/app", "~/app/**", "**/app/**", "~/pages/**"],
-                "message": "Pages never import app/ or other pages. See apps/ENGINEERING.md §2."
+                "message": "Pages never import app/ or other pages."
               },
               {
                 "group": ["**/server/**", "pg", "mysql2", "node:*"],
-                "message": "The client never imports server code. See apps/ENGINEERING.md §2."
+                "message": "The client never imports server code."
               },
               {
                 "group": ["**/fixtures", "**/fixtures/**"],
-                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures. See apps/ENGINEERING.md §2."
+                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures."
               }
             ]
           }
@@ -103,15 +103,15 @@
             "patterns": [
               {
                 "group": ["@apps/ui", "~/core/ui", "~/core/ui/**"],
-                "message": "Only core/ui touches the UI kit. See apps/ENGINEERING.md §2."
+                "message": "Only core/ui touches the UI kit."
               },
               {
                 "group": ["**/server/**", "pg", "mysql2", "node:*"],
-                "message": "The client never imports server code. See apps/ENGINEERING.md §2."
+                "message": "The client never imports server code."
               },
               {
                 "group": ["**/fixtures", "**/fixtures/**"],
-                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures. See apps/ENGINEERING.md §2."
+                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures."
               }
             ]
           }
@@ -127,11 +127,11 @@
             "patterns": [
               {
                 "group": ["**/server/**", "pg", "mysql2"],
-                "message": "The client never imports server code. See apps/ENGINEERING.md §2."
+                "message": "The client never imports server code."
               },
               {
                 "group": ["**/fixtures", "**/fixtures/**"],
-                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures. See apps/ENGINEERING.md §2."
+                "message": "Client code gets data from the API (~/core/api), never from fixtures/. Tests may use fixtures."
               }
             ]
           }
@@ -147,7 +147,7 @@
             "patterns": [
               {
                 "group": ["**/server/**", "pg", "mysql2"],
-                "message": "Client tests never import server code. See apps/ENGINEERING.md §2."
+                "message": "Client tests never import server code."
               }
             ]
           }
@@ -174,7 +174,7 @@
                   "pg",
                   "mysql2"
                 ],
-                "message": "lib/ is pure, environment-free code: it imports nothing outside lib/. See apps/ENGINEERING.md §2."
+                "message": "lib/ is pure, environment-free code: it imports nothing outside lib/."
               }
             ]
           }
@@ -200,7 +200,7 @@
                   "pg",
                   "mysql2"
                 ],
-                "message": "fixtures/ imports only lib/ and shared/. See apps/ENGINEERING.md §2."
+                "message": "fixtures/ imports only lib/ and shared/."
               }
             ]
           }
@@ -216,7 +216,7 @@
             "patterns": [
               {
                 "group": ["*", "./*", "../*", "**"],
-                "message": "shared/ is type-only and imports nothing. See apps/ENGINEERING.md §2."
+                "message": "shared/ is type-only and imports nothing."
               }
             ]
           }
@@ -232,7 +232,7 @@
             "patterns": [
               {
                 "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
-                "message": "The server never imports client code. See apps/ENGINEERING.md §2."
+                "message": "The server never imports client code."
               }
             ]
           }
@@ -249,7 +249,7 @@
             "patterns": [
               {
                 "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
-                "message": "The server never imports client code. See apps/ENGINEERING.md §2."
+                "message": "The server never imports client code."
               },
               {
                 "group": [
@@ -260,7 +260,7 @@
                   "pg",
                   "mysql2"
                 ],
-                "message": "Routes call services only: no repositories, no database, no LLM client. See apps/ENGINEERING.md §2 (routes → services → repositories → DbClient)."
+                "message": "Routes call services only: no repositories, no database, no LLM client. Layers: routes → services → repositories → DbClient."
               }
             ]
           }
@@ -277,11 +277,11 @@
             "patterns": [
               {
                 "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
-                "message": "The server never imports client code. See apps/ENGINEERING.md §2."
+                "message": "The server never imports client code."
               },
               {
                 "group": ["**/routes/**", "**/infra/http/**"],
-                "message": "Services know nothing about HTTP. See apps/ENGINEERING.md §2 (routes → services → repositories → DbClient)."
+                "message": "Services know nothing about HTTP. Layers: routes → services → repositories → DbClient."
               }
             ]
           }
@@ -298,7 +298,7 @@
             "patterns": [
               {
                 "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
-                "message": "The server never imports client code. See apps/ENGINEERING.md §2."
+                "message": "The server never imports client code."
               },
               {
                 "group": [
@@ -308,7 +308,7 @@
                   "**/infra/llm/**",
                   "**/fixtures/**"
                 ],
-                "message": "Repositories hold SQL only; they call nothing above them. See apps/ENGINEERING.md §2 (routes → services → repositories → DbClient)."
+                "message": "Repositories hold SQL only; they call nothing above them. Layers: routes → services → repositories → DbClient."
               }
             ]
           }
@@ -325,7 +325,7 @@
             "patterns": [
               {
                 "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
-                "message": "The server never imports client code. See apps/ENGINEERING.md §2."
+                "message": "The server never imports client code."
               },
               {
                 "group": [
@@ -335,7 +335,7 @@
                   "**/config/**",
                   "**/fixtures/**"
                 ],
-                "message": "infra/* is the bottom layer: it never imports the app. See apps/ENGINEERING.md §2 (routes → services → repositories → DbClient)."
+                "message": "infra/* is the bottom layer: it never imports the app. Layers: routes → services → repositories → DbClient."
               }
             ]
           }

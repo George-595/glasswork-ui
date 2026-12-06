@@ -1,4 +1,4 @@
-// check-pages — pages are made of kit components and nothing else (ENGINEERING §13).
+// check-pages — pages are made of kit components and nothing else.
 //
 //   node scripts/check-pages.mjs [--strict] [--all] [root]
 //
@@ -13,7 +13,7 @@
 // className is allowed to carry ONLY these utilities (with an optional responsive prefix
 // sm: md: lg: xl: 2xl:): `sr-only`, `col-span-*`, `row-span-*`. Anything else means the kit is
 // missing a component or a prop: add it there, with its test and axe pass, instead of styling
-// around it in the page (ENGINEERING §13). Do not grow ALLOWED to make a page pass.
+// around it in the page. Do not grow ALLOWED to make a page pass.
 //
 // Default mode prints the report and exits 0. `--strict` exits 1 on any finding;
 // `npm run check:pages` (and so `npm run check`) runs strict.
@@ -154,7 +154,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       `  worst files: ${worst.map(([f, n]) => `${f.replace('base-app/', '')} ${n}`).join(', ')}`,
     );
   if (r.found.length && strict) {
-    console.error('pages: FAILED (--strict). See ENGINEERING §13.');
+    console.error(
+      'pages: FAILED (--strict). Pages use kit components only; if the kit lacks a piece, add it to the kit.',
+    );
     process.exit(1);
   }
   if (r.found.length) console.log('  (report only; --strict fails on these)');

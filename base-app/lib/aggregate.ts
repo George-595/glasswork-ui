@@ -2,7 +2,7 @@ import { TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from './transactions.ts'
 
 /* Transactions summed, counted or averaged by a dimension, as chart series. Pure: the server's
    agent actions run it over the rows a query found, and a page could run it over rows it
-   already holds (ENGINEERING §14 rule 71).
+   already holds.
 
    Money comes in as minor units and goes out as pounds, the unit every visual uses. Time
    groups are UTC days, ISO weeks (named by their Monday) and months, in order, with the empty

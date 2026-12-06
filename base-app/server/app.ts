@@ -238,7 +238,6 @@ const DEMO_NOTE = [
   '- [Source and docs on GitHub](https://github.com/George-595/glasswork-ui)',
   '- [Using the kit in an app](https://github.com/George-595/glasswork-ui/blob/main/docs/USING-THE-KIT.md)',
   '- [Licence: PolyForm Shield 1.0.0, source-available](https://github.com/George-595/glasswork-ui/blob/main/LICENSE.md)',
-  '- [Engineering standards](https://github.com/George-595/glasswork-ui/blob/main/ENGINEERING.md)',
   "- [The author's portfolio](https://george595.dev/)",
 ].join('\n');
 

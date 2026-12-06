@@ -65,7 +65,6 @@ for every component in its states. To start an app of your own: `cd base-app && 
 | [`packages/ui/`](packages/ui/README.md) | `@apps/ui`: the components, the two skins, light and dark |
 | [`packages/colors/`](packages/colors/README.md) | `@apps/colors`: every colour, as roles per skin and mode, with the contrast gate |
 | [`base-app/`](base-app/README.md) | the app template |
-| [`ENGINEERING.md`](ENGINEERING.md) | the standards everything here is held to |
 | [`docs/LAUNCH-CHECKLIST.md`](docs/LAUNCH-CHECKLIST.md) | the legal basics before an app built on the kit goes live: privacy notice, terms, consent, erasing accounts, cookies, licences, refunds, honest claims, AI disclosure |
 | [`docs/USING-THE-KIT.md`](docs/USING-THE-KIT.md) | how an app installs the kit (a pinned release from `releases/`, made by `scripts/kit-release.mjs`) and the app frame every app uses |
 

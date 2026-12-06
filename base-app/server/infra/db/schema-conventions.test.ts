@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { introspect, type TableInfo } from './introspect.ts';
 import { openTestDb, TEST_TARGETS, type TestDb } from './test-databases.ts';
 
-/* The schema held to its own rules (ENGINEERING §7 "Database design"), by reading the LIVE
+/* The schema held to its own rules, by reading the LIVE
    schema back from each database after the migrations ran, not by reading the migration
    text. Runs on SQLite always; on Postgres and MySQL when TEST_POSTGRES_URL / TEST_MYSQL_URL
    are set (`npm run test:db`). Adding a table or column that breaks a rule fails here. */

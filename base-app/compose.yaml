@@ -8,7 +8,7 @@
 # The password below is a fixed, PUBLIC development value. It protects nothing; a real
 # deployment sets its own credentials through DATABASE_URL and never uses this file.
 #
-# How the images were chosen (George's 7-day quarantine, ENGINEERING §3): each is pinned by
+# How the images were chosen (George's 7-day quarantine): each is pinned by
 # version AND digest, and the digest names a release published more than 7 days before it was
 # pinned. To move one: pick the newest tag older than 7 days (Docker Hub "Last pushed"), copy
 # its manifest-list digest (`docker buildx imagetools inspect <image>:<tag>`), and change the

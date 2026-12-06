@@ -19,7 +19,7 @@ and explained in [`../SCHEMA.md`](../SCHEMA.md).
   cycle, see the baseline's header).
 - **Name everything** (`pk_`, `fk_`, `uq_`, `ix_`, `ck_`), give every foreign key an `ON DELETE` and an index,
   CHECK every enum-like column, NOT NULL unless null means something. `../schema-conventions.test.ts` fails
-  the build if you forget; the rules are in ENGINEERING §7 "Database design".
+  the build if you forget; `schema-conventions.test.ts` holds the rules.
 - The whole run is one transaction under a lock, so two runners at once are safe. On Postgres a
   `pg_advisory_xact_lock` serialises them (it works through PgBouncer's transaction pooling) and every pending
   migration commits together or not at all; `lock_timeout` and `statement_timeout` are set locally, so a

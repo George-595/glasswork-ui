@@ -2,7 +2,7 @@ import { type Dialect, dialectFor } from './dialect.ts';
 import type { Migration } from './types.ts';
 
 /* The baseline schema. See ../SCHEMA.md for the diagram and every table's purpose, and
-   ENGINEERING §7 "Database design" for the rules this file follows:
+   schema-conventions.test.ts for the rules this file is held to:
 
    - every constraint and index is named: pk_<table>, fk_<table>_<column>, uq_<table>_<cols>,
      ix_<table>_<cols>, ck_<table>_<rule>;

@@ -1,5 +1,5 @@
 // check-craft — motion and wording habits that make an interface feel generated or janky
-// (ENGINEERING §14, rule 137). Adapted from the lint in Leonxlnx/taste-skill (MIT, © 2026 Leonxlnx);
+// Adapted from the lint in Leonxlnx/taste-skill (MIT, © 2026 Leonxlnx);
 // only the rules that agree with the kit's own design are kept.
 //
 //   node scripts/check-craft.mjs [--strict] [root]
@@ -149,9 +149,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (const [cat, n] of Object.entries(byCat))
     console.log(`  ${cat.padEnd(14)} ${String(n).padStart(4)}  ${RULE[cat]}`);
   if (r.found.length && strict) {
-    console.error(
-      'craft: FAILED (--strict). See ENGINEERING §14; `craft-ok: <reason>` marks a deliberate exception.',
-    );
+    console.error('craft: FAILED (--strict). `craft-ok: <reason>` marks a deliberate exception.');
     process.exit(1);
   }
   if (r.found.length) console.log('  (report only; --strict fails on these)');

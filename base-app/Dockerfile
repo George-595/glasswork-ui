@@ -7,7 +7,7 @@
 #   docker run -p 8787:8787 --env-file base-app/.env base-app
 #
 # The base image is pinned by digest (node:24.22.1-bookworm-slim). It was
-# published on 21 Oct 2026, inside the 7-day quarantine of apps/ENGINEERING.md
+# published on 21 Oct 2026, inside the 7-day dependency quarantine
 # section 3, as the security fix for the eMudhra intermediate CA key compromise
 # (20 Oct 2026): 24.22.1 removes emSign ECC Root CA - G3 from Node's bundled root
 # store, which 24.20.0 trusted. George's exception is recorded in

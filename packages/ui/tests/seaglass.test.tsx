@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* Sea glass: the lag fallback (George, Oct 2026: after 5 s of lag, stop animating), the views a
    stage falls to, the flat fill a piece paints without a GPU, and the page's one WebGL context
-   shared with AnimatedBackground (ENGINEERING.md §5). jsdom has no WebGL, so the engine is a
+   shared with AnimatedBackground. jsdom has no WebGL, so the engine is a
    stub that reports what the stage asked of it and lets a test hand back a verdict. */
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

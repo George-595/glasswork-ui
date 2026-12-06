@@ -3,7 +3,7 @@
 The shell: the route table, the frame around every page, and the choice of which page shows.
 
 - `routes.ts`: `ROUTES`, `NOT_FOUND_ROUTE`, `REDIRECTS` and `resolveRoute`. Admin routes carry `requires: 'admin'`. A route may declare
-  `prefetch: (url) => string[]`, the GET API paths its page makes first, which a server render answers ahead of the browser (ENGINEERING §15).
+  `prefetch: (url) => string[]`, the GET API paths its page makes first, which a server render answers ahead of the browser.
   The `account` group (the Account page) is a signed-in route reached from the user menu and the palette, not
   the sidebar. `PUBLIC_ROUTES` (`/accept-invite`, `/forgot-password`, `/reset-password`) are pages with no
   shell and no role: the gate renders one in place of the sign-in page whenever the address is its path,
@@ -47,7 +47,7 @@ The shell: the route table, the frame around every page, and the choice of which
   light/dark toggle), the Admin menu (admins only) and the user menu. `UserMenu.tsx` shows an
   `Avatar` (the user's photo when they have one) and holds Account and Sign out. No CSS lives here: the root is the kit's `AppRoot`, the loading gate is
   `AuthLayout`, the crash fallback is a `Notice`, the room-saving hides are `Show`, and the shortcut help is a
-  `DescriptionList` (ENGINEERING §13).
+  `DescriptionList`.
 - **Ask panel** (`AskPanel.tsx`): the topbar's Ask button (sparkles; not on the Assistant page) or `a` opens
   the assistant in a right `Sheet` over the page. Every message sends `context: { path, title }` for the
   page, plus `selection` when a page opened it about one thing with `askAbout({ kind, id, label })`
@@ -70,7 +70,7 @@ The shell: the route table, the frame around every page, and the choice of which
 - **Server rendering** (`Providers.tsx`, `../entry-server.tsx`, `../main.tsx`, `../initial-state.ts`): `Providers` is the whole tree (location, initial
   data, theme seed, auth, settings, `App`) and the one thing both the server render and the browser's `hydrateRoot` build. `App` also installs the
   click handler that turns a plain click on any in-app anchor (the kit's sidebar, menus, tab bars) into `navigate()`. `prefetch.ts`'s
-  `loadInitialRoute` is awaited before hydration so the first client render finds the page ready. See ENGINEERING §15.
+  `loadInitialRoute` is awaited before hydration so the first client render finds the page ready.
 - **To add a page:** a folder under `src/pages/` with `index.ts`, then one line in `ROUTES` (and `prefetch` if it has data to show at once).
 - `REDIRECTS` sends old addresses (`/admin`) to a real page: the server with a 302, the browser by rewriting the address bar. Old `#/…` links are
   rewritten at start-up (`core/router/legacy.ts`, and a copy in `index.html`).

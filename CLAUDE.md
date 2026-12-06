@@ -6,9 +6,9 @@ on it (`base-app`). Wherever older docs say `apps/`, read the repo root.
 **Checks are the rules.** `npm run check` runs before every commit (a pre-commit hook that
 `npm install` sets up) and enforces colours (roles from `@apps/colors` only), pages (kit
 components only, no `.css`, inline `style` or arbitrary Tailwind), craft, the release and every
-kit version line. `npm run verify` (adds typecheck, tests, axe, the bundle budget and the 7-day
-dependency quarantine) must pass before you call a change done; there is no CI. A check's message
-names the `ENGINEERING.md` section behind it: open that section when one fails, not the whole file.
+kit version line, and the search-provable rules in `scripts/check-rules.mjs` (each says why). `npm
+run verify` (adds typecheck, tests, axe, the bundle budget and the 7-day dependency quarantine)
+must pass before you call a change done; there is no CI.
 
 **Shipping a kit change:** raise `version` in both packages, `npm run release` (tarballs into
 `releases/`), bump `base-app`'s pins and `npm install`. Apps take the kit by pinning a release
@@ -32,6 +32,6 @@ names the `ENGINEERING.md` section behind it: open that section when one fails, 
 - A change that touches SQL is done only when `npm run test:db` passes on SQLite, Postgres and MySQL. Keep migrations small: MySQL DDL cannot roll back, so fix forward.
 - Server rendering: draw the server's value first and browser-only values after mount (`useHydrated`); server-drawn dates use a fixed zone.
 - Pad the known- and unknown-account paths to the same minimum time; mail goes through the outbox.
-- Every audit finding becomes a numbered rule at the end of `ENGINEERING.md` §14 with the check that enforces it; never delete one without George's say-so.
+- Every audit finding or repeated mistake becomes a check (a rule in `scripts/check-rules.mjs`, a lint or a test), not prose. Kit comments still cite the old `ENGINEERING.md` (deleted 6 Dec 2026 by George's ablation rule; it is in git history): drop them in the next kit release.
 
 Lint is oxlint, formatting is biome. Do not add ESLint or Prettier.

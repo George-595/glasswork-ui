@@ -13,7 +13,7 @@ This is a practical checklist, not legal advice.
 | Item | Where |
 |---|---|
 | No tracking cookies. The only cookies are the session (strictly necessary) and the theme preference the user picks; both are exempt from consent, so **no cookie banner is needed** until an app adds analytics or ads | `base-app/server/infra/http/cookies.ts`, `packages/ui/src/theme/themeCookie.ts` |
-| Passwords hashed, sessions in http-only cookies, secrets only in the environment, data encrypted in transit (HTTPS) and at rest by the database host | `ENGINEERING.md`, `base-app/server/services/passwords.ts` |
+| Passwords hashed, sessions in http-only cookies, secrets only in the environment, data encrypted in transit (HTTPS) and at rest by the database host | `base-app/server/services/passwords.ts` |
 | Retention: read notifications, finished jobs, sent emails and audit events are pruned on a schedule | `base-app/server/services/housekeeping.ts` |
 | AI is visible: the assistant's replies sit in the chat, and anything it would change is drafted on an approval card first | `packages/ui/src/ai/`, `base-app/server/services/actions/` |
 | Every piece of third-party code keeps its licence and notice | `NOTICE`, `packages/ui/THIRD_PARTY_NOTICES.md` |

@@ -4,7 +4,7 @@ import { reloadApp } from './reload';
    that kept the app open for days then asks for a file that is gone, or an offline phone asks for
    one it never fetched: the browser's `import()` rejects. The browser words differ, the cause is
    the same. These helpers tell that failure from a bug in our own code and recover from it:
-   one reload, never a loop (ENGINEERING.md and README "A deploy while the app is open"). */
+   one reload, never a loop (README "A deploy while the app is open"). */
 
 /* Chrome: "Failed to fetch dynamically imported module: <url>". Firefox: "error loading
    dynamically imported module". Safari: "Importing a module script failed." Vite's own

@@ -320,7 +320,7 @@ describe('Input, Textarea, Label and NativeSelect', () => {
     expect(el.querySelector('textarea')?.classList.contains('ui-input')).toBe(true);
     expect(el.querySelector('select')?.classList.contains('ui-select')).toBe(true);
     // the glass material: the rim in glass, and NO backdrop filter (a control sits in content
-    // that scrolls: ENGINEERING.md §5)
+    // that scrolls)
     expect(input?.className).not.toMatch(/glass-blur|glass-chrome|backdrop-filter/);
     expect(input?.className).toContain('glass:[--field-shadow:var(--elev-0)]');
   });

@@ -6,7 +6,7 @@
 // @apps/ui and @apps/colors (ui's colour source) copied to <dest>/vendor/ui and
 // <dest>/vendor/colors (package.json's "workspaces": ["vendor/*"] makes both workspaces
 // there, so the "@apps/ui" / "@apps/colors": "0.1.0" pins resolve to them),
-// ENGINEERING.md, a .dockerignore, and the Dockerfile rewritten for a build
+// a .dockerignore, and the Dockerfile rewritten for a build
 // context of <dest> instead of apps/. Then, in <dest>:
 //
 //   npm install && npm run verify && npm run build
@@ -81,21 +81,6 @@ cpSync(join(apps, 'packages/colors'), join(dest, 'vendor/colors'), {
   recursive: true,
   filter: keep,
 });
-cpSync(join(apps, 'ENGINEERING.md'), join(dest, 'ENGINEERING.md'));
-
-// ENGINEERING.md sat one folder above the app; in the copy it sits beside it
-const relink = (dir) => {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name);
-    if (e.isDirectory() && e.name !== 'vendor' && e.name !== 'node_modules') relink(p);
-    else if (e.name.endsWith('.md') && p !== join(dest, 'ENGINEERING.md')) {
-      const md = readFileSync(p, 'utf8');
-      const out = md.replace(/\]\(\.\.\/((?:\.\.\/)*)ENGINEERING\.md/g, '](./$1ENGINEERING.md');
-      if (out !== md) writeFileSync(p, out);
-    }
-  }
-};
-relink(dest);
 
 // .dockerignore: apps/'s, which ignores the same things in the same context shape
 const ignore = readFileSync(join(apps, '.dockerignore'), 'utf8')

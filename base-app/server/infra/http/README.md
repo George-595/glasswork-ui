@@ -6,7 +6,7 @@ loopback/`PUBLIC_HOSTS` Host guard, static files first in production), `router.t
 envelopes, 500s with an `errorId`), `json.ts` (body reading with a size cap, `sendJson`, which compresses bodies of 1 kB or more), `encoding.ts` (`Accept-Encoding` negotiation, Brotli/gzip, `Vary` and `If-None-Match` helpers),
 `sse.ts` (the server-sent events writer: `openSse(req, res)` gives `send`, `comment`, `signal`, `close`; see below), `cookies.ts`, `static.ts` (the built client: traversal-safe, hashed assets immutable, SPA
 fallback for extensionless paths unless pages are server-rendered, precompressed `.br` / `.gz` files negotiated, ETags), `ssr.ts` / `ssr-source.ts` / `internal.ts` (server rendering: the page request, where the
-render code comes from, the in-process API call; ENGINEERING §15), `types.ts`.
+render code comes from, the in-process API call), `types.ts`.
 
 - The app's routes live in `server/routes/`; `main.ts` passes them in.
 - **May import:** `infra/log`, `shared/`. **Never:** routes, services, repositories, config.

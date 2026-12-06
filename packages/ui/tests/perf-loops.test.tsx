@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The loops and caps behind "glass mode is laggy" (ENGINEERING.md §5, performance): the sea
+/* The loops and caps behind "glass mode is laggy": the sea
    glass engine stops asking for frames when nothing moves and caps its canvas, the material
    maps are shared across sizes and themes. jsdom has no GPU: WebGL is a recording proxy. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

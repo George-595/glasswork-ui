@@ -13,7 +13,7 @@ Assistant page and the shell's Ask panel share one implementation.
 
 `settings/` holds the server-side settings (workspace name, maintenance mode) for the whole app.
 
-Everything here renders on a server too (ENGINEERING §15): no `window`, `document` or storage while rendering. `api/initial.tsx` is the
+Everything here renders on a server too: no `window`, `document` or storage while rendering. `api/initial.tsx` is the
 request-scoped cache a server render fills (`useApiQuery`'s optional `fromServer(path)`; `AuthProvider` and `SettingsProvider` start from
 it), `router/location.tsx` carries the request's address, and `hooks/useHydrated` marks what only the browser can know.
 

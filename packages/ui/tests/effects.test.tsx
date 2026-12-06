@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The kit's effects: what "motion never costs access" promises (ENGINEERING.md §5). jsdom has
+/* The kit's effects: what "motion never costs access" promises. jsdom has
    no WebGL, so the backdrop scene is replaced by a counting stub; what is under test is the
    component around it. */
 import { act, type ReactNode } from 'react';

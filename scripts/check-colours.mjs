@@ -2,7 +2,7 @@
 //
 //   node scripts/check-colours.mjs [--no-legacy] [--all] [--limit N] [root]
 //
-// The rule (ENGINEERING §5, §14 rule 1): every colour in apps/ is a role from @apps/colors,
+// The rule: every colour in apps/ is a role from @apps/colors,
 // used through its Tailwind utility (`bg-surface`, `text-fg-muted`) or `cssVar('role')`.
 // This scans every .css .ts .tsx .js .jsx .mjs .svg .html file (comments ignored) under the
 // folder above this script: the repo root, or the app's own folder in an exported copy. It
@@ -272,15 +272,12 @@ export const kindOf = (file) => {
 // ---- scanning -----------------------------------------------------------------------
 
 const RULE = {
-  hex: 'ENGINEERING §5, §14 rule 1: write a role, not a hex',
-  'colour-fn': 'ENGINEERING §5, §14 rule 1: no rgb()/hsl()/oklch()/color-mix(); use a role',
-  named:
-    'ENGINEERING §5, §14 rule 1: no named colours; use a role (transparent/currentColor are fine)',
-  'tw-palette':
-    'ENGINEERING §14 rule 14: no stock Tailwind palette; use a role utility (bg-surface, text-fg…)',
-  arbitrary:
-    'ENGINEERING §14 rule 14: a role has a utility (bg-surface), not a bracket with var(--role)',
-  legacy: 'ENGINEERING §14 rule 15: old colour name; use the role (packages/colors/src/roles.ts)',
+  hex: 'write a role, not a hex',
+  'colour-fn': 'no rgb()/hsl()/oklch()/color-mix(); use a role',
+  named: 'no named colours; use a role (transparent/currentColor are fine)',
+  'tw-palette': 'no stock Tailwind palette; use a role utility (bg-surface, text-fg…)',
+  arbitrary: 'a role has a utility (bg-surface), not a bracket with var(--role)',
+  legacy: 'old colour name; use the role (packages/colors/src/roles.ts)',
 };
 
 const each = (re, src, fn) => {
