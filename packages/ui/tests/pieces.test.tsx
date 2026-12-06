@@ -137,6 +137,7 @@ describe('Tabs', () => {
     expect(slots[0]?.textContent).toBe('');
     expect(slots[0]?.getAttribute('aria-hidden')).toBe('true');
     expect(slots[1]?.textContent).toBe('99+');
+    expect($$('[role="tab"]')[1]?.textContent).toBe('Drafts 99+');
   });
 
   it('is a 48 px target both ways on a touch screen, even for a short label', () => {
