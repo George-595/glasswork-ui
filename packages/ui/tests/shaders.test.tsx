@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* The shader backdrops: what "motion never costs access" and "one GPU
-   context per page" promise (ENGINEERING.md §5). jsdom has no WebGPU, so the
+   context per page" promise. jsdom has no WebGPU, so the
    `shaders` package is replaced by a counting stub (ShaderScene is the only
    file that imports it); what is under test is the component around it: the
    feature detection, the fallbacks, the guard, the pauses and the preference. */

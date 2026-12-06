@@ -10,7 +10,7 @@ the migrator, and the schema ([`SCHEMA.md`](SCHEMA.md): ER overview, every table
 - **Writes:** Postgres has no `lastInsertId` and the schema has no auto-increment keys: ids are UUIDv7 strings from `server/lib/ids.ts`. `rowsAffected` on an UPDATE means rows matched, on all three. `executor.driver` is there for the rare statement the dialects spell differently; use it sparingly and say why.
 - **After-commit hooks:** `withAfterCommit(db)` (applied once, in `createServices`) lets `afterCommit(tx, hook)` queue work that
   runs only after the transaction committed (dropped on rollback; a throwing hook goes to `onError`, never to the caller).
-  Outside a transaction a hook runs at once. See ENGINEERING §7.
+  Outside a transaction a hook runs at once.
 - **SQLite** opens with `PRAGMA foreign_keys = ON`.
 - **Migrations:** `migrations/` (see its README) and `migrate.ts`, which stores a checksum per applied migration and refuses (`MigrationError`, message points at `npm run db:reset`) when one changed, vanished or was added out of order. `migrate()` runs once per deploy (`server/cli/migrate.ts`) or at Docker/dev boot, under a lock, all pending migrations in one transaction; `verifySchema()` is the read-only check a Vercel function makes (`SchemaBehindError` while a migration is pending, newer ids tolerated). `postgres.ts` sets the pool's connect, idle and query timeouts.
 - **Drivers:** `pg` and `mysql2` load lazily, only when their driver is chosen. SQLite uses the built-in `node:sqlite`.

@@ -1,5 +1,5 @@
 /* The one LLM interface every provider implements. Providers are raw fetch
-   clients (no SDKs) — a deliberate supply-chain choice, see apps/ENGINEERING.md. */
+   clients (no SDKs) — a deliberate supply-chain choice. */
 export type LlmProvider = 'anthropic' | 'gemini';
 /* A message is plain text, or blocks when tools are in play: the model's text and the tool
    calls it made (assistant), and the results of those calls (user). The block shapes are

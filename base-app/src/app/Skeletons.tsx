@@ -1,7 +1,7 @@
 import { AuthLayout, LoadingRegion, Skeleton, SkeletonText, Stack } from '~/core/ui';
 import { Brand } from '~/core/ui/Brand';
 
-/* What stands in for a screen while its file is fetched (ENGINEERING §14 rule 51: a loading gate
+/* What stands in for a screen while its file is fetched (a loading gate
    uses the layout it stands in for, so nothing jumps when the real screen arrives). */
 
 /** The signed-in fallback: the shape of every page's header (small label, the h1, one sentence)

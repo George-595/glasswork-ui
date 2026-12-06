@@ -29,8 +29,8 @@ Every page is rendered on the server and streamed (`renderToPipeableStream`), th
 sees the signed-in screen, in their theme, with its first data, before any JavaScript has run. `npm run build` makes
 `dist/client` (the browser bundle) and `dist/server` (`entry-server.js`); `npm start` builds and serves both from one Node
 process. `npm run dev` runs Vite inside that same process, so development renders exactly as production does. Routing is
-by path (`/table?page=2`); old `#/table` links are redirected. How it works, and the rules for components that must
-render on a server: [`../ENGINEERING.md`](../ENGINEERING.md) section 15.
+by path (`/table?page=2`); old `#/table` links are redirected. Components that must render on a server draw the
+server's value first and browser-only values after mount (`useHydrated`).
 
 ## What lives where
 
@@ -63,8 +63,7 @@ render on a server: [`../ENGINEERING.md`](../ENGINEERING.md) section 15.
 | `server/config/` | reads env once | — |
 | `scripts/` | browser a11y gate, `ssr-pages.mjs` (the server's real HTML for the hydration test), backdrop contrast sampler, `check-colours.mjs`, `check-pages.mjs` and `check-craft.mjs` (the colour, core-component and motion/wording checks), `precompress.ts` (the build's `.br` / `.gz` files) and `check-budget.ts` (the first-load size budget) | — |
 
-Every folder has its own `README.md`. The rules behind the table are in
-[`../ENGINEERING.md`](../ENGINEERING.md); oxlint enforces the import directions.
+Every folder has its own `README.md`; oxlint enforces the import directions.
 
 ## Jobs, mail, settings and maintenance mode
 
@@ -111,7 +110,7 @@ Background work is part of the template, not an afterthought:
 ## Pages are made of core components; no CSS
 
 A page composes kit components (`Stack`, `Cluster`, `Grid`, `Section`, `Card`, `Heading`,
-`Text`, every control) through `src/core/ui` and nothing else (ENGINEERING §13). There is
+`Text`, every control) through `src/core/ui` and nothing else. There is
 **no `.css` file under `src/`**, no inline `style`, no arbitrary Tailwind value and no colour:
 a page's `className` may carry only `sr-only` and `col-span-*` / `row-span-*`. If a page needs
 a look the kit cannot give, the kit is missing a component or a prop: add it to `@apps/ui`
@@ -136,7 +135,7 @@ only. `scripts/check-pages.mjs` and `scripts/check-colours.mjs` enforce this in
   or set `DATABASE_URL=postgres://…` / `mysql://…` in `.env`. SQL uses `?` placeholders on every driver.
 - **Add a table or column:** a new `server/infra/db/migrations/NNN_name.ts` (never edit an applied one),
   a repository, a case in `server/repositories.contract.test.ts`; `npm run test:db` must pass.
-  Rules: ENGINEERING §7 "Database design".
+  Rules: `server/infra/db/schema-conventions.test.ts`.
 - **Start a new app:** copy this folder to `apps/<name>`, rename the package, add it to
   `workspaces` in `apps/package.json`.
 
@@ -171,7 +170,7 @@ With `npm run dev` running: `npm run check:a11y:browser -w @apps/base-app` for t
 axe pass with colour contrast, every route × skin × mode. `npm run check:perf:glass -w @apps/base-app`
 is the glass performance guard rail on a 390x844 touch phone (DPR 3, CPU x4): zero idle frames,
 at most three backdrop-filter elements, no SVG filter on touch, a short theme toggle, a smooth
-first scroll (ENGINEERING §5). Neither is part of `verify`.
+first scroll. Neither is part of `verify`.
 
 `npm run check:budget -w @apps/base-app` (part of `verify`) builds the client and fails when the
 JavaScript a browser fetches before the page runs is over budget: gzip bytes of `index.html`'s
@@ -188,7 +187,7 @@ This folder builds from its own files, so it can leave `apps/` without breaking:
   Vitest, jsdom, axe-core, TypeScript, oxlint, biome, the `@types/*`), each an exact pin. It
   does not lean on what `apps/package.json` happens to hoist.
 - `.npmrc` (exact pins, 7-day quarantine), `tsconfig.base.json`, `.oxlintrc.json` (the import
-  rules of [`ENGINEERING.md`](../ENGINEERING.md) §2, plus a general block MIRRORED from
+  rules, plus a general block MIRRORED from
   `apps/.oxlintrc.json`) and `biome.json` live here, not in `apps/`.
   `scripts/check-release-age.mjs` reads the app's own `package-lock.json`, or the repo root's.
 - The two things it needs from outside are `@apps/ui` and `@apps/colors` (the kit's colour
@@ -217,8 +216,7 @@ npm run build
 ```
 
 `scripts/export.mjs` copies this folder (without `node_modules`, `dist`, `.env` or local
-databases), `packages/ui` to `vendor/ui`, `packages/colors` to `vendor/colors` and
-`ENGINEERING.md`. It also writes a `.dockerignore` and rewrites the `Dockerfile` so its build
+databases), `packages/ui` to `vendor/ui`, `packages/colors` to `vendor/colors`. It also writes a `.dockerignore` and rewrites the `Dockerfile` so its build
 context is the new folder. Then rename the package in `package.json`. To take a newer kit later,
 replace `vendor/ui` and `vendor/colors` with fresh copies. Read the licence first (`LICENSE.md`
 at the repo root): build your own apps on it, but do not publish it, or anything made from it,

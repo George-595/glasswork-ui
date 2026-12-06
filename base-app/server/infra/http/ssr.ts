@@ -11,7 +11,7 @@ import type { ApiDeps, Principal } from './types.ts';
 
 /* Server rendering: answers a page request with the app already drawn, streamed.
 
-   The app's own code (src/: the route table, React) is NOT imported here (ENGINEERING §2: the
+   The app's own code (src/: the route table, React) is NOT imported here (the
    server never imports client code). It is loaded through a `SsrSource` - the built
    dist/server/entry-server.js in production, Vite's ssrLoadModule in development - and spoken to
    through the small `SsrModule` interface below, which entry-server.tsx implements.

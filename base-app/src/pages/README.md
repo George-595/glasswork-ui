@@ -10,8 +10,8 @@ one shows.
   `~/core/utils`, API from `~/core/api`) and `~/data/fake`.
 - **Never imports:** `app/`, another page, `@apps/ui` directly, or anything under `server/`.
 - **Imported by:** `src/app/routes.ts` through lazy `import()`. The one exception is a page's `query.ts` (or similar): a small module with no components that builds the
-  API call the page makes first, which the route's `prefetch` imports so a server render asks for exactly what the page will (ENGINEERING §15).
-- Pages render on a server too: no `window`, `document` or storage while rendering; see ENGINEERING §15.
+  API call the page makes first, which the route's `prefetch` imports so a server render asks for exactly what the page will.
+- Pages render on a server too: no `window`, `document` or storage while rendering.
 - Each page ships with a test next to it and is covered by the shell's axe gate in
   `src/app/a11y.test.tsx`.
 

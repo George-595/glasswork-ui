@@ -83,7 +83,7 @@ describe('skins: elevation and motion tokens', () => {
   });
 });
 
-describe('skins: backdrop filters are spent on fixed chrome only (ENGINEERING.md §5)', () => {
+describe('skins: backdrop filters are spent on fixed chrome only', () => {
   const css = strip(glassCss);
   it('turns no blur on for content surfaces or the scrim, in any skin', () => {
     expect(strip(tokensCss)).toMatch(/--surface-filter:\s*none/);

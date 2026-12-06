@@ -2,9 +2,8 @@
 
 One baseline migration, [`migrations/001_baseline.ts`](migrations/001_baseline.ts), creates every
 table below on SQLite, Postgres and MySQL. This file says what each table is for and which
-rules the database itself enforces. The design rules are in
-[`../../../../ENGINEERING.md`](../../../../ENGINEERING.md) §7 "Database design"; the live schema is
-held to them by `schema-conventions.test.ts`.
+rules the database itself enforces. The live schema is held to the design rules by
+`schema-conventions.test.ts`.
 
 ## How the tables relate
 

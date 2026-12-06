@@ -45,7 +45,7 @@
             "patterns": [
               {
                 "group": ["@apps/base-app", "**/base-app/**", "~/**"],
-                "message": "@apps/ui never imports app code. See apps/ENGINEERING.md §2."
+                "message": "@apps/ui never imports app code."
               }
             ]
           }

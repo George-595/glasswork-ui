@@ -12,7 +12,7 @@ import type { InitialState } from './initial-state';
 /* The server half of the app: what server/infra/http/ssr.ts loads (from dist/server in
    production, through Vite in development) to answer a page request. It owns everything that
    needs the app's own code - the route table, the providers, React - so the Node server stays
-   free of `src/` (ENGINEERING §2): the server calls the functions below and gets strings and a
+   free of `src/`: the server calls the functions below and gets strings and a
    stream back.
 
    A request goes: the server reads the session and the settings in process (the same code the

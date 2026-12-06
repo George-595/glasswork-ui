@@ -1,6 +1,6 @@
 # server/infra/llm
 
-Raw-`fetch` clients for the Anthropic Messages API and Gemini `generateContent`. No SDKs: a deliberate supply-chain choice (see `apps/ENGINEERING.md`).
+Raw-`fetch` clients for the Anthropic Messages API and Gemini `generateContent`. No SDKs: a deliberate supply-chain choice.
 
 - **`types.ts`:** the one `LlmClient` interface (`complete()` and `stream()`), `LlmError` and its codes (`config`, `http`, `refusal`, `timeout`, `bad_response`).
 - **`anthropic.ts`:** never sends `temperature` or `thinking`; sends the fallback beta header and field only for the models that accept them (Fable 5.1, Opus 5.5, Opus 5, Sonnet 5.5) and only when fallbacks are on.
