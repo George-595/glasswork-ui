@@ -141,7 +141,7 @@ html:has(.ui-topbar) {
    iOS 26 draws no bar across the top of an app: the controls float in Liquid Glass over the
    content, which scrolls under a blur that fades out below them (Apple's scroll edge effect).
    Under 768px in the glass skin the Topbar does the same (George, 4 Dec 2026): the bar itself
-   turns clear, a soft tint of the bar role (only once the page scrolls) fills the status bar and fades out under the
+   turns clear with nothing behind the
    controls, and each TopbarGlass group (shell/AppShell.tsx) is a glass pebble or capsule: the
    menu on the left, the brand or title centred in the room between, the actions on the right. From 768px and in
    enterprise the groups are display: contents and the bar stays flush with the sidebar.
@@ -169,33 +169,11 @@ html:has(.ui-topbar) {
   [data-skin="glass"] header.ui-topbar[data-variant] > .ui-lg-layer {
     display: none;
   }
-  /* the scroll edge: once the page has scrolled, the content passing behind the controls is
-     blurred and tinted with the bar role, fading out over the bar's last 24px. Nothing at the top
-     of the page (George, 4 Dec 2026: "too much top blur … not sure if there should be any at all
-     when I haven't scrolled"). It fades in over the first 24px of scroll (a scroll-driven
-     animation; where those are not supported it stays off). Only the page blurs: the pebbles sit
-     above this layer, solid, with no blur of their own ("I don't want it to blur our UI, only
-     like background blur … have the pills sit on top of the blur"). */
+  /* No band behind the controls, at any scroll: the page passes under the floating pebbles
+     clear and unblurred, and the status bar strip stays clear too (George, 6 Dec 2026, on his
+     iPhone: "Still blurs" - he wants only the pills themselves, nothing behind them). */
   [data-skin="glass"] header.ui-topbar[data-variant]::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 0;
-    height: 100%;
-    pointer-events: none;
-    background: var(--bar);
-    -webkit-backdrop-filter: var(--chrome-filter);
-    backdrop-filter: var(--chrome-filter);
-    opacity: 0;
-    -webkit-mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
-    mask-image: linear-gradient(to bottom, var(--canvas) calc(100% - 24px), transparent);
-  }
-  @supports (animation-timeline: scroll()) {
-    [data-skin="glass"] header.ui-topbar[data-variant]::before {
-      animation: ui-topbar-edge linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 24px;
-    }
+    content: none;
   }
   /* the pebbles: solid (the opaque surface role), above the blur layer, never blurring or
      letting the page show through them. The Liquid Glass rim light stays; its thinned fill and
