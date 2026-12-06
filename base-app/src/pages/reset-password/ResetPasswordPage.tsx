@@ -129,7 +129,7 @@ export default function ResetPasswordPage() {
               }}
             />
             <Button type="submit" variant="primary" size="lg" loading={sending}>
-              {sending ? 'Saving…' : 'Save password'}
+              Save password
             </Button>
           </Stack>
         </form>

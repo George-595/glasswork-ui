@@ -8,11 +8,13 @@ import type { ThemePrefs } from '~/core/ui';
    - `queries`: the answers to the GET calls made for this request, by API path, as the signed-in
      person's own API calls would have answered them: '/auth/me', '/settings' and the route's
      `prefetch` paths (core/api/initial.tsx). Nothing is in here that those calls would not say;
-   - `now`: the instant the server drew the page, so a screen that shows the time agrees with it. */
+   - `now`: the instant the server drew the page, so a screen that shows the time agrees with it;
+   - `width`: the window width it was drawn for, from the `ui-width` cookie (core/hooks/viewport.ts). */
 export interface InitialState {
   theme: ThemePrefs;
   queries: Record<string, unknown>;
   now: string;
+  width?: number;
 }
 
 export const INITIAL_DATA_ID = '__INITIAL_DATA__';
@@ -28,6 +30,7 @@ export function readInitialState(doc: Document = document): InitialState | null 
       theme: parsed.theme,
       queries: parsed.queries,
       now: typeof parsed.now === 'string' ? parsed.now : new Date().toISOString(),
+      ...(typeof parsed.width === 'number' ? { width: parsed.width } : {}),
     };
   } catch {
     return null;

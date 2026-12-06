@@ -31,6 +31,10 @@ import { TabsContent, TabsList, Tabs as TabsRoot, TabsTrigger } from './ui/tabs'
 export interface TabItem {
   id: string;
   label: string;
+  /** A number shown after the label (open alerts, drafts). Its space is held from the first
+      paint: `null` while the number loads draws the empty slot, and up to "99+" fits it, so a
+      count arriving or changing never widens the tab or moves the tabs beside it. */
+  count?: number | null;
   content: ReactNode;
 }
 
@@ -175,6 +179,14 @@ export function Tabs({
               )}
             >
               {t.label}
+              {t.count !== undefined && (
+                <span
+                  className="ui-tab-count ms-1.5 inline-block min-w-[3ch] text-start tabular-nums text-fg-muted"
+                  aria-hidden={t.count === null || undefined}
+                >
+                  {t.count === null ? '' : t.count > 99 ? '99+' : t.count}
+                </span>
+              )}
             </TabsTrigger>
           ))}
         </TabsList>

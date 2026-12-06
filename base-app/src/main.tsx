@@ -3,6 +3,7 @@ import favicon from '@apps/colors/favicon.svg';
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { InitialData, type MeResponse } from '~/core/api';
+import { rememberWidth } from '~/core/hooks';
 import { NAVIGATE_EVENT, upgradeLegacyHash } from '~/core/router';
 import { installPreloadRecovery } from './app/chunk-errors';
 import { Providers } from './app/Providers';
@@ -28,6 +29,9 @@ document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute('href'
 // A deploy while this page is open renames every screen's file: reload once rather than strand
 // the person on an error (app/chunk-errors.ts).
 installPreloadRecovery();
+
+// the window's width, for the next server render to draw the right layout (core/hooks/viewport.ts)
+rememberWidth();
 
 upgradeLegacyHash();
 
@@ -61,7 +65,7 @@ async function start(root: HTMLElement): Promise<void> {
   hydrateRoot(
     root,
     <StrictMode>
-      <Providers url={url} data={data} theme={state.theme} />
+      <Providers url={url} data={data} theme={state.theme} width={state.width} />
     </StrictMode>,
   );
 }

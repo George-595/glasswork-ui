@@ -207,6 +207,10 @@ html:has(.ui-topbar) {
    the root's background, so the root carries the canvas, not the browser's white */
 html:has(.ui-app) {
   background-color: var(--canvas);
+  /* Where scrollbars take space (Windows, Linux, a Mac with a mouse), the page's scrollbar
+     appearing as content loads, or going while a dialog is open, narrowed or widened every
+     column and moved them all sideways. The gutter is held from the first paint instead. */
+  scrollbar-gutter: stable;
 }
 
 /* ---- The glass skin, for the components' classes ------------------------

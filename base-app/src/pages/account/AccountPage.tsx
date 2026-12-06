@@ -175,7 +175,7 @@ function ProfileForm({ initialName, email, initialAvatar, onChanged }: ProfileFo
               loading={saving}
               disabled={name.trim() === savedName}
             >
-              {saving ? 'Saving…' : 'Save profile'}
+              Save profile
             </Button>
           </Cluster>
         </Stack>
