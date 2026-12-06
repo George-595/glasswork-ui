@@ -1,30 +1,37 @@
 # CLAUDE.md
 
-Glasswork UI: a React component kit and the app template built on it.
+Glasswork UI: a React component kit (`packages/ui`, `packages/colors`) and the app template built
+on it (`base-app`). Wherever older docs say `apps/`, read the repo root.
 
-**Before editing anything, read [`ENGINEERING.md`](ENGINEERING.md).** Then read the `README.md` of
-the folder you are in. (These documents were written inside the author's own monorepo, where this
-workspace is the `apps/` folder: wherever they say `apps/`, read the repo root.)
+**Checks are the rules.** `npm run check` runs before every commit (a pre-commit hook that
+`npm install` sets up) and enforces colours (roles from `@apps/colors` only), pages (kit
+components only, no `.css`, inline `style` or arbitrary Tailwind), craft, the release and every
+kit version line. `npm run verify` (adds typecheck, tests, axe, the bundle budget and the 7-day
+dependency quarantine) must pass before you call a change done; there is no CI. A check's message
+names the `ENGINEERING.md` section behind it: open that section when one fails, not the whole file.
 
-| Path | What |
-|---|---|
-| `packages/colors/` | `@apps/colors`: every colour (palette, semantic roles per skin × mode, generated CSS + Tailwind theme, the contrast gate). **No colour is written anywhere else** |
-| `packages/ui/` | `@apps/ui`: the components, tokens, the enterprise and glass skins, light/dark |
-| `base-app/` | the template app (React + Vite client, Node API server, SQLite/MySQL/Postgres, Anthropic + Gemini) |
-| `scripts/demo/` | the README's demo film (`record.mjs`) |
-| `scripts/kit-release.mjs`, `releases/` | **how every app takes the kit**: a versioned package. A change to the packages raises the version in both and adds its tarballs to `releases/`; apps pin one release and bump on purpose. See `docs/USING-THE-KIT.md` |
+**Shipping a kit change:** raise `version` in both packages, `npm run release` (tarballs into
+`releases/`), bump `base-app`'s pins and `npm install`. Apps take the kit by pinning a release
+(`docs/USING-THE-KIT.md`).
 
-Commands, from the repo root: `npm install`, `npm run dev`, `npm run verify` (biome + oxlint +
-the colour, page and craft checks + the 7-day dependency quarantine + typecheck + tests + axe +
-the bundle budget).
+## Judgement calls no check catches
 
-**Colours and pages.** Colours are roles from `@apps/colors` only (`bg-surface`, `text-fg`,
-`bg-primary hover:bg-primary-hover`, or `cssVar('role')`): no hex, `rgb()`, `oklch()`,
-`color-mix()` or named colour. Pages in `base-app` compose `@apps/ui` kit components and nothing
-else: no `.css`, no inline `style`, no arbitrary Tailwind values. If the kit lacks something, add
-it to the kit. `npm run check` enforces both; ENGINEERING §5, §13, §14.
-
-**Taste.** UI follows the anti-slop defaults in [`docs/TASTE.md`](docs/TASTE.md): break one only
-with a stated reason.
+- Read the folder's `README.md` before editing it: it says what may import what.
+- If the kit lacks a look or a piece, add it to the kit with its test and axe pass; never style around it in a page. Extend an existing component with a prop before making a second one.
+- Generic pieces go in the kit; app-specific composition stays in `base-app/src/core/ui`. Never copy upstream code or a restrictive licence into the kit: write effects from the contract.
+- A new dependency needs a reason in the commit (why not ~100 lines of our own, licence, maintainers, transitive count).
+- Button level by intent, one primary per view. Primary is ink, not a hue; azure marks only links, focus, selection and the secondary level. Pair every colour signal with text, an icon or an arrow.
+- Native elements first; custom widgets follow the WAI-ARIA APG. Test accessible names the way a browser computes them, not only `textContent` in jsdom (a collapsed plain space passes jsdom and fails a screen reader).
+- Every animation stops under reduced motion; sound only answers a deliberate action. Never put `backdrop-filter` on a card or badge: blur is for chrome with text passing under it.
+- UI follows the anti-slop defaults in `docs/TASTE.md`; break one only with a stated reason.
+- The server is the authorization guard; client hiding is cosmetic. Anything the assistant can do goes through `defineAction` with the caller's role checks.
+- Status changes are `UPDATE … WHERE id AND from-state`, acting on `rowsAffected`; one `phase` value on the client, never several booleans.
+- Inside `db.transaction`, read only through `tx` (SQLite has one connection and hangs). Do slow CPU work (scrypt) before the transaction. Use `ON CONFLICT` behind `db.driver`, never a caught duplicate.
+- Notify inside the transaction of the action that caused it. Events are hints: clients refetch after any gap.
+- Job handlers run at least once, so make them idempotent (`dedupeKey` is only a window). Run-time admin settings go in the settings service, not env.
+- A change that touches SQL is done only when `npm run test:db` passes on SQLite, Postgres and MySQL. Keep migrations small: MySQL DDL cannot roll back, so fix forward.
+- Server rendering: draw the server's value first and browser-only values after mount (`useHydrated`); server-drawn dates use a fixed zone.
+- Pad the known- and unknown-account paths to the same minimum time; mail goes through the outbox.
+- Every audit finding becomes a numbered rule at the end of `ENGINEERING.md` §14 with the check that enforces it; never delete one without George's say-so.
 
 Lint is oxlint, formatting is biome. Do not add ESLint or Prettier.
