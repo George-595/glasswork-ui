@@ -94,6 +94,7 @@ export function KpiSection({ days }: { days: Range }) {
       label="key figures"
       items={items}
       loading={q.status === 'loading'}
+      skeletonShape={{ foot: true, trend: true, footnote: true }}
       error={
         q.status === 'error' ? { what: 'key figures', error: q.error, onRetry: q.reload } : null
       }

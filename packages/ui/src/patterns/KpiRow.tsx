@@ -1,7 +1,13 @@
 import { useRef } from 'react';
 import { Button } from '../components/button';
 import { ErrorState } from '../components/error-state';
-import { KpiTile, type KpiTileProps, KpiTileSkeleton, kpiTileShape } from '../components/kpi-tile';
+import {
+  KpiTile,
+  type KpiTileProps,
+  type KpiTileShape,
+  KpiTileSkeleton,
+  kpiTileShape,
+} from '../components/kpi-tile';
 import { Grid, type GridCols } from '../components/layout/Grid';
 import type { Responsive } from '../components/layout/responsive';
 import { LoadingRegion } from '../components/loading-region';
@@ -27,6 +33,10 @@ export interface KpiRowProps {
   loading?: boolean;
   /** How many skeleton tiles to draw while loading. Default 4. */
   skeletons?: number;
+  /** The rows each skeleton holds space for when the items are not known yet (a footnote such as
+      "vs previous 30 days", no sparkline). Default: the delta line and a sparkline. Say it when
+      the tiles differ, or the row grows when they land. */
+  skeletonShape?: KpiTileShape;
   error?: LoadError | null;
   /** How a failed load looks. `alert` (default) is the standard ErrorState. `quiet` is one muted
       line, "Couldn't load <what> · Retry", for a row that is secondary on its page. */
@@ -44,6 +54,7 @@ export function KpiRow({
   items = [],
   loading,
   skeletons = 4,
+  skeletonShape,
   error,
   errorStyle = 'alert',
   label = 'Key figures',
@@ -96,7 +107,7 @@ export function KpiRow({
               ))
             : Array.from({ length: skeletons }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders
-                <KpiTileSkeleton key={i} />
+                <KpiTileSkeleton key={i} {...(skeletonShape ? { shape: skeletonShape } : {})} />
               ))}
         </Grid>
       </LoadingRegion>
