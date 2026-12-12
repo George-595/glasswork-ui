@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useId, useRef } from 'react';
+import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
 import { LiquidGlass } from '../../glass/LiquidGlass';
 import { cn } from '../../lib/cn';
 import type { MenuItem } from '../menu';
@@ -24,9 +24,16 @@ import {
 /* DataTableView — the <table> itself, drawn from what useDataTable returns.
 
    - A real table with a visible caption, in a focusable, labelled scroll
-     region (so a keyboard user can scroll a wide table). In the glass skin
-     the region is a translucent glass surface with no backdrop filter: it
-     scrolls with the page (lens off).
+     region (so a keyboard user can scroll a wide table). The region sits in a
+     frame that draws the border, the radius and, in the glass skin, the
+     translucent glass (no backdrop filter: it scrolls with the page, lens
+     off). The frame does not scroll, so the glass stays in place while the
+     table moves sideways under it; drawn on the scroller itself, its layers
+     scrolled away with the content (12 Dec 2026, George's iPhone).
+   - Cells keep to one line (a date or a sum never breaks over three), so a
+     table wider than its frame scrolls sideways inside it, never the page.
+     The edge with more to see fades out, so the scroller is discoverable.
+     A column of long prose opts back into wrapping with `wrap`.
    - Sortable headers are buttons; a sorted <th> carries aria-sort. With
      several sort keys, each button also says its place ("sort priority 2").
    - Selection: a checkbox per row, named after the row; the header checkbox
@@ -116,6 +123,8 @@ export function DataTableView<T>({
   const win = useVirtualWindow(virtual, dens, pageRows.length);
   const resize = useColumnResize(table, widths);
   const pad = PAD[dens];
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const edges = useScrollEdges(scroller, `${loading}|${columns.length}|${pageRows.length}`);
   const { lead, trail } = edgeColumns(
     selectable,
     renderExpanded,
@@ -142,70 +151,77 @@ export function DataTableView<T>({
     // relative: the scroll box is the containing block for any absolutely positioned cell
     // content (screen-reader-only text), so it is clipped here instead of widening the page
     <LiquidGlass
-      as="section"
-      className={scrollClass(stickyHeader, virtual !== undefined, className)}
-      style={virtual ? { maxHeight: virtual.height } : undefined}
-      onScroll={win.onScroll}
-      aria-labelledby={captionId}
-      aria-busy={loading || undefined}
-      data-density={dens}
+      className={frameClass(className)}
       band={10}
       refraction={30}
-      // the scroller moves with the page: a refracting filter here re-runs on every scrolled frame
+      // the frame moves with the page: a refracting filter here re-runs on every scrolled frame
       lens={false}
-      {...SCROLL_FOCUS}
     >
-      {loading ? (
-        <LoadingTable
-          captionId={captionId}
-          caption={caption}
-          rows={Math.min(table.pageSize || 5, 5)}
-          columns={Math.max(1, span)}
-        />
-      ) : (
-        <Table className="ui-table" aria-rowcount={virtual ? pageRows.length + 1 : undefined}>
-          <TableCaption id={captionId} className="ui-table-caption">
-            {caption}
-          </TableCaption>
-          <TableHeader
-            className={cn((stickyHeader || virtual) && 'sticky top-0 z-10 bg-surface-solid')}
-          >
-            <HeadRow
-              ref={headRow}
-              options={options}
-              virtual={virtual !== undefined}
-              selectScope={selectScope}
-              layout={layout}
-              density={dens}
-              resizable={resizable}
-              pinnable={pinnable}
-              resize={resize}
-            />
-          </TableHeader>
-          <TableBody>
-            {pageRows.length === 0 ? (
-              <EmptyRow span={span}>{empty}</EmptyRow>
-            ) : (
-              <BodyRows
-                rows={pageRows}
-                win={win}
-                virtual={virtual !== undefined}
+      <section
+        ref={setScroller}
+        className={scrollClass(stickyHeader, virtual !== undefined)}
+        style={virtual ? { maxHeight: virtual.height } : undefined}
+        onScroll={win.onScroll}
+        aria-labelledby={captionId}
+        aria-busy={loading || undefined}
+        data-density={dens}
+        data-overflow-start={edges.start ? '' : undefined}
+        data-overflow-end={edges.end ? '' : undefined}
+        {...SCROLL_FOCUS}
+      >
+        {loading ? (
+          <LoadingTable
+            captionId={captionId}
+            caption={caption}
+            rows={Math.min(table.pageSize || 5, 5)}
+            columns={Math.max(1, span)}
+          />
+        ) : (
+          <Table className="ui-table" aria-rowcount={virtual ? pageRows.length + 1 : undefined}>
+            <TableCaption id={captionId} className="ui-table-caption">
+              {/* the title stays at the frame's start while the table scrolls sideways */}
+              <span className="sticky start-4 inline-block">{caption}</span>
+            </TableCaption>
+            <TableHeader
+              className={cn((stickyHeader || virtual) && 'sticky top-0 z-10 bg-surface-solid')}
+            >
+              <HeadRow
+                ref={headRow}
                 options={options}
+                virtual={virtual !== undefined}
+                selectScope={selectScope}
+                layout={layout}
+                density={dens}
+                resizable={resizable}
+                pinnable={pinnable}
+                resize={resize}
+              />
+            </TableHeader>
+            <TableBody>
+              {pageRows.length === 0 ? (
+                <EmptyRow span={span}>{empty}</EmptyRow>
+              ) : (
+                <BodyRows
+                  rows={pageRows}
+                  win={win}
+                  virtual={virtual !== undefined}
+                  options={options}
+                />
+              )}
+            </TableBody>
+            {footer && (
+              <TableFoot
+                table={table}
+                columns={columns}
+                layout={layout}
+                pad={pad}
+                lead={lead}
+                trail={trail}
               />
             )}
-          </TableBody>
-          {footer && (
-            <TableFoot
-              table={table}
-              columns={columns}
-              layout={layout}
-              pad={pad}
-              lead={lead}
-              trail={trail}
-            />
-          )}
-        </Table>
-      )}
+          </Table>
+        )}
+      </section>
     </LiquidGlass>
   );
 }
@@ -269,11 +285,51 @@ function HeadRow<T>({
   );
 }
 
-function scrollClass(stickyHeader: boolean, virtual: boolean, className: string | undefined) {
+/* Which sideways edges have more table past them, kept in step with scrolling and resizing
+   (the same measure as Tabs' overflowing tab list). */
+function useScrollEdges(el: HTMLElement | null, content: string) {
+  const [edges, setEdges] = useState({ start: false, end: false });
+  useEffect(() => {
+    void content; // the table inside changed: measure again
+    if (!el) return;
+    const measure = () => {
+      const left = Math.abs(el.scrollLeft); // negative in a right-to-left table
+      const room = el.scrollWidth - el.clientWidth;
+      const start = left > 1;
+      const end = left < room - 1;
+      setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+    };
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    const table = el.querySelector('table');
+    if (table) ro?.observe(table);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      ro?.disconnect();
+    };
+  }, [el, content]);
+  return edges;
+}
+
+/* The frame: border, radius, surface and the focus ring of the region inside it. It holds the
+   glass layers, so it must not scroll; the region inside does. */
+function frameClass(className: string | undefined) {
   return cn(
-    'ui-table-scroll relative overflow-x-auto rounded-md border border-solid border-border bg-surface [box-shadow:var(--elev-0)] focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] forced-colors:border-[CanvasText]',
+    'ui-table-frame relative min-w-0 max-w-full rounded-md border border-solid border-border bg-surface [box-shadow:var(--elev-0)] has-[>.ui-table-scroll:focus-visible]:[box-shadow:var(--ring)] forced-colors:border-[CanvasText]',
+    className,
+  );
+}
+
+/* The region: it scrolls (sideways always, down too with a sticky header), clipped to the
+   frame's corners. The edge with more past it fades, so a cut-off column reads as "scroll". */
+function scrollClass(stickyHeader: boolean, virtual: boolean) {
+  return cn(
+    'ui-table-scroll relative overflow-x-auto overscroll-x-contain rounded-[inherit] focus-visible:outline-none',
+    'data-overflow-start:[mask-image:linear-gradient(to_right,transparent,currentColor_1.5rem)] data-overflow-end:[mask-image:linear-gradient(to_left,transparent,currentColor_1.5rem)]',
+    'data-overflow-start:data-overflow-end:[mask-image:linear-gradient(to_right,transparent,currentColor_1.5rem,currentColor_calc(100%-1.5rem),transparent)]',
     stickyHeader && !virtual && 'max-h-[min(70vh,40rem)] overflow-y-auto',
     virtual && 'overflow-y-auto',
-    className,
   );
 }

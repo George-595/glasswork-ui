@@ -414,6 +414,39 @@ describe('DataTable columns and density', () => {
   });
 });
 
+describe('DataTable on a narrow screen', () => {
+  it('keeps the glass in a frame that does not scroll, around the scrolling region', () => {
+    document.documentElement.setAttribute('data-skin', 'glass');
+    render(<DataTable caption="Orders" columns={COLUMNS} rows={ORDERS} rowKey={rowKey} />);
+    const region = $('section.ui-table-scroll');
+    const frame = region.parentElement as HTMLElement;
+    expect(frame.classList.contains('ui-table-frame')).toBe(true);
+    // the glass layers are the frame's children, never the scroller's: inside it they scrolled
+    // away with the table and left the left edge bare (12 Dec 2026, George's iPhone)
+    expect(region.querySelector('.ui-lg-layer')).toBeNull();
+    expect(frame.classList.contains('ui-lg')).toBe(true);
+    expect(frame.className).not.toContain('overflow');
+    expect(region.className).toContain('overflow-x-auto');
+  });
+
+  it('keeps cells to one line unless the column asks to wrap', () => {
+    const cols: Column<Order>[] = [
+      { key: 'name', header: 'Name' },
+      { key: 'region', header: 'Region', wrap: true },
+    ];
+    render(<DataTable caption="Orders" columns={cols} rows={ORDERS} rowKey={rowKey} />);
+    const [name, region] = Array.from($('tbody tr').children);
+    expect(name?.className).toContain('whitespace-nowrap');
+    expect(region?.className).not.toContain('whitespace-nowrap');
+  });
+
+  it("keeps the caption at the frame's start while the table scrolls sideways", () => {
+    render(<DataTable caption="Orders" columns={COLUMNS} rows={ORDERS} rowKey={rowKey} />);
+    expect($('caption > span').className).toContain('sticky');
+    expect($('caption').textContent).toBe('Orders');
+  });
+});
+
 describe('DataTable paging', () => {
   it('pages with first / previous / next / last and a rows-per-page select', () => {
     render(rich({ pageSize: 2, pageSizes: [2, 4, 0] }));
