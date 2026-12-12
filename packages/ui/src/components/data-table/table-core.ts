@@ -54,6 +54,10 @@ export interface Column<T> {
   footer?: (rows: readonly T[]) => ReactNode;
   /** The CSV cell. Default: sortValue, then the `key` property. */
   csv?: (row: T) => string | number;
+  /** Let the cells wrap onto more lines: for a column of long prose (a note, a message). Default
+      false: a cell keeps to one line, and a table wider than its frame scrolls sideways inside
+      it, so a date or a sum never breaks over three lines on a phone. */
+  wrap?: boolean;
   /** Starting width in px (the person can drag it with `resizable`). Default: the content's. */
   width?: number;
   /** Narrowest a resize may make it. Default 64. */

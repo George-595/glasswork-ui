@@ -651,8 +651,11 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
     return () => register?.(null);
   }, [register]);
   const showMenu = Boolean(shell?.hasSidebar && !shell.hasBottomNav && variant !== 'flow');
+  const [titleEl, setTitleEl] = useState<HTMLParagraphElement | null>(null);
+  const clipped = useClipped(titleEl);
   const titleText = (
     <p
+      ref={setTitleEl}
       className={cn(
         'ui-topbar-title m-0 min-w-0 flex-1 truncate text-[15px]/[1.3] font-semibold text-fg',
         brand && 'max-md:sr-only',
@@ -707,7 +710,7 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
       {brand ? (
         titleText
       ) : (
-        <TopbarGlass slot="middle" pill>
+        <TopbarGlass slot="middle" pill clipped={clipped}>
           {titleText}
         </TopbarGlass>
       )}
@@ -740,13 +743,32 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
    floating top bar"). Everywhere else (enterprise, and from 768px, where the bar is flush with the
    sidebar) the wrapper is display: contents and its glass layers are hidden, so the bar's layout is
    exactly what it was. */
+/* Whether a one-line, truncating element is cut short (its text wider than its box). */
+function useClipped(el: HTMLElement | null) {
+  const [clipped, setClipped] = useState(false);
+  useEffect(() => {
+    if (!el) return;
+    const measure = () => setClipped(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return clipped;
+}
+
 function TopbarGlass({
   slot,
   pill,
+  clipped,
   children,
 }: {
   slot: 'start' | 'middle' | 'end';
   pill?: boolean;
+  /** The title inside is cut short: on a phone the pebble steps aside (the page's own heading
+      names the page), rather than float a "T…" (12 Dec 2026, George's iPhone). */
+  clipped?: boolean;
   children: ReactNode;
 }) {
   const { ref, props, layers } = useLiquidGlass<HTMLDivElement>({
@@ -761,6 +783,7 @@ function TopbarGlass({
       data-lg={props['data-lg']}
       data-slot={slot}
       data-pill={pill ? '' : undefined}
+      data-clipped={clipped ? '' : undefined}
       style={props.style}
       className={cn(props.className, 'ui-topbar-glass')}
     >

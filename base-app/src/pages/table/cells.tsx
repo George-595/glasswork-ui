@@ -1,5 +1,5 @@
 import type { Transaction } from '~/core/api';
-import { Badge, Cluster, Eyebrow, Money } from '~/core/ui';
+import { Badge, Cluster, Eyebrow, Money, Stack } from '~/core/ui';
 import { STATUS_BADGE, STATUS_LABEL, sumMinor } from './vocab';
 
 /* The transactions table's cells that are more than text. */
@@ -10,10 +10,11 @@ export function AmountCell({ t }: { t: Transaction }) {
 
 export function AmountFooter({ rows, label }: { rows: readonly Transaction[]; label: string }) {
   return (
-    <Cluster gap={2} justify="end" nowrap>
+    // label over the figure, so the total does not make the Amount column twice its rows' width
+    <Stack gap={0} align="end">
       <Eyebrow as="span">{label}</Eyebrow>
       <Money minor={sumMinor(rows)} />
-    </Cluster>
+    </Stack>
   );
 }
 

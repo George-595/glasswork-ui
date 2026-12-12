@@ -511,6 +511,8 @@ function DataCells<T>({ row, options: o }: { row: T; options: RowOptions<T> }) {
         className={cn(
           o.pad,
           end(c),
+          !c.wrap && 'whitespace-nowrap',
+          c.wrap && 'min-w-48',
           widths[c.key] !== undefined && 'truncate',
           o.layout.pinCls(c.key),
         )}

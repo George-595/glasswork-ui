@@ -213,6 +213,12 @@ html:has(.ui-topbar) {
     max-width: 100%;
     padding-inline: 14px;
   }
+  /* a title too long for the room between the controls: the pebble is not drawn (its text is
+     still read out; the page's own heading names the page). Opacity, not display, so the room it
+     measures does not change and it comes back when there is space. */
+  [data-skin="glass"] .ui-topbar-glass[data-slot="middle"][data-clipped] {
+    opacity: 0;
+  }
   [data-skin="glass"] .ui-topbar-glass[data-slot="end"] {
     grid-column: 3;
     justify-self: end;
@@ -404,7 +410,7 @@ html:has(.ui-app) {
   .ui-tablist,
   .ui-kbd,
   .ui-bulk-bar,
-  .ui-table-scroll,
+  .ui-table-frame,
   .ui-chip,
   .ui-notice,
   .ui-choice-card,
