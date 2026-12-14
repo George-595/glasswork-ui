@@ -42,6 +42,16 @@ html {
   text-size-adjust: 100%;
 }
 
+/* A modal is open: the page behind does not scroll (lib/scroll-lock.ts sets the attribute;
+   "gutter" keeps a classic scrollbar's space so nothing behind moves sideways). */
+html[data-ui-scroll-lock] {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html[data-ui-scroll-lock="gutter"] {
+  scrollbar-gutter: stable;
+}
+
 /* A tap fires at once (no wait to see if it is a double-tap zoom), and a long press on a control
    does not select its label or open the callout. Text in the page stays selectable. */
 :where(
