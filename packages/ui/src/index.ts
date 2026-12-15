@@ -479,6 +479,7 @@ export { type BottomTab, BottomTabBar, type BottomTabBarProps } from './nav/Bott
 export { matchSection, type SectionDef, SectionNav, type SectionNavProps } from './nav/SectionNav';
 /* ---- Patterns: page-level compositions (tests/patterns.test.tsx) ---- */
 export * from './patterns';
+export * from './plan';
 /* ---- Sea glass: frosted glass pebbles on paper, with the lag fallback (tests/seaglass.test.tsx) ---- */
 export {
   forgetVerdict as forgetSeaGlassVerdict,
