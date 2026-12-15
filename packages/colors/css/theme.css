@@ -128,4 +128,9 @@
   --color-seaglass-4: var(--seaglass-4);
   --color-seaglass-5: var(--seaglass-5);
   --color-seaglass-6: var(--seaglass-6);
+  --color-plan-ground: var(--plan-ground);
+  --color-plan-wall: var(--plan-wall);
+  --color-plan-wall-top: var(--plan-wall-top);
+  --color-plan-glass: var(--plan-glass);
+  --color-plan-cone: var(--plan-cone);
 }

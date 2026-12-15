@@ -26,6 +26,14 @@ type Check = readonly [
 /* What sits on what. `on` is a stack painted over the page, bottom first after the canvas:
    ['surface', 'primary'] = a primary button on a card. */
 const CHECKS: readonly Check[] = [
+  ['plan-ground', ['canvas'], 3],
+  ['plan-ground', ['surface'], 3],
+  ['plan-wall', ['plan-ground'], 3],
+  ['plan-wall', ['canvas'], 3],
+  ['plan-wall', ['surface'], 3],
+  ['plan-wall-top', ['plan-wall'], 3],
+  ['plan-glass', ['plan-ground'], 3],
+  ['plan-cone', ['plan-ground'], 3],
   // text on every surface
   ...(['fg', 'fg-muted', 'fg-subtle'] as const).flatMap((t) =>
     (['canvas', 'surface', 'raised', 'sunken', 'overlay', 'bar'] as const).map(
