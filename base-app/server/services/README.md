@@ -60,7 +60,7 @@ The account and sign-in flows:
   invite 7 days / reset 1 hour, a new token voids the older unused ones of its purpose, and `consume`
   is one conditional UPDATE inside the transaction of the action it unlocks (two concurrent uses: one
   wins). A bad token is always `invalid_token`, "This link is invalid or has expired."
-- `password-policy.ts` (+ `common-passwords.txt`): the one password policy, applied wherever a password
+- `password-policy.ts` (the list is `@apps/server/auth`'s `COMMON_PASSWORDS`, plus `baseapp`): the one password policy, applied wherever a password
   is set: 10 to 256 characters, not a common password (also with a tail of digits or symbols), not one
   repeated character, not containing the email or its local part (3+ characters).
 - `credentials.ts`: accept an invitation, forgot password, reset password. Forgot-password answers the
