@@ -41,9 +41,9 @@ function sse(events: Array<{ event?: string; data: unknown }>, cut?: string): Re
       .join('') + (cut ?? '');
   return new Response(text, { status: 200, headers: { 'content-type': 'text/event-stream' } });
 }
-async function collect(it: AsyncIterable<LlmStreamEvent>): Promise<LlmStreamEvent[]> {
+async function collect(source: AsyncIterable<LlmStreamEvent>): Promise<LlmStreamEvent[]> {
   const out: LlmStreamEvent[] = [];
-  for await (const e of it) out.push(e);
+  for await (const e of source) out.push(e);
   return out;
 }
 
@@ -157,7 +157,7 @@ describe('usage and onUsage', () => {
 
   it('a hook that throws does not fail the call', async () => {
     const r = recorder([json(MESSAGE)]);
-    const hook = vi.fn(() => {
+    const hook = vi.fn<() => void>(() => {
       throw new Error('boom');
     });
     await expect(anthropic(r.fetchImpl, { onUsage: hook }).complete(ask)).resolves.toBeDefined();
@@ -405,7 +405,7 @@ describe('createLlmClient and createLlmService', () => {
   });
 
   it('available() is false without a key; every request field reaches the client', async () => {
-    const complete = vi.fn(async () => ({
+    const complete = vi.fn<LlmClient<'local' | 'remote'>['complete']>(async () => ({
       text: '',
       provider: 'local' as const,
       model: 'm',
