@@ -106,7 +106,7 @@ switch (cmd) {
     // this app (the kit's own repo), its database suites run first, on the same containers
     const pkg = join(app, '..', 'packages', 'server');
     if (existsSync(join(pkg, 'package.json'))) {
-      const r = spawnSync('npx', ['vitest', 'run', 'src/db', ...rest], {
+      const r = spawnSync('npx', ['vitest', 'run', 'src/db', 'src/agents', 'tests', ...rest], {
         cwd: pkg,
         stdio: 'inherit',
         env: { ...process.env, ...dbEnv },

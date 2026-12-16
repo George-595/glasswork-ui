@@ -12,6 +12,8 @@ every app on its next bump. The design and the plan for what comes next are in
 | `@apps/server/http` | `node:http` server, router (`:param`, `*splat`), JSON envelope, cookies, Origin check, auth policy, security headers and CSP, shield (robots, sitemap, scanner paths), static files, SSR glue, SSE, internal requests, safe log paths |
 | `@apps/server/actions` | `defineAction` (the one contract: REST binding, effect, role, `sensitive`, `agent`, `redact`), the registry, `actionRoutes` |
 | `@apps/server/mcp` | the MCP door: every action an agent may see, as its person, read-only until a write is granted, audited (`docs/AGENT-ACCESS.md`) |
+| `@apps/server/agents` | the package's own agent tables (`SERVER_MIGRATIONS`, namespace `server`) and `createAgentStore`: the door's grants, audit and database-backed limit, `authenticate`, connections, write grants, audit list, `sweep`, `forgetUser` |
+| `@apps/server/oauth` | `createAgentOAuth`: the OAuth 2.1 sign-in for agents (PKCE S256, Client ID Metadata Documents, RFC 9728/8414 documents, rotating refresh families, RFC 7009 revoke) and the consent calls `readRequest`, `approveRequest`, `denyRequest` |
 | `@apps/server/db` | one `DbClient` over SQLite (`node:sqlite`), Postgres (`pg`) and MySQL (`mysql2`); transactions, after-commit hooks, the migrator with namespaced sets, `verifySchema`, introspection |
 | `@apps/server/db/testing` | `openTestDb(target, { migrations })` for tests on all three databases |
 | `@apps/server/log` | JSON-lines logger |
@@ -42,6 +44,20 @@ Routes name an auth level (`public`, `user`, `admin` by default). An app with ot
 registers `authLevel` and passes its own `authorize` policy to the server; an unknown level is
 refused (403), never let through. Migrations stay in the app and are passed in:
 `migrate(db, MIGRATIONS)`.
+
+## Wiring agent access (docs/AGENT-ACCESS.md)
+
+```ts
+migrate(db, [{ namespace: 'app', migrations: APP }, { namespace: 'server', migrations: SERVER_MIGRATIONS }]);
+const store = createAgentStore({ db, loadUser, resource: `${origin}/api/mcp` });
+const oauth = createAgentOAuth({ db, store, origin, consentPath: '/connect/agent', redirectHosts: [...],
+  ip: (ctx) => clientAddress(ctx) });  // required: the app's proxy-aware address
+createApiServer({ routes: [...appRoutes, ...oauth.routes, ...createMcpRoutes({ ..., authenticate: store.authenticate,
+  grants: store.grants, audit: store.audit, limit: store.limit, resourceMetadataUrl: oauth.urls.protectedResourceMetadata })],
+  routedPrefixes: oauth.routedPrefixes });
+```
+
+`/.well-known/` and `/oauth/` are not under `/api`: without `routedPrefixes` (`isRouted`, `http/server.ts`) the static files and the app shell answer them. The `users` table is the app's, so the agent tables have no foreign key to it: the app calls `store.forgetUser(id)` when it deletes a person, `store.revokeAllForUser(id, reason)` on a password change or "sign out everywhere", and `store.sweep()` daily. `resource` (the MCP URL, the audience every token is compared to) and `ip` (the caller's address, which `/oauth/authorize`, `/oauth/token` and `/oauth/revoke` are limited by) are required: behind a proxy the socket address is the proxy's, so pass the app's own. `allowHttpClientIds` is for tests and throws when `NODE_ENV` is `production`. A wrong `code_verifier` burns the code on purpose (a thief with the code must not get to keep guessing); the honest client starts again. `clientHosts` entries match exactly like `redirectHosts`; write `*.example` to allow subdomains. Redirect hosts are deny-by-default (loopback callbacks excepted); the app's consent page calls `readRequest` / `approveRequest` / `denyRequest` through actions marked `agent: false`.
 
 ## Rules
 
