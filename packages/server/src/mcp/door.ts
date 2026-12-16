@@ -79,6 +79,9 @@ export interface McpDoorOptions {
   resourceMetadataUrl: string;
   /** Largest request body; default 1 MiB (base64 file inputs are 4/3 of their bytes). */
   bodyLimitBytes?: number;
+  /** An error the agent is not shown: an action's own failure, or an audit row that could not
+      be finished. Log it. */
+  onError?(err: unknown, where: { stage: 'action' | 'audit_finish'; action: string }): void;
   /** The caller's address for the action's context; default the socket's. */
   ip?(ctx: RequestContext): string;
   now?(): Date;
@@ -95,6 +98,11 @@ export function redactedInput(action: Action, input: unknown): string {
   const copy: Record<string, unknown> =
     typeof input === 'object' && input !== null ? { ...(input as Record<string, unknown>) } : {};
   for (const key of action.redact) if (key in copy) copy[key] = '[redacted]';
+  // file payloads and other long text are kept as their size, not their bytes
+  for (const [key, value] of Object.entries(copy)) {
+    if (typeof value === 'string' && value.length > 1024)
+      copy[key] = `[${value.length} characters]`;
+  }
   const text = JSON.stringify(copy);
   return action.effect === 'write' ? text : createHash('sha256').update(text).digest('hex');
 }
@@ -159,20 +167,32 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         return tools;
       },
       async callTool(name, args): Promise<McpToolOutcome> {
-        const action = registry.all.find((a) => a.name === name);
-        if (!action || !action.agent || !registry.mayRun(user, action))
-          throw new McpUnknownTool(name);
+        const found = registry.all.find((a) => a.name === name);
+        const action = found?.agent && registry.mayRun(user, found) ? found : undefined;
         const started = Date.now();
+        // the row is written before anything runs; if it cannot be, nothing runs
         const auditId = await options.audit.start({
           connectionId,
           userId: user.id,
-          action: action.name,
-          effect: action.effect,
-          input: redactedInput(action, args),
+          action: action?.name ?? name.slice(0, 64),
+          effect: action?.effect ?? 'read',
+          input: action ? redactedInput(action, args) : '',
           at: now(),
         });
-        const finish = (outcome: AuditOutcome, code?: string) =>
-          options.audit.finish(auditId, outcome, Date.now() - started, code);
+        /* Finishing the row never changes what the agent is told: a write that ran is reported
+           as done even when the audit store hiccups, so the agent does not run it again. */
+        const finish = async (outcome: AuditOutcome, code?: string) => {
+          try {
+            await options.audit.finish(auditId, outcome, Date.now() - started, code);
+          } catch (err) {
+            options.onError?.(err, { stage: 'audit_finish', action: name });
+          }
+        };
+        // unknown, page-only or above the role: one answer for all, so nothing is learned
+        if (!action) {
+          await finish('refused', 'unknown_tool');
+          throw new McpUnknownTool(name);
+        }
         const refuse = async (text: string, code: string): Promise<McpToolOutcome> => {
           await finish('refused', code);
           return { text, isError: true };
@@ -188,6 +208,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
             'not_granted',
           );
         }
+        let result: McpToolOutcome;
         try {
           await options.gate?.({
             principal: user,
@@ -204,9 +225,8 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
             action.name,
             args,
           );
-          await finish('ok');
           const structured = asStructured(outcome.result);
-          return {
+          result = {
             text: outcome.forModel ?? JSON.stringify(structured),
             isError: false,
             structured,
@@ -224,8 +244,11 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           const message = options.messageOf?.(err);
           await finish('error', message === undefined ? 'failed' : 'service');
           if (message !== undefined) return { text: message, isError: true };
+          options.onError?.(err, { stage: 'action', action: name });
           throw err;
         }
+        await finish('ok');
+        return result;
       },
     };
   }

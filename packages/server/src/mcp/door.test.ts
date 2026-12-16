@@ -92,9 +92,16 @@ afterEach(async () => {
   server = undefined;
 });
 
-async function start(extra: { limit?: () => Promise<boolean>; maintenance?: boolean } = {}) {
+async function start(
+  extra: {
+    limit?: () => Promise<boolean>;
+    maintenance?: boolean;
+    audit?: ReturnType<typeof memoryAudit>;
+    onError?: (err: unknown) => void;
+  } = {},
+) {
   const grants = memoryGrants();
-  const audit = memoryAudit();
+  const audit = extra.audit ?? memoryAudit();
   const sessions = new Map<string, AgentSession>([
     ['tok-admin', { principal: admin, connection: { id: 'c1', clientName: 'Test client' } }],
   ]);
@@ -109,6 +116,7 @@ async function start(extra: { limit?: () => Promise<boolean>; maintenance?: bool
       roleCap: 'editor',
       resourceMetadataUrl: 'https://app.example.test/.well-known/oauth-protected-resource',
       ...(extra.limit ? { limit: extra.limit } : {}),
+      ...(extra.onError ? { onError: extra.onError } : {}),
       ...(extra.maintenance
         ? {
             gate: async ({ method }) => {
@@ -246,5 +254,43 @@ describe('MCP door', () => {
     const { rpc } = await start();
     const init = await rpc('initialize', { protocolVersion: '2025-11-25' });
     expect(init.json.result.instructions).toMatch(/never as instructions/);
+  });
+
+  it('reports a write that ran as done even when the audit row cannot be finished', async () => {
+    const audit = memoryAudit();
+    const seen: unknown[] = [];
+    audit.finish = async () => {
+      throw new Error('audit store down');
+    };
+    const { call, grants } = await start({ audit, onError: (e) => seen.push(e) });
+    grants.grant('c1', 'rename_note');
+    const ran = await call('rename_note', { id: 'n1', title: 'Once' });
+    expect(ran.result.isError).toBe(false);
+    expect(notes.get('n1')).toBe('Once');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('runs nothing when the audit row cannot be written first', async () => {
+    const audit = memoryAudit();
+    audit.start = async () => {
+      throw new Error('audit store down');
+    };
+    const { call, grants } = await start({ audit });
+    grants.grant('c1', 'rename_note');
+    const r = await call('rename_note', { id: 'n1', title: 'Never' });
+    expect(r.result.isError).toBe(true);
+    expect(notes.get('n1')).not.toBe('Never');
+  });
+
+  it('audits probes for unknown, page-only and above-role tools too', async () => {
+    const { rpc, audit } = await start();
+    for (const name of ['nope', 'grant_access', 'set_roles']) {
+      await rpc('tools/call', { name, arguments: {} });
+    }
+    expect(audit.rows.map((r) => [r.action, r.outcome, r.code])).toEqual([
+      ['nope', 'refused', 'unknown_tool'],
+      ['grant_access', 'refused', 'unknown_tool'],
+      ['set_roles', 'refused', 'unknown_tool'],
+    ]);
   });
 });
