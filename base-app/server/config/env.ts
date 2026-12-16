@@ -76,6 +76,23 @@ export interface ServerEnv {
 
 export class EnvError extends Error {}
 
+/** Bare host names, optionally `*.`-prefixed: no scheme, port, path or user. A malformed entry
+    would never match a callback, so refuse it at start rather than fail silently. */
+function agentRedirectHosts(raw: string | undefined): string[] {
+  const hosts = (raw ?? '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter((h) => h !== '');
+  for (const h of hosts) {
+    if (!/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h)) {
+      throw new EnvError(
+        'AGENT_REDIRECT_HOSTS must be host names only (no scheme, port or path; "*." allowed)',
+      );
+    }
+  }
+  return hosts;
+}
+
 /* The fixed development sign-in (George's choice). Public by design, so it must never
    work in production: readServerEnv refuses to start production with it, or without
    any ADMIN_PASSWORD. */
@@ -181,10 +198,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
       read('ALLOW_SQLITE_ON_VERCEL'),
     ),
     publicHosts,
-    agentRedirectHosts: (read('AGENT_REDIRECT_HOSTS') ?? '')
-      .split(',')
-      .map((h) => h.trim().toLowerCase())
-      .filter((h) => h !== ''),
+    agentRedirectHosts: agentRedirectHosts(read('AGENT_REDIRECT_HOSTS')),
     trustProxy: flag('TRUST_PROXY', read('TRUST_PROXY'), vercel),
     originKey: read('ORIGIN_KEY')?.trim() || undefined,
     auth: {
