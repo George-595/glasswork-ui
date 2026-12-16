@@ -7,14 +7,16 @@ import type { FileStorage } from '@apps/server/storage';
 import type { LlmClient, LlmProvider } from '../infra/llm/types.ts';
 import { createAccountService } from './account.ts';
 import { accountActions } from './actions/account.ts';
+import { agentAccessActions } from './actions/agent-access.ts';
 import { createActions } from './actions/catalog.ts';
 import { conversationActions } from './actions/conversations.ts';
 import { dataActions } from './actions/data.ts';
-import { assistantRegistry, createActionRegistry } from './actions/define.ts';
+import { assistantRegistry, createActionRegistry, ROLE_RANK } from './actions/define.ts';
 import { notificationActions } from './actions/notifications.ts';
 import { platformActions } from './actions/platform.ts';
 import { userActions } from './actions/users.ts';
 import { createAgentService } from './agent.ts';
+import { type AgentAccessOptions, createAgentAccess } from './agent-access.ts';
 import { createAuthService } from './auth.ts';
 import { type CredentialsDeps, createCredentialsService } from './credentials.ts';
 import { createDataService } from './data.ts';
@@ -76,6 +78,12 @@ export function createServices(deps: {
   onError?: (err: unknown) => void;
   /** Streams per user and how often open streams re-check their session (tests turn these down). */
   realtime?: { maxConnectionsPerUser?: number; revalidateMs?: number };
+  /** Agent access (services/agent-access.ts): the app's proxy-aware client address, the https hosts
+      a client may return to, and, in tests, plain-http client ids served locally. */
+  agentAccess?: Pick<
+    AgentAccessOptions,
+    'ip' | 'redirectHosts' | 'allowHttpClientIds' | 'fetchDoc' | 'callsPerMinute' | 'now'
+  >;
   /** Tests only: the forgot-password floor and the credential rate limits. */
   credentialTuning?: Pick<CredentialsDeps, 'forgotMinMs' | 'limits' | 'sleep'>;
 }) {
@@ -103,6 +111,18 @@ export function createServices(deps: {
   const settings = createSettingsService(db, { publish, ...now });
   const jobs = createJobsService(db, { log, ...deps.jobs });
   registerHousekeeping(jobs, db, { log, ...now });
+  // the registry holds agent access's own actions, and agent access reads the registry (to know
+  // which writes may be allowed), so it is reached through a closure that runs after both exist
+  let actions: ReturnType<typeof createActionRegistry>;
+  const agentAccess = createAgentAccess({
+    db,
+    settings,
+    jobs,
+    appBaseUrl,
+    registry: () => actions,
+    rankOf: (role) => ROLE_RANK[role] ?? -1,
+    ...deps.agentAccess,
+  });
   const realOutbox = createOutbox(db, {
     jobs,
     transport: mail.transport,
@@ -123,7 +143,15 @@ export function createServices(deps: {
     notifier,
     onViewAs: (sessionId, role, actingRole) => realtime.setSessionRole(sessionId, role, actingRole),
   });
-  const data = createDataService(db, { notifier, realtime, tokens, appBaseUrl, outbox, streams });
+  const data = createDataService(db, {
+    notifier,
+    realtime,
+    tokens,
+    appBaseUrl,
+    outbox,
+    streams,
+    agents: agentAccess.revoker,
+  });
   const views = createViewsService(db, {
     data,
     publish: (userId, event, payload) => realtime.publish(userId, event, payload),
@@ -138,9 +166,16 @@ export function createServices(deps: {
     outbox,
     notifier,
     streams,
+    agents: agentAccess.revoker,
     ...deps.credentialTuning,
   });
-  const account = createAccountService({ db, outbox, notifier, streams });
+  const account = createAccountService({
+    db,
+    outbox,
+    notifier,
+    streams,
+    agents: agentAccess.revoker,
+  });
   const files = createFilesService(db, { storage: deps.storage });
 
   /* The action registry: everything a person can do, defined once (docs/AGENT-ACCESS.md). The
@@ -148,7 +183,7 @@ export function createServices(deps: {
      actions need the agent service, so they reach it through a closure that is only called
      when an action runs. */
   let agent: ReturnType<typeof createAgentService>;
-  const actions = createActionRegistry([
+  actions = createActionRegistry([
     ...createActions({ data, views }),
     ...dataActions({ data, views }),
     ...userActions({ data }),
@@ -156,6 +191,7 @@ export function createServices(deps: {
     ...platformActions({ settings, outbox: realOutbox, jobs }),
     ...accountActions({ account, files }),
     ...conversationActions({ agent: () => agent }),
+    ...agentAccessActions({ access: agentAccess }),
   ]);
   agent = createAgentService({ db, llm, actions: assistantRegistry(actions) });
   return {
@@ -173,6 +209,7 @@ export function createServices(deps: {
     outbox: realOutbox,
     notifications,
     realtime,
+    agentAccess,
     events: createEventsService(db, {
       hub: realtime,
       authenticate: (token) => auth.authenticate(token),

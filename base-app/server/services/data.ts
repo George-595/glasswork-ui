@@ -32,7 +32,14 @@ import { createRepositories } from '../repositories/index.ts';
 import { ServiceError } from './errors.ts';
 import { type KpiRange, kpisForRange } from './kpi-range.ts';
 import type { Notifier } from './notifications.ts';
-import { noopOutbox, noopStreams, type Outbox, type StreamDisconnector } from './platform-deps.ts';
+import {
+  type AgentRevoker,
+  noopAgents,
+  noopOutbox,
+  noopStreams,
+  type Outbox,
+  type StreamDisconnector,
+} from './platform-deps.ts';
 import { emailLink, TOKEN_TTL_WORDS, type TokenService } from './tokens.ts';
 
 /* The app's read models and its one write (inviting a user). Routes call
@@ -168,6 +175,8 @@ export interface DataServiceOptions {
   appBaseUrl?: string;
   /** Closes a suspended user's open event streams. */
   streams?: StreamDisconnector;
+  /** A suspended person's agent connections end with their sessions. */
+  agents?: AgentRevoker;
 }
 
 export function createDataService(db: DbClient, opts: DataServiceOptions = {}) {
@@ -176,6 +185,7 @@ export function createDataService(db: DbClient, opts: DataServiceOptions = {}) {
   const outbox = opts.outbox ?? noopOutbox;
   const appBaseUrl = opts.appBaseUrl ?? 'http://localhost:5173';
   const streams = opts.streams ?? noopStreams;
+  const agents = opts.agents ?? noopAgents;
 
   /* A fresh invitation token and its email, in the caller's transaction (a rollback sends
      nothing; issuing voids the user's older links). */
@@ -394,6 +404,7 @@ export function createDataService(db: DbClient, opts: DataServiceOptions = {}) {
           });
           // their sessions were revoked above: end the open streams once that is committed
           afterCommit(tx, () => streams.disconnectUser(target.id));
+          afterCommit(tx, () => agents.revokeAll(target.id, 'suspended'));
         } else if (reactivates) {
           // someone who never set a password goes back to waiting for their invite
           status = (await r.users.hasPassword(target.id)) ? 'active' : 'invited';

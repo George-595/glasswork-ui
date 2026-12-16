@@ -8,14 +8,21 @@ import type {
   ActionsResponse,
   ActivityResponse,
   AgentApprovalPart,
+  AgentAuditResponse,
   AgentAvailabilityResponse,
+  AgentConnectionsResponse,
   AgentConversation,
   AgentConversationResponse,
   AgentConversationsResponse,
   AgentEventConversation,
   AgentEventDone,
+  AgentGrantChangeResponse,
+  AgentGrantsResponse,
+  AgentRedirectResponse,
+  AgentRequestResponse,
   AgentRunBody,
   AgentToolPart,
+  ApproveAgentRequestBody,
   AuditLogResponse,
   AvatarResponse,
   BroadcastNotificationBody,
@@ -53,6 +60,7 @@ import type {
   ResetPasswordResponse,
   RetryJobResponse,
   RevenueResponse,
+  RevokeAgentConnectionResponse,
   RevokeOtherSessionsResponse,
   RevokeSessionResponse,
   Role,
@@ -231,6 +239,34 @@ export const api = {
   broadcastNotification: (
     body: BroadcastNotificationBody,
   ): Promise<BroadcastNotificationResponse> => apiPost('/admin/notifications/broadcast', body),
+
+  /** Agent access (docs/AGENT-ACCESS.md). The consent page: what an agent asks for, then yes or no. */
+  agentRequest: (requestId: string): Promise<AgentRequestResponse> =>
+    apiGet(`/agent-access/requests/${encodeURIComponent(requestId)}`),
+  approveAgentRequest: (
+    requestId: string,
+    body: ApproveAgentRequestBody = {},
+  ): Promise<AgentRedirectResponse> =>
+    apiPost(`/agent-access/requests/${encodeURIComponent(requestId)}/approve`, body),
+  denyAgentRequest: (requestId: string): Promise<AgentRedirectResponse> =>
+    apiPost(`/agent-access/requests/${encodeURIComponent(requestId)}/deny`, {}),
+  /** The caller's connected agents, and whether agent access is on. */
+  agentConnections: (): Promise<AgentConnectionsResponse> => apiGet('/agent-access/connections'),
+  revokeAgentConnection: (id: string): Promise<RevokeAgentConnectionResponse> =>
+    apiDelete(`/agent-access/connections/${encodeURIComponent(id)}`),
+  /** The writes an agent could be allowed for this connection, each with whether it is. */
+  agentGrants: (connectionId: string): Promise<AgentGrantsResponse> =>
+    apiGet(`/agent-access/connections/${encodeURIComponent(connectionId)}/grants`),
+  grantAgentWrite: (connectionId: string, action: string): Promise<AgentGrantChangeResponse> =>
+    apiPut(
+      `/agent-access/connections/${encodeURIComponent(connectionId)}/grants/${encodeURIComponent(action)}`,
+      {},
+    ),
+  revokeAgentWrite: (connectionId: string, action: string): Promise<AgentGrantChangeResponse> =>
+    apiDelete(
+      `/agent-access/connections/${encodeURIComponent(connectionId)}/grants/${encodeURIComponent(action)}`,
+    ),
+  agentAudit: (): Promise<AgentAuditResponse> => apiGet('/agent-access/audit'),
 
   /** `signal` lets the caller stop a reply it no longer wants (the server then drops the paid call). */
   llmComplete: (

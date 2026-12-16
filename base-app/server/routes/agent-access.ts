@@ -1,0 +1,50 @@
+import { HttpError, type RequestGate, type Route } from '@apps/server/http';
+import { errorFields, type Logger } from '@apps/server/log';
+import { createMcpRoutes } from '@apps/server/mcp';
+import { AGENT_ROLE_CAP } from '../services/agent-access.ts';
+import { ServiceError, type Services } from '../services/index.ts';
+import { clientIp } from './auth.ts';
+
+/* Agent access at the door (docs/AGENT-ACCESS.md): the MCP route (`POST /api/mcp`), the OAuth
+   sign-in endpoints (`/oauth/*`) and the metadata documents (`/.well-known/*`).
+
+   All of it answers 404 until an admin turns `agents.enabled` on, as if it did not exist. The
+   consent page and the Agent access page are ordinary actions (services/actions/agent-access.ts)
+   and so ordinary routes; none of them is offered to an agent.
+
+   The MCP route reads only a bearer token, never the session cookie, and refuses any request that
+   carries an Origin header (a browser page): see @apps/server/mcp. An agent runs with at most the
+   `editor` role, and through the same gate (maintenance, demo) as the page. */
+const SERVER_INFO = { name: 'base-app', version: '1.0.0' } as const;
+
+export function agentAccessRoutes(
+  services: Services,
+  opts: { gate?: RequestGate; log?: Logger },
+): Route[] {
+  const { agentAccess } = services;
+  const mcp = createMcpRoutes({
+    registry: services.actions,
+    authenticate: agentAccess.store.authenticate,
+    grants: agentAccess.store.grants,
+    audit: agentAccess.store.audit,
+    limit: agentAccess.store.limit,
+    roleCap: AGENT_ROLE_CAP,
+    ...(opts.gate ? { gate: opts.gate } : {}),
+    // the words of a business-rule refusal are for the person; anything else is logged, not told
+    messageOf: (err) => (err instanceof ServiceError ? err.message : undefined),
+    onError: (err, where) =>
+      opts.log?.error('agent call failed', { ...where, ...errorFields(err) }),
+    ip: clientIp,
+    serverInfo: SERVER_INFO,
+    resourceMetadataUrl: agentAccess.oauth.urls.protectedResourceMetadata,
+  });
+  return [...agentAccess.oauth.routes, ...mcp].map((route) => ({
+    ...route,
+    handler: async (ctx) => {
+      if (!(await agentAccess.enabled())) {
+        throw new HttpError(404, 'not_found', 'Not found.');
+      }
+      return route.handler(ctx);
+    },
+  }));
+}

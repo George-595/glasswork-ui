@@ -323,6 +323,8 @@ export type SettingsValues = {
   'workspace.name': string;
   'maintenance.enabled': boolean;
   'maintenance.message': string;
+  /** Admin only. Whether agents (Claude Code, any MCP client) may connect to this app. Off by default. */
+  'agents.enabled': boolean;
 };
 export type SettingKey = keyof SettingsValues;
 /** GET /api/settings (user). The public settings; an admin also gets the admin-only ones.
@@ -645,3 +647,73 @@ export type BroadcastNotificationResponse = { ok: true; recipients: number };
 export type RealtimeReady = { time: string };
 export type RealtimeNotification = { notification: Notification; unreadCount: number };
 export type RealtimeNotificationsRead = { unreadCount: number };
+
+// ---- agent access (docs/AGENT-ACCESS.md) ----
+/* A person connects an agent (Claude Code, any MCP client) with OAuth, approves it on /connect/agent
+   and manages it on /account/agents. Every route here is an action with `agent: false`: an agent
+   never reaches it. All are `user`; `agents.enabled` (an admin setting, off by default) switches
+   the MCP route and the OAuth endpoints on, and answers `agents_disabled` (503) here for the
+   consent calls while it is off. */
+/** GET /api/agent-access/requests/:requestId (user). What the consent page shows. 404
+    `request_not_found` for an unknown, expired, used or someone else's request. */
+export type AgentRequestView = {
+  requestId: string;
+  clientName: string;
+  /** The host of the client's id: any client can call itself "Claude Code", so this is shown too. */
+  clientHost: string;
+  redirectHost: string;
+  /** The callback leads back to the person's own computer. */
+  loopback: boolean;
+  defaultLabel: string;
+  expiresAt: string;
+};
+export type AgentRequestResponse = { ok: true; request: AgentRequestView };
+/** POST /api/agent-access/requests/:requestId/approve (user). Send the browser to `redirectTo`. */
+export type ApproveAgentRequestBody = { label?: string };
+export type AgentRedirectResponse = { ok: true; redirectTo: string };
+/** One connection: an approved agent on this person's account. */
+export type AgentConnection = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  label: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+};
+/** GET /api/agent-access/connections (user). The caller's live connections, newest first. */
+export type AgentConnectionsResponse = {
+  ok: true;
+  /** Whether the workspace has agent access switched on. */
+  enabled: boolean;
+  connections: AgentConnection[];
+};
+/** DELETE /api/agent-access/connections/:connectionId (user). Ends it and every token of it at once.
+    An admin may end anyone's. 404 `connection_not_found`. */
+export type RevokeAgentConnectionResponse = { ok: true };
+/** A write an agent could be allowed to run for this person, and whether it is allowed now. */
+export type AgentWriteGrant = {
+  name: string;
+  title: string;
+  description: string;
+  granted: boolean;
+};
+/** GET /api/agent-access/connections/:connectionId/grants (user). */
+export type AgentGrantsResponse = { ok: true; writes: AgentWriteGrant[] };
+/** PUT and DELETE /api/agent-access/connections/:connectionId/grants/:action (user). 400
+    `not_grantable` for an action the person could not run, or one that is sensitive, asks first or is
+    not for agents. */
+export type AgentGrantChangeResponse = { ok: true };
+export type AgentAuditOutcome = 'ok' | 'invalid' | 'refused' | 'error';
+export type AgentAuditEntry = {
+  id: string;
+  connectionId: string;
+  action: string;
+  effect: 'read' | 'visual' | 'write';
+  /** Null while the call is still running (or its row was never completed). */
+  outcome: AgentAuditOutcome | null;
+  code: string | null;
+  at: string;
+};
+/** GET /api/agent-access/audit (user). The caller's last 50 agent calls, newest first. */
+export type AgentAuditResponse = { ok: true; entries: AgentAuditEntry[] };

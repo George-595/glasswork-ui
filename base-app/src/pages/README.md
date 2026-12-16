@@ -34,6 +34,11 @@ What the two dashboard pages are made of (so a new page can copy the pattern):
 - **`graph-chat`**: `/graph-chat`, a website assistant for a made-up café that answers only from a small knowledge
   graph in `engine/` (a keyword planner, typed graph queries, a checker that drops anything the graph does not say), with
   no model and no key. Shows `HighlightedText`, `RecognisedTerms` and `FollowUps`; answers are kit cards (`Blocks.tsx`).
+- **`connect-agent`**: `/connect/agent?req=…`, where a person approves or denies an agent (Claude Code, any MCP client) that
+  asked to sign in as them. Shows the client's name, the hosts of its id and of where it returns, "Runs on this computer" for
+  a loopback callback, who is signed in and "Read-only…". In the `account` group, in no menu.
+- **`account-agents`**: `/account/agents`, the person's agent connections (revoke), a switch per write an agent may be allowed,
+  recent agent activity, and (admins) the switch for the whole workspace. Linked from the Account page.
 - **`maintenance`**: the "We'll be back soon" page a non-admin gets while maintenance mode is on (rendered by `App`, no shell).
 - **`notifications`**: `/notifications`, tabs Inbox and Preferences (`?tab=preferences`). The inbox is the kit's
   `NotificationList` grouped by day with an All/Unread filter, "Load more" along the server's cursor, mark one or all

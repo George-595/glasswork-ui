@@ -3,7 +3,7 @@
 Path routing with no dependency, on the History API. Routes are real paths: `/admin/users`, `/table?page=2`.
 
 - `path.ts` (pure, except `navigate`): `normalizePath`, `hrefFor(to)` (the href of a link: `/table?q=1#x`), `navigate(to, { replace })` (`pushState` or
-  `replaceState`, then an `app:navigate` event, because the History API fires none), `isAppHref` (a path on this site that is not `/api/…`).
+  `replaceState`, then an `app:navigate` event, because the History API fires none), `isAppHref` (a path on this site that is not `/api/…`), `leaveApp(url)` (a full page load to another address: an agent's callback; the one place that does it, so tests replace it).
 - `location.tsx`: `usePath()` and `useSearch()` (`useSyncExternalStore` over `popstate` and `app:navigate`) and `<LocationProvider url>`, which supplies the
   request's address where there is no `window` (a server render) and to the first client render (hydration). `useHashPath` is the old name of `usePath`.
 - `Link`: a real `<a href>`; a plain left click calls `navigate()`, a modified click, `target`, `download` or a file keeps the browser's behaviour.

@@ -7,7 +7,9 @@ import { ServiceError } from './errors.ts';
 import { assertPasswordPolicy } from './password-policy.ts';
 import { hashPassword } from './passwords.ts';
 import {
+  type AgentRevoker,
   type Notifier,
+  noopAgents,
   noopNotifier,
   noopOutbox,
   noopStreams,
@@ -47,6 +49,8 @@ export interface CredentialsDeps {
   outbox?: Outbox;
   notifier?: Notifier;
   streams?: StreamDisconnector;
+  /** A password reset ends the person's agent connections too. */
+  agents?: AgentRevoker;
   now?: () => Date;
   /** How long forgot-password takes at least, so a known address cannot be told by speed. */
   forgotMinMs?: number;
@@ -93,6 +97,7 @@ export function createCredentialsService(deps: CredentialsDeps) {
   const outbox = deps.outbox ?? noopOutbox;
   const notifier = deps.notifier ?? noopNotifier;
   const streams = deps.streams ?? noopStreams;
+  const agents = deps.agents ?? noopAgents;
   const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const forgotMinMs = deps.forgotMinMs ?? 300;
   const windowMs = deps.limits?.windowMs ?? HOUR;
@@ -268,6 +273,7 @@ export function createCredentialsService(deps: CredentialsDeps) {
       });
       // after the commit: a rolled-back reset must not cut anyone's streams
       streams.disconnectUser(target.id);
+      await agents.revokeAll(target.id, 'password_reset');
       return signedIn;
     },
   };

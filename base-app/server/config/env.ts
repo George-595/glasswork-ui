@@ -22,6 +22,9 @@ export interface ServerEnv {
       When set, the shield refuses requests without it: they came straight to the host and
       skipped the CDN's rules. Unset: no check. */
   originKey?: string | undefined;
+  /** AGENT_REDIRECT_HOSTS: `https:` hosts an agent (an MCP client) may send a person back to after
+      they approve it. None by default: only a callback on the person's own computer is allowed. */
+  agentRedirectHosts: readonly string[];
   /** Extra Host header names answered (only with ALLOW_NON_LOOPBACK=true). */
   publicHosts: readonly string[];
   auth: {
@@ -178,6 +181,10 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
       read('ALLOW_SQLITE_ON_VERCEL'),
     ),
     publicHosts,
+    agentRedirectHosts: (read('AGENT_REDIRECT_HOSTS') ?? '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter((h) => h !== ''),
     trustProxy: flag('TRUST_PROXY', read('TRUST_PROXY'), vercel),
     originKey: read('ORIGIN_KEY')?.trim() || undefined,
     auth: {

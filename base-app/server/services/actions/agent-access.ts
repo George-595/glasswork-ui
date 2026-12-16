@@ -1,0 +1,276 @@
+import type { AgentAccess } from '../agent-access.ts';
+import { ServiceError } from '../errors.ts';
+import { type Action, defineAction } from './define.ts';
+
+/* Agent access, as the person manages it (docs/AGENT-ACCESS.md, section 4). Every action here is
+   `agent: false`: an agent is never offered one, so it cannot approve itself, widen its own
+   writes or read another person's connections. They are the app's pages' calls, nothing else.
+
+   - The consent page: read a request, approve it, deny it (the package binds a request to the
+     first person who opens it).
+   - Agent access (`/account/agents`): the person's connections, the writes they may allow for
+     each, and what the agent did.
+
+   Switching agent access off (`agents.enabled`) stops new sign-ins and every agent call at the
+   door (routes/agent-access.ts), and the consent calls say so; a person can still see and end
+   their connections. */
+const ID = { type: 'string', minLength: 1, maxLength: 64 } as const;
+const NO_INPUT = { type: 'object', properties: {}, additionalProperties: false } as const;
+
+const connectionNotFound = () =>
+  new ServiceError('not_found', 'connection_not_found', 'This connection is not found.');
+
+export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
+  const { access } = deps;
+  const { store, oauth } = access;
+
+  const whenOn = async () => {
+    if (!(await access.enabled())) {
+      throw new ServiceError(
+        'unavailable',
+        'agents_disabled',
+        'Agent access is switched off for this app. An admin can turn it on.',
+      );
+    }
+  };
+  // the connection must be the caller's own: another person's is "not found"
+  const own = async (userId: string, id: string) => {
+    const c = await store.connection(id);
+    if (!c || c.userId !== userId) throw connectionNotFound();
+    return c;
+  };
+
+  return [
+    defineAction({
+      name: 'read_agent_request',
+      title: 'Read an agent sign-in request',
+      description:
+        'What an agent asks to connect as: its name, where it runs and where it returns.',
+      effect: 'read',
+      role: 'viewer',
+      agent: false,
+      http: { method: 'GET', path: '/api/agent-access/requests/:requestId' },
+      input: {
+        type: 'object',
+        properties: { requestId: ID },
+        required: ['requestId'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        await whenOn();
+        return { request: await oauth.readRequest(i.requestId, ctx.user) };
+      },
+    }),
+    defineAction({
+      name: 'approve_agent_request',
+      title: 'Allow an agent to connect',
+      description:
+        'Approve a sign-in request: the agent acts as you, read-only until you allow writes.',
+      effect: 'write',
+      role: 'viewer',
+      agent: false,
+      http: {
+        method: 'POST',
+        path: '/api/agent-access/requests/:requestId/approve',
+        bodyLimitBytes: 2048,
+      },
+      input: {
+        type: 'object',
+        properties: { requestId: ID, label: { type: 'string', maxLength: 120 } },
+        required: ['requestId'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        await whenOn();
+        const { redirectTo } = await oauth.approveRequest(
+          i.requestId,
+          ctx.user,
+          i.label ? { label: i.label } : {},
+        );
+        return { redirectTo };
+      },
+    }),
+    defineAction({
+      name: 'deny_agent_request',
+      title: 'Refuse an agent',
+      description: 'Refuse a sign-in request.',
+      effect: 'write',
+      role: 'viewer',
+      agent: false,
+      http: { method: 'POST', path: '/api/agent-access/requests/:requestId/deny' },
+      input: {
+        type: 'object',
+        properties: { requestId: ID },
+        required: ['requestId'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        await whenOn();
+        return oauth.denyRequest(i.requestId, ctx.user);
+      },
+    }),
+    defineAction({
+      name: 'list_agent_connections',
+      title: 'List agent connections',
+      description: 'The agents connected to this account, and whether agent access is on.',
+      effect: 'read',
+      role: 'viewer',
+      agent: false,
+      http: { method: 'GET', path: '/api/agent-access/connections' },
+      input: NO_INPUT,
+      run: async (ctx) => {
+        const [enabled, all] = await Promise.all([
+          access.enabled(),
+          store.listConnections(ctx.user.id),
+        ]);
+        return {
+          enabled,
+          connections: all
+            .filter((c) => c.state === 'active')
+            .map((c) => ({
+              id: c.id,
+              clientId: c.clientId,
+              clientName: c.clientName,
+              label: c.label,
+              createdAt: c.createdAt,
+              lastUsedAt: c.lastUsedAt,
+              expiresAt: c.expiresAt,
+            })),
+        };
+      },
+    }),
+    defineAction({
+      name: 'revoke_agent_connection',
+      title: 'Disconnect an agent',
+      description: 'End a connection and every token of it at once. An admin may end anyone’s.',
+      effect: 'write',
+      role: 'viewer',
+      agent: false,
+      destructive: true,
+      http: { method: 'DELETE', path: '/api/agent-access/connections/:connectionId' },
+      input: {
+        type: 'object',
+        properties: { connectionId: ID },
+        required: ['connectionId'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        const done = await store.revokeConnection(i.connectionId, {
+          userId: ctx.user.id,
+          isAdmin: ctx.user.role === 'admin',
+        });
+        if (!done) throw connectionNotFound();
+        return {};
+      },
+    }),
+    defineAction({
+      name: 'list_agent_grants',
+      title: 'List the writes an agent may run',
+      description: 'The writes you could allow for this connection, and which are allowed.',
+      effect: 'read',
+      role: 'viewer',
+      agent: false,
+      http: { method: 'GET', path: '/api/agent-access/connections/:connectionId/grants' },
+      input: {
+        type: 'object',
+        properties: { connectionId: ID },
+        required: ['connectionId'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        await own(ctx.user.id, i.connectionId);
+        const granted = new Set((await store.listGrants(i.connectionId)).map((g) => g.action));
+        return {
+          writes: access
+            .grantable(ctx.user)
+            .map((a) => ({
+              name: a.name,
+              title: a.title,
+              description: a.description,
+              granted: granted.has(a.name),
+            }))
+            .sort((a, b) => a.title.localeCompare(b.title)),
+        };
+      },
+    }),
+    defineAction({
+      name: 'grant_agent_write',
+      title: 'Allow an agent to run a write',
+      description: 'Let one connection run one write action as you.',
+      effect: 'write',
+      role: 'viewer',
+      agent: false,
+      idempotent: true,
+      http: { method: 'PUT', path: '/api/agent-access/connections/:connectionId/grants/:action' },
+      input: {
+        type: 'object',
+        properties: { connectionId: ID, action: ID },
+        required: ['connectionId', 'action'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        await own(ctx.user.id, i.connectionId);
+        // only what this person could run, and what an agent may ever run: never a sensitive
+        // action, one that asks first, one for pages only, or one above the agent's role
+        if (!access.grantable(ctx.user).some((a) => a.name === i.action)) {
+          throw new ServiceError(
+            'invalid',
+            'not_grantable',
+            'An agent cannot be allowed to do that. It can only be done by you, in the app.',
+            'action',
+          );
+        }
+        if (!(await store.grantWrite(i.connectionId, i.action, { userId: ctx.user.id }))) {
+          throw connectionNotFound();
+        }
+        return {};
+      },
+    }),
+    defineAction({
+      name: 'revoke_agent_write',
+      title: 'Stop an agent running a write',
+      description: 'Take back a write you allowed for a connection.',
+      effect: 'write',
+      role: 'viewer',
+      agent: false,
+      idempotent: true,
+      http: {
+        method: 'DELETE',
+        path: '/api/agent-access/connections/:connectionId/grants/:action',
+      },
+      input: {
+        type: 'object',
+        properties: { connectionId: ID, action: ID },
+        required: ['connectionId', 'action'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        await own(ctx.user.id, i.connectionId);
+        await store.revokeWrite(i.connectionId, i.action, { userId: ctx.user.id });
+        return {};
+      },
+    }),
+    defineAction({
+      name: 'list_agent_audit',
+      title: 'List recent agent activity',
+      description: 'The last 50 things agents did as you, newest first.',
+      effect: 'read',
+      role: 'viewer',
+      agent: false,
+      http: { method: 'GET', path: '/api/agent-access/audit' },
+      input: NO_INPUT,
+      run: async (ctx) => ({
+        // the stored input is left out: the page shows what was done and how it went
+        entries: (await store.recentAudit(ctx.user.id, 50)).map((e) => ({
+          id: e.id,
+          connectionId: e.connectionId,
+          action: e.action,
+          effect: e.effect,
+          outcome: e.outcome,
+          code: e.code,
+          at: e.at,
+        })),
+      }),
+    }),
+  ];
+}

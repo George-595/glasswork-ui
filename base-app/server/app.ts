@@ -17,9 +17,9 @@ import { createLogger, errorFields, type Logger } from '@apps/server/log';
 import { createMailTransport } from '@apps/server/mail';
 import { createLocalFileStorage } from '@apps/server/storage';
 import { DEMO_LOGIN, DEV_ADMIN_PASSWORD, describeEnv, type ServerEnv } from './config/env.ts';
-import { MIGRATIONS } from './infra/db/migrations/index.ts';
+import { MIGRATION_SETS } from './infra/db/migrations/index.ts';
 import { createLlmClient } from './infra/llm/index.ts';
-import { sessionToken, setTrustProxy } from './routes/auth.ts';
+import { clientIp, sessionToken, setTrustProxy } from './routes/auth.ts';
 import { createDemoGate } from './routes/demo.ts';
 import { createRoutes } from './routes/index.ts';
 import { createMaintenanceGate } from './routes/maintenance.ts';
@@ -65,7 +65,7 @@ export async function createApp(
 
   const db = await createDbClient(env.databaseUrl, { poolMax: env.dbPoolMax });
   if (schema === 'migrate') {
-    const applied = await migrate(db, MIGRATIONS);
+    const applied = await migrate(db, MIGRATION_SETS);
     log.info('migrations', { applied, driver: db.driver });
 
     const seed = await seedIfEmpty(db, {
@@ -82,7 +82,7 @@ export async function createApp(
     }
   } else {
     try {
-      await verifySchema(db, MIGRATIONS, { warn: (msg, fields) => log.warn(msg, fields) });
+      await verifySchema(db, MIGRATION_SETS, { warn: (msg, fields) => log.warn(msg, fields) });
     } catch (err) {
       await db.close().catch(() => undefined);
       throw err;
@@ -129,6 +129,9 @@ export async function createApp(
       ['localhost', '127.0.0.1', '::1'].includes(env.apiHost) &&
       ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.appBaseUrl).hostname),
     jobs: { pollMs: env.jobs.pollMs, concurrency: env.jobs.concurrency, log },
+    // agent access: the proxy-aware address its sign-in limits count by, and the https hosts an
+    // agent may send a person back to (none by default: only the person's own computer)
+    agentAccess: { ip: clientIp, redirectHosts: env.agentRedirectHosts },
     log,
     // after-commit hooks and the realtime hub report here; neither ever fails a request
     onError: (err) => log.warn('after-commit or realtime hook failed', errorFields(err)),
@@ -147,17 +150,19 @@ export async function createApp(
       `The server render is not built (${dist.server}/entry-server.js is missing). Run \`npm run build\` first.`,
     );
   }
-  const routes = createRoutes(services, {
-    cookieSecure: env.auth.cookieSecure,
-    demo: env.demo,
-    ...(devSignIn ? { devSignIn } : {}),
-  });
   const maintenance = createMaintenanceGate(services);
   const demoGate = createDemoGate(env.demo);
   const gate: typeof maintenance = async (request) => {
     await demoGate(request);
     await maintenance(request);
   };
+  const routes = createRoutes(services, {
+    cookieSecure: env.auth.cookieSecure,
+    demo: env.demo,
+    gate,
+    log,
+    ...(devSignIn ? { devSignIn } : {}),
+  });
   const authenticate = async (cookie: string | undefined) => {
     try {
       return await services.auth.authenticate(sessionToken(cookie));
@@ -189,6 +194,9 @@ export async function createApp(
     gate,
     authenticate,
     log,
+    // the sign-in endpoints and metadata documents are not under /api: the routes answer them,
+    // never the static files or the app shell
+    routedPrefixes: services.agentAccess.oauth.routedPrefixes,
     // production only: Vite's dev server asks for hundreds of module files a minute
     ...(env.production ? { shield: siteShield(env, log) } : {}),
     ...(ssr === 'dev' ? { middleware: () => dev?.middleware } : {}),
@@ -246,6 +254,16 @@ const DEMO_NOTE = [
   "- [The author's portfolio](https://george595.dev/)",
 ].join('\n');
 
+/** The agent-access paths: the MCP door, the OAuth endpoints and their well-known documents. */
+function isAgentDoor(path: string): boolean {
+  return (
+    path === '/api/mcp' ||
+    path.startsWith('/oauth/') ||
+    path === '/.well-known/oauth-authorization-server' ||
+    path.startsWith('/.well-known/oauth-protected-resource')
+  );
+}
+
 function siteShield(env: ServerEnv, log: Logger) {
   return createShield({
     owner: env.demo ? 'George Allan' : 'the owner of this site',
@@ -255,7 +273,9 @@ function siteShield(env: ServerEnv, log: Logger) {
     trustProxy: env.trustProxy,
     ...(env.originKey ? { originKey: env.originKey } : {}),
     originExempt: (path) => path === '/api/health',
-    isExempt: (path) => path === '/api/health',
+    // Agent clients (Claude Code and other MCP clients) identify as AI agents and must reach the
+    // MCP door and its OAuth documents; those carry their own sign-in and per-connection limits.
+    isExempt: (path) => path === '/api/health' || isAgentDoor(path),
     onBlock: (e) => log.info('shield', e),
   });
 }

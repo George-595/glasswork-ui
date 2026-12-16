@@ -50,3 +50,11 @@ export const noopStreams: StreamDisconnector = {
   disconnectSession: () => undefined,
   disconnectUser: () => undefined,
 };
+
+/** Ends every agent connection of a person (a password change, signing out other sessions, a
+    suspension): an agent is never signed in longer than the person's own account is. Called
+    after the change committed, never inside its transaction. */
+export interface AgentRevoker {
+  revokeAll(userId: string, reason: string): Promise<void>;
+}
+export const noopAgents: AgentRevoker = { revokeAll: async () => undefined };

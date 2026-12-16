@@ -58,6 +58,13 @@ export function navigate(to: string, opts: { replace?: boolean } = {}): void {
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
 }
 
+/** Leaves the app for another address with a full page load: an agent's callback after the person
+    approved it (`/connect/agent`). The one place the app does this, so a test can replace it
+    (jsdom cannot navigate). */
+export function leaveApp(url: string): void {
+  window.location.assign(url);
+}
+
 /** Calls `onChange` on Back, Forward and every in-app navigation; returns the unsubscribe. */
 export function subscribeToLocation(onChange: () => void): () => void {
   window.addEventListener('popstate', onChange);

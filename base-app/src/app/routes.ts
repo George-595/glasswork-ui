@@ -126,6 +126,23 @@ const ALL_ROUTES: readonly RouteDef[] = [
     load: () => import('../pages/account'),
   },
   {
+    id: 'account-agents',
+    path: '/account/agents',
+    title: 'Agent access',
+    icon: 'bot',
+    group: 'account',
+    load: () => import('../pages/account-agents'),
+  },
+  {
+    // where an agent's sign-in lands for the person to approve it (`?req=…`); not in any menu
+    id: 'connect-agent',
+    path: '/connect/agent',
+    title: 'Connect an agent',
+    icon: 'plug',
+    group: 'account',
+    load: () => import('../pages/connect-agent'),
+  },
+  {
     id: 'admin-users',
     path: '/admin/users',
     title: 'Users',

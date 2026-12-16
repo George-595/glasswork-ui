@@ -300,6 +300,19 @@ export default function AccountPage() {
           </Section>
         </Panel>
         <Panel>
+          <Section title="Agent access">
+            <Text tone="muted">
+              See the agents you have connected, such as Claude Code, and choose what each may do
+              for you.
+            </Text>
+            <Cluster>
+              <Link to="/account/agents" {...buttonAttrs('outline', 'md')}>
+                Agent access
+              </Link>
+            </Cluster>
+          </Section>
+        </Panel>
+        <Panel>
           <Section title="Notifications">
             <Text tone="muted">Choose which events reach you in the app and by email.</Text>
             <Cluster>
