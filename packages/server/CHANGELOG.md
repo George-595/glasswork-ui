@@ -5,6 +5,22 @@ A change in behaviour is a minor version and a line here; a change an app must a
 
 ## Unreleased
 
+## 1.0.48
+
+- **Added** `@apps/server/notifications`: `createNotificationsService` with a `kinds` registry, an
+  `onNotify(tx, ctx)` hook inside the caller's transaction, locked kinds. **Fixed** the preferences
+  upsert caught a duplicate key (which aborts a Postgres transaction); it is `ON CONFLICT` now.
+- **Added** `@apps/server/settings`: `createSettingsService` and `CORE_SETTINGS` with ranked visibility
+  levels, `writeBy`, `guard`, `validate`, `parseStored` and writes in a caller's transaction.
+  **Fixed** the same caught-duplicate upsert, now `ON CONFLICT` / `ON DUPLICATE KEY UPDATE`.
+- **Added** `@apps/server/limits`: `RateStore`, `memoryRateStore`, `databaseRateStore` (insert-first
+  counting, hashed keys, closed unless `failOpen`), `sweep`. New platform migration
+  `003_rate_limits` adds only the `rate_limit_hits` table and its indexes.
+- **Added** `@apps/server/llm`: the Anthropic and Gemini adapters and the client, with `effort`,
+  `jsonSchema`, `cacheSystem`, `cache`, images, `forceTool`, cache token counts and `onUsage`; a
+  stream that fails part-way keeps its billed usage; a non-loopback base is refused under
+  `NODE_ENV=test` without an injected fetch; `LlmClient<P>` types an app's own providers.
+
 ## 1.0.47
 
 - **Added** `@apps/server/jobs`: `createJobsService`, `defineJob`, `PermanentJobError`,

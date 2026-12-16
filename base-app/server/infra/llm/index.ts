@@ -5,8 +5,6 @@ import {
   type LlmProvider,
 } from '@apps/server/llm';
 
-/* The adapters are `@apps/server/llm`; this keeps the template's import path and signature. */
-export { createAnthropicClient, createGeminiClient } from '@apps/server/llm';
 export type {
   LlmClient,
   LlmClientOptions,
@@ -17,7 +15,8 @@ export type {
   LlmProvider,
   LlmStreamEvent,
 } from '@apps/server/llm';
-export { LlmError } from '@apps/server/llm';
+/* The adapters are `@apps/server/llm`; this keeps the template's import path and signature. */
+export { createAnthropicClient, createGeminiClient, LlmError } from '@apps/server/llm';
 
 /* The subset of server config the LLM clients need. Structurally matches
    ServerEnv['llm'] without importing config/. */
