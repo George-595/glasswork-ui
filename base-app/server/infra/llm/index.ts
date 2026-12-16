@@ -1,9 +1,12 @@
-import { type AnthropicFallbacks, createAnthropicClient } from './anthropic.ts';
-import { createGeminiClient } from './gemini.ts';
-import type { LlmClient, LlmProvider } from './types.ts';
+import {
+  type AnthropicFallbacks,
+  createLlmClient as createPackageLlmClient,
+  type LlmClient,
+  type LlmProvider,
+} from '@apps/server/llm';
 
-export { createAnthropicClient } from './anthropic.ts';
-export { createGeminiClient } from './gemini.ts';
+/* The adapters are `@apps/server/llm`; this keeps the template's import path and signature. */
+export { createAnthropicClient, createGeminiClient } from '@apps/server/llm';
 export type {
   LlmClient,
   LlmClientOptions,
@@ -13,8 +16,8 @@ export type {
   LlmMessage,
   LlmProvider,
   LlmStreamEvent,
-} from './types.ts';
-export { LlmError } from './types.ts';
+} from '@apps/server/llm';
+export { LlmError } from '@apps/server/llm';
 
 /* The subset of server config the LLM clients need. Structurally matches
    ServerEnv['llm'] without importing config/. */
@@ -30,19 +33,5 @@ export function createLlmClient(
   cfg: LlmProviderSettings,
   fetchImpl?: typeof fetch,
 ): LlmClient {
-  if (provider === 'anthropic') {
-    return createAnthropicClient({
-      apiKey: cfg.anthropic.apiKey ?? '',
-      model: cfg.anthropic.model,
-      fallbacks: cfg.anthropic.fallbacks,
-      timeoutMs: cfg.timeoutMs,
-      fetchImpl,
-    });
-  }
-  return createGeminiClient({
-    apiKey: cfg.gemini.apiKey ?? '',
-    model: cfg.gemini.model,
-    timeoutMs: cfg.timeoutMs,
-    fetchImpl,
-  });
+  return createPackageLlmClient(provider, cfg, { fetchImpl });
 }

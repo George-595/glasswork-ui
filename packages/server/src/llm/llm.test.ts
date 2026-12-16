@@ -1,0 +1,444 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  createAnthropicClient,
+  createGeminiClient,
+  createLlmClient,
+  createLlmService,
+  isLoopbackUrl,
+  type LlmClient,
+  LlmError,
+  type LlmStreamEvent,
+  type LlmUsageRecord,
+} from './index.ts';
+
+/* A recording fetch: it keeps every request and answers from a queue. No network. */
+interface Recorded {
+  url: string;
+  headers: Record<string, string>;
+  body: Record<string, unknown>;
+}
+function recorder(replies: Array<Response | (() => Response)>) {
+  const calls: Recorded[] = [];
+  const queue = [...replies];
+  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({
+      url: String(url),
+      headers: init?.headers as Record<string, string>,
+      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+    });
+    const next = queue.shift();
+    if (!next) throw new Error('no reply queued');
+    return typeof next === 'function' ? next() : next;
+  }) as typeof fetch;
+  return { calls, fetchImpl };
+}
+const json = (v: unknown): Response =>
+  new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } });
+function sse(events: Array<{ event?: string; data: unknown }>, cut?: string): Response {
+  const text =
+    events
+      .map((e) => `${e.event ? `event: ${e.event}\n` : ''}data: ${JSON.stringify(e.data)}\n\n`)
+      .join('') + (cut ?? '');
+  return new Response(text, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+async function collect(it: AsyncIterable<LlmStreamEvent>): Promise<LlmStreamEvent[]> {
+  const out: LlmStreamEvent[] = [];
+  for await (const e of it) out.push(e);
+  return out;
+}
+
+const MESSAGE = {
+  model: 'claude-sonnet-5-5',
+  stop_reason: 'end_turn',
+  content: [{ type: 'text', text: 'hi' }],
+  usage: {
+    input_tokens: 10,
+    output_tokens: 4,
+    cache_creation_input_tokens: 100,
+    cache_read_input_tokens: 50,
+  },
+};
+const anthropic = (fetchImpl: typeof fetch, extra: Record<string, unknown> = {}) =>
+  createAnthropicClient({ apiKey: 'k-secret', model: 'claude-sonnet-5-5', fetchImpl, ...extra });
+const gemini = (fetchImpl: typeof fetch, extra: Record<string, unknown> = {}) =>
+  createGeminiClient({ apiKey: 'g-secret', model: 'gemini-x', fetchImpl, ...extra });
+const ask = { messages: [{ role: 'user' as const, content: 'q' }] };
+
+describe('anthropic request fields', () => {
+  it('effort and jsonSchema go in output_config', async () => {
+    const r = recorder([json(MESSAGE), json(MESSAGE)]);
+    const schema = { type: 'object', properties: { a: { type: 'string' } } };
+    await anthropic(r.fetchImpl).complete({ ...ask, effort: 'high', jsonSchema: schema });
+    await anthropic(r.fetchImpl).complete({ ...ask, effort: 'low' });
+    expect(r.calls[0]?.body.output_config).toEqual({
+      effort: 'high',
+      format: { type: 'json_schema', schema },
+    });
+    expect(r.calls[1]?.body.output_config).toEqual({ effort: 'low' });
+  });
+
+  it('sends none of the optional fields unless asked', async () => {
+    const r = recorder([json(MESSAGE)]);
+    await anthropic(r.fetchImpl).complete({ ...ask, system: 's' });
+    const body = r.calls[0]?.body ?? {};
+    expect(body.system).toBe('s');
+    for (const k of ['output_config', 'cache_control', 'tool_choice'])
+      expect(body).not.toHaveProperty(k);
+  });
+
+  it('cacheSystem makes the system prompt a cache breakpoint block', async () => {
+    const r = recorder([json(MESSAGE)]);
+    await anthropic(r.fetchImpl).complete({ ...ask, system: 'rules', cacheSystem: true });
+    expect(r.calls[0]?.body.system).toEqual([
+      { type: 'text', text: 'rules', cache_control: { type: 'ephemeral' } },
+    ]);
+  });
+
+  it('cache sets the top-level cache_control, with an optional ttl', async () => {
+    const r = recorder([json(MESSAGE), json(MESSAGE)]);
+    await anthropic(r.fetchImpl).complete({ ...ask, cache: true });
+    await anthropic(r.fetchImpl).complete({ ...ask, cache: { ttl: '1h' } });
+    expect(r.calls[0]?.body.cache_control).toEqual({ type: 'ephemeral' });
+    expect(r.calls[1]?.body.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+  });
+
+  it('forceTool sets tool_choice', async () => {
+    const r = recorder([json(MESSAGE)]);
+    const tool = { name: 'pick', description: 'd', inputSchema: { type: 'object' } };
+    await anthropic(r.fetchImpl).complete({ ...ask, tools: [tool], forceTool: 'pick' });
+    expect(r.calls[0]?.body.tool_choice).toEqual({ type: 'tool', name: 'pick' });
+  });
+
+  it('images become base64 image blocks', async () => {
+    const r = recorder([json(MESSAGE)]);
+    await anthropic(r.fetchImpl).complete({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image', mediaType: 'image/png', data: 'QUJD' },
+            { type: 'text', text: 'what?' },
+          ],
+        },
+      ],
+    });
+    const messages = r.calls[0]?.body.messages as Array<{ content: unknown[] }>;
+    expect(messages[0]?.content[0]).toEqual({
+      type: 'image',
+      source: { type: 'base64', media_type: 'image/png', data: 'QUJD' },
+    });
+  });
+});
+
+describe('usage and onUsage', () => {
+  it('complete() returns cache token counts and calls onUsage', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([json(MESSAGE)]);
+    const res = await anthropic(r.fetchImpl, {
+      onUsage: (u: LlmUsageRecord) => seen.push(u),
+    }).complete(ask);
+    expect(res.usage).toEqual({
+      inputTokens: 10,
+      outputTokens: 4,
+      cacheCreationInputTokens: 100,
+      cacheReadInputTokens: 50,
+    });
+    expect(seen).toEqual([
+      {
+        provider: 'anthropic',
+        model: 'claude-sonnet-5-5',
+        usage: res.usage,
+        stopReason: 'end_turn',
+        streamed: false,
+        ok: true,
+      },
+    ]);
+  });
+
+  it('a hook that throws does not fail the call', async () => {
+    const r = recorder([json(MESSAGE)]);
+    const hook = vi.fn(() => {
+      throw new Error('boom');
+    });
+    await expect(anthropic(r.fetchImpl, { onUsage: hook }).complete(ask)).resolves.toBeDefined();
+    expect(hook).toHaveBeenCalledOnce();
+  });
+
+  it('a finished stream reports its usage with cache counts', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([
+      sse([
+        {
+          data: {
+            type: 'message_start',
+            message: { model: 'm', usage: { input_tokens: 8, cache_read_input_tokens: 20 } },
+          },
+        },
+        {
+          data: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'a' } },
+        },
+        {
+          data: {
+            type: 'message_delta',
+            delta: { stop_reason: 'end_turn' },
+            usage: { output_tokens: 3 },
+          },
+        },
+        { data: { type: 'message_stop' } },
+      ]),
+    ]);
+    const events = await collect(
+      anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) }).stream(ask),
+    );
+    expect(events.at(-1)).toEqual({
+      type: 'done',
+      model: 'm',
+      stopReason: 'end_turn',
+      usage: { inputTokens: 8, outputTokens: 3, cacheReadInputTokens: 20 },
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ streamed: true, ok: true });
+  });
+
+  it('keeps the usage of an anthropic stream that fails part-way (it was billed)', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([
+      sse([
+        { data: { type: 'message_start', message: { model: 'm', usage: { input_tokens: 40 } } } },
+        {
+          data: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'a' } },
+        },
+        { event: 'error', data: { type: 'error', error: { message: 'overloaded k-secret' } } },
+      ]),
+    ]);
+    const client = anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+    let caught: unknown;
+    try {
+      await collect(client.stream(ask));
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(LlmError);
+    const err = caught as LlmError;
+    expect(err.usage).toEqual({ inputTokens: 40 });
+    expect(err.message).not.toContain('k-secret');
+    expect(seen).toEqual([
+      { provider: 'anthropic', model: 'm', usage: { inputTokens: 40 }, streamed: true, ok: false },
+    ]);
+  });
+
+  it('keeps usage when the stream is cut off without a message_stop', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([
+      sse([
+        { data: { type: 'message_start', message: { model: 'm', usage: { input_tokens: 5 } } } },
+      ]),
+    ]);
+    const client = anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+    await expect(collect(client.stream(ask))).rejects.toMatchObject({
+      code: 'bad_response',
+      usage: { inputTokens: 5 },
+    });
+    expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 5 } });
+  });
+
+  it('reports usage when the consumer stops reading early', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([
+      sse([
+        { data: { type: 'message_start', message: { model: 'm', usage: { input_tokens: 6 } } } },
+        {
+          data: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'a' } },
+        },
+        {
+          data: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'b' } },
+        },
+        { data: { type: 'message_stop' } },
+      ]),
+    ]);
+    const client = anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+    for await (const e of client.stream(ask)) {
+      if (e.type === 'text') break;
+    }
+    expect(seen).toEqual([
+      { provider: 'anthropic', model: 'm', usage: { inputTokens: 6 }, streamed: true, ok: false },
+    ]);
+  });
+
+  it('a refusal on complete() still reports the billed usage', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([json({ ...MESSAGE, stop_reason: 'refusal', content: [] })]);
+    const client = anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+    await expect(client.complete(ask)).rejects.toMatchObject({ code: 'refusal' });
+    expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 10 } });
+  });
+});
+
+describe('gemini request fields', () => {
+  const REPLY = {
+    candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+    usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 3, cachedContentTokenCount: 2 },
+  };
+
+  it('jsonSchema, forceTool and images map to the Gemini fields', async () => {
+    const r = recorder([json(REPLY)]);
+    const schema = { type: 'object' };
+    const tool = { name: 'pick', description: 'd', inputSchema: { type: 'object' } };
+    await gemini(r.fetchImpl).complete({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image', mediaType: 'image/jpeg', data: 'QUJD' },
+            { type: 'text', text: 'x' },
+          ],
+        },
+      ],
+      jsonSchema: schema,
+      tools: [tool],
+      forceTool: 'pick',
+      effort: 'high',
+      cacheSystem: true,
+    });
+    const body = r.calls[0]?.body ?? {};
+    expect(body.generationConfig).toMatchObject({
+      responseMimeType: 'application/json',
+      responseJsonSchema: schema,
+    });
+    expect(body.toolConfig).toEqual({
+      functionCallingConfig: { mode: 'ANY', allowedFunctionNames: ['pick'] },
+    });
+    const contents = body.contents as Array<{ parts: unknown[] }>;
+    expect(contents[0]?.parts[0]).toEqual({ inlineData: { mimeType: 'image/jpeg', data: 'QUJD' } });
+    expect(JSON.stringify(body)).not.toContain('cache_control');
+    expect(JSON.stringify(body)).not.toContain('effort');
+  });
+
+  it('keeps the key in a header, never the URL, and reports cached tokens', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([json(REPLY)]);
+    const res = await gemini(r.fetchImpl, {
+      onUsage: (u: LlmUsageRecord) => seen.push(u),
+    }).complete(ask);
+    expect(r.calls[0]?.url).not.toContain('g-secret');
+    expect(r.calls[0]?.headers['x-goog-api-key']).toBe('g-secret');
+    expect(res.usage).toEqual({ inputTokens: 5, outputTokens: 3, cacheReadInputTokens: 2 });
+    expect(seen[0]).toMatchObject({ provider: 'gemini', streamed: false, ok: true });
+  });
+
+  it('keeps the usage of a gemini stream that fails part-way', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([
+      sse([
+        {
+          data: {
+            candidates: [{ content: { parts: [{ text: 'a' }] } }],
+            usageMetadata: { promptTokenCount: 9 },
+          },
+        },
+        { data: { error: { message: 'quota g-secret' } } },
+      ]),
+    ]);
+    const client = gemini(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+    const err = await collect(client.stream(ask)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LlmError);
+    expect((err as LlmError).usage).toEqual({ inputTokens: 9 });
+    expect((err as LlmError).message).not.toContain('g-secret');
+    expect(seen[0]).toMatchObject({ ok: false, streamed: true, usage: { inputTokens: 9 } });
+  });
+});
+
+describe('test-environment guard', () => {
+  it('refuses a non-loopback base with no injected fetch under NODE_ENV=test', () => {
+    expect(process.env.NODE_ENV).toBe('test');
+    expect(() => createAnthropicClient({ apiKey: 'k', model: 'm' })).toThrow(/loopback/);
+    expect(() =>
+      createGeminiClient({ apiKey: 'k', model: 'm', baseUrl: 'https://example.com' }),
+    ).toThrow(LlmError);
+  });
+
+  it('allows a loopback base, or any base with an injected fetch', () => {
+    expect(() =>
+      createAnthropicClient({ apiKey: 'k', model: 'm', baseUrl: 'http://127.0.0.1:9999' }),
+    ).not.toThrow();
+    expect(() =>
+      createGeminiClient({ apiKey: 'k', model: 'm', baseUrl: 'http://localhost:1/' }),
+    ).not.toThrow();
+    expect(() =>
+      createAnthropicClient({
+        apiKey: 'k',
+        model: 'm',
+        fetchImpl: (async () => json({})) as typeof fetch,
+      }),
+    ).not.toThrow();
+  });
+
+  it('knows loopback hosts', () => {
+    expect(isLoopbackUrl('http://[::1]:80')).toBe(true);
+    expect(isLoopbackUrl('http://127.5.5.5')).toBe(true);
+    expect(isLoopbackUrl('http://localhost.evil.com')).toBe(false);
+    expect(isLoopbackUrl('not a url')).toBe(false);
+  });
+});
+
+describe('createLlmClient and createLlmService', () => {
+  const cfg = {
+    timeoutMs: 1000,
+    anthropic: { apiKey: 'k', model: 'claude-sonnet-5-5', fallbacks: 'off' as const },
+    gemini: { apiKey: undefined, model: 'g' },
+  };
+
+  it('throws a config error for a provider with no key', () => {
+    expect(() =>
+      createLlmClient('gemini', cfg, { fetchImpl: (async () => json({})) as typeof fetch }),
+    ).toThrow(expect.objectContaining({ code: 'config' }));
+  });
+
+  it('passes onUsage through the factory', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([json(MESSAGE)]);
+    await createLlmClient('anthropic', cfg, {
+      fetchImpl: r.fetchImpl,
+      onUsage: (u) => seen.push(u),
+    }).complete(ask);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('available() is false without a key; every request field reaches the client', async () => {
+    const complete = vi.fn(async () => ({
+      text: '',
+      provider: 'local' as const,
+      model: 'm',
+      stopReason: 'x',
+    }));
+    // An app types its own provider names.
+    type P = 'local' | 'remote';
+    const client: LlmClient<P> = {
+      provider: 'local',
+      model: 'm',
+      complete,
+      stream: () => ({}) as never,
+    };
+    const svc = createLlmService<P>({
+      defaultProvider: 'local',
+      getClient: (p) => {
+        if (p === 'remote') throw new LlmError('config', 'remote', 'no key');
+        return client;
+      },
+    });
+    expect(svc.available()).toBe(true);
+    await svc.complete({ ...ask, effort: 'low', forceTool: 't', cache: true, provider: 'local' });
+    expect(complete).toHaveBeenCalledWith(
+      { ...ask, effort: 'low', forceTool: 't', cache: true },
+      undefined,
+    );
+    expect(
+      createLlmService<P>({
+        defaultProvider: 'remote',
+        getClient: () => {
+          throw new LlmError('config', 'remote', 'no key');
+        },
+      }).available(),
+    ).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
-import { parseSse, type SseEvent } from '../../../lib/sse.ts';
-import { LlmError, type LlmProvider } from './types.ts';
+import { parseSse, type SseEvent } from './sse.ts';
+import { LlmError, type LlmUsage, type LlmUsageRecord } from './types.ts';
 
 /* Shared plumbing for the raw-fetch provider clients: one JSON POST with a
    timeout, error mapping, and key redaction. Not exported from index.ts. */
@@ -17,7 +17,7 @@ export function truncate(text: string): string {
 }
 
 interface PostJsonArgs {
-  provider: LlmProvider;
+  provider: string;
   fetchImpl: typeof fetch;
   url: string;
   headers: Record<string, string>;
@@ -142,7 +142,7 @@ export async function* postStream(args: PostStreamArgs): AsyncGenerator<SseEvent
 }
 
 /* Parses one event's data as a JSON object, or throws bad_response. */
-export function jsonData(data: string, provider: LlmProvider): Record<string, unknown> {
+export function jsonData(data: string, provider: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(data);
     if (isRecord(parsed)) return parsed;
@@ -150,4 +150,56 @@ export function jsonData(data: string, provider: LlmProvider): Record<string, un
     // fall through
   }
   throw new LlmError('bad_response', provider, 'Provider stream held data that was not JSON');
+}
+
+/* Whether a base URL points at this machine: localhost, 127.0.0.0/8 or ::1. */
+export function isLoopbackUrl(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+  return host === 'localhost' || host === '::1' || /^127(\.\d{1,3}){3}$/.test(host);
+}
+
+/* The base URL and fetch a client uses. Under NODE_ENV=test with no injected fetch a test would
+   reach the real network (and spend money), so anything but a loopback base is refused. */
+export function resolveTransport(
+  provider: string,
+  o: { fetchImpl?: typeof fetch | undefined; baseUrl?: string | undefined },
+  defaultBase: string,
+): { fetchImpl: typeof fetch; baseUrl: string } {
+  const baseUrl = (o.baseUrl ?? defaultBase).replace(/\/+$/, '');
+  if (!o.fetchImpl && process.env.NODE_ENV === 'test' && !isLoopbackUrl(baseUrl)) {
+    throw new LlmError(
+      'config',
+      provider,
+      `${provider}: refusing a non-loopback base URL under NODE_ENV=test without an injected fetch`,
+    );
+  }
+  return { fetchImpl: o.fetchImpl ?? globalThis.fetch, baseUrl };
+}
+
+export function numberOrUndefined(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined;
+}
+
+/* Calls a usage hook without letting it break the call it observes. */
+export function reportUsage<P extends string>(
+  hook: ((record: LlmUsageRecord<P>) => void) | undefined,
+  record: LlmUsageRecord<P>,
+): void {
+  if (!hook) return;
+  try {
+    hook(record);
+  } catch {
+    // A broken hook must not fail a paid call that already happened.
+  }
+}
+
+/* True when any token count was seen (a usage object worth keeping). */
+export function hasUsage(u: LlmUsage): boolean {
+  return Object.values(u).some((v) => v !== undefined);
 }
