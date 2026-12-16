@@ -1,10 +1,10 @@
 import type { DbClient } from '@apps/server/db';
 import { createDbClient, migrate } from '@apps/server/db';
 import { newId } from '@apps/server/ids';
+import { registerHousekeeping } from '@apps/server/jobs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';
-import { registerHousekeeping } from './housekeeping.ts';
 import { createJobsService, type JobsService } from './jobs.ts';
 
 /* The six scheduled sweeps, driven by the real scheduler on a fake clock. */

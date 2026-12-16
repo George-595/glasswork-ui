@@ -77,7 +77,7 @@ Background work is part of the template, not an afterthought:
   `maxAttempts`, takes back jobs a crashed process left running, and on SIGTERM stops claiming and
   waits `JOBS_SHUTDOWN_GRACE_MS` for running ones. Recurring jobs are declared in code
   (`every: '1h'`) and deduped per time bucket across instances. The shipped ones
-  (`services/housekeeping.ts`): expired sessions and spent tokens hourly; read notifications over
+  (`registerHousekeeping` from `@apps/server/jobs`, called in `services/index.ts`): expired sessions and spent tokens hourly; read notifications over
   90 days, finished jobs over 14 days and emails over 30 days daily. Delivery is at least once:
   write handlers to be repeatable.
 - **Mail** (`server/services/outbox.ts`, `mail-templates.ts`, `@apps/server/mail`). Nothing sends

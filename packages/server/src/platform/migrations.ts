@@ -57,7 +57,8 @@ export const EMAIL_STATUSES = ['queued', 'sent', 'failed'] as const;
 export const FILE_PURPOSES = ['avatar', 'attachment'] as const;
 export const TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
-/** The tables `001_platform` makes: what `checkPlatformSchema` looks for. */
+/** The tables the platform set makes (`001_platform`, and `rate_limit_hits` from `003_rate_limits`):
+    what `checkPlatformSchema` looks for. */
 export const PLATFORM_TABLES = [
   'users',
   'files',
@@ -69,6 +70,7 @@ export const PLATFORM_TABLES = [
   'jobs',
   'outbound_emails',
   'app_settings',
+  'rate_limit_hits',
 ] as const;
 
 function identity(d: Dialect): string[] {

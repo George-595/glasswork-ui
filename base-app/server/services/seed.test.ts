@@ -1,7 +1,7 @@
+import { verifyPassword } from '@apps/server/auth';
 import { createDbClient, migrate } from '@apps/server/db';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS } from '../infra/db/migrations/index.ts';
-import { verifyPassword } from './passwords.ts';
 import { seedIfEmpty } from './seed.ts';
 
 const fresh = async () => {

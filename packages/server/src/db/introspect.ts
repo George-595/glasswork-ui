@@ -175,7 +175,8 @@ async function postgres(db: DbClient): Promise<TableInfo[]> {
      JOIN pg_class t ON t.oid = c.conrelid
      JOIN pg_namespace n ON n.oid = t.relnamespace
      LEFT JOIN pg_class rt ON rt.oid = c.confrelid
-     WHERE n.nspname = 'public'`,
+     WHERE n.nspname = 'public'
+     ORDER BY t.relname, c.conname`,
   );
   const idx = await db.query<{ t: string; name: string; uniq: boolean; cols: string }>(
     `SELECT t.relname AS t, i.relname AS name, ix.indisunique AS uniq,
@@ -186,7 +187,8 @@ async function postgres(db: DbClient): Promise<TableInfo[]> {
      JOIN pg_class t ON t.oid = ix.indrelid
      JOIN pg_class i ON i.oid = ix.indexrelid
      JOIN pg_namespace n ON n.oid = t.relnamespace
-     WHERE n.nspname = 'public' AND NOT ix.indisprimary`,
+     WHERE n.nspname = 'public' AND NOT ix.indisprimary
+     ORDER BY t.relname, i.relname`,
   );
   const delRule: Record<string, string> = {
     a: 'NO ACTION',
@@ -250,7 +252,8 @@ async function mysql(db: DbClient): Promise<TableInfo[]> {
     `SELECT TABLE_NAME AS t, INDEX_NAME AS name, MIN(NON_UNIQUE) AS non_unique,
             GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX SEPARATOR ',') AS cols
      FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()
-     GROUP BY TABLE_NAME, INDEX_NAME`,
+     GROUP BY TABLE_NAME, INDEX_NAME
+     ORDER BY TABLE_NAME, INDEX_NAME`,
   );
   const fks = await db.query<{
     t: string;
