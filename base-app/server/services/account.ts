@@ -176,6 +176,7 @@ export function createAccountService(deps: AccountDeps) {
           (s) => s.id !== keepId,
         );
         await r.users.setPasswordHash(actor.id, passwordHash, at);
+        await agents.durably(tx, actor.id, 'password_changed');
         if (keepId) await r.sessions.revokeForUser(actor.id, at, keepId);
         else await r.sessions.revokeForUser(actor.id, at);
         await r.audit.insert({
@@ -265,6 +266,7 @@ export function createAccountService(deps: AccountDeps) {
       const ended = await db.transaction(async (tx) => {
         const r = createRepositories(tx);
         const at = now();
+        await agents.durably(tx, actor.id, 'sessions_ended');
         const others = (await r.sessions.listActiveForUser(actor.id, at)).filter(
           (s) => s.id !== keepId,
         );

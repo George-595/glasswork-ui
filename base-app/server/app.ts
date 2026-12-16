@@ -255,13 +255,20 @@ const DEMO_NOTE = [
 ].join('\n');
 
 /** The agent-access paths: the MCP door, the OAuth endpoints and their well-known documents. */
+/** Exact paths, never prefixes: a new route under /oauth/ is not exempt from the shield until
+    it is named here. */
+const AGENT_DOOR = new Set([
+  '/api/mcp',
+  '/oauth/authorize',
+  '/oauth/token',
+  '/oauth/revoke',
+  '/.well-known/oauth-authorization-server',
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-protected-resource/api/mcp',
+]);
+
 export function isAgentDoor(path: string): boolean {
-  return (
-    path === '/api/mcp' ||
-    path.startsWith('/oauth/') ||
-    path === '/.well-known/oauth-authorization-server' ||
-    path.startsWith('/.well-known/oauth-protected-resource')
-  );
+  return AGENT_DOOR.has(path);
 }
 
 function siteShield(env: ServerEnv, log: Logger) {

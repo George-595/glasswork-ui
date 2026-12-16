@@ -103,6 +103,10 @@ describe('ConnectAgentPage', () => {
     await flush(4);
     expect(denied).toBe(true);
     expect(leaveApp).toHaveBeenCalledWith('http://127.0.0.1:53682/callback?error=access_denied');
+    // the page says what was sent: Denied, never Approved
+    const labels = [...document.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(labels).toContain('Denied');
+    expect(labels).not.toContain('Approved');
   });
 
   it('says a request that is unknown, used, expired or someone else’s has ended', async () => {

@@ -38,6 +38,8 @@ export interface AgentAccessOptions {
   allowHttpClientIds?: boolean;
   fetchDoc?: ClientDocFetcher;
   callsPerMinute?: number;
+  /** A revoke that failed after its commit (the queued job will retry it). */
+  onError?: (err: unknown) => void;
   now?: () => Date;
   /** The registry the grants are checked against; a closure, because the registry holds this
       service's own actions. */
@@ -94,9 +96,33 @@ export function createAgentAccess(options: AgentAccessOptions) {
       ? user
       : { ...user, role: AGENT_ROLE_CAP };
 
-  const revoker: AgentRevoker = {
-    async revokeAll(userId, reason) {
+  // the backstop for a revoke that could not run right after its commit (idempotent)
+  const revokeJob = defineJob<{ userId: string; reason: string }>({
+    kind: 'revoke_agent_access',
+    maxAttempts: 10,
+    parse: (raw) => {
+      const p = raw as { userId?: unknown; reason?: unknown };
+      if (typeof p.userId !== 'string' || typeof p.reason !== 'string') {
+        throw new Error('revoke_agent_access: bad payload');
+      }
+      return { userId: p.userId, reason: p.reason };
+    },
+    run: async ({ userId, reason }) => {
       await store.revokeAllForUser(userId, reason);
+    },
+  });
+  options.jobs.register(revokeJob);
+
+  const revoker: AgentRevoker = {
+    async durably(tx, userId, reason) {
+      await options.jobs.enqueueJob(tx, revokeJob, { userId, reason });
+    },
+    async revokeAll(userId, reason) {
+      try {
+        await store.revokeAllForUser(userId, reason);
+      } catch (err) {
+        options.onError?.(err);
+      }
     },
   };
 

@@ -404,6 +404,7 @@ export function createDataService(db: DbClient, opts: DataServiceOptions = {}) {
           });
           // their sessions were revoked above: end the open streams once that is committed
           afterCommit(tx, () => streams.disconnectUser(target.id));
+          await agents.durably(tx, target.id, 'suspended');
           afterCommit(tx, () => agents.revokeAll(target.id, 'suspended'));
         } else if (reactivates) {
           // someone who never set a password goes back to waiting for their invite

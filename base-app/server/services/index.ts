@@ -121,6 +121,7 @@ export function createServices(deps: {
     appBaseUrl,
     registry: () => actions,
     rankOf: (role) => ROLE_RANK[role] ?? -1,
+    onError,
     ...deps.agentAccess,
   });
   const realOutbox = createOutbox(db, {

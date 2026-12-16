@@ -5,7 +5,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { assistantRegistry } from './services/actions/define.ts';
 import {
   ADMIN_EMAIL,
@@ -468,6 +468,28 @@ describe('an agent connected by a person', () => {
       client_id: clientId,
     });
     expect(refreshed.status).toBe(400);
+  });
+
+  it('still cuts the agent off when the immediate revoke fails: the queued job retries it', async () => {
+    const a = await connect(viewer);
+    const store = app.services.agentAccess.store;
+    const spy = vi.spyOn(store, 'revokeAllForUser').mockRejectedValueOnce(new Error('db blip'));
+    try {
+      const ended = await pageJson('POST', '/api/account/sessions/revoke-others', viewer, {});
+      // the sign-out stands even though the revoke after it failed
+      expect(ended.status).toBe(200);
+      expect((await rpc(a.access, 'tools/list')).status).toBe(200);
+      const queued = await app.db.query<{ kind: string }>(
+        "SELECT kind FROM jobs WHERE kind = 'revoke_agent_access' AND status = 'queued'",
+      );
+      expect(queued.length).toBeGreaterThan(0);
+      spy.mockRestore();
+      await app.services.jobs.tick();
+      await app.services.jobs.idle();
+      expect((await rpc(a.access, 'tools/list')).status).toBe(401);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('is cut off when the person signs out their other sessions', async () => {

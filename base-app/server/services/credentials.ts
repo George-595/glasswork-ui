@@ -234,6 +234,7 @@ export function createCredentialsService(deps: CredentialsDeps) {
         const spent = await tokens.consume(tx, input.token, 'password_reset');
         const user = await r.users.findById(spent.userId);
         if (user?.status !== 'active') throw invalidTokenError();
+        await agents.durably(tx, user.id, 'password_reset');
         const at = now();
         await r.users.setPasswordHash(user.id, passwordHash, at);
         await r.sessions.revokeForUser(user.id, at);

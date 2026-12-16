@@ -52,9 +52,15 @@ export const noopStreams: StreamDisconnector = {
 };
 
 /** Ends every agent connection of a person (a password change, signing out other sessions, a
-    suspension): an agent is never signed in longer than the person's own account is. Called
-    after the change committed, never inside its transaction. */
+    suspension): an agent is never signed in longer than the person's own account is.
+    `durably` runs inside the change's transaction and queues an idempotent job, so the revoke
+    happens even if the process dies right after the commit; `revokeAll` runs after the commit
+    so it takes effect at once, and never fails the request (the job is the backstop). */
 export interface AgentRevoker {
+  durably(tx: DbExecutor, userId: string, reason: string): Promise<void>;
   revokeAll(userId: string, reason: string): Promise<void>;
 }
-export const noopAgents: AgentRevoker = { revokeAll: async () => undefined };
+export const noopAgents: AgentRevoker = {
+  durably: async () => undefined,
+  revokeAll: async () => undefined,
+};

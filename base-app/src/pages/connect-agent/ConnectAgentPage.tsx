@@ -31,7 +31,7 @@ import {
    agent starts read-only. Yes sends the browser to the address the server returns (the agent's
    callback, with a one-time code); no sends it back with an error. The request belongs to the
    first person who opens it, so the server answers anyone else as it answers an unknown request. */
-type Phase = 'ready' | 'working' | 'sent';
+type Phase = 'ready' | 'approving' | 'denying' | 'approved' | 'denied';
 
 function reqOf(search: string): string {
   return new URLSearchParams(search).get('req')?.trim() ?? '';
@@ -105,13 +105,13 @@ function Decision({
 
   async function answer(approve: boolean) {
     if (phase !== 'ready') return;
-    setPhase('working');
+    setPhase(approve ? 'approving' : 'denying');
     setError(null);
     try {
       const res = approve
         ? await api.approveAgentRequest(request.requestId, { label: label.trim() })
         : await api.denyAgentRequest(request.requestId);
-      setPhase('sent');
+      setPhase(approve ? 'approved' : 'denied');
       // the agent's own callback, with its one-time code (or the refusal): a full navigation
       leaveApp(res.redirectTo);
     } catch (err) {
@@ -172,18 +172,19 @@ function Decision({
           <Cluster>
             <Button
               variant="primary"
-              loading={phase !== 'ready'}
+              loading={phase === 'approving' || phase === 'approved'}
               disabled={phase !== 'ready'}
               onClick={() => void answer(true)}
             >
-              {phase === 'sent' ? 'Approved' : 'Approve'}
+              {phase === 'approved' ? 'Approved' : 'Approve'}
             </Button>
             <Button
               variant="outline"
+              loading={phase === 'denying' || phase === 'denied'}
               disabled={phase !== 'ready'}
               onClick={() => void answer(false)}
             >
-              Deny
+              {phase === 'denied' ? 'Denied' : 'Deny'}
             </Button>
           </Cluster>
         </Stack>

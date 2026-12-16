@@ -29,11 +29,15 @@ describe('the shield and the agent door', () => {
       '/api/mcp',
       '/oauth/authorize',
       '/oauth/token',
+      '/oauth/revoke',
       '/.well-known/oauth-authorization-server',
       '/.well-known/oauth-protected-resource',
       '/.well-known/oauth-protected-resource/api/mcp',
     ]) {
-      expect({ p, handled: handled(p, p === '/oauth/token' ? 'POST' : 'GET') }).toEqual({
+      expect({
+        p,
+        handled: handled(p, p === '/oauth/token' || p === '/oauth/revoke' ? 'POST' : 'GET'),
+      }).toEqual({
         p,
         handled: false,
       });
@@ -41,7 +45,14 @@ describe('the shield and the agent door', () => {
   });
 
   it('still turns it away from everything else', () => {
-    for (const p of ['/api/notifications', '/api/mcpx', '/oauthx', '/.well-known/other']) {
+    for (const p of [
+      '/api/notifications',
+      '/api/mcpx',
+      '/oauthx',
+      '/oauth/other',
+      '/.well-known/other',
+      '/.well-known/oauth-protected-resource/elsewhere',
+    ]) {
       expect({ p, handled: handled(p) }).toEqual({ p, handled: true });
     }
   });
