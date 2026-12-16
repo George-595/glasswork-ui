@@ -30,6 +30,8 @@ export interface ActionRegistry {
   /** The actions this person may run. */
   list(user: Principal): Action[];
   mayRun(user: Principal, action: Action): boolean;
+  /** A role's rank (higher may run more); unknown roles rank below every known one. */
+  rankOf(role: AppRole): number;
   find(user: Principal, name: string): Action;
   check(action: Action, raw: unknown): unknown;
   run(ctx: ActionContext, name: string, raw: unknown): Promise<ActionOutcome>;
@@ -77,6 +79,7 @@ export function createActionRegistry(
     all: actions,
     list: (user) => actions.filter((a) => mayRun(user, a)),
     mayRun,
+    rankOf: rank,
     find,
     check,
     async run(ctx, name, raw) {
