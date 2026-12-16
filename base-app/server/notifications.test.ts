@@ -193,10 +193,15 @@ describe('the inbox', () => {
     const cursor = await call('GET', '/api/notifications?cursor=not-a-cursor', viewer);
     expect(cursor.status).toBe(400);
     expect((await json(cursor)).error.code).toBe('invalid_cursor');
-    for (const limit of ['0', '51', 'x']) {
+    // a range is the service's rule (invalid_limit); not a number at all is the input schema's
+    for (const [limit, code] of [
+      ['0', 'invalid_limit'],
+      ['51', 'invalid_limit'],
+      ['x', 'invalid_input'],
+    ]) {
       const res = await call('GET', `/api/notifications?limit=${limit}`, viewer);
       expect(res.status).toBe(400);
-      expect((await json(res)).error.code).toBe('invalid_limit');
+      expect((await json(res)).error.code).toBe(code);
     }
   });
 });

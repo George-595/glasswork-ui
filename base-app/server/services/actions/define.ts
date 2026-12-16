@@ -1,156 +1,93 @@
-import { type Infer, type ObjectSchema, validate } from '@apps/server/schema';
-import type { AgentActionInfo, AgentVisual, Role, SessionUser } from '../../../shared/api.ts';
+import {
+  type Action,
+  ActionError,
+  type ActionRegistry,
+  createActionRegistry as createRegistry,
+} from '@apps/server/actions';
+import type { Role } from '../../../shared/api.ts';
 import { ServiceError } from '../errors.ts';
 
-/* An action is one thing the app can do, defined once and reachable two ways: a page calls it
-   (POST /api/actions/:name, through `api.runAction`) and the assistant calls it as a tool. Both
-   go through `runAction` below, so they get the same input check, the same role check and the
-   same code. The idea is Builder.io's agent-native ("actions are the single source of truth"),
-   rebuilt on our own server: no framework, no extra packages.
+/* Actions are defined with @apps/server's `defineAction` (docs/AGENT-ACCESS.md in glasswork-ui):
+   one definition reached by a page (POST /api/actions/:name, or the action's own `http`
+   route), by the assistant as a tool, and by an agent over MCP. This file only says how this
+   app ranks its roles and turns the package's refusals into the app's ServiceError, so the
+   routes and the assistant keep one error type. */
 
-   effect:  read    looks something up; the model sees the result.
-            visual  draws something for the person (a chart, KPI tiles, a table, a diagram, a
-                    link); the model is told what was shown, with the numbers.
-            write   changes data. With `confirm`, the assistant must ask first: the run stops
-                    and the person approves or denies in the chat. A page calling the action
-                    directly needs no approval (the person clicked it).
-   role:    the least role that may run it (viewer < editor < admin). The server checks it on
-            every call, and the assistant is only ever offered the actions its user may run. */
+export {
+  type Action,
+  type ActionContext,
+  type ActionEffect,
+  type ActionOutcome,
+  type ApprovalText,
+  defineAction,
+} from '@apps/server/actions';
+export type { ActionRegistry };
 
-export type ActionEffect = AgentActionInfo['effect'];
+export const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 0, editor: 1, admin: 2 };
 
-export interface ActionContext {
-  user: SessionUser;
-  /** The caller's address, for the audit log. */
-  ip: string;
-  now: Date;
-  signal?: AbortSignal;
+function asServiceError(err: unknown): unknown {
+  return err instanceof ActionError ? new ServiceError(err.kind, err.code, err.message) : err;
 }
 
-/** What a run gives back: the output, and how the chat shows it. */
-export interface ActionOutcome {
-  result: unknown;
-  /** One short line for the tool chip ("12 transactions"). */
-  summary?: string;
-  /** Drawn in the chat. */
-  visual?: AgentVisual;
-  /** What the model is told (default: the result as JSON). */
-  forModel?: string;
-}
-
-export interface ActionDef<S extends ObjectSchema, O> {
-  name: string;
-  /** The human name, shown on the tool chip and the approval card ("Invite a user"). */
-  title: string;
-  /** For the model: what it does and when to use it. */
-  description: string;
-  effect: ActionEffect;
-  role: Role;
-  /** The assistant must ask the person before running it. */
-  confirm?: boolean;
-  /** The approve button is a danger button (it removes or overwrites something). */
-  destructive?: boolean;
-  input: S;
-  run(ctx: ActionContext, input: Infer<S>): Promise<O>;
-  summary?(output: O, input: Infer<S>): string;
-  visual?(output: O, input: Infer<S>): AgentVisual | undefined;
-  forModel?(output: O, input: Infer<S>): string;
-  /** The approval card: the one-line title and the exact details. */
-  describe?(input: Infer<S>, ctx: ActionContext): ApprovalText | Promise<ApprovalText>;
-}
-export interface ApprovalText {
-  title: string;
-  details: { term: string; detail: string }[];
-}
-
-/** A defined action with its types erased, as the registry holds it. */
-export interface Action {
-  name: string;
-  title: string;
-  description: string;
-  effect: ActionEffect;
-  role: Role;
-  confirm: boolean;
-  destructive: boolean;
-  input: ObjectSchema;
-  execute(ctx: ActionContext, input: unknown): Promise<ActionOutcome>;
-  describe(input: unknown, ctx: ActionContext): Promise<ApprovalText>;
-}
-
-/* `const S` keeps the schema literal, so `run`'s input is typed from it. */
-export function defineAction<const S extends ObjectSchema, O>(def: ActionDef<S, O>): Action {
+export function createActionRegistry(actions: readonly Action[]): ActionRegistry {
+  const registry = createRegistry(actions, { roleRank: ROLE_RANK });
   return {
-    name: def.name,
-    title: def.title,
-    description: def.description,
-    effect: def.effect,
-    role: def.role,
-    confirm: def.confirm ?? false,
-    destructive: def.destructive ?? false,
-    input: def.input,
-    async execute(ctx, raw) {
-      const input = raw as Infer<S>;
-      const result = await def.run(ctx, input);
-      const outcome: ActionOutcome = { result };
-      const summary = def.summary?.(result, input);
-      if (summary !== undefined) outcome.summary = summary;
-      const visual = def.visual?.(result, input);
-      if (visual !== undefined) outcome.visual = visual;
-      const forModel = def.forModel?.(result, input);
-      if (forModel !== undefined) outcome.forModel = forModel;
-      return outcome;
+    ...registry,
+    find(user, name) {
+      try {
+        return registry.find(user, name);
+      } catch (err) {
+        throw asServiceError(err);
+      }
     },
-    async describe(raw, ctx) {
-      return (await def.describe?.(raw as Infer<S>, ctx)) ?? { title: def.title, details: [] };
+    check(action, raw) {
+      try {
+        return registry.check(action, raw);
+      } catch (err) {
+        throw asServiceError(err);
+      }
+    },
+    async run(ctx, name, raw) {
+      try {
+        return await registry.run(ctx, name, raw);
+      } catch (err) {
+        throw asServiceError(err);
+      }
     },
   };
 }
 
-const RANK: Record<Role, number> = { viewer: 0, editor: 1, admin: 2 };
-export const mayRun = (user: SessionUser, action: Action): boolean =>
-  RANK[user.role] >= RANK[action.role];
+/* What the in-app assistant is offered. A model never gets more than it had before every route
+   became an action: reads and visuals that are not sensitive, and writes only when they ask the
+   person first (`confirm`, an approval card showing exactly what will change), plus the one
+   it always ran directly. Sensitive
+   actions stay with the person in the app, except the two the assistant has always offered
+   behind their approval cards. `agent: false` actions are not for models at all. The assistant
+   sees the registry through this, so the model cannot even name the rest. */
+const ASSISTANT_SENSITIVE = new Set(['invite_user', 'update_user']);
+/* Writes it has always run without a card: saving a view only adds to the person's own list. */
+const ASSISTANT_DIRECT_WRITES = new Set(['save_view']);
+export const offered = (a: Action): boolean => {
+  if (!a.agent) return false;
+  if (a.sensitive) return a.confirm && ASSISTANT_SENSITIVE.has(a.name);
+  if (a.effect !== 'write') return true;
+  return a.confirm || ASSISTANT_DIRECT_WRITES.has(a.name);
+};
 
-export function createActionRegistry(actions: readonly Action[]) {
-  const byName = new Map<string, Action>();
-  for (const a of actions) {
-    if (!/^[a-z][a-z0-9_]{1,63}$/.test(a.name)) throw new Error(`Bad action name "${a.name}"`);
-    if (byName.has(a.name)) throw new Error(`Action "${a.name}" is defined twice`);
-    byName.set(a.name, a);
-  }
-
-  /* The action, or a 404 (unknown, or one this user may not run: the same answer, so a
-     viewer cannot learn which admin actions exist). */
-  function find(user: SessionUser, name: string): Action {
-    const action = byName.get(name);
-    if (!action || !mayRun(user, action)) {
-      throw new ServiceError(
-        'not_found',
-        'unknown_action',
-        `There is no action "${name.slice(0, 64)}".`,
-      );
-    }
-    return action;
-  }
-
-  /* Checks the input against the action's schema; the error names the field. */
-  function check(action: Action, raw: unknown): unknown {
-    const r = validate(action.input, raw ?? {});
-    if (!r.ok) throw new ServiceError('invalid', 'invalid_input', r.error);
-    return r.value;
-  }
-
+export function assistantRegistry(registry: ActionRegistry): ActionRegistry {
+  const unknown = (name: string) =>
+    new ServiceError('not_found', 'unknown_action', `There is no action "${name.slice(0, 64)}".`);
   return {
-    /** The actions this user may run. */
-    list(user: SessionUser): Action[] {
-      return actions.filter((a) => mayRun(user, a));
+    ...registry,
+    list: (user) => registry.list(user).filter(offered),
+    find(user, name) {
+      const action = registry.find(user, name);
+      if (!offered(action)) throw unknown(name);
+      return action;
     },
-    find,
-    check,
-    /** Finds, checks and runs: the one path every caller takes. */
-    async run(ctx: ActionContext, name: string, raw: unknown): Promise<ActionOutcome> {
-      const action = find(ctx.user, name);
-      return action.execute(ctx, check(action, raw));
+    async run(ctx, name, raw) {
+      if (!offered(registry.find(ctx.user, name))) throw unknown(name);
+      return registry.run(ctx, name, raw);
     },
   };
 }
-export type ActionRegistry = ReturnType<typeof createActionRegistry>;

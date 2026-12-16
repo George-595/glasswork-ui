@@ -1,0 +1,135 @@
+import { HttpError } from '../http/errors.ts';
+import { readJsonBody, sendJson } from '../http/json.ts';
+import type { AuthLevel, RequestContext, Route } from '../http/types.ts';
+import type { Schema } from '../schema.ts';
+import type { Action } from './define.ts';
+import { ActionError, type ActionRegistry } from './registry.ts';
+
+/* Each action with an `http` binding becomes a route, so a page keeps its REST URL and the
+   route can never drift from the tool an agent sees: the input is the action's schema, the
+   check is the registry's, the code is the action's. */
+
+export interface ActionRoutesOptions {
+  /** The caller's address (the app's proxy rules decide it). */
+  ip(ctx: RequestContext): string;
+  /** Turns the app's own errors into HttpErrors; anything returned unchanged becomes a 500. */
+  mapError?(err: unknown): unknown;
+  /** The route's auth level, for all actions or chosen per action (an app whose router asks
+      the effective role at its door maps `action.role` to its level, so a too-low role is
+      refused there, a 403, before the app's gate runs). Default 'user': every action needs a
+      signed-in person, and the registry's role check answers 404 for a role too low. */
+  auth?: AuthLevel | ((action: Action) => AuthLevel);
+  /** Largest JSON body, in bytes; default 64 KiB. */
+  bodyLimitBytes?: number;
+  /** The caller's session token (the cookie value), handed to the action as
+      `ctx.sessionToken` for the few that act on "this session". */
+  sessionToken?(ctx: RequestContext): string | undefined;
+}
+
+const STATUS: Record<ActionError['kind'], number> = {
+  not_found: 404,
+  invalid: 400,
+  forbidden: 403,
+};
+
+export function toHttpError(err: unknown, mapError?: (e: unknown) => unknown): unknown {
+  if (err instanceof ActionError) return new HttpError(STATUS[err.kind], err.code, err.message);
+  return mapError ? mapError(err) : err;
+}
+
+/* Query strings are text; the schema says what each field is. Only plain numbers and the
+   words true/false (or 1/0) are converted, anything else is left for the check to refuse. */
+function fromQuery(schema: Schema | undefined, values: string[]): unknown {
+  const one = values[values.length - 1] ?? '';
+  if (!schema) return one;
+  switch (schema.type) {
+    case 'integer':
+    case 'number':
+      return /^-?\d+(\.\d+)?$/.test(one) ? Number(one) : one;
+    case 'boolean':
+      return one === 'true' || one === '1' ? true : one === 'false' || one === '0' ? false : one;
+    case 'array':
+      return values.map((v) => fromQuery(schema.items, [v]));
+    default:
+      return one;
+  }
+}
+
+export function inputOf(
+  action: Action,
+  ctx: RequestContext,
+  body: unknown,
+): Record<string, unknown> {
+  const props = action.input.properties ?? {};
+  // no prototype, so a body's own "__proto__" key is just a key the schema refuses or drops
+  const input: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  const method = action.http?.method ?? 'POST';
+  if (method === 'GET' || method === 'DELETE') {
+    for (const key of new Set(ctx.url.searchParams.keys())) {
+      input[key] = fromQuery(props[key], ctx.url.searchParams.getAll(key));
+    }
+  } else if (body !== undefined) {
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      throw new HttpError(400, 'invalid_body', 'The body must be a JSON object.');
+    }
+    for (const [key, value] of Object.entries(body)) input[key] = value;
+  }
+  // path segments last, so a body can never point the action at another row
+  for (const [key, value] of Object.entries(ctx.params)) input[key] = value;
+  return input;
+}
+
+export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOptions): Route[] {
+  const limit = options.bodyLimitBytes ?? 64 * 1024;
+  return registry.all
+    .filter((a) => a.http)
+    .map((action) => {
+      const http = action.http as NonNullable<Action['http']>;
+      return {
+        method: http.method,
+        path: http.path,
+        auth: typeof options.auth === 'function' ? options.auth(action) : (options.auth ?? 'user'),
+        handler: async (ctx: RequestContext) => {
+          if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
+          const hasBody = http.method !== 'GET' && http.method !== 'DELETE';
+          const body = hasBody
+            ? await readOptionalJson(ctx, http.bodyLimitBytes ?? limit)
+            : undefined;
+          const sessionToken = options.sessionToken?.(ctx);
+          try {
+            const outcome = await registry.run(
+              {
+                user: ctx.principal,
+                ip: options.ip(ctx),
+                now: new Date(),
+                actor: { kind: 'person' },
+                ...(sessionToken ? { sessionToken } : {}),
+              },
+              action.name,
+              inputOf(action, ctx, body),
+            );
+            const r = outcome.result;
+            const reply =
+              typeof r === 'object' && r !== null && !Array.isArray(r)
+                ? { ok: true, ...r }
+                : r === undefined
+                  ? { ok: true }
+                  : { ok: true, result: r };
+            sendJson(ctx.res, http.status ?? 200, reply);
+          } catch (err) {
+            throw toHttpError(err, options.mapError);
+          }
+        },
+      } satisfies Route;
+    });
+}
+
+/* An empty body is an empty input; otherwise it must be JSON. */
+async function readOptionalJson(ctx: RequestContext, limit: number): Promise<unknown> {
+  const length = ctx.req.headers['content-length'];
+  const chunked = ctx.req.headers['transfer-encoding'] !== undefined;
+  if ((length === '0' || (length === undefined && !chunked)) && !ctx.req.headers['content-type']) {
+    return undefined;
+  }
+  return readJsonBody(ctx.req, limit);
+}

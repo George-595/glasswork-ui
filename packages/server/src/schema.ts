@@ -146,7 +146,8 @@ function check(s: Schema, v: unknown, path: string): { value: unknown } | { erro
           return { error: `${path === '' ? key : `${path}.${key}`}: is required` };
       }
       for (const [key, item] of Object.entries(record)) {
-        const prop = s.properties[key];
+        // own keys only: "__proto__" or "constructor" in the input is an unknown field, never a schema
+        const prop = Object.hasOwn(s.properties, key) ? s.properties[key] : undefined;
         const sub = path === '' ? key : `${path}.${key}`;
         if (!prop) {
           if (s.additionalProperties === false) return { error: `${sub}: is not a known field` };

@@ -76,3 +76,18 @@ describe('validate', () => {
     expect(validate(open, { a: 'x', b: 1 })).toEqual({ ok: true, value: { a: 'x' } });
   });
 });
+
+describe('prototype keys', () => {
+  it('treats "__proto__" and "constructor" as unknown fields', () => {
+    const schema = {
+      type: 'object',
+      properties: { a: { type: 'string' } },
+      required: ['a'],
+    } as const;
+    const raw = JSON.parse('{"a":"x","__proto__":{"b":1},"constructor":2}');
+    const r = validate(schema, raw);
+    expect(r).toEqual({ ok: true, value: { a: 'x' } });
+    const strict = { ...schema, additionalProperties: false } as const;
+    expect(validate(strict, raw).ok).toBe(false);
+  });
+});

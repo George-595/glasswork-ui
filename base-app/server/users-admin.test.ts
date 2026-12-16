@@ -175,9 +175,10 @@ describe('PATCH /api/users/:id', () => {
     const id = await invite('valid@example.com');
     expect((await send('PATCH', `/api/users/${id}`, {}, admin)).status).toBe(400);
     const badRole = await send('PATCH', `/api/users/${id}`, { role: 'owner' }, admin);
-    expect((await json(badRole)).error.code).toBe('invalid_role');
+    // a role or status outside the action's enum is refused by its input schema
+    expect((await json(badRole)).error.code).toBe('invalid_input');
     const badStatus = await send('PATCH', `/api/users/${id}`, { status: 'invited' }, admin);
-    expect((await json(badStatus)).error.code).toBe('invalid_status');
+    expect((await json(badStatus)).error.code).toBe('invalid_input');
     const notSuspended = await send('PATCH', `/api/users/${id}`, { status: 'active' }, admin);
     expect(notSuspended.status).toBe(409);
     expect((await json(notSuspended)).error.code).toBe('not_suspended');

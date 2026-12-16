@@ -6,8 +6,14 @@ import { createLogTransport } from '@apps/server/mail';
 import type { FileStorage } from '@apps/server/storage';
 import type { LlmClient, LlmProvider } from '../infra/llm/types.ts';
 import { createAccountService } from './account.ts';
+import { accountActions } from './actions/account.ts';
 import { createActions } from './actions/catalog.ts';
-import { createActionRegistry } from './actions/define.ts';
+import { conversationActions } from './actions/conversations.ts';
+import { dataActions } from './actions/data.ts';
+import { assistantRegistry, createActionRegistry } from './actions/define.ts';
+import { notificationActions } from './actions/notifications.ts';
+import { platformActions } from './actions/platform.ts';
+import { userActions } from './actions/users.ts';
 import { createAgentService } from './agent.ts';
 import { createAuthService } from './auth.ts';
 import { type CredentialsDeps, createCredentialsService } from './credentials.ts';
@@ -123,9 +129,35 @@ export function createServices(deps: {
     publish: (userId, event, payload) => realtime.publish(userId, event, payload),
     ...now,
   });
-  const actions = createActionRegistry(createActions({ data, views }));
   const llm = createLlmService(deps.llm);
-  const agent = createAgentService({ db, llm, actions });
+  const credentials = createCredentialsService({
+    db,
+    tokens,
+    startSession: auth.startSession,
+    appBaseUrl,
+    outbox,
+    notifier,
+    streams,
+    ...deps.credentialTuning,
+  });
+  const account = createAccountService({ db, outbox, notifier, streams });
+  const files = createFilesService(db, { storage: deps.storage });
+
+  /* The action registry: everything a person can do, defined once (docs/AGENT-ACCESS.md). The
+     agent service needs the registry to offer the assistant its tools, and the conversation
+     actions need the agent service, so they reach it through a closure that is only called
+     when an action runs. */
+  let agent: ReturnType<typeof createAgentService>;
+  const actions = createActionRegistry([
+    ...createActions({ data, views }),
+    ...dataActions({ data, views }),
+    ...userActions({ data }),
+    ...notificationActions({ notifications }),
+    ...platformActions({ settings, outbox: realOutbox, jobs }),
+    ...accountActions({ account, files }),
+    ...conversationActions({ agent: () => agent }),
+  ]);
+  agent = createAgentService({ db, llm, actions: assistantRegistry(actions) });
   return {
     auth,
     data,
@@ -133,18 +165,9 @@ export function createServices(deps: {
     actions,
     llm,
     agent,
-    credentials: createCredentialsService({
-      db,
-      tokens,
-      startSession: auth.startSession,
-      appBaseUrl,
-      outbox,
-      notifier,
-      streams,
-      ...deps.credentialTuning,
-    }),
-    account: createAccountService({ db, outbox, notifier, streams }),
-    files: createFilesService(db, { storage: deps.storage }),
+    credentials,
+    account,
+    files,
     settings,
     jobs,
     outbox: realOutbox,
