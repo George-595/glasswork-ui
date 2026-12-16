@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { COMMON_PASSWORDS } from '@apps/server/auth';
 import { describe, expect, it } from 'vitest';
 import { ServiceError } from './errors.ts';
 import {
@@ -66,11 +66,14 @@ describe('password policy', () => {
   });
 
   it('the bundled list is trimmed, lower-case, without duplicates, and has about a thousand entries', () => {
-    const lines = readFileSync(new URL('./common-passwords.txt', import.meta.url), 'utf8')
-      .split('\n')
-      .filter((l) => l !== '');
+    const lines = [...COMMON_PASSWORDS];
     expect(lines.every((l) => l === l.trim() && l === l.toLowerCase())).toBe(true);
     expect(new Set(lines).size).toBe(lines.length);
     expect(lines.length).toBeGreaterThan(800);
+  });
+
+  it("refuses the app's own name, which the app adds to the list", () => {
+    expect(checkPassword('baseapp', EMAIL)).toBe('password_too_short');
+    expect(checkPassword('baseapp2026!', EMAIL)).toBe('password_common');
   });
 });

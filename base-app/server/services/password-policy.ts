@@ -1,73 +1,30 @@
-import { readFileSync } from 'node:fs';
-import { ServiceError } from './errors.ts';
+import {
+  assertPasswordPolicy as assertPackagePolicy,
+  checkPasswordPolicy,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  type PasswordProblem,
+} from '@apps/server/auth';
+import { createServiceError } from './platform-deps.ts';
 
-/* The one password policy: every place a password is set (accepting an invite, resetting,
-   changing) goes through `assertPasswordPolicy`. OWASP ASVS V2.1: a minimum length, a generous
-   maximum (long passphrases are welcome; the cap only stops a hashing denial of service), no
-   composition rules, and a refusal of the passwords everyone tries first.
+/* The one password policy: every place a password is set goes through `assertPasswordPolicy`.
+   The rules and the list of common passwords live in `@apps/server/auth` (read its
+   `password-policy.ts` header); this file adds the app's own name to the blocked words, keeps
+   the template's names and signatures, and throws ServiceError. */
+export { PASSWORD_MAX, PASSWORD_MIN, type PasswordProblem };
 
-   - at least 10 and at most 256 characters (code points, so an emoji counts once);
-   - not one of the common passwords in common-passwords.txt, compared lower-case, and also
-     not one of them followed only by digits or punctuation ("password2026!");
-   - not one repeated character;
-   - does not contain the whole email address or its local part (3+ characters), in any case.
-   It is checked on the server whatever the page's strength meter says: the meter informs, this
-   decides. Sign-in does not use it (an old password must still work). */
-export const PASSWORD_MIN = 10;
-export const PASSWORD_MAX = 256;
-const MIN_LOCAL_PART = 3;
-
-let common: ReadonlySet<string> | undefined;
-function commonPasswords(): ReadonlySet<string> {
-  common ??= new Set(
-    readFileSync(new URL('./common-passwords.txt', import.meta.url), 'utf8')
-      .split('\n')
-      .map((line) => line.trim().toLowerCase())
-      .filter((line) => line !== ''),
-  );
-  return common;
-}
-
-export type PasswordProblem =
-  | 'password_too_short'
-  | 'password_too_long'
-  | 'password_common'
-  | 'password_repeated'
-  | 'password_contains_email';
-
-const MESSAGE: Record<PasswordProblem, string> = {
-  password_too_short: `Use at least ${PASSWORD_MIN} characters.`,
-  password_too_long: `Use at most ${PASSWORD_MAX} characters.`,
-  password_common: 'That password is too common. Choose something harder to guess.',
-  password_repeated: 'That password is one character repeated. Choose something harder to guess.',
-  password_contains_email: 'The password must not contain your email address.',
-};
+/** The words this app adds to the bundled list: its own name. */
+export const EXTRA_BLOCKED_PASSWORDS: readonly string[] = ['baseapp'];
 
 /** What is wrong with a password, or null when it is acceptable. */
-export function checkPassword(password: string, email: string): PasswordProblem | null {
-  const length = [...password].length;
-  if (length < PASSWORD_MIN) return 'password_too_short';
-  if (length > PASSWORD_MAX) return 'password_too_long';
-  const lower = password.toLowerCase();
-  if (new Set(lower).size === 1) return 'password_repeated';
-  const list = commonPasswords();
-  if (list.has(lower) || list.has(lower.replace(/[\d\s!@#$%^&*()_+=.,?-]+$/u, ''))) {
-    return 'password_common';
-  }
-  const address = email.trim().toLowerCase();
-  const local = address.split('@')[0] ?? '';
-  if (
-    (address !== '' && lower.includes(address)) ||
-    (local.length >= MIN_LOCAL_PART && lower.includes(local))
-  ) {
-    return 'password_contains_email';
-  }
-  return null;
-}
+export const checkPassword = (password: string, email: string): PasswordProblem | null =>
+  checkPasswordPolicy(password, email, { extraBlocked: EXTRA_BLOCKED_PASSWORDS });
 
 /** Throws a 400 ServiceError (code from `PasswordProblem`, `field` for the form) when the
     password is not acceptable. */
 export function assertPasswordPolicy(password: string, email: string, field: string): void {
-  const problem = checkPassword(password, email);
-  if (problem) throw new ServiceError('invalid', problem, MESSAGE[problem], field);
+  assertPackagePolicy(password, email, field, {
+    extraBlocked: EXTRA_BLOCKED_PASSWORDS,
+    createError: createServiceError,
+  });
 }
