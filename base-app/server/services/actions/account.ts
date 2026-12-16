@@ -28,7 +28,7 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
       effect: 'write',
       role: 'viewer',
       idempotent: true,
-      http: { method: 'PATCH', path: '/api/account' },
+      http: { method: 'PATCH', path: '/api/account', bodyLimitBytes: 2048 },
       input: {
         type: 'object',
         properties: { name: { type: 'string', maxLength: 400 } },
@@ -45,7 +45,7 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
       role: 'viewer',
       sensitive: true,
       redact: ['currentPassword', 'newPassword'],
-      http: { method: 'POST', path: '/api/account/password' },
+      http: { method: 'POST', path: '/api/account/password', bodyLimitBytes: 8192 },
       input: {
         type: 'object',
         properties: {

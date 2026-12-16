@@ -90,7 +90,7 @@ export function notificationActions(deps: { notifications: NotificationsService 
       effect: 'write',
       role: 'viewer',
       idempotent: true,
-      http: { method: 'PUT', path: '/api/notifications/preferences' },
+      http: { method: 'PUT', path: '/api/notifications/preferences', bodyLimitBytes: 4096 },
       input: {
         type: 'object',
         properties: {
@@ -130,7 +130,7 @@ export function notificationActions(deps: { notifications: NotificationsService 
       role: 'admin',
       confirm: true,
       sensitive: true,
-      http: { method: 'POST', path: '/api/admin/notifications/broadcast' },
+      http: { method: 'POST', path: '/api/admin/notifications/broadcast', bodyLimitBytes: 4096 },
       input: {
         type: 'object',
         properties: {

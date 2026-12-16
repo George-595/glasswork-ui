@@ -383,7 +383,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       role: 'admin',
       confirm: true,
       sensitive: true,
-      http: { method: 'POST', path: '/api/users', status: 201 },
+      http: { method: 'POST', path: '/api/users', status: 201, bodyLimitBytes: 8192 },
       input: {
         type: 'object',
         properties: {
@@ -424,7 +424,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       confirm: true,
       destructive: true,
       sensitive: true,
-      http: { method: 'PATCH', path: '/api/users/:userId' },
+      http: { method: 'PATCH', path: '/api/users/:userId', bodyLimitBytes: 2048 },
       input: {
         type: 'object',
         properties: {

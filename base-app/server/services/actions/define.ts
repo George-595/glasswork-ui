@@ -57,12 +57,22 @@ export function createActionRegistry(actions: readonly Action[]): ActionRegistry
   };
 }
 
-/* What the in-app assistant is offered: an action that asks the person first (`confirm`) may
-   be sensitive, because the approval card is the person's own say; one that needs no approval
-   and is sensitive (a password change, the list of sessions, an email with a sign-in link)
-   is the person's to do in the app, and an action marked `agent: false` is not for models at
-   all. The assistant sees the registry through this, so the model cannot even name them. */
-const offered = (a: Action): boolean => a.agent && (!a.sensitive || a.confirm);
+/* What the in-app assistant is offered. A model never gets more than it had before every route
+   became an action: reads and visuals that are not sensitive, and writes only when they ask the
+   person first (`confirm`, an approval card showing exactly what will change), plus the one
+   it always ran directly. Sensitive
+   actions stay with the person in the app, except the two the assistant has always offered
+   behind their approval cards. `agent: false` actions are not for models at all. The assistant
+   sees the registry through this, so the model cannot even name the rest. */
+const ASSISTANT_SENSITIVE = new Set(['invite_user', 'update_user']);
+/* Writes it has always run without a card: saving a view only adds to the person's own list. */
+const ASSISTANT_DIRECT_WRITES = new Set(['save_view']);
+export const offered = (a: Action): boolean => {
+  if (!a.agent) return false;
+  if (a.sensitive) return a.confirm && ASSISTANT_SENSITIVE.has(a.name);
+  if (a.effect !== 'write') return true;
+  return a.confirm || ASSISTANT_DIRECT_WRITES.has(a.name);
+};
 
 export function assistantRegistry(registry: ActionRegistry): ActionRegistry {
   const unknown = (name: string) =>

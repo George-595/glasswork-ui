@@ -61,7 +61,8 @@ export function inputOf(
   body: unknown,
 ): Record<string, unknown> {
   const props = action.input.properties ?? {};
-  const input: Record<string, unknown> = {};
+  // no prototype, so a body's own "__proto__" key is just a key the schema refuses or drops
+  const input: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   const method = action.http?.method ?? 'POST';
   if (method === 'GET' || method === 'DELETE') {
     for (const key of new Set(ctx.url.searchParams.keys())) {
@@ -71,7 +72,7 @@ export function inputOf(
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {
       throw new HttpError(400, 'invalid_body', 'The body must be a JSON object.');
     }
-    Object.assign(input, body);
+    for (const [key, value] of Object.entries(body)) input[key] = value;
   }
   // path segments last, so a body can never point the action at another row
   for (const [key, value] of Object.entries(ctx.params)) input[key] = value;
@@ -91,7 +92,9 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
         handler: async (ctx: RequestContext) => {
           if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
           const hasBody = http.method !== 'GET' && http.method !== 'DELETE';
-          const body = hasBody ? await readOptionalJson(ctx, limit) : undefined;
+          const body = hasBody
+            ? await readOptionalJson(ctx, http.bodyLimitBytes ?? limit)
+            : undefined;
           const sessionToken = options.sessionToken?.(ctx);
           try {
             const outcome = await registry.run(
@@ -124,7 +127,9 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
 /* An empty body is an empty input; otherwise it must be JSON. */
 async function readOptionalJson(ctx: RequestContext, limit: number): Promise<unknown> {
   const length = ctx.req.headers['content-length'];
-  if ((length === '0' || length === undefined) && !ctx.req.headers['content-type'])
+  const chunked = ctx.req.headers['transfer-encoding'] !== undefined;
+  if ((length === '0' || (length === undefined && !chunked)) && !ctx.req.headers['content-type']) {
     return undefined;
+  }
   return readJsonBody(ctx.req, limit);
 }

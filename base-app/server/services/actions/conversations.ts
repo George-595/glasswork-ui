@@ -45,7 +45,7 @@ export function conversationActions(deps: { agent: () => AgentService }): Action
       role: 'viewer',
       agent: false,
       idempotent: true,
-      http: { method: 'PATCH', path: '/api/agent/conversations/:id' },
+      http: { method: 'PATCH', path: '/api/agent/conversations/:id', bodyLimitBytes: 4096 },
       input: {
         type: 'object',
         properties: {

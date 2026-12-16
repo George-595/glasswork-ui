@@ -35,7 +35,7 @@ const renameNote = defineAction({
   description: 'Renames a note.',
   effect: 'write',
   role: 'editor',
-  http: { method: 'PATCH', path: '/api/notes/:id', status: 200 },
+  http: { method: 'PATCH', path: '/api/notes/:id', status: 200, bodyLimitBytes: 2048 },
   input: {
     type: 'object',
     properties: { id: { type: 'string' }, title: { type: 'string', minLength: 1 } },
@@ -153,6 +153,21 @@ describe('REST binding', () => {
       input: { limit: 5, unread: true, tag: ['a', 'b'] },
     });
     expect((await fetch(`${base}/api/notes?limit=x`, { headers: as('v') })).status).toBe(400);
+  });
+  it('ignores a body "__proto__" and keeps each action\'s own body limit', async () => {
+    const base = await start();
+    const proto = await fetch(`${base}/api/notes/n1`, {
+      method: 'PATCH',
+      headers: { ...as('e'), 'content-type': 'application/json' },
+      body: '{"__proto__":{"title":"from proto"}}',
+    });
+    expect(proto.status).toBe(400);
+    const big = await fetch(`${base}/api/notes/n1`, {
+      method: 'PATCH',
+      headers: { ...as('e'), 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'x'.repeat(3000) }),
+    });
+    expect(big.status).toBe(413);
   });
   it('takes the path segment over the body, and checks the role', async () => {
     const base = await start();

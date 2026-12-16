@@ -72,6 +72,23 @@ describe('action-backed routes', () => {
     }
   });
 
+  it('never offers the assistant a write without an approval card, or anything sensitive', () => {
+    const user = { id: 'u', name: 'A', email: 'a@example.test', role: 'admin' as const };
+    const offeredActions = assistantRegistry(app.services.actions).list(user);
+    const silentWrites = offeredActions
+      .filter((a) => a.effect === 'write' && !a.confirm)
+      .map((a) => a.name);
+    expect(silentWrites).toEqual(['save_view']);
+    const sensitive = offeredActions
+      .filter((a) => a.sensitive)
+      .map((a) => a.name)
+      .sort();
+    expect(sensitive).toEqual(['invite_user', 'update_user']);
+    for (const hidden of ['update_profile', 'update_notification_preferences', 'update_settings']) {
+      expect(offeredActions.map((a) => a.name)).not.toContain(hidden);
+    }
+  });
+
   it('has no route twice, and every action route is listed once', () => {
     const routes = createRoutes(app.services, { cookieSecure: false });
     const keys = routes.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`);

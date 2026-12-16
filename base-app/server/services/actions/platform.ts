@@ -40,7 +40,7 @@ export function platformActions(deps: {
       confirm: true,
       sensitive: true,
       idempotent: true,
-      http: { method: 'PUT', path: '/api/settings' },
+      http: { method: 'PUT', path: '/api/settings', bodyLimitBytes: 4096 },
       input: { type: 'object', description: 'setting key to new value' },
       run: async (ctx, i) => ({ settings: await settings.update(i, ctx.user, ctx.ip) }),
       describe: (i) => ({

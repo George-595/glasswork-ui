@@ -59,6 +59,8 @@ export interface HttpBinding {
   path: string;
   /** Success status; default 200. */
   status?: number;
+  /** Largest JSON body, in bytes; default the routes' option (64 KiB). Keep it small. */
+  bodyLimitBytes?: number;
 }
 
 export interface ApprovalText {
