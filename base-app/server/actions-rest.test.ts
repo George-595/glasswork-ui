@@ -114,7 +114,7 @@ describe('action-backed routes', () => {
 
   it('knows every path the Vercel function answers before the route table', () => {
     const source = readFileSync(new URL('../api/index.ts', import.meta.url), 'utf8');
-    const answered = [...source.matchAll(/path === '([^']+)'/g)].map((m) => m[1]);
+    const answered = [...source.matchAll(/path === '([^']+)'/g)].map((m) => m[1] ?? '');
     expect(answered.length).toBeGreaterThan(0);
     const table = new Set(createRoutes(app.services, { cookieSecure: false }).map((r) => r.path));
     const front = new Set(VERCEL_FRONT_ROUTES.map((r) => r.path));
