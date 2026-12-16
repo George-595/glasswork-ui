@@ -1,3 +1,26 @@
-/* @apps/server/jobs: a stub until its job lands (docs/SERVER-PLATFORM.md section 4). It exports
-   nothing yet, so the entry resolves and `kit-release --check` can import it. */
-export {};
+export {
+  type HousekeepingOptions,
+  RETENTION,
+  type Retention,
+  registerHousekeeping,
+  type Sweep,
+} from './housekeeping.ts';
+export {
+  backoffMs,
+  createJobsService,
+  DEFAULT_MAX_ATTEMPTS,
+  defineJob,
+  type EnqueueOptions,
+  type JobActor,
+  type JobContext,
+  type JobDefinition,
+  type JobSummary,
+  type JobsErrorKind,
+  type JobsOptions,
+  type JobsPage,
+  type JobsService,
+  JobsServiceError,
+  PermanentJobError,
+  parseEvery,
+  type ScheduledJob,
+} from './service.ts';

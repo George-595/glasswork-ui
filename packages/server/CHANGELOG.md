@@ -3,6 +3,16 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## Unreleased
+
+- **Added** `@apps/server/jobs`: `createJobsService`, `defineJob`, `PermanentJobError`,
+  `registerHousekeeping`. Options: `prefix:*` handlers, `start(kinds)` (a process that runs only some
+  kinds), `idleAfterMs` with `activity()` (stop polling while idle), `createError` (the app's own
+  error type for `list` and `retry`), housekeeping `retention` overrides and daily `sweeps`
+  (`{ name, run(now) }[]`, one job each, so one failing never stops the others).
+- **Fixed** a `stop()` while a poll was in flight let that poll re-arm the timer after the next
+  `start()`, leaving two poll loops. Each `start()` now has its own generation.
+
 ## 1.0.46
 
 - **Added** `@apps/server/platform`: the platform tables (`PLATFORM_MIGRATIONS`, namespace
