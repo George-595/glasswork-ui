@@ -18,6 +18,10 @@ The SQL. One factory per table group, taking a `DbExecutor` (the client, or a tr
   `count` / `deleteCreatedBefore`, `notifications.deleteReadBefore`, `authTokens.deleteSpentOrExpired`.
 - `notifications.listForUser` takes a keyset cursor (`after: { createdAt, id }`); `findForUser` is the ownership-checked read;
   `users.activeIds({ role?, exceptId? })` feeds fan-out notifications.
+- **The platform's repositories live in `@apps/server/platform`** (users, sessions, auth tokens, audit, jobs,
+  notifications, outbound emails, app settings). The files here of those names only re-export them, so every
+  import path is unchanged; `records.ts` keeps the demo repositories (transactions, activity) and re-exports the
+  audit one. The contract suite below still runs them all. A fix to their SQL is a package release.
 - **Tables:** `users`, `sessions`, `auth_tokens`, `transactions`, `audit`, `activity`, `metrics`,
   `notifications` (+ preferences), `jobs`, `outbound-emails`, `app-settings`, `files`.
 - **May import:** `infra/db` types, `shared/`, `lib/`. **Never:** services, routes, http.

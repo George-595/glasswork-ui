@@ -14,6 +14,15 @@ every app on its next bump. The design and the plan for what comes next are in
 | `@apps/server/mcp` | the MCP door: every action an agent may see, as its person, read-only until a write is granted, audited (`docs/AGENT-ACCESS.md`) |
 | `@apps/server/agents` | the package's own agent tables (`SERVER_MIGRATIONS`, namespace `server`) and `createAgentStore`: the door's grants, audit and database-backed limit, `authenticate`, connections, write grants, audit list, `sweep`, `forgetUser` |
 | `@apps/server/oauth` | `createAgentOAuth`: the OAuth 2.1 sign-in for agents (PKCE S256, Client ID Metadata Documents, RFC 9728/8414 documents, rotating refresh families, RFC 7009 revoke) and the consent calls `readRequest`, `approveRequest`, `denyRequest` |
+| `@apps/server/platform` | the platform tables every app shares (`PLATFORM_MIGRATIONS`, namespace `platform`, `BASELINE_PROVIDED_BY`, adopted without touching an existing database), their repositories (`createPlatformRepositories(db)`: users, sessions, auth tokens, audit, jobs with `claimNext`, notifications, outbound emails, app settings), `checkPlatformSchema`, the wire types and the collaborator interfaces with their no-ops (`src/platform/README.md`) |
+| `@apps/server/jobs` | the job queue service (`docs/SERVER-PLATFORM.md` job J2; an empty entry until it lands) |
+| `@apps/server/realtime` | the realtime hub and event bus (job J3; empty until it lands) |
+| `@apps/server/outbox` | the mail outbox and templates (job J4; empty until it lands) |
+| `@apps/server/notifications` | the notifications service (job J5; empty until it lands) |
+| `@apps/server/settings` | the settings service and its registry types (job J6; empty until it lands) |
+| `@apps/server/limits` | the rate-limit stores, in memory and in the database (job J7; empty until it lands) |
+| `@apps/server/auth` | sign-in, sessions, tokens, passwords, credentials, account (job J8; empty until it lands) |
+| `@apps/server/llm` | the LLM adapters and client (job J9; empty until it lands) |
 | `@apps/server/db` | one `DbClient` over SQLite (`node:sqlite`), Postgres (`pg`) and MySQL (`mysql2`); transactions, after-commit hooks, the migrator with namespaced sets, `verifySchema`, introspection |
 | `@apps/server/db/testing` | `openTestDb(target, { migrations })` for tests on all three databases |
 | `@apps/server/log` | JSON-lines logger |
@@ -48,7 +57,11 @@ refused (403), never let through. Migrations stay in the app and are passed in:
 ## Wiring agent access (docs/AGENT-ACCESS.md)
 
 ```ts
-migrate(db, [{ namespace: 'app', migrations: APP }, { namespace: 'server', migrations: SERVER_MIGRATIONS }]);
+migrate(db, [
+  { namespace: 'app', migrations: APP },
+  { namespace: 'platform', migrations: PLATFORM_MIGRATIONS, providedBy: BASELINE_PROVIDED_BY },  // after app
+  { namespace: 'server', migrations: SERVER_MIGRATIONS },
+]);
 const store = createAgentStore({ db, loadUser, resource: `${origin}/api/mcp` });
 const oauth = createAgentOAuth({ db, store, origin, consentPath: '/connect/agent', redirectHosts: [...],
   ip: (ctx) => clientAddress(ctx) });  // required: the app's proxy-aware address
@@ -58,6 +71,10 @@ createApiServer({ routes: [...appRoutes, ...oauth.routes, ...createMcpRoutes({ .
 ```
 
 `/.well-known/` and `/oauth/` are not under `/api`: without `routedPrefixes` (`isRouted`, `http/server.ts`) the static files and the app shell answer them. The `users` table is the app's, so the agent tables have no foreign key to it: the app calls `store.forgetUser(id)` when it deletes a person, `store.revokeAllForUser(id, reason)` on a password change or "sign out everywhere", and `store.sweep()` daily. `resource` (the MCP URL, the audience every token is compared to) and `ip` (the caller's address, which `/oauth/authorize`, `/oauth/token` and `/oauth/revoke` are limited by) are required: behind a proxy the socket address is the proxy's, so pass the app's own. `allowHttpClientIds` is for tests and throws when `NODE_ENV` is `production`. A wrong `code_verifier` burns the code on purpose (a thief with the code must not get to keep guessing); the honest client starts again. `clientHosts` entries match exactly like `redirectHosts`; write `*.example` to allow subdomains. Redirect hosts are deny-by-default (loopback callbacks excepted); the app's consent page calls `readRequest` / `approveRequest` / `denyRequest` through actions marked `agent: false`.
+
+## Adopting the platform tables (`docs/SERVER-PLATFORM.md`)
+
+Every app made the platform tables in its own baseline. The `platform` set declares the same tables and says which of the app's migrations already made them (`BASELINE_PROVIDED_BY`), so an existing database gains two ledger rows and no other change. `npm run db:platform-check` (the template's `server/cli/platform-check.ts`, `checkPlatformSchema`) reads a database's catalogue, never a row, and lists what is missing, different or added by the app. Copy the template's `server/platform-adoption.test.ts` against your own `MIGRATIONS`; the package's own proof is `tests/platform-adopt.integration.test.ts`.
 
 ## Rules
 

@@ -27,10 +27,18 @@ function tempDb(): { url: string; file: string } {
 }
 async function prepared(url: string, upTo = MIGRATIONS.length): Promise<void> {
   const db = await createDbClient(url);
-  await migrate(db, [
-    { namespace: 'app', migrations: MIGRATIONS.slice(0, upTo) },
-    { namespace: 'server', migrations: SERVER_MIGRATIONS },
-  ]);
+  // whole: what the deploy's migrate step leaves. Short of the last app migration the platform set
+  // cannot be listed (its view-as migration is provided by that last one), so the database is
+  // simply behind.
+  await migrate(
+    db,
+    upTo === MIGRATIONS.length
+      ? MIGRATION_SETS
+      : [
+          { namespace: 'app', migrations: MIGRATIONS.slice(0, upTo) },
+          { namespace: 'server', migrations: SERVER_MIGRATIONS },
+        ],
+  );
   await seedIfEmpty(db, { ...ADMIN, seedDemoData: false });
   await db.close();
 }
