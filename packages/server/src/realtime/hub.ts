@@ -193,12 +193,19 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
 
   function send(conn: Connection, message: { event: string; id?: string; data: unknown }): void {
     conn.pending += 1;
-    conn.sink
-      .send(message)
-      .catch(onError)
-      .finally(() => {
-        conn.pending -= 1;
-      });
+    let sent: Promise<void>;
+    try {
+      sent = Promise.resolve(conn.sink.send(message));
+    } catch (err) {
+      // a sink that throws synchronously drops this stream only, never the rest of the fan-out
+      conn.pending -= 1;
+      onError(err);
+      dropConnection(conn);
+      return;
+    }
+    sent.catch(onError).finally(() => {
+      conn.pending -= 1;
+    });
   }
 
   function allowed(conn: Connection, envelope: EventEnvelope): boolean {

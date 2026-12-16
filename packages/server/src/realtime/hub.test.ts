@@ -45,6 +45,23 @@ afterEach(() => {
 });
 
 describe('audiences', () => {
+  it('a sink that throws drops that stream only; the others still get the event', () => {
+    const errors: unknown[] = [];
+    hub = createRealtimeHub({ onError: (e) => void errors.push(e) });
+    const broken = fakeSink();
+    const ok = fakeSink();
+    broken.send = (m) => {
+      if (m.event !== 'ready') throw new Error('socket gone');
+      return Promise.resolve();
+    };
+    hub.connect(broken, info('ann', 's1'));
+    hub.connect(ok, info('ann', 's2'));
+    hub.publish('ann', 'x', 1);
+    expect(names(ok)).toEqual(['ready', 'x']);
+    expect(broken.closed).toBe(true);
+    expect(errors).toHaveLength(1);
+  });
+
   it('sends ready first, then a user their events (all tabs) with rising ids, nobody else', () => {
     hub = createRealtimeHub();
     const tab1 = fakeSink();

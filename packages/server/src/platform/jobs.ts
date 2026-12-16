@@ -124,6 +124,15 @@ export function jobsRepository(db: DbExecutor) {
       const [row] = await db.query<JobRow>(`SELECT ${COLUMNS} FROM jobs WHERE id = ?`, [id]);
       return row ? toJob(row) : null;
     },
+    /** When the earliest queued job is due (any kind), or null when nothing is queued. Idle
+        polling asks this before it pauses, so a retry or a `runAt` job is never stranded. */
+    async nextQueuedAt(): Promise<Date | null> {
+      const rows = await db.query<{ run_at: string | Date }>(
+        `SELECT run_at FROM jobs WHERE status = 'queued' ORDER BY run_at, id LIMIT 1`,
+      );
+      const at = rows[0]?.run_at;
+      return at === undefined ? null : new Date(at);
+    },
     /** Ids of queued jobs whose time has come, oldest first. */
     async dueIds(now: Date, limit: number): Promise<string[]> {
       const n = Math.max(1, Math.min(500, Math.floor(limit)));

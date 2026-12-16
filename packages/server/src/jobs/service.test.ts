@@ -195,6 +195,38 @@ describe('idleAfterMs', () => {
     await jobs.stop(0);
   });
 
+  it('does not strand a retry or a later job: idle wakes itself when the next one is due', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000, idleAfterMs: 2_000 }, true);
+    let calls = 0;
+    jobs.register(
+      defineJob<undefined>({
+        kind: 'flaky',
+        parse: () => undefined,
+        run: async () => {
+          calls += 1;
+          if (calls === 1) throw new Error('first try fails');
+        },
+      }),
+    );
+    jobs.register(noop('later'));
+    jobs.start();
+    await enqueue(jobs, 'flaky');
+    await db.transaction((tx) =>
+      jobs.enqueue(tx, 'later', {}, { runAt: new Date(T0.getTime() + 120_000) }),
+    );
+    // the retry is due seconds later, after idleAfterMs: polling must not sleep through it
+    await vi.advanceTimersByTimeAsync(60_000);
+    await jobs.idle();
+    expect(await statusOf('flaky')).toBe('succeeded');
+    expect(calls).toBe(2);
+    // the runAt job is two minutes out: polling may pause, but wakes for it
+    await vi.advanceTimersByTimeAsync(70_000);
+    await jobs.idle();
+    expect(await statusOf('later')).toBe('succeeded');
+    await jobs.stop(0);
+  });
+
   it('keeps polling while a job is running, however long', async () => {
     vi.useFakeTimers({ now: T0 });
     const jobs = make({ pollMs: 1_000, idleAfterMs: 2_000, concurrency: 2 }, true);

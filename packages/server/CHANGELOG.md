@@ -13,9 +13,14 @@ A change in behaviour is a minor version and a line here; a change an app must a
   error type for `list` and `retry`), housekeeping `retention` overrides and daily `sweeps`
   (`{ name, run(now) }[]`, one job each, so one failing never stops the others).
 - **Fixed** a `stop()` while a poll was in flight let that poll re-arm the timer after the next
-  `start()`, leaving two poll loops. Each `start()` now has its own generation.
+  `start()`, leaving two poll loops. Each `start()` now has its own generation. `stop()` waits for
+  a pass that is mid-claim, so a job it launches is waited for or counted as abandoned.
+- `idleAfterMs` never strands a retry or a `runAt` job: before pausing, polling reads when the next
+  queued job is due and wakes itself for it (`jobs.nextQueuedAt()`). Jobs enqueued by another
+  process still need `activity()` (documented on the option).
 - **Added** `@apps/server/realtime`: the hub, event bus and events service; audiences for one
-  session or a list of roles; a per-stream `filterFor` (a throwing filter sends that stream nothing).
+  session or a list of roles; a per-stream `filterFor` (a throwing filter sends that stream nothing); a sink that throws is
+  dropped alone, never the rest of the fan-out.
 - **Added** `@apps/server/outbox`: the outbox and mail templates; development mail masked before it
   is stored and dev links as before; the app passes its palette in.
 

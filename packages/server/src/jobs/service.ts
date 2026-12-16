@@ -145,7 +145,11 @@ export interface JobsOptions {
   timeoutMs?: number;
   /** After an in-process enqueue, how long to wait before polling. */
   wakeDelayMs?: number;
-  /** Stop polling after this long with no activity (see IDLE above). Default: never. */
+  /** Stop polling after this long with no activity (see IDLE above). Default: never. Before it
+      pauses it reads when the next queued job is due and wakes itself for it, so its own retries
+      and `runAt` jobs run on time. A job enqueued by ANOTHER process does not wake it: on a host
+      with several processes, leave this unset, or call `activity()` from a cross-process hint
+      (the event bus); a paused process also enqueues no schedules until it wakes. */
   idleAfterMs?: number;
   /** Builds the error `list` and `retry` throw (an app maps its own error type to a status).
       Default: a `JobsServiceError`. */
@@ -268,6 +272,8 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
   let lastRecover = Number.NEGATIVE_INFINITY;
   let pollTimer: NodeJS.Timeout | undefined;
   let wakeTimer: NodeJS.Timeout | undefined;
+  /** The pass in progress, so stop() can wait for a claim it may still launch. */
+  let currentTick: Promise<number> = Promise.resolve(0);
 
   /** The handler for a kind: exact first, then the longest matching `prefix:*`. */
   function handlerFor(kind: string): JobDefinition<unknown> | undefined {
@@ -471,16 +477,20 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
       return 0;
     }
     ticking = true;
-    let total = 0;
-    try {
-      do {
-        again = false;
-        total += await tickOnce();
-      } while (again && !stopping);
-    } finally {
-      ticking = false;
-    }
-    return total;
+    const pass = (async () => {
+      let total = 0;
+      try {
+        do {
+          again = false;
+          total += await tickOnce();
+        } while (again && !stopping);
+      } finally {
+        ticking = false;
+      }
+      return total;
+    })();
+    currentTick = pass.catch(() => 0);
+    return pass;
   }
 
   function wake(): void {
@@ -501,6 +511,35 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     );
   }
 
+  /** Pauses idle polling, unless a queued job (a retry, a `runAt` job) is due within
+      `idleAfterMs`; a job due later wakes polling with a one-shot timer at its time. True when
+      polling paused. Jobs enqueued by ANOTHER process still need `activity()` here (README). */
+  async function pauseUntilDue(gen: number): Promise<boolean> {
+    let next: Date | null;
+    try {
+      next = await repos.jobs.nextQueuedAt();
+    } catch (err) {
+      log.warn('job poll: could not read the next due job; keeping polling', {
+        error: message(err),
+      });
+      return false;
+    }
+    if (gen !== generation || !started || stopping) return true;
+    const wait = next ? next.getTime() - now().getTime() : undefined;
+    if (wait !== undefined && wait <= (idleAfterMs ?? 0)) return false;
+    paused = true;
+    log.info('job polling paused: idle', { idleAfterMs });
+    if (wait !== undefined) {
+      clearTimeout(wakeTimer);
+      wakeTimer = setTimeout(() => {
+        wakeTimer = undefined;
+        if (gen === generation) touch();
+      }, wait);
+      wakeTimer.unref();
+    }
+    return true;
+  }
+
   /** One loop per generation: a poll that finishes after stop() (and maybe a new start())
       sees a newer generation and does not arm another timer. */
   function schedulePoll(gen: number): void {
@@ -509,13 +548,9 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
       pollTimer = undefined;
       tick()
         .catch((err: unknown) => log.warn('job poll failed', { error: message(err) }))
-        .finally(() => {
+        .finally(async () => {
           if (gen !== generation || !started || stopping) return;
-          if (isIdle()) {
-            paused = true;
-            log.info('job polling paused: idle', { idleAfterMs });
-            return;
-          }
+          if (isIdle() && (await pauseUntilDue(gen))) return;
           schedulePoll(gen);
         });
     }, pollMs);
@@ -636,7 +671,8 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
       const grace = new Promise<void>((resolve) => {
         timer = setTimeout(resolve, graceMs);
       });
-      await Promise.race([idle(), grace]);
+      // a pass mid-claim may still launch one job: wait for it, so that job is waited for or counted
+      if (graceMs > 0) await Promise.race([currentTick.then(() => idle()), grace]);
       clearTimeout(timer);
       started = false;
       return { abandoned: inflight.size };
