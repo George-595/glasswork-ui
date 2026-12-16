@@ -7,6 +7,13 @@ and explained in [`../SCHEMA.md`](../SCHEMA.md).
 - `001_baseline.ts` is the whole starting schema (16 tables). The template had never shipped, so the earlier
   `001_core`/`002_auth` were replaced by it in one go. It is one file because it is one decision; a later
   feature adds its own file.
+- **The platform tables are the package's too.** `001_baseline` and `003_view_as` made users, sessions, jobs and
+  the rest, and stay here forever (an applied migration never changes). `@apps/server/platform` declares the same
+  statements as its own `platform` set; `index.ts` lists that set after this one with
+  `providedBy: BASELINE_PROVIDED_BY`, so those migrations never run here and an existing database gains two ledger
+  rows (`platform:001_platform`, `platform:002_view_as`) and no change to a table. A later migration here may add a
+  nullable column or an index to a platform table, or point a foreign key at `users(id)`; never alter or drop what
+  the platform made. `../../platform-adoption.test.ts` proves it, `npm run db:platform-check` reads a live database.
 - One file per migration, `NNN_name.ts`, exporting `{ id, up(driver) => statements[] }`, plus one line in
   `index.ts`. `up` returns the statements for one driver; the file is the single source for all three.
 - **Append-only, enforced.** `schema_migrations` holds `(id, checksum, applied_at)`; the checksum is the sha256

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SERVER_MIGRATIONS } from '@apps/server/agents';
 import { createDbClient, migrate } from '@apps/server/db';
+import { PLATFORM_MIGRATIONS } from '@apps/server/platform';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATION_SETS, MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { databaseUrlFor, deployAction, describeTarget, runCli } from './migrate.ts';
@@ -39,12 +40,15 @@ async function applied(): Promise<string[]> {
 }
 
 /* What schema_migrations holds once everything is applied: the app's ids bare, the package's
-   agent-access tables under their namespace. */
+   platform tables (made by the app's own baseline, so only their rows are written) and agent-access
+   tables under their namespace. */
 const LEDGER = [
   ...MIGRATIONS.map((m) => m.id),
+  ...PLATFORM_MIGRATIONS.map((m) => `platform:${m.id}`),
   ...SERVER_MIGRATIONS.map((m) => `server:${m.id}`),
 ].sort();
-/** The app's set up to its last migration but one, and the package's whole: one app migration behind. */
+/** The app's set up to its last migration but one, and the package's agent tables: one app migration
+    behind, and the platform set (which that last migration provided) not yet listed. */
 const BEHIND = [
   { namespace: 'app', migrations: MIGRATIONS.slice(0, -1) },
   { namespace: 'server', migrations: SERVER_MIGRATIONS },
@@ -150,10 +154,12 @@ describe('runCli', () => {
     await db.close();
     const env = { VERCEL_ENV: 'preview', DATABASE_URL: url };
     expect(await runCli(['--deploy'], env, io)).toBe(1);
-    expect(err.join('\n')).toContain(`adds migration ${MIGRATIONS.at(-1)?.id}`);
+    expect(err.join('\n')).toContain(
+      `adds migrations ${MIGRATIONS.at(-1)?.id}, ${PLATFORM_MIGRATIONS.map((m) => `platform:${m.id}`).join(', ')}`,
+    );
     expect(err.join('\n')).toContain('previews share the production database');
     // nothing was applied
-    expect((await applied()).length).toBe(LEDGER.length - 1);
+    expect((await applied()).length).toBe(LEDGER.length - 1 - PLATFORM_MIGRATIONS.length);
   });
 
   it('--deploy on a preview passes when the schema is current', async () => {

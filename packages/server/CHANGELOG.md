@@ -1,0 +1,29 @@
+# @apps/server changelog
+
+A change in behaviour is a minor version and a line here; a change an app must act on is marked
+**Breaking** with the one-line fix. The three kit packages share one version.
+
+## 1.0.46
+
+- **Added** `@apps/server/platform`: the platform tables (`PLATFORM_MIGRATIONS`, namespace
+  `platform`), `BASELINE_PROVIDED_BY`, `createPlatformRepositories(db)` (users, sessions, auth
+  tokens, audit, jobs, notifications, outbound emails, app settings), `checkPlatformSchema`, the
+  wire types and the collaborator interfaces with their no-ops. An app lists the set after its own
+  with `providedBy: BASELINE_PROVIDED_BY`: an existing database gains two `platform:` ledger rows and
+  no other change (`docs/SERVER-PLATFORM.md`). An older build that migrates at boot tolerates them.
+- **Added** `jobs.claimNext({ workerId, now, kinds?, prefixes? })`: the next due job by exact kind or
+  `prefix:` match, claimed atomically.
+- **Added** empty entries `jobs`, `realtime`, `outbox`, `notifications`, `settings`, `limits`, `auth`
+  and `llm`, so each next job adds its code without touching the manifest.
+- **Tests** two concurrent `migrate` runners over one database; `verifySchema` reports a missing
+  provided row as `SchemaBehindError`.
+
+## 1.0.45
+
+- **Added** `MigrationSet.providedBy`: a set's migration an app migration already made never runs, its
+  ledger row is written with the provider's. `migrate` tolerates rows a newer build wrote and
+  reports them through `{ warn }`.
+
+## 1.0.44 and earlier
+
+See the milestone notes in `docs/SERVER-PACKAGE.md`.

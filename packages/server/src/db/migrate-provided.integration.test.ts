@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { dialectFor } from './dialect.ts';
+import { createDbClient } from './index.ts';
 import { introspect } from './introspect.ts';
 import { MigrationError, migrate, SchemaBehindError, verifySchema } from './migrate.ts';
 import type { Migration, MigrationSet } from './migration.ts';
@@ -369,6 +370,81 @@ for (const target of TEST_TARGETS) {
         expect(table?.columns.map((c) => c.name)).toEqual(['id', 'checksum', 'applied_at']);
       } finally {
         await t.close();
+      }
+    });
+
+    // Reviewer note (J0): a missing provided row is "behind", by class, so a deploy's migrate step writes it.
+    it('rule 4: verifySchema reports a missing provided row as SchemaBehindError, and migrate writes it', async () => {
+      const t = await openTestDb(target, {});
+      try {
+        // the provided row is the set's last (a row before a later one is "out of order", rule 4's history check)
+        const cut = sets({ platform: platformWith(PLATFORM.slice(0, 2), PROVIDED_BY) }).slice(0, 2);
+        await migrate(t.db, cut);
+        await t.db.execute("DELETE FROM schema_migrations WHERE id = 'platform:002_view_as'");
+        const err = await verifySchema(t.db, cut).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(SchemaBehindError);
+        expect((err as SchemaBehindError).pending).toEqual(['platform:002_view_as']);
+        expect(await migrate(t.db, cut)).toEqual(['platform:002_view_as']);
+        expect(await verifySchema(t.db, cut)).toEqual({ newer: [] });
+      } finally {
+        await t.close();
+      }
+    });
+
+    // Reviewer note (J0): two runners over one database. One applies; the other waits on the lock,
+    // reads the winner's rows and applies nothing. SQLite is one process with one connection, so
+    // both runners share the client and its transaction lock orders them; Postgres and MySQL get
+    // a second client on the same database (their own advisory lock decides).
+    describe('two concurrent runners', () => {
+      const starts: [string, (db: DbClient) => Promise<void>, string[]][] = [
+        [
+          'an empty database',
+          async () => undefined,
+          [
+            '001_baseline',
+            'platform:001_platform',
+            '002_agent',
+            '003_view_as',
+            'platform:002_view_as',
+            'platform:003_rate_limits',
+            'server:001_server',
+          ],
+        ],
+        [
+          'an existing database that adopts',
+          async (db) => {
+            await migrate(db, [{ namespace: 'app', migrations: APP }]);
+          },
+          [
+            'platform:001_platform',
+            'platform:002_view_as',
+            'platform:003_rate_limits',
+            'server:001_server',
+          ],
+        ],
+      ];
+      for (const [name, prepare, expected] of starts) {
+        it(`${name}: one applies, the other applies nothing, the ledger is consistent`, async () => {
+          const t = await openTestDb(target, {});
+          const second = target.driver === 'sqlite' ? t.db : await createDbClient(t.url);
+          try {
+            await prepare(t.db);
+            const before =
+              name === 'an empty database' ? [] : (await ledger(t.db)).map((r) => r.id);
+            const [a, b] = await Promise.all([migrate(t.db, sets()), migrate(second, sets())]);
+            const [winner, loser] = a.length >= b.length ? [a, b] : [b, a];
+            expect(winner).toEqual(expected);
+            expect(loser).toEqual([]);
+            const rows = await ledger(t.db);
+            // every id once (the primary key would have refused a second), none lost, none extra
+            expect(rows.map((r) => r.id).toSorted()).toEqual([...before, ...expected].toSorted());
+            expect(await verifySchema(t.db, sets())).toEqual({ newer: [] });
+            expect(await migrate(second, sets())).toEqual([]);
+          } finally {
+            if (second !== t.db) await second.close();
+            await t.close();
+          }
+        });
       }
     });
   });

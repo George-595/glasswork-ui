@@ -31,8 +31,8 @@ Each arrow is one-way and linted (`base-app/.oxlintrc.json`). Start-up: env → 
   agent and not the in-app assistant ever sees them) and `routes/agent-access.ts` mounts `POST /api/mcp`, `/oauth/*` and
   `/.well-known/*`, all answering 404 until the admin setting `agents.enabled` is on. A password change, "sign out other
   sessions", a password reset and a suspension end the person's connections (`AgentRevoker` in `services/platform-deps.ts`,
-  called after the commit). The migrations are `MIGRATION_SETS` (`infra/db/migrations`): the app's set plus the package's
-  `server` set; every database that is migrated or verified takes the sets, not `MIGRATIONS` alone.
+  called after the commit). The migrations are `MIGRATION_SETS` (`infra/db/migrations`): the app's set, the package's
+  `platform` set (adopted from the baseline, `providedBy`) and `server` set; every database that is migrated or verified takes the sets, not `MIGRATIONS` alone.
 - `@apps/server/ids` is `newId()`, the UUIDv7 every server-created row gets as its primary key.
 - `testing.ts` boots the whole stack on sqlite `:memory:` for `*.test.ts`; `app.test.ts` is
   the end-to-end suite, `hardening.test.ts` the network defences.
