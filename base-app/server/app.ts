@@ -248,6 +248,7 @@ function siteShield(env: ServerEnv, log: Logger) {
     contact: 'https://github.com/George-595/glasswork-ui',
     ...(env.demo ? { summary: DEMO_SUMMARY, agentNote: DEMO_NOTE } : {}),
     trustProxy: env.trustProxy,
+    ...(env.originKey ? { originKey: env.originKey } : {}),
     isExempt: (path) => path === '/api/health',
     onBlock: (e) => log.info('shield', e),
   });

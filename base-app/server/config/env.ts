@@ -18,6 +18,10 @@ export interface ServerEnv {
   allowedOrigins: readonly string[];
   /** Behind one reverse proxy: take the client address from its X-Forwarded-For. */
   trustProxy: boolean;
+  /** ORIGIN_KEY: the secret a CDN in front (Cloudflare) adds to every request as `x-origin-key`.
+      When set, the shield refuses requests without it: they came straight to the host and
+      skipped the CDN's rules. Unset: no check. */
+  originKey?: string | undefined;
   /** Extra Host header names answered (only with ALLOW_NON_LOOPBACK=true). */
   publicHosts: readonly string[];
   auth: {
@@ -175,6 +179,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
     ),
     publicHosts,
     trustProxy: flag('TRUST_PROXY', read('TRUST_PROXY'), vercel),
+    originKey: read('ORIGIN_KEY')?.trim() || undefined,
     auth: {
       adminEmail: adminEmail(production, read('ADMIN_EMAIL')),
       adminPassword: adminPassword(production, read('ADMIN_PASSWORD')),

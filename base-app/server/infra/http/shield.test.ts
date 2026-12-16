@@ -1,6 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { clientAddress, createShield, isCloudflare, type ShieldOptions } from './shield.ts';
+import {
+  clientAddress,
+  createShield,
+  isCloudflare,
+  originKeyMatches,
+  type ShieldOptions,
+} from './shield.ts';
 
 function fakeRes() {
   const headers: Record<string, string> = {};
@@ -147,5 +153,60 @@ describe('the visitor address behind Cloudflare', () => {
     expect(clientAddress(req('203.0.113.9'), true)).toBe('203.0.113.9');
     expect(isCloudflare('104.16.1.1')).toBe(true);
     expect(isCloudflare('8.8.8.8')).toBe(false);
+  });
+});
+
+describe('origin key (requests that skip the CDN)', () => {
+  const KEY = 'k3y-from-cloudflare';
+  const reqWith = (headers: Record<string, string>) =>
+    ({
+      method: 'GET',
+      headers: { 'user-agent': 'Mozilla/5.0 Safari', ...headers },
+      socket: { remoteAddress: '10.0.0.2' },
+    }) as unknown as IncomingMessage;
+  const run = (path: string, headers: Record<string, string>, originKey: string | null = KEY) => {
+    const blocked: string[] = [];
+    const shield = createShield({
+      owner: 'Owner',
+      site: 'example.test',
+      contact: 'https://example.test/contact',
+      trustProxy: true,
+      isExempt: (p) => p === '/api/health',
+      ...(originKey ? { originKey } : {}),
+      onBlock: (e) => blocked.push(e.reason),
+    });
+    const { res, out } = fakeRes();
+    const answered = shield(reqWith(headers), res, new URL(`https://example.test${path}`));
+    return { answered, out, blocked };
+  };
+
+  it('refuses a request without the key, before anything else answers', () => {
+    for (const path of ['/', '/robots.txt', '/api/auth/login']) {
+      const r = run(path, {});
+      expect(r.answered).toBe(true);
+      expect(r.out.status).toBe(403);
+      expect(r.out.body).toContain('https://example.test.');
+      expect(r.blocked).toEqual(['direct_origin']);
+    }
+  });
+
+  it('refuses a wrong key, and a key sent twice', () => {
+    expect(run('/', { 'x-origin-key': 'nope' }).out.status).toBe(403);
+    expect(originKeyMatches(KEY, [KEY, KEY])).toBe(false);
+    expect(originKeyMatches(KEY, `${KEY}x`)).toBe(false);
+  });
+
+  it('lets the right key through to the normal checks', () => {
+    const r = run('/', { 'x-origin-key': KEY });
+    expect(r.answered).toBe(false);
+    expect(r.blocked).toEqual([]);
+  });
+
+  it('never checks exempt paths (the host health check skips the CDN)', () => {
+    expect(run('/api/health', {}).answered).toBe(false);
+  });
+
+  it('does nothing when no key is set', () => {
+    expect(run('/', {}, null).answered).toBe(false);
   });
 });
