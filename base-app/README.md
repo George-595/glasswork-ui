@@ -92,7 +92,7 @@ Background work is part of the template, not an afterthought:
   (`RESEND_API_KEY`, `MAIL_FROM`); a 4xx is a permanent failure, anything else is retried.
   `APP_BASE_URL` is what links in emails point at.
 - **Settings** (`server/services/settings.ts`, `GET`/`PUT /api/settings`). A typed registry
-  (`workspace.name`, `maintenance.enabled`, `maintenance.message`) over the `app_settings` table.
+  (`workspace.name`, `maintenance.enabled`, `maintenance.message`, and the admin-only `agents.enabled`) over the `app_settings` table.
   An update is validated, audited (`settings.update`) and broadcast as a `settings` realtime event.
   Skin, colour mode and backdrop are per viewer and stay in the browser.
 - **Maintenance mode.** While `maintenance.enabled` is on, every `/api` request from a non-admin
@@ -102,6 +102,17 @@ Background work is part of the template, not an afterthought:
 - **Admin pages:** **Mail** (the outbox, a drawer with the text body) and **Jobs** (counts by status,
   a status filter, Retry on failed and dead jobs, audited as `job.retry`).
 
+- **Agent access** (`server/services/agent-access.ts`, `routes/agent-access.ts`, `docs/AGENT-ACCESS.md`). A person
+  connects Claude Code, or any MCP client, to the app: the client finds `/api/mcp`, is sent to
+  `/oauth/authorize` and then to the consent page `/connect/agent`, where the person approves it. From then on
+  the agent can do every non-sensitive thing that person can (every action, as a tool), **read-only until the
+  person allows a write**, one action at a time, on `/account/agents`. It is off until an admin turns on
+  `agents.enabled` (Settings through the API, or the switch on that page); off, the MCP route, the OAuth endpoints
+  and the `/.well-known` documents answer 404. An agent runs as an editor at most, through the same gate
+  (maintenance, demo) as a page, and every call is audited. A password change, "sign out other sessions" or a
+  suspension cuts off the person's agents. `AGENT_REDIRECT_HOSTS` lists the https hosts an agent may send the
+  person back to (none by default: a callback on the person's own computer always works). The agent tables
+  are the package's (`SERVER_MIGRATIONS`, namespace `server`); the app's migration ids stay bare.
 - **Interface sounds.** The kit plays quiet sounds after a person's action (switches, checkboxes, tabs,
   panels, toasts, sending a message); the assistant adds `reply` and `approval` when a run finishes
   (`useAgentChat`). They are on by default and one Sounds switch in Settings > Appearance turns them off
@@ -268,7 +279,8 @@ It reads these from `base-app/.env` or the shell:
 - `TRUST_PROXY=true` behind one reverse proxy, so rate limits and the audit log see the real
   client address (from its `X-Forwarded-For`). Never set it without a proxy in front.
 - `ALLOWED_ORIGINS`: extra origins allowed to send POSTs; the app's own are always allowed.
-- `APP_BASE_URL`: required, `https://…`. The address people reach the app at; links in emails use it.
+- `APP_BASE_URL`: required, `https://…`. The address people reach the app at; links in emails use it, and so do the agent sign-in (its issuer) and the MCP address.
+- `AGENT_REDIRECT_HOSTS`: comma-separated `https` host names an agent (MCP client) may send a person back to after they approve it. Empty by default; only agent access (an admin switch, off by default) uses it.
 - `MAIL_TRANSPORT`: required. `resend` (with `RESEND_API_KEY` and a `MAIL_FROM` on a domain verified
   with Resend) to send email, or `log` to say, on purpose, that emails are only recorded in the
   Admin → Mail page and never delivered. Without it production refuses to start: a silent `log`

@@ -58,10 +58,23 @@ describe('reading', () => {
       'workspace.name',
     ]);
     expect(Object.keys(await s.forViewer('admin')).toSorted()).toEqual([
+      'agents.enabled',
       'maintenance.enabled',
       'maintenance.message',
       'workspace.name',
     ]);
+  });
+
+  it('keeps agent access off and for admins only, and takes only a boolean', async () => {
+    const s = createSettingsService(db, { now });
+    expect(await s.get('agents.enabled')).toBe(false);
+    expect(await s.forViewer('editor')).not.toHaveProperty('agents.enabled');
+    expect((await s.forViewer('admin'))['agents.enabled']).toBe(false);
+    await expect(s.update({ 'agents.enabled': 'yes' }, ADMIN, 'ip')).rejects.toMatchObject({
+      code: 'invalid_setting',
+    });
+    await s.update({ 'agents.enabled': true }, ADMIN, 'ip');
+    expect(await s.get('agents.enabled')).toBe(true);
   });
 
   it('treats a stored value that no longer validates as the default', async () => {

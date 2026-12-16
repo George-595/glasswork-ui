@@ -9,7 +9,7 @@ import {
   verifySchema,
 } from '@apps/server/db';
 import { EnvError, readServerEnv } from '../config/env.ts';
-import { MIGRATIONS } from '../infra/db/migrations/index.ts';
+import { MIGRATION_SETS } from '../infra/db/migrations/index.ts';
 import { seedIfEmpty } from '../services/index.ts';
 
 /* The migration CLI. Migrations run once, during the deploy, never on a request:
@@ -100,7 +100,7 @@ export async function runCli(
 
     db = await createDbClient(url, { poolMax: 1, statementTimeoutMs: 120_000 });
     if (action === 'apply') {
-      const applied = await migrate(db, MIGRATIONS);
+      const applied = await migrate(db, MIGRATION_SETS);
       io.info(
         `migrate: ${target} (${db.driver}): applied ${applied.length ? applied.join(', ') : 'nothing, already up to date'}`,
       );
@@ -112,7 +112,7 @@ export async function runCli(
     }
 
     try {
-      const { newer } = await verifySchema(db, MIGRATIONS, {});
+      const { newer } = await verifySchema(db, MIGRATION_SETS, {});
       io.info(
         `migrate: ${target} (${db.driver}): schema matches the code${
           newer.length ? ` (a newer deployment also applied ${newer.join(', ')})` : ''

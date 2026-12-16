@@ -67,6 +67,15 @@ export const SETTINGS: SettingsRegistry = {
       text('The maintenance message', 0, MAINTENANCE_MESSAGE_MAX)(raw) ||
       DEFAULT_MAINTENANCE_MESSAGE,
   },
+  // Agent access is the owner's choice: off until an admin switches it on, and never public.
+  'agents.enabled': {
+    default: false,
+    visibility: 'admin',
+    parse: (raw) => {
+      if (typeof raw !== 'boolean') throw new SettingError('Agent access must be on or off.');
+      return raw;
+    },
+  },
 };
 
 /** Sends an event to one user, or to every signed-in user with target '*'. The realtime hub

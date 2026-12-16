@@ -14,7 +14,7 @@ refuses to start without a database, an admin email and a real admin password.
 
 ## Vercel (+ Neon)
 
-`vercel.json` rewrites `/api/*` to the one function in `api/index.ts` and runs `npm run vercel-build`:
+`vercel.json` rewrites `/api/*`, `/oauth/*` and `/.well-known/*` (agent access: the OAuth sign-in and its metadata documents) to the one function in `api/index.ts` and runs `npm run vercel-build`:
 `vite build` (the client only, into `dist/client`, which is `outputDirectory`), then `node server/cli/migrate.ts --deploy`. Pages are served as static files with
 the single-page fallback (`/index.html`) and render in the browser; server rendering needs a Node process.
 

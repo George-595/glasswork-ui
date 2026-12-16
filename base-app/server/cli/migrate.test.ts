@@ -1,9 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SERVER_MIGRATIONS } from '@apps/server/agents';
 import { createDbClient, migrate } from '@apps/server/db';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MIGRATIONS } from '../infra/db/migrations/index.ts';
+import { MIGRATION_SETS, MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { databaseUrlFor, deployAction, describeTarget, runCli } from './migrate.ts';
 
 /* The migration CLI, in process, against a SQLite file (a fresh one per test). */
@@ -36,6 +37,18 @@ async function applied(): Promise<string[]> {
     await db.close();
   }
 }
+
+/* What schema_migrations holds once everything is applied: the app's ids bare, the package's
+   agent-access tables under their namespace. */
+const LEDGER = [
+  ...MIGRATIONS.map((m) => m.id),
+  ...SERVER_MIGRATIONS.map((m) => `server:${m.id}`),
+].sort();
+/** The app's set up to its last migration but one, and the package's whole: one app migration behind. */
+const BEHIND = [
+  { namespace: 'app', migrations: MIGRATIONS.slice(0, -1) },
+  { namespace: 'server', migrations: SERVER_MIGRATIONS },
+];
 
 const PROD = {
   VERCEL_ENV: 'production',
@@ -85,7 +98,7 @@ describe('runCli', () => {
 
   it('--apply migrates and --verify then passes', async () => {
     expect(await runCli(['--apply'], { DATABASE_URL: url }, io)).toBe(0);
-    expect(await applied()).toEqual(MIGRATIONS.map((m) => m.id));
+    expect(await applied()).toEqual(LEDGER);
     expect(out.join('\n')).toContain('applied 001_baseline');
     out.length = 0;
     expect(await runCli(['--verify'], { DATABASE_URL: url }, io)).toBe(0);
@@ -108,12 +121,12 @@ describe('runCli', () => {
     ).toBe(0);
     expect(await applied()).toEqual([]); // the pooled URL was never touched
     url = other;
-    expect((await applied()).length).toBe(MIGRATIONS.length);
+    expect((await applied()).length).toBe(LEDGER.length);
   });
 
   it('--deploy on production applies, then seeds the admin and no demo data', async () => {
     expect(await runCli(['--deploy'], { ...PROD, DATABASE_URL: url }, io)).toBe(0);
-    expect(await applied()).toEqual(MIGRATIONS.map((m) => m.id));
+    expect(await applied()).toEqual(LEDGER);
     const db = await createDbClient(url);
     const users = await db.query<{ email: string }>('SELECT email FROM users');
     const demo = await db.query('SELECT id FROM transactions');
@@ -133,14 +146,14 @@ describe('runCli', () => {
 
   it('--deploy on a preview verifies, and fails the build when this commit adds a migration', async () => {
     const db = await createDbClient(url);
-    await migrate(db, MIGRATIONS.slice(0, -1));
+    await migrate(db, BEHIND);
     await db.close();
     const env = { VERCEL_ENV: 'preview', DATABASE_URL: url };
     expect(await runCli(['--deploy'], env, io)).toBe(1);
     expect(err.join('\n')).toContain(`adds migration ${MIGRATIONS.at(-1)?.id}`);
     expect(err.join('\n')).toContain('previews share the production database');
     // nothing was applied
-    expect((await applied()).length).toBe(MIGRATIONS.length - 1);
+    expect((await applied()).length).toBe(LEDGER.length - 1);
   });
 
   it('--deploy on a preview passes when the schema is current', async () => {
@@ -153,12 +166,12 @@ describe('runCli', () => {
   it('--deploy on a preview with MIGRATE_PREVIEW=apply migrates its own branch', async () => {
     const env = { ...PROD, VERCEL_ENV: 'preview', MIGRATE_PREVIEW: 'apply', DATABASE_URL: url };
     expect(await runCli(['--deploy'], env, io)).toBe(0);
-    expect((await applied()).length).toBe(MIGRATIONS.length);
+    expect((await applied()).length).toBe(LEDGER.length);
   });
 
   it('a failed migration is a failed deploy and leaves the database as it was', async () => {
     const db = await createDbClient(url);
-    await migrate(db, MIGRATIONS);
+    await migrate(db, MIGRATION_SETS);
     // an edited migration in the database's history
     await db.execute("UPDATE schema_migrations SET checksum = ? WHERE id = '001_baseline'", [
       '0'.repeat(64),

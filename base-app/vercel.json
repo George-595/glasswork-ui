@@ -10,7 +10,15 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!assets/|api/).*)",
+      "source": "/oauth/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/.well-known/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!assets/|api/|oauth/|\\.well-known/).*)",
       "destination": "/index.html"
     }
   ],

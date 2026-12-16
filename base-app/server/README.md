@@ -25,6 +25,14 @@ Each arrow is one-way and linted (`base-app/.oxlintrc.json`). Start-up: env → 
   sessions, profile, avatar upload) are `services/{tokens,credentials,account,files,password-policy}.ts`
   over `routes/{auth-flows,account,files}.ts` and `@apps/server/storage`. They use the mail outbox, the
   notifier and the realtime hub only through the structural types in `services/platform-deps.ts`.
+- **Agent access** (`docs/AGENT-ACCESS.md` in the repo root): `services/agent-access.ts` builds the package's agent store
+  and OAuth sign-in (connections, write grants, audit, the database-backed limit; `createServices(...).agentAccess`),
+  `services/actions/agent-access.ts` is what the consent page and the Agent access page call (all `agent: false`, so no
+  agent and not the in-app assistant ever sees them) and `routes/agent-access.ts` mounts `POST /api/mcp`, `/oauth/*` and
+  `/.well-known/*`, all answering 404 until the admin setting `agents.enabled` is on. A password change, "sign out other
+  sessions", a password reset and a suspension end the person's connections (`AgentRevoker` in `services/platform-deps.ts`,
+  called after the commit). The migrations are `MIGRATION_SETS` (`infra/db/migrations`): the app's set plus the package's
+  `server` set; every database that is migrated or verified takes the sets, not `MIGRATIONS` alone.
 - `@apps/server/ids` is `newId()`, the UUIDv7 every server-created row gets as its primary key.
 - `testing.ts` boots the whole stack on sqlite `:memory:` for `*.test.ts`; `app.test.ts` is
   the end-to-end suite, `hardening.test.ts` the network defences.

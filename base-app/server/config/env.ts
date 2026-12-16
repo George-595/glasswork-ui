@@ -22,6 +22,9 @@ export interface ServerEnv {
       When set, the shield refuses requests without it: they came straight to the host and
       skipped the CDN's rules. Unset: no check. */
   originKey?: string | undefined;
+  /** AGENT_REDIRECT_HOSTS: `https:` hosts an agent (an MCP client) may send a person back to after
+      they approve it. None by default: only a callback on the person's own computer is allowed. */
+  agentRedirectHosts: readonly string[];
   /** Extra Host header names answered (only with ALLOW_NON_LOOPBACK=true). */
   publicHosts: readonly string[];
   auth: {
@@ -72,6 +75,23 @@ export interface ServerEnv {
 }
 
 export class EnvError extends Error {}
+
+/** Bare host names, optionally `*.`-prefixed: no scheme, port, path or user. A malformed entry
+    would never match a callback, so refuse it at start rather than fail silently. */
+function agentRedirectHosts(raw: string | undefined): string[] {
+  const hosts = (raw ?? '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter((h) => h !== '');
+  for (const h of hosts) {
+    if (!/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h)) {
+      throw new EnvError(
+        'AGENT_REDIRECT_HOSTS must be host names only (no scheme, port or path; "*." allowed)',
+      );
+    }
+  }
+  return hosts;
+}
 
 /* The fixed development sign-in (George's choice). Public by design, so it must never
    work in production: readServerEnv refuses to start production with it, or without
@@ -178,6 +198,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
       read('ALLOW_SQLITE_ON_VERCEL'),
     ),
     publicHosts,
+    agentRedirectHosts: agentRedirectHosts(read('AGENT_REDIRECT_HOSTS')),
     trustProxy: flag('TRUST_PROXY', read('TRUST_PROXY'), vercel),
     originKey: read('ORIGIN_KEY')?.trim() || undefined,
     auth: {

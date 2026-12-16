@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   'workspace.name': 'Base app',
   'maintenance.enabled': false,
   'maintenance.message': 'We are making some improvements and will be back soon.',
+  'agents.enabled': false,
 };
 
 const ok = (body: Record<string, unknown>): MockReply => ({ body: { ok: true, ...body } });
@@ -265,8 +266,14 @@ function defaults(user: SessionUser | null, settings: SettingsValues): Record<st
     'GET /api/users': admin(() => ok({ users: [...getUsers()] })),
     'GET /api/audit-log': admin(() => ok({ events: [...getAuditLog()] })),
     'GET /api/db/ping': admin(() => ok({ driver: 'sqlite', latencyMs: 1 })),
-    // a stateful store: a PUT is what the next GET returns, as on the server
-    'GET /api/settings': signedIn(() => ok({ settings: { ...settings } })),
+    // a stateful store: a PUT is what the next GET returns, as on the server; and like the server,
+    // the admin-only setting is sent to admins alone
+    'GET /api/settings': signedIn(() => {
+      const { 'agents.enabled': agents, ...everyone } = settings;
+      return ok({
+        settings: user?.role === 'admin' ? { ...everyone, 'agents.enabled': agents } : everyone,
+      });
+    }),
     'PUT /api/settings': (req) => {
       if (!user) return fail(401, 'unauthenticated', 'Sign in first.');
       if (user.role !== 'admin') return fail(403, 'forbidden', 'Admins only.');

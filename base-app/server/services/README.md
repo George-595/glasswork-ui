@@ -41,6 +41,12 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   `send_email` job. **`mail-templates.ts`:** the four emails (pure; values escaped; colours read from `@apps/colors`).
 - **`settings.ts`:** the typed settings registry, `GET`/`PUT /api/settings`, the maintenance flag (cached 2 s).
   `Publish` is the injected `(target | '*', event, data)` for realtime events.
+- **`agent-access.ts`:** agent access (`docs/AGENT-ACCESS.md`): the package's agent store and OAuth sign-in wired to this
+  app (who the person is: an active account at its real role; the proxy-aware address; the https hosts a client may return
+  to), `enabled()` (the `agents.enabled` setting, off by default), `grantable(user)` (the writes a person may allow: what they
+  could run, capped at `AGENT_ROLE_CAP` (editor), minus sensitive, `confirm` and `agent: false`), the `sweep_agent_access`
+  daily job, and the `AgentRevoker` the account, credentials and data services call after a password change, "sign out
+  others", a reset or a suspension. Its actions are `actions/agent-access.ts`.
 - **`housekeeping.ts`:** the scheduled sweeps and retention (sessions, tokens, read notifications 90 d,
   finished jobs 14 d, emails 30 d). `prune_jobs` is also the retention of job dedupe keys.
 - **Inside a transaction, pass the `tx`.** SQLite has one connection and a transaction holds it, so a read

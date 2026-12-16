@@ -11,7 +11,7 @@ import type { Route } from '@apps/server/http';
 import { createApiServer, createSsrHandler, type SsrSource } from '@apps/server/http';
 import { silentLogger } from '@apps/server/log';
 import { createLocalFileStorage } from '@apps/server/storage';
-import { MIGRATIONS } from './infra/db/migrations/index.ts';
+import { MIGRATION_SETS } from './infra/db/migrations/index.ts';
 import type {
   LlmClient,
   LlmCompleteRequest,
@@ -19,7 +19,7 @@ import type {
   LlmStreamEvent,
 } from './infra/llm/types.ts';
 import { createRepositories } from './repositories/index.ts';
-import { sessionToken } from './routes/auth.ts';
+import { clientIp, sessionToken } from './routes/auth.ts';
 import { createRoutes } from './routes/index.ts';
 import { createMaintenanceGate } from './routes/maintenance.ts';
 import { createServices, hashPassword, seedIfEmpty } from './services/index.ts';
@@ -67,6 +67,8 @@ export async function startTestApp(
     /** Replaces the real outbox (the app still records every email in `mail`). */
     outbox?: Outbox;
     devMailLinks?: boolean;
+    /** Agent access knobs (services/agent-access.ts): a test serves its client's document itself. */
+    agentAccess?: NonNullable<Parameters<typeof createServices>[0]['agentAccess']>;
     /** Overrides for the credential flows' rate limits. */
     limits?: NonNullable<
       NonNullable<Parameters<typeof createServices>[0]['credentialTuning']>['limits']
@@ -74,7 +76,7 @@ export async function startTestApp(
   } = {},
 ): Promise<TestApp> {
   const db = await createDbClient('sqlite::memory:');
-  await migrate(db, MIGRATIONS);
+  await migrate(db, MIGRATION_SETS);
   await seedIfEmpty(db, {
     adminEmail: ADMIN_EMAIL,
     adminPassword: ADMIN_PASSWORD,
@@ -164,6 +166,7 @@ export async function startTestApp(
         },
       }),
     },
+    agentAccess: { ip: clientIp, ...opts.agentAccess },
     credentialTuning: { forgotMinMs: 0, ...(opts.limits ? { limits: opts.limits } : {}) },
     llm: { defaultProvider: 'anthropic', getClient: () => fakeClient },
   });
@@ -179,8 +182,11 @@ export async function startTestApp(
     }),
   };
   const settings = { allowedOrigins: [ORIGIN], publicHosts: [] };
-  const routes = [...createRoutes(services, { cookieSecure: false }), ...(opts.extraRoutes ?? [])];
   const gate = createMaintenanceGate(services);
+  const routes = [
+    ...createRoutes(services, { cookieSecure: false, gate }),
+    ...(opts.extraRoutes ?? []),
+  ];
   const authenticate = (cookie: string | undefined) =>
     services.auth.authenticate(sessionToken(cookie));
   const server = createApiServer({
@@ -189,6 +195,7 @@ export async function startTestApp(
     gate,
     authenticate,
     log,
+    routedPrefixes: services.agentAccess.oauth.routedPrefixes,
     ...(opts.ssr
       ? {
           ssr: createSsrHandler({

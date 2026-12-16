@@ -90,6 +90,54 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
       'a redirect to a local test sign-in link: a credential, followed by the person in the app',
   },
 
+  // agent access: the doors an agent signs in and calls through are not actions
+  {
+    method: 'POST',
+    path: '/api/mcp',
+    reason: 'the MCP door itself: it calls the actions as tools, bearer token only, never a cookie',
+  },
+  {
+    method: 'GET',
+    path: '/api/mcp',
+    reason: 'the MCP door answers 405: this app keeps no server-to-client stream',
+  },
+  {
+    method: 'DELETE',
+    path: '/api/mcp',
+    reason: 'the MCP door answers 405: this app keeps no sessions to end',
+  },
+  {
+    method: 'GET',
+    path: '/.well-known/oauth-protected-resource',
+    reason: 'RFC 9728 metadata an agent reads before signing in; public, 404 while agents are off',
+  },
+  {
+    method: 'GET',
+    path: '/.well-known/oauth-protected-resource/api/mcp',
+    reason: 'RFC 9728 metadata for the MCP path; public, 404 while agents are off',
+  },
+  {
+    method: 'GET',
+    path: '/.well-known/oauth-authorization-server',
+    reason: 'RFC 8414 metadata an agent reads before signing in; public, 404 while agents are off',
+  },
+  {
+    method: 'GET',
+    path: '/oauth/authorize',
+    reason:
+      'OAuth sign-in for agents: validates the request and sends the browser to the consent page',
+  },
+  {
+    method: 'POST',
+    path: '/oauth/token',
+    reason: 'OAuth token endpoint for agents: code and refresh exchange, no cookie, no Origin',
+  },
+  {
+    method: 'POST',
+    path: '/oauth/revoke',
+    reason: 'OAuth token revocation (RFC 7009), called by the agent itself',
+  },
+
   {
     method: 'GET',
     path: '/api/db/ping',

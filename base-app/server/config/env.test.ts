@@ -63,6 +63,23 @@ describe('readServerEnv', () => {
     expect(message).not.toContain('openai-secret-value');
   });
 
+  it('takes AGENT_REDIRECT_HOSTS as bare host names and refuses anything else by name', () => {
+    expect(
+      readServerEnv({ AGENT_REDIRECT_HOSTS: ' Agent.Example.com , *.tools.example.com ' })
+        .agentRedirectHosts,
+    ).toEqual(['agent.example.com', '*.tools.example.com']);
+    for (const bad of [
+      'evil.com:8443',
+      'https://evil.com',
+      'evil.com/cb',
+      'user@evil.com',
+      'localhost',
+    ]) {
+      const message = thrownMessage(() => readServerEnv({ AGENT_REDIRECT_HOSTS: bad }));
+      expect(message).toContain('AGENT_REDIRECT_HOSTS');
+    }
+  });
+
   it('rejects a bad timeout and a bad fallbacks switch by name', () => {
     expect(() => readServerEnv({ LLM_TIMEOUT_MS: 'soon' })).toThrow(/LLM_TIMEOUT_MS/);
     expect(() => readServerEnv({ ANTHROPIC_FALLBACKS: 'maybe' })).toThrow(/ANTHROPIC_FALLBACKS/);

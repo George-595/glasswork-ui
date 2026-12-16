@@ -7,7 +7,9 @@ import { ServiceError } from './errors.ts';
 import { assertPasswordPolicy } from './password-policy.ts';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './passwords.ts';
 import {
+  type AgentRevoker,
   type Notifier,
+  noopAgents,
   noopNotifier,
   noopOutbox,
   noopStreams,
@@ -33,6 +35,9 @@ export interface AccountDeps {
   outbox?: Outbox;
   notifier?: Notifier;
   streams?: StreamDisconnector;
+  /** Ends the person's agent connections: a changed password or "sign out others" must cut off
+      every agent too (services/agent-access.ts). */
+  agents?: AgentRevoker;
   now?: () => Date;
   /** Wrong current passwords allowed per person per window. */
   maxWrongPasswords?: number;
@@ -59,6 +64,7 @@ export function createAccountService(deps: AccountDeps) {
   const outbox = deps.outbox ?? noopOutbox;
   const notifier = deps.notifier ?? noopNotifier;
   const streams = deps.streams ?? noopStreams;
+  const agents = deps.agents ?? noopAgents;
   const wrong = createRateLimiter({
     max: deps.maxWrongPasswords ?? 5,
     windowMs: deps.windowMs ?? 15 * 60_000,
@@ -170,6 +176,7 @@ export function createAccountService(deps: AccountDeps) {
           (s) => s.id !== keepId,
         );
         await r.users.setPasswordHash(actor.id, passwordHash, at);
+        await agents.durably(tx, actor.id, 'password_changed');
         if (keepId) await r.sessions.revokeForUser(actor.id, at, keepId);
         else await r.sessions.revokeForUser(actor.id, at);
         await r.audit.insert({
@@ -200,6 +207,9 @@ export function createAccountService(deps: AccountDeps) {
         return others;
       });
       for (const s of ended) streams.disconnectSession(s.id);
+      // an agent signed in before this is cut off too: it is not one of the "other sessions" the
+      // person can see, but it holds the old password's trust
+      await agents.revokeAll(actor.id, 'password_changed');
     },
 
     async listSessions(
@@ -256,6 +266,7 @@ export function createAccountService(deps: AccountDeps) {
       const ended = await db.transaction(async (tx) => {
         const r = createRepositories(tx);
         const at = now();
+        await agents.durably(tx, actor.id, 'sessions_ended');
         const others = (await r.sessions.listActiveForUser(actor.id, at)).filter(
           (s) => s.id !== keepId,
         );
@@ -274,6 +285,7 @@ export function createAccountService(deps: AccountDeps) {
         return others;
       });
       for (const s of ended) streams.disconnectSession(s.id);
+      await agents.revokeAll(actor.id, 'sessions_ended');
       return ended.length;
     },
   };
