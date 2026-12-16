@@ -319,8 +319,29 @@ export const migration002: Migration = {
   },
 };
 
+/* The rate-limit hits (job J7): one row per counted attempt, `bucket` being
+   `<limit name>.<hash of the key>` (never a raw email or address). Additive only: a table and its
+   two indexes, no foreign key, nothing touched that exists. An app that already made a table of
+   exactly this shape maps `'003_rate_limits'` to its own migration in `providedBy`. */
+export const migration003: Migration = {
+  id: '003_rate_limits',
+  up: (driver) => {
+    const d = dialectFor(driver);
+    return [
+      `CREATE TABLE rate_limit_hits (
+      id ${d.id} NOT NULL,
+      bucket VARCHAR(100) NOT NULL,
+      created_at ${d.timestamp} NOT NULL,
+      CONSTRAINT pk_rate_limit_hits PRIMARY KEY (id)
+    )`,
+      'CREATE INDEX ix_rate_limit_hits_bucket_created_at ON rate_limit_hits (bucket, created_at)',
+      'CREATE INDEX ix_rate_limit_hits_created_at ON rate_limit_hits (created_at)',
+    ];
+  },
+};
+
 /** The platform's migrations, namespace `platform`. */
-export const PLATFORM_MIGRATIONS: readonly Migration[] = [migration001, migration002];
+export const PLATFORM_MIGRATIONS: readonly Migration[] = [migration001, migration002, migration003];
 
 /** Which of an app's own migrations already made each platform migration: the template's
     baseline made 001, its view-as migration made 002. The app passes it as `providedBy`. */

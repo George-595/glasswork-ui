@@ -1,3 +1,23 @@
-/* @apps/server/notifications: a stub until its job lands (docs/SERVER-PLATFORM.md section 4). It exports
-   nothing yet, so the entry resolves and `kit-release --check` can import it. */
-export {};
+/* @apps/server/notifications: the in-app inbox, per-kind delivery preferences and the notifier
+   (docs/SERVER-PLATFORM.md job J5). The app passes its `kinds` registry (label, description,
+   defaults, `inAppLocked`) and may pass `onNotify(tx, ...)`, a push hook that runs inside the
+   caller's transaction. The realtime publish waits for the commit. */
+
+export {
+  BODY_MAX,
+  createNotificationsService,
+  decodeCursor,
+  encodeCursor,
+  type KindInfo,
+  type Notification,
+  type NotificationPreference,
+  NotificationsError,
+  type NotificationsOptions,
+  type NotificationsPage,
+  type NotificationsService,
+  type Notifier,
+  type NotifyContext,
+  type NotifyInput,
+  type Publisher,
+  TITLE_MAX,
+} from './service.ts';

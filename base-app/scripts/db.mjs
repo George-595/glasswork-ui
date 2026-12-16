@@ -108,7 +108,17 @@ switch (cmd) {
     if (existsSync(join(pkg, 'package.json'))) {
       const r = spawnSync(
         'npx',
-        ['vitest', 'run', 'src/db', 'src/agents', 'src/platform', 'tests', ...rest],
+        [
+          'vitest',
+          'run',
+          'src/db',
+          'src/agents',
+          'src/platform',
+          'src/notifications',
+          'src/limits',
+          'tests',
+          ...rest,
+        ],
         {
           cwd: pkg,
           stdio: 'inherit',

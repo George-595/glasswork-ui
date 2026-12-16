@@ -18,11 +18,11 @@ every app on its next bump. The design and the plan for what comes next are in
 | `@apps/server/jobs` | the job queue: `createJobsService` (enqueue in the caller's transaction, polling runner, retries with backoff, schedules, the admin `list` and `retry`), `defineJob`, `PermanentJobError`, `registerHousekeeping` (`retention`, `sweeps`). Options: `prefix:*` handlers, `start(kinds)` for a process that runs only some kinds, `idleAfterMs` with `activity()`, `createError` |
 | `@apps/server/realtime` | `createRealtimeHub`, `EventBus`, `createEventsService`: audiences for one session, roles or admins, a per-stream `filterFor` (a filter that throws sends that stream nothing) |
 | `@apps/server/outbox` | the mail outbox (development mail masked before it is stored, dev links, an idempotent send job) and the mail templates (the app passes its palette in) |
-| `@apps/server/notifications` | the notifications service (job J5; empty until it lands) |
-| `@apps/server/settings` | the settings service and its registry types (job J6; empty until it lands) |
-| `@apps/server/limits` | the rate-limit stores, in memory and in the database (job J7; empty until it lands) |
+| `@apps/server/notifications` | `createNotificationsService`: a kinds registry, locked kinds that cannot be switched off, `onNotify(tx)` inside the caller's transaction (nothing after a rollback), preferences upsert with `ON CONFLICT` |
+| `@apps/server/settings` | `createSettingsService`, `CORE_SETTINGS`: visibility levels ranked by role, `writeBy`, `guard`, `validate`, `parseStored`, writes in the caller's transaction; registries stay in each app |
+| `@apps/server/limits` | `RateStore` with `memoryRateStore` and `databaseRateStore` (insert-first counting across instances, hashed keys, a hit survives the caller's rollback, closed when the database is down unless `failOpen`), `sweep`; table `rate_limit_hits` (`platform:003_rate_limits`). On SQLite never call the database store's `hit` inside a transaction: its own write waits on that transaction's lock and hangs |
 | `@apps/server/auth` | sign-in, sessions, tokens, passwords, credentials, account (job J8; empty until it lands) |
-| `@apps/server/llm` | the LLM adapters and client (job J9; empty until it lands) |
+| `@apps/server/llm` | Anthropic and Gemini adapters and `createLlmClient`: `effort`, `jsonSchema`, `cacheSystem`, `cache`, images, `forceTool`, cache token counts, `onUsage`; a stream that fails part-way keeps its billed usage; a non-loopback base is refused under `NODE_ENV=test` without an injected fetch; `LlmClient<P>` |
 | `@apps/server/db` | one `DbClient` over SQLite (`node:sqlite`), Postgres (`pg`) and MySQL (`mysql2`); transactions, after-commit hooks, the migrator with namespaced sets, `verifySchema`, introspection |
 | `@apps/server/db/testing` | `openTestDb(target, { migrations })` for tests on all three databases |
 | `@apps/server/log` | JSON-lines logger |

@@ -1,3 +1,12 @@
-/* @apps/server/limits: a stub until its job lands (docs/SERVER-PLATFORM.md section 4). It exports
-   nothing yet, so the entry resolves and `kit-release --check` can import it. */
-export {};
+/* @apps/server/limits: the rate-limit stores (docs/SERVER-PLATFORM.md, job J7).
+
+   - `RateStore` (from the platform's types): `hit` / `clear` / `sweep`.
+   - `memoryRateStore`: one process, for tests and single-instance hosts.
+   - `databaseRateStore`: one budget shared by every instance, in `rate_limit_hits`.
+   - `createRateLimiter`: the synchronous in-memory counter the uploads use. */
+export type { RateHit, RateStore } from '../platform/types.ts';
+export { createRateLimiter, type RateLimiter, type RateLimiterOptions } from './counter.ts';
+export { type DatabaseRateStoreOptions, databaseRateStore } from './database.ts';
+export { bucketOf, LONGEST_WINDOW_MS } from './keys.ts';
+export { type MemoryRateStoreOptions, memoryRateStore } from './memory.ts';
+export { type RateLimitHitsRepository, rateLimitHitsRepository } from './repository.ts';

@@ -1,10 +1,22 @@
 import type { DbClient, DbExecutor } from '@apps/server/db';
-import { newId } from '@apps/server/ids';
+import {
+  booleanParser,
+  CORE_SETTINGS,
+  createSettingsService as createPackageSettingsService,
+  DEFAULT_MAINTENANCE_MESSAGE,
+  MAINTENANCE_MESSAGE_MAX,
+  type SettingDef as PackageSettingDef,
+  SettingError,
+  WORKSPACE_NAME_MAX,
+} from '@apps/server/settings';
 import type { SessionUser, SettingKey, SettingsValues } from '../../shared/api.ts';
-import { createRepositories } from '../repositories/index.ts';
 import { ServiceError } from './errors.ts';
 
-/* Server-side settings: a typed registry (key -> default, who may see it, how to validate it)
+/* Server-side settings: the machinery (levels, parse, cache, transaction, audit, publish) lives in
+   `@apps/server/settings` (docs/SERVER-PLATFORM.md J6); this file keeps the template's registry, its
+   names and its signatures, and maps the package's SettingError to a ServiceError.
+
+   A typed registry (key -> default, who may see it, how to validate it)
    over the app_settings table, one JSON value per key.
 
    - `public` keys are sent to every signed-in user (GET /api/settings); `admin` keys only to
@@ -19,64 +31,27 @@ import { ServiceError } from './errors.ts';
      this process, a `settings` event through the injected `publish` to every signed-in user
      ('*'). The event carries the public settings only. */
 
-export const DEFAULT_MAINTENANCE_MESSAGE =
-  'We are making some improvements and will be back soon. Thank you for your patience.';
-export const WORKSPACE_NAME_MAX = 60;
-export const MAINTENANCE_MESSAGE_MAX = 300;
+export { DEFAULT_MAINTENANCE_MESSAGE, MAINTENANCE_MESSAGE_MAX, SettingError, WORKSPACE_NAME_MAX };
 
 export type SettingVisibility = 'public' | 'admin';
 
-export interface SettingDef<T> {
-  default: T;
+export interface SettingDef<T> extends PackageSettingDef<T> {
   visibility: SettingVisibility;
-  /** Returns the clean value, or throws SettingError with a message fit to show. */
-  parse: (raw: unknown) => T;
 }
-
-export class SettingError extends Error {}
 
 export type SettingsRegistry = { [K in SettingKey]: SettingDef<SettingsValues[K]> };
 
-const text = (name: string, min: number, max: number) => (raw: unknown) => {
-  if (typeof raw !== 'string') throw new SettingError(`${name} must be text.`);
-  const value = raw.trim();
-  if (value.length < min) throw new SettingError(`Enter ${name.toLowerCase()}.`);
-  if (value.length > max) throw new SettingError(`${name} can be at most ${max} characters.`);
-  return value;
-};
-
+/** The registry stays here: the package holds the three core keys, and this app adds its own. */
 export const SETTINGS: SettingsRegistry = {
-  'workspace.name': {
-    default: 'Base app',
-    visibility: 'public',
-    parse: text('The workspace name', 1, WORKSPACE_NAME_MAX),
-  },
-  'maintenance.enabled': {
-    default: false,
-    visibility: 'public',
-    parse: (raw) => {
-      if (typeof raw !== 'boolean') throw new SettingError('Maintenance mode must be on or off.');
-      return raw;
-    },
-  },
-  'maintenance.message': {
-    default: DEFAULT_MAINTENANCE_MESSAGE,
-    visibility: 'public',
-    // empty means "the default message", so every reader gets words to show
-    parse: (raw) =>
-      text('The maintenance message', 0, MAINTENANCE_MESSAGE_MAX)(raw) ||
-      DEFAULT_MAINTENANCE_MESSAGE,
-  },
+  ...CORE_SETTINGS,
+  'workspace.name': { ...CORE_SETTINGS['workspace.name'], default: 'Base app' },
   // Agent access is the owner's choice: off until an admin switches it on, and never public.
   'agents.enabled': {
     default: false,
     visibility: 'admin',
-    parse: (raw) => {
-      if (typeof raw !== 'boolean') throw new SettingError('Agent access must be on or off.');
-      return raw;
-    },
+    parse: booleanParser('Agent access'),
   },
-};
+} as SettingsRegistry;
 
 /** Sends an event to one user, or to every signed-in user with target '*'. The realtime hub
     (services/events.ts) satisfies it; main.ts wires it, tests pass a fake. */
@@ -89,131 +64,36 @@ export interface SettingsOptions {
   cacheMs?: number;
 }
 
+/** What `update` may be told beyond the template's three arguments. */
+export interface SettingsUpdateOptions {
+  internal?: boolean;
+  tx?: DbExecutor;
+  ctx?: unknown;
+}
+
 export function createSettingsService(db: DbClient, opts: SettingsOptions = {}) {
-  const now = opts.now ?? (() => new Date());
-  const registry = opts.registry ?? SETTINGS;
-  const cacheMs = opts.cacheMs ?? 2_000;
-  const repos = createRepositories(db);
-  const keys = Object.keys(registry) as SettingKey[];
-  const known = new Set<string>(keys);
-
-  let snapshot: { at: number; values: SettingsValues } | null = null;
-
-  /* `exec` is the caller's transaction when it has one: on SQLite a transaction holds the
-     only connection, so a read through the client from inside it would wait for itself. */
-  async function load(exec?: DbExecutor): Promise<SettingsValues> {
-    const t = now().getTime();
-    if (snapshot && t - snapshot.at < cacheMs) return snapshot.values;
-    const source = exec ? createRepositories(exec) : repos;
-    const stored = new Map((await source.appSettings.list()).map((r) => [r.key, r.value]));
-    const values = {} as Record<string, unknown>;
-    for (const key of keys) {
-      const def = registry[key] as SettingDef<unknown>;
-      let value = def.default;
-      const raw = stored.get(key);
-      if (raw !== undefined) {
-        try {
-          value = def.parse(JSON.parse(raw));
-        } catch {
-          // a row that no longer validates: the default
-        }
-      }
-      values[key] = value;
-    }
-    snapshot = { at: t, values: values as SettingsValues };
-    return snapshot.values;
-  }
-
-  const visibleTo = (values: SettingsValues, admin: boolean): Partial<SettingsValues> =>
-    Object.fromEntries(
-      keys.filter((k) => admin || registry[k].visibility === 'public').map((k) => [k, values[k]]),
-    ) as Partial<SettingsValues>;
-
+  const inner = createPackageSettingsService<SettingsValues>(db, {
+    registry: opts.registry ?? SETTINGS,
+    ...(opts.now ? { now: opts.now } : {}),
+    ...(opts.publish ? { publish: opts.publish } : {}),
+    ...(opts.cacheMs !== undefined ? { cacheMs: opts.cacheMs } : {}),
+  });
   return {
-    /** The settings this viewer may see. */
-    async forViewer(role: SessionUser['role']): Promise<Partial<SettingsValues>> {
-      return visibleTo(await load(), role === 'admin');
-    },
-
-    async get<K extends SettingKey>(key: K): Promise<SettingsValues[K]> {
-      return (await load())[key];
-    },
-
-    /** The workspace name. Pass the transaction you are in, if any (see `load`). */
-    async workspaceName(exec?: DbExecutor): Promise<string> {
-      return (await load(exec))['workspace.name'];
-    },
-
-    /** Whether maintenance mode is on, and what to tell people. Cheap enough for every request. */
-    async maintenance(): Promise<{ enabled: boolean; message: string }> {
-      const v = await load();
-      return {
-        enabled: v['maintenance.enabled'],
-        message: v['maintenance.message'] || DEFAULT_MAINTENANCE_MESSAGE,
-      };
-    },
-
+    ...inner,
     /** Validates and stores the keys in `body`, audits it, and tells every signed-in user.
         All or nothing: one bad value stores none. */
     async update(
       body: Partial<Record<string, unknown>>,
       actor: SessionUser,
       ip: string,
+      o?: SettingsUpdateOptions,
     ): Promise<Partial<SettingsValues>> {
-      const entries = Object.entries(body).filter(([, v]) => v !== undefined);
-      if (entries.length === 0) {
-        throw new ServiceError('invalid', 'invalid_body', 'Send at least one setting.');
+      try {
+        return await inner.update(body, actor, ip, o);
+      } catch (err) {
+        if (!(err instanceof SettingError)) throw err;
+        throw new ServiceError(err.kind, err.code, err.message, err.field);
       }
-      const clean: [SettingKey, unknown][] = [];
-      for (const [key, raw] of entries) {
-        if (!known.has(key)) {
-          throw new ServiceError(
-            'invalid',
-            'invalid_setting',
-            `Unknown setting "${key.slice(0, 60)}".`,
-            key,
-          );
-        }
-        try {
-          clean.push([
-            key as SettingKey,
-            (registry[key as SettingKey] as SettingDef<unknown>).parse(raw),
-          ]);
-        } catch (err) {
-          if (!(err instanceof SettingError)) throw err;
-          throw new ServiceError('invalid', 'invalid_setting', err.message, key);
-        }
-      }
-
-      const at = now();
-      await db.transaction(async (tx) => {
-        const r = createRepositories(tx);
-        for (const [key, value] of clean) {
-          await r.appSettings.set(key, JSON.stringify(value), at, actor.id);
-        }
-        await r.audit.insert({
-          id: newId(),
-          at: at.toISOString(),
-          actorUserId: actor.id,
-          actor: actor.name,
-          action: 'settings.update',
-          target: clean.map(([k]) => k).join(', '),
-          ip,
-          outcome: 'success',
-          detail: JSON.stringify(
-            Object.fromEntries(clean.filter(([k]) => registry[k].visibility === 'public')),
-          ),
-        });
-      });
-      snapshot = null;
-
-      // After the commit: a rolled-back change must never reach a browser.
-      const after = await load();
-      const publicChanged = clean.some(([k]) => registry[k].visibility === 'public');
-      if (publicChanged && opts.publish) {
-        opts.publish('*', 'settings', visibleTo(after, false));
-      }
-      return visibleTo(after, true);
     },
   };
 }

@@ -111,6 +111,13 @@ function recording(db: DbClient): { db: DbClient; sql: string[] } {
   };
 }
 
+const NEW_IDS = ['platform:001_platform', 'platform:002_view_as', 'platform:003_rate_limits'];
+/** The one addition a forward migration makes: the rate-limit table and its indexes (job J7). */
+const RATE_DDL =
+  /^\s*CREATE (TABLE rate_limit_hits\b|INDEX ix_rate_limit_hits_\w+ ON rate_limit_hits\b)/i;
+const withoutRate = (tables: TableInfo[]): TableInfo[] =>
+  tables.filter((t) => t.name !== 'rate_limit_hits');
+
 const WRITES = /^\s*(CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|REPLACE|TRUNCATE|RENAME)\b/i;
 const RUNNER_OWN =
   /^\s*(CREATE TABLE IF NOT EXISTS schema_migrations\b|INSERT INTO schema_migrations\b)/i;
@@ -137,22 +144,24 @@ for (const target of TEST_TARGETS) {
 
           // 3. Forward, with the sets the app now ships, through a client that records statements
           const rec = recording(t.db);
-          expect(await migrate(rec.db, MIGRATION_SETS)).toEqual([
-            'platform:001_platform',
-            'platform:002_view_as',
-          ]);
+          expect(await migrate(rec.db, MIGRATION_SETS)).toEqual(NEW_IDS);
 
-          // 4. Assert
-          for (const s of rec.sql.filter((q) => WRITES.test(q))) expect(s).toMatch(RUNNER_OWN);
+          // 4. Assert: ledger rows, and the rate-limit table with its two indexes, only
+          const writes = rec.sql.filter((q) => WRITES.test(q));
+          const ddl = writes.filter((q) => !RUNNER_OWN.test(q));
+          expect(ddl).toHaveLength(3);
+          for (const s of ddl) expect(s).toMatch(RATE_DDL);
           const now = await snapshot(t.db);
-          expect(now.tables).toEqual(was.tables);
-          expect(now.rows).toEqual(was.rows);
+          expect(withoutRate(now.tables)).toEqual(was.tables);
+          const { rate_limit_hits: noRows, ...otherRows } = now.rows;
+          expect(noRows).toEqual([]);
+          expect(otherRows).toEqual(was.rows);
           expect(now.ledger.filter((r) => was.ledger.some((o) => o.id === r.id))).toEqual(
             was.ledger,
           );
           expect(
             now.ledger.filter((r) => !was.ledger.some((o) => o.id === r.id)).map((r) => r.id),
-          ).toEqual(['platform:001_platform', 'platform:002_view_as']);
+          ).toEqual(NEW_IDS);
           for (const m of PLATFORM_MIGRATIONS) {
             expect(now.ledger.find((r) => r.id === `platform:${m.id}`)?.checksum).toBe(
               checksum(m.up(t.db.driver)),
