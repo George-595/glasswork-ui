@@ -45,7 +45,7 @@ export function withAfterCommit(
     ping: () => db.ping(),
     close: () => db.close(),
     ...(db.snapshotTo ? { snapshotTo: db.snapshotTo.bind(db) } : {}),
-    async transaction(fn) {
+    async transaction(fn, options) {
       const queue: AfterCommitHook[] = [];
       let held: DbExecutor | undefined;
       const result = await db.transaction(async (tx) => {
@@ -58,8 +58,10 @@ export function withAfterCommit(
           // bare transaction would queue hooks that never run
           queues.delete(tx);
         }
-      });
+      }, options);
       if (held) queues.delete(held);
+      // Resolved means committed: an abort before COMMIT rejects above, so the hooks run even if
+      // the signal aborted afterwards (committed data must still be announced).
       // Committed: run what was queued, one at a time, in order.
       for (const hook of queue) {
         try {

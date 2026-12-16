@@ -1,7 +1,15 @@
 import type { Pool, PoolClient, PoolConfig } from 'pg';
 import { DbQueryError } from './errors.ts';
 import { toPostgresPlaceholders } from './placeholders.ts';
-import type { DbClient, DbExecutor, ExecResult, Row, SqlParam } from './types.ts';
+import { createTxGuard } from './transaction-signal.ts';
+import type {
+  DbClient,
+  DbExecutor,
+  ExecResult,
+  Row,
+  SqlParam,
+  TransactionOptions,
+} from './types.ts';
 
 /** The part of a pg Pool or PoolClient this module uses. */
 interface Queryable {
@@ -118,12 +126,21 @@ export async function createPostgresClient(
     query: <T extends Row = Row>(sql: string, params?: readonly SqlParam[]) =>
       runQuery<T>(pool, sql, params),
     execute: (sql, params) => runExecute(pool, sql, params),
-    transaction: async <T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> => {
+    transaction: async <T>(
+      fn: (tx: DbExecutor) => Promise<T>,
+      options?: TransactionOptions,
+    ): Promise<T> => {
+      const signal = options?.signal;
+      signal?.throwIfAborted();
       const client = await pool.connect();
+      const guard = signal ? createTxGuard(signal) : undefined;
       let broken = false;
       try {
+        signal?.throwIfAborted();
         await client.query('BEGIN');
-        const out = await fn(executorFor(client));
+        const tx = executorFor(client);
+        const out = guard ? await guard.run(() => fn(guard.wrap(tx))) : await fn(tx);
+        guard?.check();
         await client.query('COMMIT');
         return out;
       } catch (err) {
@@ -136,6 +153,7 @@ export async function createPostgresClient(
         }
         throw err;
       } finally {
+        guard?.end();
         // release(true) destroys the connection instead of returning it to the pool.
         client.release(broken);
       }
