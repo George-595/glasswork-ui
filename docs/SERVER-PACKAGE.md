@@ -153,6 +153,9 @@ write ... I can restrict those as of and when I want to ... all to be read-only 
 route table first drafted here: MCP needs a runtime input schema for every tool, so the contract
 must exist at run time, and the template already has one in `defineAction`.
 
+The full design, prior art and build order are in [`AGENT-ACCESS.md`](AGENT-ACCESS.md); this is
+the summary.
+
 - **The action is the contract.** Every operation a person can do (each read, write, form field,
   choice and upload) is one `defineAction` with an input schema (`@apps/server/schema`, plain
   JSON Schema, which MCP takes as is), a response type, an effect (`read`, `visual`, `write`) and
