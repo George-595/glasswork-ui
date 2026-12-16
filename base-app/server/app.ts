@@ -249,6 +249,7 @@ function siteShield(env: ServerEnv, log: Logger) {
     ...(env.demo ? { summary: DEMO_SUMMARY, agentNote: DEMO_NOTE } : {}),
     trustProxy: env.trustProxy,
     ...(env.originKey ? { originKey: env.originKey } : {}),
+    originExempt: (path) => path === '/api/health',
     isExempt: (path) => path === '/api/health',
     onBlock: (e) => log.info('shield', e),
   });

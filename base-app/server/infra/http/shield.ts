@@ -51,9 +51,13 @@ export interface ShieldOptions {
   /** Extra sections for /llms.txt (markdown: "## About", "## Key links"), after the rules. */
   agentNote?: string;
   /** The secret Cloudflare adds as `x-origin-key`. When set, a request without it (one sent
-      straight to the host, around Cloudflare's rules) gets a 403. Exempt paths skip the check:
-      the host's own health check never passes through Cloudflare. */
+      straight to the host, around Cloudflare's rules) gets a 403. `originExempt` paths skip it:
+      the host's own health check never passes through Cloudflare. At least 32 characters. */
   originKey?: string;
+  /** Paths the origin key check skips (only the host's own health check, normally). Separate from
+      `isExempt`, which skips the scanner and rate checks: a machine path may need those skipped
+      and still has to come through Cloudflare. */
+  originExempt?: (path: string) => boolean;
   limits?: Partial<ShieldLimits>;
   now?: () => number;
   /** Called once per blocked request, for the log. */
@@ -290,6 +294,10 @@ export type Shield = (req: IncomingMessage, res: ServerResponse, url: URL) => bo
 
 export function createShield(opts: ShieldOptions): Shield {
   const limits = { ...DEFAULT_LIMITS, ...opts.limits };
+  if (opts.originKey !== undefined && opts.originKey.length < 32) {
+    throw new Error('ORIGIN_KEY must be at least 32 characters');
+  }
+  const originExempt = opts.originExempt ?? (() => false);
   const now = opts.now ?? Date.now;
   const isPublic = opts.isPublicPath ?? (() => false);
   const isExempt = opts.isExempt ?? (() => false);
@@ -309,7 +317,7 @@ export function createShield(opts: ShieldOptions): Shield {
     const path = url.pathname;
     if (
       opts.originKey &&
-      !isExempt(path) &&
+      !originExempt(path) &&
       !originKeyMatches(opts.originKey, req.headers['x-origin-key'])
     ) {
       opts.onBlock?.({ reason: 'direct_origin', ip: clientAddress(req, opts.trustProxy), path });

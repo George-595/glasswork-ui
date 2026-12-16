@@ -157,7 +157,7 @@ describe('the visitor address behind Cloudflare', () => {
 });
 
 describe('origin key (requests that skip the CDN)', () => {
-  const KEY = 'k3y-from-cloudflare';
+  const KEY = 'k3y-from-cloudflare-0123456789abcdef';
   const reqWith = (headers: Record<string, string>) =>
     ({
       method: 'GET',
@@ -171,7 +171,8 @@ describe('origin key (requests that skip the CDN)', () => {
       site: 'example.test',
       contact: 'https://example.test/contact',
       trustProxy: true,
-      isExempt: (p) => p === '/api/health',
+      isExempt: (p) => p === '/api/health' || p === '/api/machine',
+      originExempt: (p) => p === '/api/health',
       ...(originKey ? { originKey } : {}),
       onBlock: (e) => blocked.push(e.reason),
     });
@@ -204,6 +205,22 @@ describe('origin key (requests that skip the CDN)', () => {
 
   it('never checks exempt paths (the host health check skips the CDN)', () => {
     expect(run('/api/health', {}).answered).toBe(false);
+  });
+
+  it('still checks a path that is only exempt from the scanner and rate checks', () => {
+    expect(run('/api/machine', {}).out.status).toBe(403);
+  });
+
+  it('refuses a short key at start-up', () => {
+    expect(() =>
+      createShield({
+        owner: 'O',
+        site: 's',
+        contact: 'https://s',
+        trustProxy: false,
+        originKey: 'short',
+      }),
+    ).toThrow('at least 32');
   });
 
   it('does nothing when no key is set', () => {
