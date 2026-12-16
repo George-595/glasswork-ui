@@ -1,5 +1,7 @@
 /* The page's REST routes are the `http` bindings of actions: what that adds beyond the
    per-area tests (which still check each route's behaviour end to end). */
+
+import { assertAgentComplete } from '@apps/server/actions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENT_EXEMPT_ROUTES } from './routes/exempt.ts';
 import { createRoutes } from './routes/index.ts';
@@ -89,13 +91,17 @@ describe('action-backed routes', () => {
     }
   });
 
-  it('has no route twice, and every action route is listed once', () => {
+  it('has no route twice', () => {
     const routes = createRoutes(app.services, { cookieSecure: false });
     const keys = routes.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`);
     expect(new Set(keys).size).toBe(keys.length);
-    const exempt = new Set(
-      AGENT_EXEMPT_ROUTES.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`),
-    );
-    for (const e of exempt) expect(keys.includes(e) ? e : `missing ${e}`).toBe(e);
+  });
+
+  it('is agent-complete: every route is an action or exempt with a reason, none grandfathered', () => {
+    // no route is behind an option today; if one ever is, build this table with every option on
+    const routes = createRoutes(app.services, { cookieSecure: false, demo: true });
+    expect(() =>
+      assertAgentComplete(routes, app.services.actions, AGENT_EXEMPT_ROUTES),
+    ).not.toThrow();
   });
 });
