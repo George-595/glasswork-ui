@@ -129,6 +129,14 @@ for (const target of TEST_TARGETS) {
       expect((await s.authenticate(token))?.principal.role).toBe('viewer');
     });
 
+    it('will not exist without an audience, so the check cannot be skipped', () => {
+      const bare = { db: t.db, loadUser: async () => null } as unknown as Parameters<
+        typeof createAgentStore
+      >[0];
+      expect(() => createAgentStore(bare)).toThrow(/resource/);
+      expect(() => createAgentStore({ ...bare, resource: '' })).toThrow(/resource/);
+    });
+
     it('refuses an unknown, expired or wrong-audience token and a person who is gone', async () => {
       const s = store();
       expect(await s.authenticate('')).toBeNull();

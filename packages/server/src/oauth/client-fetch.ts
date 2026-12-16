@@ -159,13 +159,30 @@ const connectPinned: PinnedConnect = (o) =>
 export interface ClientDocFetchDeps {
   resolve?: Resolver;
   connect?: PinnedConnect;
+  /** The budget for resolve, connect and read together (default 5 s). */
+  timeoutMs?: number;
 }
 
 /** The fetcher: resolve, refuse unless every address is public, then connect to the first one, pinned. */
 export function createClientDocFetcher(deps: ClientDocFetchDeps = {}): ClientDocFetcher {
   const resolve = deps.resolve ?? resolveAll;
   const connect = deps.connect ?? connectPinned;
+  const budget = deps.timeoutMs ?? CLIENT_DOC_TIMEOUT_MS;
   return async (url) => {
+    // one deadline over the lookup, the connection and the read: a lookup that never answers
+    // must not hold the request open
+    const started = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<null>((done) => {
+      timer = setTimeout(() => done(null), budget);
+    });
+    try {
+      return await Promise.race([fetchOnce(url, started), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  async function fetchOnce(url: string, started: number): Promise<ClientDocResponse | null> {
     try {
       const u = new URL(url);
       if (u.protocol !== 'https:') return null;
@@ -179,11 +196,11 @@ export function createClientDocFetcher(deps: ClientDocFetchDeps = {}): ClientDoc
         address,
         host: u.hostname,
         path: `${u.pathname}${u.search}`,
-        timeoutMs: CLIENT_DOC_TIMEOUT_MS,
+        timeoutMs: Math.max(1, budget - (Date.now() - started)),
         maxBytes: CLIENT_DOC_MAX_BYTES + 1,
       });
     } catch {
       return null;
     }
-  };
+  }
 }

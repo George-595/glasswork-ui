@@ -111,12 +111,19 @@ export interface Harness {
 
 export async function startHarness(
   target: TestTarget,
-  options: { oauth?: Partial<AgentOAuthOptions>; callsPerMinute?: number } = {},
+  options: {
+    oauth?: Partial<AgentOAuthOptions>;
+    callsPerMinute?: number;
+    /** Authorize calls come from the socket's one address (to test its limit); by default each
+        comes from a new address, so the many sign-ins of a test do not meet the limit. */
+    fixedAddress?: boolean;
+  } = {},
 ): Promise<Harness> {
   const t = await openTestDb(target, {
     migrations: [{ namespace: 'server', migrations: SERVER_MIGRATIONS }],
   });
   let clock = new Date('2026-12-16T10:00:00.000Z');
+  let addressCount = 0;
   const users = new Map<string, Principal | null>();
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -152,6 +159,10 @@ export async function startHarness(
     tokenPrefix: 'test_',
     resourceName: 'Test app',
     allowHttpClientIds: true,
+    ip: (ctx) =>
+      ctx.url.pathname === '/oauth/authorize' && !options.fixedAddress
+        ? `test-${++addressCount}`
+        : (ctx.req.socket?.remoteAddress ?? ''),
     fetchDoc: async (url) => {
       const res = await fetch(url, { redirect: 'manual' });
       return {

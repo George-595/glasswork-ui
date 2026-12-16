@@ -39,8 +39,12 @@ describe('client ids', () => {
     }
   });
 
-  it('restricts the host only when the app lists some, exactly or as a subdomain', () => {
-    expect(hostAllowed('a.client.example', ['client.example'])).toBe(true);
+  it('restricts the host only when the app lists some: exactly, and subdomains only for a `*.` entry', () => {
+    expect(hostAllowed('a.client.example', ['client.example'])).toBe(false);
+    expect(hostAllowed('a.client.example', ['*.client.example'])).toBe(true);
+    expect(hostAllowed('b.a.client.example', ['*.client.example'])).toBe(true);
+    expect(hostAllowed('client.example', ['*.client.example'])).toBe(false);
+    expect(hostAllowed('evilclient.example', ['*.client.example'])).toBe(false);
     expect(hostAllowed('client.example', ['client.example'])).toBe(true);
     expect(hostAllowed('evilclient.example', ['client.example'])).toBe(false);
     expect(clientDocUrl(URL_OK, { clientHosts: ['other.example'] })).toBeNull();

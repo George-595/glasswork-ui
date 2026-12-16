@@ -30,7 +30,12 @@ export const redirect = (location: string): HttpAnswer => ({
 
 /** A page for a person, with fixed words and nothing taken from the request: a refusal that must
     never redirect. */
-export function page(status: number, title: string, text: string): HttpAnswer {
+export function page(
+  status: number,
+  title: string,
+  text: string,
+  extra: Record<string, string> = {},
+): HttpAnswer {
   return {
     status,
     headers: {
@@ -39,6 +44,7 @@ export function page(status: number, title: string, text: string): HttpAnswer {
       'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
       'referrer-policy': 'no-referrer',
       'x-frame-options': 'DENY',
+      ...extra,
     },
     body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1><p>${text}</p></main></body></html>`,
   };

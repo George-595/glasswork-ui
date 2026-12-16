@@ -201,15 +201,15 @@ export function oauthStore(db: DbExecutor) {
       at: Date,
     ): Promise<boolean> {
       const r = await db.execute(
-        "UPDATE agent_auth_requests SET status = 'granted', connection_id = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'",
-        [connectionId, at, id, userId],
+        "UPDATE agent_auth_requests SET status = 'granted', connection_id = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending' AND expires_at > ?",
+        [connectionId, at, id, userId, at],
       );
       return r.rowsAffected === 1;
     },
     async markDenied(id: string, userId: string, at: Date): Promise<boolean> {
       const r = await db.execute(
-        "UPDATE agent_auth_requests SET status = 'denied', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'",
-        [at, id, userId],
+        "UPDATE agent_auth_requests SET status = 'denied', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending' AND expires_at > ?",
+        [at, id, userId, at],
       );
       return r.rowsAffected === 1;
     },

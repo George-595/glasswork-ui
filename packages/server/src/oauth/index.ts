@@ -33,6 +33,8 @@ import { createToken } from './token.ts';
        static files and the app shell answer them;
      - the consent page at `consentPath` calls `readRequest`, `approveRequest` and `denyRequest`
        through actions marked `agent: false`;
+     - `ip` is required: the app's proxy-aware client address (the socket's is the proxy's);
+       `resource` of `createAgentStore` is required too (the MCP URL);
      - the MCP door takes `resourceMetadataUrl: oauth.urls.protectedResourceMetadata`, and the
        same `store` (`authenticate`, `grants`, `audit`, `limit`). */
 
@@ -49,7 +51,8 @@ export interface AgentOAuthOptions {
   /** `https:` hosts a client may send the person back to (exact). Deny by default; a callback on
       the person's own computer (`http://127.0.0.1`, `http://localhost`, any port) is always allowed. */
   redirectHosts?: readonly string[];
-  /** Hosts a client metadata document may be fetched from. Default: any `https:` host (the fetch
+  /** Hosts a client metadata document may be fetched from, exact like `redirectHosts`; an entry
+      that starts with `*.` also allows its subdomains. Default: any `https:` host (the fetch
       itself refuses private addresses). */
   clientHosts?: readonly string[];
   /** Clients known in advance, by client id. */
@@ -65,17 +68,28 @@ export interface AgentOAuthOptions {
   refreshTtlDays?: number;
   /** How long an approval lasts, in days. Default 90. */
   connectionDays?: number;
-  /** The caller's address for the token endpoint's limit; default the socket's. */
-  ip?(ctx: RequestContext): string;
+  /** The caller's address for the public endpoints' limits (authorize, token, revoke). Required:
+      behind a proxy the socket's address is the proxy's and every caller would share one
+      bucket, so the app passes its own proxy-aware client address. */
+  ip(ctx: RequestContext): string;
   now?(): Date;
   /** Fetches a client metadata document. Default: the SSRF-safe fetch (https, public addresses
       only, pinned). A test serves its own. */
   fetchDoc?: ClientDocFetcher;
-  /** TESTS ONLY: accept `http:` client ids with ports, for a document served from 127.0.0.1. */
+  /** TESTS ONLY: accept `http:` client ids with ports, for a document served from 127.0.0.1.
+      Refused (it throws) when `NODE_ENV` is `production`. */
   allowHttpClientIds?: boolean;
 }
 
 export function createAgentOAuth(options: AgentOAuthOptions) {
+  if (options.allowHttpClientIds === true && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'createAgentOAuth: allowHttpClientIds is for tests and is refused in production',
+    );
+  }
+  if (typeof options.ip !== 'function') {
+    throw new Error('createAgentOAuth: `ip` (the proxy-aware client address) is required');
+  }
   const origin = options.origin.replace(/\/+$/, '');
   const mcpPath = options.mcpPath ?? '/api/mcp';
   const scope = options.scope ?? DEFAULT_SCOPE;
@@ -122,8 +136,7 @@ export function createAgentOAuth(options: AgentOAuthOptions) {
     async (ctx) => {
       write(ctx, json(200, doc, { 'cache-control': 'public, max-age=300' }));
     };
-  const addressOf = (ctx: RequestContext) =>
-    options.ip?.(ctx) ?? ctx.req.socket?.remoteAddress ?? '';
+  const addressOf = (ctx: RequestContext) => options.ip(ctx);
   /** A form body as RFC 6749 says; anything else is an OAuth `invalid_request`. */
   async function readForm(ctx: RequestContext): Promise<URLSearchParams | null> {
     const type = ctx.req.headers['content-type']?.split(';')[0]?.trim().toLowerCase();
@@ -164,7 +177,8 @@ export function createAgentOAuth(options: AgentOAuthOptions) {
       method: 'GET',
       path: '/oauth/authorize',
       auth: 'public',
-      handler: async (ctx) => write(ctx, await authorize.handle(ctx.url.searchParams)),
+      handler: async (ctx) =>
+        write(ctx, await authorize.handle(ctx.url.searchParams, addressOf(ctx))),
     },
     {
       // for programs: no cookie is read, and a non-browser client sends no Origin at all

@@ -6,13 +6,18 @@ import type { DbExecutor } from '../db/types.ts';
    recommended by MCP 2026-07-28). The fetch goes through a port, so a test serves the document
    from a local host. Rules of the fetch: `https` only, optionally on an allow-listed host, no
    redirect followed, 5 seconds, at most 16 KB, `application/json`, and a document whose
-   `client_id` is the URL character for character. A good answer is cached for 24 hours.
+   `client_id` is the URL character for character. A good answer is cached for 24 hours, a failed one
+   for 5 minutes (in memory, a few thousand ids at most). `clientHosts` entries match the host
+   exactly; `*.example` opts into subdomains.
 
    Where the person may be sent back is a second, separate check (`redirectOk`): the document's
    own list AND the app's `redirectHosts` (https) or a loopback callback. Deny by default. */
 
 export const CLIENT_DOC_MAX_BYTES = 16 * 1024;
 export const CLIENT_CACHE_MS = 24 * 3_600_000;
+/** How long a failed document fetch is remembered, so a bad URL is not fetched on every call. */
+export const CLIENT_FAIL_CACHE_MS = 5 * 60_000;
+const CLIENT_FAIL_CACHE_MAX = 1000;
 const NAME_MAX = 120;
 const URI_MAX = 512;
 
@@ -41,10 +46,14 @@ export interface ResolvedClient {
   redirectUris: readonly string[] | null;
 }
 
-/** Whether a host is on the list: exactly, or as a subdomain of an entry. */
+/** Whether a host is on the list: exactly, like `redirectHosts`. An entry that starts with `*.`
+    opts into subdomains (`*.example` allows `a.example` and `b.a.example`, not `example`). */
 export function hostAllowed(host: string, list: readonly string[]): boolean {
   const h = host.toLowerCase();
-  return list.some((entry) => h === entry.toLowerCase() || h.endsWith(`.${entry.toLowerCase()}`));
+  return list.some((raw) => {
+    const entry = raw.toLowerCase();
+    return entry.startsWith('*.') ? h.endsWith(entry.slice(1)) : h === entry;
+  });
 }
 
 export interface ClientIdRules {
@@ -120,6 +129,8 @@ export interface ClientsDeps {
 
 export function createClients(deps: ClientsDeps) {
   const repo = oauthStore(deps.db);
+  /** client id -> when the failure is forgotten */
+  const failed = new Map<string, number>();
   return {
     /** The client for an id, or null (not allowed, not reachable, not valid). */
     async resolve(clientId: string): Promise<ResolvedClient | null> {
@@ -132,10 +143,20 @@ export function createClients(deps: ClientsDeps) {
       if (cached && Date.parse(cached.expiresAt) > at.getTime()) {
         return { clientId, clientName: cached.clientName, redirectUris: cached.redirectUris };
       }
+      const until = failed.get(clientId);
+      if (until !== undefined && until > at.getTime()) return null;
       // the port never throws for a refusal, but a port that does is a refusal too
       const fetched = await deps.fetchDoc(url.href).catch(() => null);
       const doc = parseClientDoc(clientId, fetched);
-      if (!doc) return null;
+      if (!doc) {
+        if (failed.size >= CLIENT_FAIL_CACHE_MAX) {
+          for (const [k, t] of failed) if (t <= at.getTime()) failed.delete(k);
+          if (failed.size >= CLIENT_FAIL_CACHE_MAX) failed.clear();
+        }
+        failed.set(clientId, at.getTime() + CLIENT_FAIL_CACHE_MS);
+        return null;
+      }
+      failed.delete(clientId);
       await repo.upsertClient(
         {
           clientId,

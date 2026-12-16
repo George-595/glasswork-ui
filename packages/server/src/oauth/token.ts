@@ -9,8 +9,9 @@ import type { OAuthCore } from './core.ts';
    - `authorization_code`: the code unused, unexpired (60 s) and its request's client and
      redirect equal; the verifier's SHA-256 equal to the challenge in constant time; `resource`
      absent or this door's; the connection live; the code marked used in ONE guarded update. A
-     code presented twice revokes every token issued from it. A wrong verifier burns the code (a
-     thief who has the code but not the verifier must not be able to keep trying).
+     code presented twice revokes every token issued from it. A wrong verifier burns the code, on purpose
+     (a thief who has the code but not the verifier must not be able to keep trying; the honest
+     client simply starts again).
    - `refresh_token`: unused, unrevoked, unexpired, the client equal; marked used in one guarded
      update; a new pair in the same family, never outliving the connection. A used refresh token
      shown again is a replay: the whole family is revoked.

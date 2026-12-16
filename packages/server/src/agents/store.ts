@@ -29,8 +29,9 @@ export interface AgentStoreOptions {
   loadUser(userId: string): Promise<Principal | null>;
   /** Calls a connection may make per minute (default 60). */
   callsPerMinute?: number;
-  /** The audience a token must have been issued for (the MCP URL). Checked when given. */
-  resource?: string;
+  /** The audience a token must have been issued for (the MCP URL). Required: every token is
+      compared to it, so a token issued for another audience (or none) never signs in. */
+  resource: string;
   now?(): Date;
 }
 
@@ -109,6 +110,10 @@ export function createAgentStore(options: AgentStoreOptions) {
   const { db } = options;
   const now = options.now ?? (() => new Date());
   const perMinute = options.callsPerMinute ?? 60;
+  // the audience check fails closed: a store without one would accept any token's audience
+  if (typeof options.resource !== 'string' || options.resource === '') {
+    throw new Error('createAgentStore: `resource` (the MCP URL) is required');
+  }
 
   const grants: AgentGrants = {
     async allows(connectionId, action) {
@@ -166,7 +171,7 @@ export function createAgentStore(options: AgentStoreOptions) {
       [sha256Hex(accessToken), at, at],
     );
     if (!row) return null;
-    if (options.resource !== undefined && row.resource !== options.resource) return null;
+    if (row.resource !== options.resource) return null;
     const principal = await options.loadUser(String(row.user_id));
     if (!principal || principal.id !== String(row.user_id)) return null;
     const connectionId = String(row.connection_id);

@@ -50,13 +50,14 @@ refused (403), never let through. Migrations stay in the app and are passed in:
 ```ts
 migrate(db, [{ namespace: 'app', migrations: APP }, { namespace: 'server', migrations: SERVER_MIGRATIONS }]);
 const store = createAgentStore({ db, loadUser, resource: `${origin}/api/mcp` });
-const oauth = createAgentOAuth({ db, store, origin, consentPath: '/connect/agent', redirectHosts: [...] });
+const oauth = createAgentOAuth({ db, store, origin, consentPath: '/connect/agent', redirectHosts: [...],
+  ip: (ctx) => clientAddress(ctx) });  // required: the app's proxy-aware address
 createApiServer({ routes: [...appRoutes, ...oauth.routes, ...createMcpRoutes({ ..., authenticate: store.authenticate,
   grants: store.grants, audit: store.audit, limit: store.limit, resourceMetadataUrl: oauth.urls.protectedResourceMetadata })],
   routedPrefixes: oauth.routedPrefixes });
 ```
 
-`/.well-known/` and `/oauth/` are not under `/api`: without `routedPrefixes` (`isRouted`, `http/server.ts`) the static files and the app shell answer them. The `users` table is the app's, so the agent tables have no foreign key to it: the app calls `store.forgetUser(id)` when it deletes a person, `store.revokeAllForUser(id, reason)` on a password change or "sign out everywhere", and `store.sweep()` daily. Redirect hosts are deny-by-default (loopback callbacks excepted); the app's consent page calls `readRequest` / `approveRequest` / `denyRequest` through actions marked `agent: false`.
+`/.well-known/` and `/oauth/` are not under `/api`: without `routedPrefixes` (`isRouted`, `http/server.ts`) the static files and the app shell answer them. The `users` table is the app's, so the agent tables have no foreign key to it: the app calls `store.forgetUser(id)` when it deletes a person, `store.revokeAllForUser(id, reason)` on a password change or "sign out everywhere", and `store.sweep()` daily. `resource` (the MCP URL, the audience every token is compared to) and `ip` (the caller's address, which `/oauth/authorize`, `/oauth/token` and `/oauth/revoke` are limited by) are required: behind a proxy the socket address is the proxy's, so pass the app's own. `allowHttpClientIds` is for tests and throws when `NODE_ENV` is `production`. A wrong `code_verifier` burns the code on purpose (a thief with the code must not get to keep guessing); the honest client starts again. `clientHosts` entries match exactly like `redirectHosts`; write `*.example` to allow subdomains. Redirect hosts are deny-by-default (loopback callbacks excepted); the app's consent page calls `readRequest` / `approveRequest` / `denyRequest` through actions marked `agent: false`.
 
 ## Rules
 

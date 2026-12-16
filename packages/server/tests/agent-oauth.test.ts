@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sha256Hex } from '../src/agents/hash.ts';
+import { oauthStore } from '../src/agents/oauth-store.ts';
 import { TEST_TARGETS } from '../src/db/test-databases.ts';
+import { createAgentOAuth } from '../src/oauth/index.ts';
 import { type Harness, person, pkce, startHarness } from './agent-harness.ts';
 
 /* The sign-in's rules, one attacker at a time, on every database the environment provides. */
@@ -63,7 +65,8 @@ for (const target of TEST_TARGETS) {
           client_name: 'Test Agent',
           redirect_uris: ['http://127.0.0.1/callback'],
         };
-        // the bad document was refused, not cached: a good one works again
+        // the bad document was refused and is remembered only briefly: a good one works again after
+        h.advance(5 * 60_000 + 1000);
         expect((await h.authorize()).status).toBe(302);
       });
 
@@ -153,6 +156,7 @@ for (const target of TEST_TARGETS) {
             client_name: 'Test Agent',
             redirect_uris: ['http://127.0.0.1/callback'],
           };
+          h.advance(5 * 60_000 + 1000); // the refused document is remembered for a few minutes
           await open.close();
         }
       });
@@ -427,6 +431,119 @@ for (const target of TEST_TARGETS) {
           expect(ok.status).toBe(200);
         } finally {
           await two.close();
+        }
+      });
+
+      it('limits /oauth/authorize per address and per client, and the limit lifts with the minute', async () => {
+        const limited = await startHarness(target, { fixedAddress: true });
+        try {
+          const statuses: number[] = [];
+          for (let i = 0; i < 32; i++) statuses.push((await limited.authorize()).status);
+          expect(statuses.slice(0, 30).every((s) => s === 302)).toBe(true);
+          expect(statuses.slice(30)).toEqual([429, 429]);
+          limited.advance(61_000);
+          expect((await limited.authorize()).status).toBe(302);
+        } finally {
+          await limited.close();
+        }
+        // varying the client id does not dodge the address limit
+        const varied = await startHarness(target, { fixedAddress: true });
+        try {
+          const last: number[] = [];
+          for (let i = 0; i < 62; i++) {
+            last.push(
+              (await varied.authorize({ client_id: `https://nowhere.example/c${i}.json` })).status,
+            );
+          }
+          expect(last.slice(0, 60).every((s) => s === 400)).toBe(true);
+          expect(last.slice(60)).toEqual([429, 429]);
+        } finally {
+          await varied.close();
+        }
+      });
+
+      it('limits /oauth/revoke per address too, whatever client id is sent', async () => {
+        const limited = await startHarness(target, { fixedAddress: true });
+        try {
+          const statuses: number[] = [];
+          for (let i = 0; i < 62; i++) {
+            statuses.push(
+              (await limited.form('/oauth/revoke', { token: 'x', client_id: `c${i}` })).status,
+            );
+          }
+          expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);
+          expect(statuses.slice(60)).toEqual([429, 429]);
+        } finally {
+          await limited.close();
+        }
+      });
+
+      it('remembers a failed client document for five minutes, not for ever', async () => {
+        let fetched = 0;
+        const bad = await startHarness(target, {
+          fixedAddress: true,
+          oauth: {
+            fetchDoc: async () => {
+              fetched++;
+              return null;
+            },
+          },
+        });
+        try {
+          for (let i = 0; i < 5; i++) expect((await bad.authorize()).status).toBe(400);
+          expect(fetched).toBe(1);
+          bad.advance(5 * 60_000 + 1000);
+          expect((await bad.authorize()).status).toBe(400);
+          expect(fetched).toBe(2);
+        } finally {
+          await bad.close();
+        }
+      });
+
+      it('uses the app-supplied address, not the socket, for the limits', async () => {
+        let who = 'a';
+        const proxied = await startHarness(target, { oauth: { ip: () => who } });
+        try {
+          for (let i = 0; i < 31; i++) await proxied.authorize();
+          expect((await proxied.authorize()).status).toBe(429);
+          who = 'b';
+          expect((await proxied.authorize()).status).toBe(302);
+        } finally {
+          await proxied.close();
+        }
+      });
+
+      it('refuses at creation what must not be open: no address function, test client ids in production', () => {
+        const base = { db: h.db, store: h.store, origin: h.origin, consentPath: '/c' };
+        expect(() => createAgentOAuth(base as never)).toThrow(/ip/);
+        const ip = () => 'x';
+        expect(() => createAgentOAuth({ ...base, ip, allowHttpClientIds: true })).not.toThrow();
+        vi.stubEnv('NODE_ENV', 'production');
+        try {
+          expect(() => createAgentOAuth({ ...base, ip, allowHttpClientIds: true })).toThrow(
+            /production/,
+          );
+          expect(() => createAgentOAuth({ ...base, ip })).not.toThrow();
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      });
+
+      it('cannot grant or deny a request that has expired, even one read before it did', async () => {
+        const store = oauthStore(h.db);
+        for (const verb of ['markGranted', 'markDenied'] as const) {
+          const id = location(await h.authorize()).searchParams.get('req') ?? '';
+          const at = h.now();
+          expect(await store.bindUser(id, 'u-late', at)).toBe(true);
+          h.advance(10 * 60_000 + 1000);
+          const late = h.now();
+          const done =
+            verb === 'markGranted'
+              ? await store.markGranted(id, 'u-late', 'conn-late', late)
+              : await store.markDenied(id, 'u-late', late);
+          expect([verb, done]).toEqual([verb, false]);
+          expect((await store.request(id))?.status).toBe('pending');
+          h.setClock(at);
         }
       });
 

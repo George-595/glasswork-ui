@@ -2,6 +2,7 @@ import { oauthStore } from '../agents/oauth-store.ts';
 import { type HttpAnswer, page, redirect } from './answer.ts';
 import { isLoopbackRedirect, redirectHostOf, redirectOk } from './clients.ts';
 import type { OAuthCore } from './core.ts';
+import { limitKey } from './token.ts';
 
 /* `GET /oauth/authorize`. In order:
 
@@ -14,9 +15,14 @@ import type { OAuthCore } from './core.ts';
      3. a pending request is made (10 minutes) and the person goes to the app's consent page,
         where a sign-in gate runs first when there is no session.
 
-   Nothing of a request is logged. The page text is fixed. */
+   The route takes no session, so before anything is fetched or stored it is limited per address
+   and per client and address (the token endpoint's own counters' shape): a client document
+   fetch and a stored request cost something. Nothing of a request is logged. The page text is
+   fixed. */
 
 export const REQUEST_TTL_MS = 10 * 60_000;
+export const AUTHORIZE_LIMIT_PER_CLIENT = 30;
+export const AUTHORIZE_LIMIT_PER_ADDRESS = 60;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const STATE_MAX = 512;
 const SINGLE = [
@@ -53,7 +59,16 @@ export function redirectFacts(redirectUri: string): { host: string; loopback: bo
 
 export function createAuthorize(core: OAuthCore) {
   return {
-    async handle(query: URLSearchParams): Promise<HttpAnswer> {
+    async handle(query: URLSearchParams, address: string): Promise<HttpAnswer> {
+      const asked = query.get('client_id') ?? '';
+      if (
+        !(await core.hit(limitKey('authorize-address', address), AUTHORIZE_LIMIT_PER_ADDRESS)) ||
+        !(await core.hit(limitKey('authorize', asked, address), AUTHORIZE_LIMIT_PER_CLIENT))
+      ) {
+        return page(429, 'Too many requests', 'Too many requests. Wait a minute.', {
+          'retry-after': '60',
+        });
+      }
       // a parameter given twice is ambiguous: no client or redirect is trusted from it
       for (const k of SINGLE) if (query.getAll(k).length > 1) return notAllowedPage();
       const clientId = query.get('client_id') ?? '';

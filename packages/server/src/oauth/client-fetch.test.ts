@@ -111,6 +111,37 @@ describe('the client document fetch', () => {
     expect(calls).toHaveLength(1); // nothing connected for any refused one
   });
 
+  it('bounds the lookup, the connection and the read together by one budget', async () => {
+    let connected = 0;
+    const hung = createClientDocFetcher({
+      timeoutMs: 40,
+      resolve: () => new Promise<string[]>(() => {}), // a lookup that never answers
+      connect: async () => {
+        connected++;
+        return OK;
+      },
+    });
+    const t0 = Date.now();
+    expect(await hung(URL_OK)).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(connected).toBe(0);
+    // a slow lookup leaves the connection only what is left of the budget
+    const seen: number[] = [];
+    const slow = createClientDocFetcher({
+      timeoutMs: 400,
+      resolve: async () => {
+        await new Promise((r) => setTimeout(r, 150));
+        return ['93.184.216.34'];
+      },
+      connect: async (o) => {
+        seen.push(o.timeoutMs);
+        return OK;
+      },
+    });
+    expect(await slow(URL_OK)).toEqual(OK);
+    expect(seen[0]).toBeLessThan(300);
+  });
+
   it('refuses http, an address given as the host, a resolver that fails, and a connection that throws', async () => {
     let connected = 0;
     const connect = async () => {
