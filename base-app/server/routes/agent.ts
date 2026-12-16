@@ -1,3 +1,7 @@
+import type { RequestContext, Route } from '@apps/server/http';
+import { HttpError, openSse, readJsonBody, type SseWriter, sendJson } from '@apps/server/http';
+import { errorFields } from '@apps/server/log';
+import { validate } from '@apps/server/schema';
 import type {
   AgentAvailabilityResponse,
   AgentConversationResponse,
@@ -5,12 +9,6 @@ import type {
   LlmStreamError,
 } from '../../shared/api.ts';
 import { DEMO_AI_MESSAGE, DEMO_LOGIN } from '../config/env.ts';
-import { HttpError } from '../infra/http/errors.ts';
-import { readJsonBody, sendJson } from '../infra/http/json.ts';
-import { openSse, type SseWriter } from '../infra/http/sse.ts';
-import type { RequestContext, Route } from '../infra/http/types.ts';
-import { errorFields } from '../infra/log/logger.ts';
-import { validate } from '../lib/schema.ts';
 import { LlmError, ServiceError, type Services } from '../services/index.ts';
 import { clientIp } from './auth.ts';
 import { call, toHttp } from './errors.ts';

@@ -1,4 +1,4 @@
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
 
 /* The collaborators the account and sign-in services use but do not own. Each is a structural
    copy of the interface its owner exports (the mail outbox in outbox.ts, the notifier in

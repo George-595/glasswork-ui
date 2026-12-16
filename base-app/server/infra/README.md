@@ -2,7 +2,7 @@
 
 Leaf adapters the server uses: `db/` (database drivers), `llm/` (LLM HTTP clients) and `http/` (the API routes).
 
-- **Direction:** `main → infra/http → infra/{db,llm}`. Nothing in `infra/` reads `process.env` or imports `config/`; values are passed in from `main.ts`.
+- **Direction:** `main → @apps/server/http → infra/{db,llm}`. Nothing in `infra/` reads `process.env` or imports `config/`; values are passed in from `main.ts`.
 - **`db/`:** one `DbClient` interface with SQLite (built-in `node:sqlite`), Postgres (`pg`) and MySQL (`mysql2`). The last two load lazily. See `db/README.md`.
 - **`llm/`:** raw-`fetch` clients for Anthropic and Gemini.
 - **`mail/`:** the `log` (development) and `resend` mail transports. See `mail/README.md`.

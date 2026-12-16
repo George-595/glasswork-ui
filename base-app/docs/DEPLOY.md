@@ -20,7 +20,7 @@ the single-page fallback (`/index.html`) and render in the browser; server rende
 
 - **Migrations run once, in the deploy, never on a request.** A failed migration fails the build, so
   the deployment is never promoted. The whole run is one transaction under an advisory lock
-  (`server/infra/db/migrate.ts`). `--deploy` decides from `VERCEL_ENV`: `production` applies and seeds
+  (`@apps/server/db` (`migrate.ts`)). `--deploy` decides from `VERCEL_ENV`: `production` applies and seeds
   the admin (never demo data); a preview applies only with `MIGRATE_PREVIEW=apply` (give that Preview
   its own database branch), otherwise it only verifies and fails the build when a migration is pending,
   because previews share the production database.
@@ -38,10 +38,10 @@ the single-page fallback (`/index.html`) and render in the browser; server rende
 - **No live stream:** `/api/events` answers 503 and the client build sets `VITE_REALTIME=off`
   (`vite.config.ts`), so screens refresh when the tab regains focus or the connection returns.
 - **Timeouts:** the Postgres pool has connect, idle (10 s) and query (30 s) limits
-  (`server/infra/db/postgres.ts`). Set `idle_in_transaction_session_timeout` on the database role, since
+  (`@apps/server/db` (`postgres.ts`)). Set `idle_in_transaction_session_timeout` on the database role, since
   Neon's pooled endpoint rejects it as a startup option.
 - **Headers:** the CDN serves `dist/`, so the security headers live in `vercel.json`, generated from
-  `server/infra/http/security-headers.ts` (`npm run check:headers`; `node scripts/vercel-headers.mjs
+  `@apps/server/http` (`security-headers.ts`) (`npm run check:headers`; `node scripts/vercel-headers.mjs
   --write` after editing the inline theme script in `index.html`, whose hash is in the CSP).
 - **Uploads:** `vercel` uploads the folder minus `.vercelignore`, which names secrets and local data
   (`npm run check:ignore` keeps it in step with `.gitignore`).

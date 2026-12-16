@@ -1,4 +1,4 @@
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
 
 /* SQL for the job queue. A worker's loop is: dueIds -> claim (atomic) -> run -> complete /
    requeue / fail. The retry policy, backoff and what a job does are the service's.

@@ -1,3 +1,5 @@
+import type { DbClient } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import type {
   AgentApprovalPart,
   AgentContext,
@@ -7,7 +9,6 @@ import type {
   AgentVisual,
   SessionUser,
 } from '../../shared/api.ts';
-import type { DbClient } from '../infra/db/types.ts';
 import {
   type LlmBlock,
   LlmError,
@@ -16,7 +17,6 @@ import {
   type LlmTool,
   type LlmToolCall,
 } from '../infra/llm/types.ts';
-import { newId } from '../lib/ids.ts';
 import type { AgentMessageRecord, ConversationRecord } from '../repositories/agent.ts';
 import { createRepositories } from '../repositories/index.ts';
 import type { ActionContext, ActionRegistry, ApprovalText } from './actions/define.ts';

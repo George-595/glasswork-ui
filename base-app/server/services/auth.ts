@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
+import type { DbClient, DbExecutor } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import { canViewAs, ROLE_LABELS } from '../../lib/roles.ts';
 import { describeUserAgent } from '../../lib/user-agent.ts';
 import type { Role, SessionUser } from '../../shared/api.ts';
-import type { DbClient, DbExecutor } from '../infra/db/types.ts';
-import { newId } from '../lib/ids.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { ServiceError } from './errors.ts';
 import { burnPasswordCheck, verifyPassword } from './passwords.ts';

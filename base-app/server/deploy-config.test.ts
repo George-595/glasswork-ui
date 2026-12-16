@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
 import {
   contentSecurityPolicy,
   headerCase,
   inlineScriptHashes,
   PERMISSIONS_POLICY,
   vercelHeadersBlock,
-} from './infra/http/security-headers.ts';
+} from '@apps/server/http';
+import { describe, expect, it } from 'vitest';
 
 /* The deploy files, held to what the app needs. A drift here is a security hole or a broken
    deploy that nothing else would notice until it ran on the host. */

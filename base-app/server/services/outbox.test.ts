@@ -1,8 +1,8 @@
+import type { DbClient } from '@apps/server/db';
+import { createDbClient, migrate } from '@apps/server/db';
+import { MailError, type MailMessage, type MailTransport } from '@apps/server/mail';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDbClient } from '../infra/db/index.ts';
-import { migrate } from '../infra/db/migrate.ts';
-import type { DbClient } from '../infra/db/types.ts';
-import { MailError, type MailMessage, type MailTransport } from '../infra/mail/index.ts';
+import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { createJobsService, type JobsService } from './jobs.ts';
 import { createOutbox, type OutboxService } from './outbox.ts';
@@ -65,7 +65,7 @@ beforeEach(async () => {
   sent = [];
   behave = async () => ({ providerMessageId: 'msg-1' });
   db = await createDbClient('sqlite::memory:');
-  await migrate(db);
+  await migrate(db, MIGRATIONS);
   const now = () => clock;
   settings = createSettingsService(db, { now });
   jobs = createJobsService(db, { now, random: () => 0.5 });

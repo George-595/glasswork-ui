@@ -5,20 +5,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDbClient } from './infra/db/index.ts';
-import { migrate } from './infra/db/migrate.ts';
-import type { DbClient } from './infra/db/types.ts';
-import { createApiServer } from './infra/http/server.ts';
-import { createSsrHandler, type SsrSource } from './infra/http/ssr.ts';
-import type { Route } from './infra/http/types.ts';
+import type { DbClient } from '@apps/server/db';
+import { createDbClient, migrate } from '@apps/server/db';
+import type { Route } from '@apps/server/http';
+import { createApiServer, createSsrHandler, type SsrSource } from '@apps/server/http';
+import { silentLogger } from '@apps/server/log';
+import { createLocalFileStorage } from '@apps/server/storage';
+import { MIGRATIONS } from './infra/db/migrations/index.ts';
 import type {
   LlmClient,
   LlmCompleteRequest,
   LlmCompleteResult,
   LlmStreamEvent,
 } from './infra/llm/types.ts';
-import { silentLogger } from './infra/log/logger.ts';
-import { createLocalFileStorage } from './infra/storage/index.ts';
 import { createRepositories } from './repositories/index.ts';
 import { sessionToken } from './routes/auth.ts';
 import { createRoutes } from './routes/index.ts';
@@ -75,7 +74,7 @@ export async function startTestApp(
   } = {},
 ): Promise<TestApp> {
   const db = await createDbClient('sqlite::memory:');
-  await migrate(db);
+  await migrate(db, MIGRATIONS);
   await seedIfEmpty(db, {
     adminEmail: ADMIN_EMAIL,
     adminPassword: ADMIN_PASSWORD,

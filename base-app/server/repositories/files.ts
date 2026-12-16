@@ -1,4 +1,4 @@
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
 
 /* SQL for file metadata. The bytes live in file storage (keyed by `storage_key`); this table
    says who owns them, what they are and what they hashed to. */

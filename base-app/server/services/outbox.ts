@@ -1,8 +1,8 @@
+import type { DbClient, DbExecutor } from '@apps/server/db';
+import { afterCommit } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
+import { MailError, type MailTransport } from '@apps/server/mail';
 import type { EmailDetail, EmailSummary, EmailsResponse } from '../../shared/api.ts';
-import { afterCommit } from '../infra/db/after-commit.ts';
-import type { DbClient, DbExecutor } from '../infra/db/types.ts';
-import { MailError, type MailTransport } from '../infra/mail/index.ts';
-import { newId } from '../lib/ids.ts';
 import { createRepositories } from '../repositories/index.ts';
 import type { OutboundEmailRecord } from '../repositories/outbound-emails.ts';
 import { ServiceError } from './errors.ts';

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
+import type { DbClient } from '@apps/server/db';
 import { effectiveRole } from '../../lib/roles.ts';
 import type { Role, SessionUser } from '../../shared/api.ts';
-import type { DbClient } from '../infra/db/types.ts';
 import { createRepositories } from '../repositories/index.ts';
 
 /* The realtime hub: who is connected, and a way to tell them something.

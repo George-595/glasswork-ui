@@ -1,8 +1,15 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  createDbClient,
+  MigrationError,
+  migrate,
+  redactUrl,
+  SchemaBehindError,
+  verifySchema,
+} from '@apps/server/db';
 import { EnvError, readServerEnv } from '../config/env.ts';
-import { createDbClient, redactUrl } from '../infra/db/index.ts';
-import { MigrationError, migrate, SchemaBehindError, verifySchema } from '../infra/db/migrate.ts';
+import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { seedIfEmpty } from '../services/index.ts';
 
 /* The migration CLI. Migrations run once, during the deploy, never on a request:
@@ -93,7 +100,7 @@ export async function runCli(
 
     db = await createDbClient(url, { poolMax: 1, statementTimeoutMs: 120_000 });
     if (action === 'apply') {
-      const applied = await migrate(db);
+      const applied = await migrate(db, MIGRATIONS);
       io.info(
         `migrate: ${target} (${db.driver}): applied ${applied.length ? applied.join(', ') : 'nothing, already up to date'}`,
       );
@@ -105,7 +112,7 @@ export async function runCli(
     }
 
     try {
-      const { newer } = await verifySchema(db, undefined, {});
+      const { newer } = await verifySchema(db, MIGRATIONS, {});
       io.info(
         `migrate: ${target} (${db.driver}): schema matches the code${
           newer.length ? ` (a newer deployment also applied ${newer.join(', ')})` : ''

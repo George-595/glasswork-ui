@@ -1,5 +1,5 @@
-import { isUniqueViolation } from '../infra/db/index.ts';
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
+import { isUniqueViolation } from '@apps/server/db';
 
 /* SQL for server-side settings: one row per key, the value JSON text. Which keys exist and
    what their values mean is the settings service's. */

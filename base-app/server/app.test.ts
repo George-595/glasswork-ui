@@ -1,8 +1,9 @@
 /* The whole server, end to end: client → HTTP → routes → services →
    repositories → sqlite. Auth levels, sessions, the data routes, invites,
    request IDs, error IDs and the LLM endpoint's defences. */
+
+import { HttpError } from '@apps/server/http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { HttpError } from './infra/http/errors.ts';
 import { LlmError } from './infra/llm/types.ts';
 import {
   ADMIN_EMAIL,
