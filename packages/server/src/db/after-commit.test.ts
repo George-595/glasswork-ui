@@ -94,7 +94,7 @@ describe('afterCommit', () => {
     expect(seen).toEqual(['a', 'b']);
   });
 
-  it('passes the signal through, runs nothing for an aborted signal and no hook after an abort', async () => {
+  it('passes the signal through, runs nothing for an aborted signal and no hook after a rollback', async () => {
     const { db } = await open();
     const hooks: string[] = [];
     const before = new AbortController();
@@ -128,6 +128,34 @@ describe('afterCommit', () => {
       },
       { signal: live.signal },
     );
+    expect(hooks).toEqual(['hook']);
+  });
+
+  it('still runs the hooks when the signal aborts after the commit (the data is committed)', async () => {
+    raw = await createDbClient('sqlite::memory:');
+    await raw.execute('CREATE TABLE t (n INTEGER)');
+    const inner = raw;
+    const late = new AbortController();
+    // aborts between the COMMIT and the hooks, as a caller giving up at that moment would
+    const lateAborting: DbClient = {
+      ...inner,
+      transaction: async (fn, options) => {
+        const out = await inner.transaction(fn, options);
+        late.abort(new Error('late'));
+        return out;
+      },
+    };
+    const db = withAfterCommit(lateAborting);
+    const hooks: string[] = [];
+    await db.transaction(
+      async (tx) => {
+        await tx.execute('INSERT INTO t (n) VALUES (3)');
+        afterCommit(tx, () => void hooks.push('hook'));
+      },
+      { signal: late.signal },
+    );
+    expect(late.signal.aborted).toBe(true);
+    expect(await db.query('SELECT n FROM t')).toEqual([{ n: 3 }]);
     expect(hooks).toEqual(['hook']);
   });
 });

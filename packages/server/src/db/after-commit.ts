@@ -60,8 +60,8 @@ export function withAfterCommit(
         }
       }, options);
       if (held) queues.delete(held);
-      // Aborted by the caller: no hook runs (an abort before the commit already threw above).
-      if (options?.signal?.aborted) return result;
+      // Resolved means committed: an abort before COMMIT rejects above, so the hooks run even if
+      // the signal aborted afterwards (committed data must still be announced).
       // Committed: run what was queued, one at a time, in order.
       for (const hook of queue) {
         try {

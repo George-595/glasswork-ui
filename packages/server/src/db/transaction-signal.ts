@@ -11,8 +11,9 @@ export interface TxGuard {
   /** The executor the callback gets: it refuses statements once aborted or once the
       transaction is over. */
   wrap(tx: DbExecutor): DbExecutor;
-  /** Settles with `work`, or rejects with the signal's reason as soon as it aborts. */
-  run<T>(work: Promise<T>): Promise<T>;
+  /** Starts `work` and settles with it, or rejects with the signal's reason as soon as it aborts.
+      If the signal has already aborted (say, during BEGIN), `work` is never started. */
+  run<T>(work: () => Promise<T>): Promise<T>;
   /** Throws the signal's reason if it has aborted (called just before COMMIT). */
   check(): void;
   /** Ends the transaction's life: later statements throw. Call before the connection is released. */
@@ -41,7 +42,9 @@ export function createTxGuard(signal: AbortSignal): TxGuard {
         return await tx.execute(sql, params);
       },
     }),
-    run: <T>(work: Promise<T>) => {
+    run: <T>(start: () => Promise<T>) => {
+      if (signal.aborted) return Promise.reject(signal.reason);
+      const work = start();
       const aborted = new Promise<never>((_, reject) => {
         onAbort = () => reject(signal.reason);
         signal.addEventListener('abort', onAbort, { once: true });

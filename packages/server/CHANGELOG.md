@@ -9,8 +9,9 @@ A change in behaviour is a minor version and a line here; a change an app must a
   A signal already aborted throws its reason before BEGIN and runs nothing. An abort while `fn` runs
   rolls back and rejects with the reason at once, without waiting for `fn`; every later statement on
   `tx` throws the same reason, and a transaction never commits after an abort. With a signal, `tx`
-  also refuses statements once the transaction is over. `withAfterCommit` passes the options through
-  and runs no hook for a transaction whose signal aborted.
+  also refuses statements once the transaction is over, and an abort during BEGIN never starts `fn`.
+  `withAfterCommit` passes the options through; a transaction that resolved has committed, so its
+  hooks run even if the signal aborts afterwards.
 
 ## 1.0.50
 
