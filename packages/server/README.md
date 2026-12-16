@@ -10,6 +10,8 @@ every app on its next bump. The design and the plan for what comes next are in
 | Import | What |
 |---|---|
 | `@apps/server/http` | `node:http` server, router (`:param`, `*splat`), JSON envelope, cookies, Origin check, auth policy, security headers and CSP, shield (robots, sitemap, scanner paths), static files, SSR glue, SSE, internal requests, safe log paths |
+| `@apps/server/actions` | `defineAction` (the one contract: REST binding, effect, role, `sensitive`, `agent`, `redact`), the registry, `actionRoutes` |
+| `@apps/server/mcp` | the MCP door: every action an agent may see, as its person, read-only until a write is granted, audited (`docs/AGENT-ACCESS.md`) |
 | `@apps/server/db` | one `DbClient` over SQLite (`node:sqlite`), Postgres (`pg`) and MySQL (`mysql2`); transactions, after-commit hooks, the migrator with namespaced sets, `verifySchema`, introspection |
 | `@apps/server/db/testing` | `openTestDb(target, { migrations })` for tests on all three databases |
 | `@apps/server/log` | JSON-lines logger |
