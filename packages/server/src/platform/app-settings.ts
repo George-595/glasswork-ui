@@ -1,4 +1,3 @@
-import { isUniqueViolation } from '../db/errors.ts';
 import type { DbExecutor } from '../db/types.ts';
 
 /* SQL for server-side settings: one row per key, the value JSON text. Which keys exist and
@@ -42,24 +41,18 @@ export function appSettingsRepository(db: DbExecutor) {
       );
       return rows.map(toSetting);
     },
-    /** Writes a value. UPDATE first, INSERT when nothing matched (portable upsert); a concurrent
-        first write that wins the INSERT makes this one fall back to UPDATE. */
+    /** Writes a value: one `INSERT ... ON CONFLICT (setting_key) DO UPDATE` (MySQL: `ON DUPLICATE
+        KEY UPDATE`), chosen by `db.driver`. Two first writes racing both succeed, the later one
+        wins, and nothing is caught: a failed statement inside a Postgres transaction would abort
+        the whole transaction. */
     async set(key: string, value: string, at: Date, byUserId: string | null): Promise<void> {
-      const update = () =>
-        db.execute(
-          'UPDATE app_settings SET value = ?, updated_at = ?, updated_by_user_id = ? WHERE setting_key = ?',
-          [value, at, byUserId, key],
-        );
-      if ((await update()).rowsAffected > 0) return;
-      try {
-        await db.execute(
-          'INSERT INTO app_settings (setting_key, value, updated_at, updated_by_user_id) VALUES (?, ?, ?, ?)',
-          [key, value, at, byUserId],
-        );
-      } catch (err) {
-        if (!isUniqueViolation(err)) throw err;
-        await update();
-      }
+      const head =
+        'INSERT INTO app_settings (setting_key, value, updated_at, updated_by_user_id) VALUES (?, ?, ?, ?)';
+      const sql =
+        db.driver === 'mysql'
+          ? `${head} ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = VALUES(updated_at), updated_by_user_id = VALUES(updated_by_user_id)`
+          : `${head} ON CONFLICT (setting_key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by_user_id = excluded.updated_by_user_id`;
+      await db.execute(sql, [key, value, at, byUserId]);
     },
     async delete(key: string): Promise<boolean> {
       const r = await db.execute('DELETE FROM app_settings WHERE setting_key = ?', [key]);
