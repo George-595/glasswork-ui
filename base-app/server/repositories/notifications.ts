@@ -1,5 +1,5 @@
-import { isUniqueViolation } from '../infra/db/index.ts';
-import type { DbExecutor, SqlParam } from '../infra/db/types.ts';
+import type { DbExecutor, SqlParam } from '@apps/server/db';
+import { isUniqueViolation } from '@apps/server/db';
 
 /* SQL for in-app notifications and each user's per-kind delivery preferences. No rules here:
    which kinds exist, who gets them and whether a preference allows an email is the service's. */

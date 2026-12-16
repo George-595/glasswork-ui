@@ -1,5 +1,5 @@
+import type { DbExecutor } from '@apps/server/db';
 import type { Kpi, LabelValue, MetricPoint } from '../../shared/api.ts';
-import type { DbExecutor } from '../infra/db/types.ts';
 
 /* SQL for the dashboard metrics: daily revenue and costs, KPIs, monthly sign-ups. */
 export function metricsRepository(db: DbExecutor) {

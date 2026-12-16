@@ -1,10 +1,11 @@
 /* The notification network over HTTP: the inbox routes (pagination, ownership, read state), the
    preferences, the admin test and broadcast, what the users writes notify, the after-commit
    rule (a rolled-back action tells nobody) and the real /api/events stream on a real socket. */
+
+import { withAfterCommit } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseSse, type SseEvent } from '../lib/sse.ts';
-import { withAfterCommit } from './infra/db/after-commit.ts';
-import { newId } from './lib/ids.ts';
 import { createNotificationsService, type EmailMessage } from './services/notifications.ts';
 import {
   ADMIN_EMAIL,

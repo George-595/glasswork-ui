@@ -1,0 +1,65 @@
+# @apps/server
+
+The server core every app built on the base app shares: HTTP, databases, logging, mail, file
+storage, ids and input schemas. One copy, released with the kit, so a fix made for one app reaches
+every app on its next bump. The design and the plan for what comes next are in
+[`docs/SERVER-PACKAGE.md`](../../docs/SERVER-PACKAGE.md).
+
+## Entries
+
+| Import | What |
+|---|---|
+| `@apps/server/http` | `node:http` server, router (`:param`, `*splat`), JSON envelope, cookies, Origin check, auth policy, security headers and CSP, shield (robots, sitemap, scanner paths), static files, SSR glue, SSE, internal requests, safe log paths |
+| `@apps/server/db` | one `DbClient` over SQLite (`node:sqlite`), Postgres (`pg`) and MySQL (`mysql2`); transactions, after-commit hooks, the migrator with namespaced sets, `verifySchema`, introspection |
+| `@apps/server/db/testing` | `openTestDb(target, { migrations })` for tests on all three databases |
+| `@apps/server/log` | JSON-lines logger |
+| `@apps/server/mail` | mail transports: `log` (nothing leaves the machine) and `resend` |
+| `@apps/server/storage` | file storage behind one interface |
+| `@apps/server/schema` | JSON-Schema inputs that also type the handler |
+| `@apps/server/ids` | `newId()`, UUIDv7 |
+| `@apps/server/register` | the types an app registers (its role union, its auth levels) |
+
+## Using it in an app
+
+Pin the release beside `@apps/ui` and `@apps/colors`, always the same version
+([`docs/USING-THE-KIT.md`](../../docs/USING-THE-KIT.md)). Then tell the package your types once, in a
+file the server compiles:
+
+```ts
+// server/register.ts
+import type { Role } from '../shared/api.ts';
+
+declare module '@apps/server/register' {
+  interface Register {
+    role: Role;
+  }
+}
+```
+
+Routes name an auth level (`public`, `user`, `admin` by default). An app with other levels
+registers `authLevel` and passes its own `authorize` policy to the server; an unknown level is
+refused (403), never let through. Migrations stay in the app and are passed in:
+`migrate(db, MIGRATIONS)`.
+
+## Rules
+
+- **No app code.** Nothing here imports from an app, `shared/`, React or the kit; an oxlint
+  override on `packages/server/src/**` fails the check if it does. Types the app owns come in
+  through `register.ts`; behaviour comes in as options.
+- **No dependencies.** `pg`, `mysql2` and `vite` come from the app, which installs the ones it uses; the package loads each lazily, only when that driver or dev server is chosen. They are not declared as peers: exact pins there would clash with every app's own pin, and ranges break the 7-day quarantine check.
+- **Plain Node can load it.** Source is erasable TypeScript; the release also carries a `node/`
+  JavaScript copy (Node will not strip types under `node_modules`), and `kit-release --check`
+  imports every entry under plain Node before a release goes out.
+- **The error envelope** (`ApiErrorBody`) is declared here and in the app's `shared/api.ts`; a type
+  test in the app fails the build if they drift.
+- **Public.** glasswork-ui is public: nothing about any one app, house, employer or person goes in.
+
+## Checks
+
+```bash
+npm run typecheck   # tsc
+npm test            # vitest; Postgres and MySQL suites need TEST_POSTGRES_URL / TEST_MYSQL_URL
+```
+
+`npm run test:db` in `base-app` starts both databases and runs this package's database suites,
+then the app's.

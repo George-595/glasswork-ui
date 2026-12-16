@@ -1,7 +1,7 @@
+import type { DbClient } from '@apps/server/db';
+import { createDbClient, migrate } from '@apps/server/db';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDbClient } from '../infra/db/index.ts';
-import { migrate } from '../infra/db/migrate.ts';
-import type { DbClient } from '../infra/db/types.ts';
+import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { createTokenService, emailLink, sha256Hex, TOKEN_TTL_MS } from './tokens.ts';
 
@@ -14,7 +14,7 @@ const tick = (ms: number) => {
 beforeEach(async () => {
   clock = new Date('2026-10-12T09:00:00.000Z');
   db = await createDbClient('sqlite::memory:');
-  await migrate(db);
+  await migrate(db, MIGRATIONS);
   const at = clock;
   const users = createRepositories(db).users;
   for (const id of ['u1', 'u2']) {

@@ -1,5 +1,5 @@
+import { type Infer, type ObjectSchema, validate } from '@apps/server/schema';
 import type { AgentActionInfo, AgentVisual, Role, SessionUser } from '../../../shared/api.ts';
-import { type Infer, type ObjectSchema, validate } from '../../lib/schema.ts';
 import { ServiceError } from '../errors.ts';
 
 /* An action is one thing the app can do, defined once and reachable two ways: a page calls it

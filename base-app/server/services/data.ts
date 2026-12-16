@@ -1,3 +1,6 @@
+import type { DbClient, DbExecutor } from '@apps/server/db';
+import { afterCommit } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import {
   TRANSACTION_CATEGORIES,
   TRANSACTION_SORT_KEYS,
@@ -25,9 +28,6 @@ import type {
   UpdateUserBody,
   User,
 } from '../../shared/api.ts';
-import { afterCommit } from '../infra/db/after-commit.ts';
-import type { DbClient, DbExecutor } from '../infra/db/types.ts';
-import { newId } from '../lib/ids.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { ServiceError } from './errors.ts';
 import { type KpiRange, kpisForRange } from './kpi-range.ts';

@@ -1,6 +1,6 @@
+import type { Migration } from '@apps/server/db';
+import { dialectFor } from '@apps/server/db';
 import { AUDIT_ACTIONS } from './001_baseline.ts';
-import { dialectFor } from './dialect.ts';
-import type { Migration } from './types.ts';
 
 /* "View as". An admin may view the app as an editor or a viewer, an editor as a viewer, and the
    server enforces it: the session stores the role being viewed as, and every role check uses

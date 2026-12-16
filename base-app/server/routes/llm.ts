@@ -1,14 +1,12 @@
+import type { RequestContext } from '@apps/server/http';
+import { HttpError, openSse, readJsonBody, sendJson } from '@apps/server/http';
+import { errorFields } from '@apps/server/log';
 import type {
   LlmCompleteResponse,
   LlmStreamDelta,
   LlmStreamDone,
   LlmStreamError,
 } from '../../shared/api.ts';
-import { HttpError } from '../infra/http/errors.ts';
-import { readJsonBody, sendJson } from '../infra/http/json.ts';
-import { openSse } from '../infra/http/sse.ts';
-import type { RequestContext } from '../infra/http/types.ts';
-import { errorFields } from '../infra/log/logger.ts';
 import { LlmError, type LlmMessage, type LlmProvider, type Services } from '../services/index.ts';
 
 /* POST /api/llm/complete (any signed-in user). In front of the paid call: the

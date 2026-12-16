@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
+import { isUniqueViolation } from '@apps/server/db';
+import { openTestDb, TEST_TARGETS, type TestDb } from '@apps/server/db/testing';
+import { newId } from '@apps/server/ids';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isUniqueViolation } from './infra/db/index.ts';
-import { openTestDb, TEST_TARGETS, type TestDb } from './infra/db/test-databases.ts';
-import { newId } from './lib/ids.ts';
+import { MIGRATIONS } from './infra/db/migrations/index.ts';
 import { createRepositories, type Repositories } from './repositories/index.ts';
 import { createAuthService } from './services/auth.ts';
 import { seedIfEmpty } from './services/seed.ts';
@@ -53,7 +54,7 @@ for (const target of TEST_TARGETS) {
     };
 
     beforeAll(async () => {
-      t = await openTestDb(target);
+      t = await openTestDb(target, { migrations: MIGRATIONS });
       r = createRepositories(t.db);
     }, 60_000);
     afterAll(async () => {
@@ -1316,7 +1317,7 @@ for (const target of TEST_TARGETS) {
 
     describe('services on this database', () => {
       it('seeds the demo data and the admin, then signs in, authenticates and signs out', async () => {
-        const fresh = await openTestDb(target);
+        const fresh = await openTestDb(target, { migrations: MIGRATIONS });
         try {
           const report = await seedIfEmpty(fresh.db, {
             adminEmail: 'admin@example.test',

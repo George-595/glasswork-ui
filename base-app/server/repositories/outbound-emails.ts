@@ -1,4 +1,4 @@
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
 
 /* SQL for the email outbox: a row is written first, then a job sends it and records the result.
    Nothing here sends mail or decides what to send. */

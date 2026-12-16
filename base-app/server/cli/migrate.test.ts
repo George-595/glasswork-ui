@@ -1,9 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createDbClient, migrate } from '@apps/server/db';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDbClient } from '../infra/db/index.ts';
-import { migrate } from '../infra/db/migrate.ts';
 import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { databaseUrlFor, deployAction, describeTarget, runCli } from './migrate.ts';
 

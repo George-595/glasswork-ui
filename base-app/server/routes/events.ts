@@ -1,6 +1,5 @@
-import { HttpError } from '../infra/http/errors.ts';
-import { openSse } from '../infra/http/sse.ts';
-import type { Route } from '../infra/http/types.ts';
+import type { Route } from '@apps/server/http';
+import { HttpError, openSse } from '@apps/server/http';
 import type { Services } from '../services/index.ts';
 import { sessionToken } from './auth.ts';
 

@@ -1,4 +1,4 @@
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
 
 /* SQL for sign-in sessions. Only the token's hash is ever stored or queried. A session ends
    by `revoked_at` (sign-out, suspension, "sign out everywhere") or by `expires_at`; revoked

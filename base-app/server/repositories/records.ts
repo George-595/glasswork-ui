@@ -1,3 +1,4 @@
+import type { DbExecutor, SqlParam } from '@apps/server/db';
 import type {
   ActivityItem,
   AuditEvent,
@@ -6,7 +7,6 @@ import type {
   Transaction,
   TransactionSortKey,
 } from '../../shared/api.ts';
-import type { DbExecutor, SqlParam } from '../infra/db/types.ts';
 
 /* SQL for the read-mostly records: transactions, the audit log and activity.
    Newest first everywhere. Timestamps are bound as Date and read back as ISO-8601 UTC

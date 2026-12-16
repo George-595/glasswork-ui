@@ -32,7 +32,7 @@ The route table (`index.ts`) and its handlers. Each entry: method, path, auth le
   Jobs page (`GET /api/admin/jobs`, `POST /api/admin/jobs/:id/retry`). `maintenance.ts`: the maintenance gate
   (503 `maintenance` for non-admins; `/api/auth/*`, `/api/settings` and `/api/health` stay reachable, so a new
   route for a signed-out visitor belongs under `/api/auth/`).
-- **May import:** `services/`, `infra/http`, `shared/`. **Never:** repositories, `infra/db`,
+- **May import:** `services/`, `@apps/server/http`, `shared/`. **Never:** repositories, `infra/db`,
   `infra/llm`, fixtures (oxlint enforces it).
 - Adding a route: a handler, one line in the table, its types in `shared/api.ts`, a method in
   `src/core/api`.

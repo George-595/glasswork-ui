@@ -1,6 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import { HttpError } from '../infra/http/errors.ts';
-import { readJsonBody } from '../infra/http/json.ts';
+import { HttpError, readJsonBody } from '@apps/server/http';
 
 /* Reading request bodies for the account and sign-in routes. */
 

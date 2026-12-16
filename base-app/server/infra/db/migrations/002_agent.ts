@@ -1,6 +1,5 @@
-import type { DbDriver } from '../types.ts';
-import { dialectFor } from './dialect.ts';
-import type { Migration } from './types.ts';
+import type { DbDriver, Migration } from '@apps/server/db';
+import { dialectFor } from '@apps/server/db';
 
 /* The agent's tables (services/agent.ts): saved chats and saved views.
 

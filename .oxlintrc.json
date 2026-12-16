@@ -51,6 +51,26 @@
           }
         ]
       }
+    },
+    {
+      "files": ["packages/server/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@apps/base-app", "**/base-app/**", "~/**", "../../**", "**/shared/**"],
+                "message": "@apps/server never imports app code: what it needs from the app is a type parameter, the Register interface or an option (docs/SERVER-PACKAGE.md, rule 1)."
+              },
+              {
+                "group": ["react", "react-dom", "@apps/ui", "@apps/colors"],
+                "message": "@apps/server is server code: no UI."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "ignorePatterns": ["**/dist/**", "**/node_modules/**", "**/.a11y/**", "portfolio/**"]

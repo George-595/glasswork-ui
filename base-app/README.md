@@ -21,7 +21,7 @@ fill it in. **Keys go in `.env` or your shell only, never in a tracked file.**
 Docker or a home server runs `server/main.ts`; Vercel runs `api/index.ts` and migrates once in the build.
 Both build the app with `server/app.ts`. See [`docs/DEPLOY.md`](docs/DEPLOY.md): the migration lock and
 the read-only cold-start schema check, the database timeouts, the security headers (`vercel.json` is
-generated from `server/infra/http/security-headers.ts`) and how a deploy while the app is open recovers.
+generated from `@apps/server/http` (`security-headers.ts`)) and how a deploy while the app is open recovers.
 
 ## Server rendering
 
@@ -50,16 +50,16 @@ server's value first and browser-only values after mount (`useHydrated`).
 | `shared/` | the wire contract: routes, auth levels, record types | nothing |
 | `lib/` | pure helpers for client, server and fixtures | nothing |
 | `fixtures/` | seeded demo data (server seed, test stubs) | lib, shared |
-| `server/routes/` | the route table and handlers | services, infra/http |
-| `server/services/` | business rules: auth, data, LLM, seed, **jobs, outbox (mail), settings, housekeeping**, and the **actions** (`actions/`, one definition each, run by pages and by the assistant), the **agent** loop and saved **views** | repositories, infra/llm, infra/mail |
+| `server/routes/` | the route table and handlers | services, @apps/server/http |
+| `server/services/` | business rules: auth, data, LLM, seed, **jobs, outbox (mail), settings, housekeeping**, and the **actions** (`actions/`, one definition each, run by pages and by the assistant), the **agent** loop and saved **views** | repositories, infra/llm, @apps/server/mail |
 | `server/repositories/` | the SQL | infra/db |
 | `server/infra/db/` | `DbClient` (sqlite / postgres / mysql), migrations, the schema (`SCHEMA.md`) | nothing app-level |
 | `server/lib/` | server-only helpers: `newId()` (UUIDv7), `schema.ts` (the JSON-Schema subset actions are checked with) | Node built-ins |
 | `compose.yaml`, `db/` | local Postgres 17 + MySQL 8.4 for development and `npm run test:db` (dev-only) | — |
-| `server/infra/http/` | `node:http` server, router, cookies, static files, server rendering (`ssr.ts`) | nothing app-level |
+| `@apps/server/http` | `node:http` server, router, cookies, static files, server rendering (`ssr.ts`) | nothing app-level |
 | `server/infra/llm/` | `LlmClient` for Anthropic / Gemini (raw fetch) | nothing app-level |
-| `server/infra/mail/` | mail transports: `log` (dev, nothing leaves the machine) and `resend` (HTTP API) | nothing app-level |
-| `server/infra/log/` | JSON-lines logger | nothing |
+| `@apps/server/mail` | mail transports: `log` (dev, nothing leaves the machine) and `resend` (HTTP API) | nothing app-level |
+| `@apps/server/log` | JSON-lines logger | nothing |
 | `server/config/` | reads env once | — |
 | `scripts/` | browser a11y gate, `ssr-pages.mjs` (the server's real HTML for the hydration test), backdrop contrast sampler, `check-colours.mjs`, `check-pages.mjs` and `check-craft.mjs` (the colour, core-component and motion/wording checks), `precompress.ts` (the build's `.br` / `.gz` files) and `check-budget.ts` (the first-load size budget) | — |
 
@@ -80,7 +80,7 @@ Background work is part of the template, not an afterthought:
   (`services/housekeeping.ts`): expired sessions and spent tokens hourly; read notifications over
   90 days, finished jobs over 14 days and emails over 30 days daily. Delivery is at least once:
   write handlers to be repeatable.
-- **Mail** (`server/services/outbox.ts`, `mail-templates.ts`, `server/infra/mail/`). Nothing sends
+- **Mail** (`server/services/outbox.ts`, `mail-templates.ts`, `@apps/server/mail`). Nothing sends
   email from a request. `outbox.sendEmail(tx, { to, template, data })` renders the template (invite,
   password_reset, password_changed, notification; text and accessible HTML, every value escaped)
   and writes an `outbound_emails` row plus a `send_email` job in your transaction; the job sends it
@@ -123,7 +123,7 @@ only. `scripts/check-pages.mjs` and `scripts/check-colours.mjs` enforce this in
 - **Add a page:** create `src/pages/<id>/` with `<Name>Page.tsx` (render through `<Page>`) and
   `index.ts` (`export { default } from './<Name>Page';`), then add one line to
   `src/app/routes.ts`.
-- **Add an API route:** one handler file in `server/infra/http/routes/`, one line in the route
+- **Add an API route:** one handler file in `server/routes/`, one line in the route
   table, its DTOs in `shared/api.ts`, a method on `src/core/api`.
 - **Let the assistant (and pages) do something new:** one `defineAction({ name, title, description,
   effect, role, input, run })` in `server/services/actions/catalog.ts`, plus a test. Pages run it with
@@ -239,11 +239,11 @@ as a UI kit, template or starter of your own.
 - **Compression.** `vite build` writes a `.br` (Brotli, quality 11) and a `.gz` beside every js,
   css, html, svg, json, txt, map and webmanifest file of 1 kB or more (`scripts/precompress.ts`, a
   plugin in `vite.config.ts`; skipped on Vercel, whose CDN compresses). The Node server
-  (`server/infra/http/static.ts`) serves the best one the request's `Accept-Encoding` allows (Brotli,
+  (`@apps/server/http` (`static.ts`)) serves the best one the request's `Accept-Encoding` allows (Brotli,
   then gzip, q-values respected), with `Content-Encoding`, `Vary: Accept-Encoding` and an ETag per
   encoding (a conditional request gets a 304). JSON API responses of 1 kB or more and the
   server-rendered page (streamed through a flushing Brotli or gzip stream, `Vary: Cookie,
-  Accept-Encoding`) are compressed per response (`server/infra/http/json.ts`, `ssr.ts`). The event
+  Accept-Encoding`) are compressed per response (`@apps/server/http` (`json.ts`), `ssr.ts`). The event
   stream is never compressed.
 
 ## Signing in
@@ -282,7 +282,7 @@ It reads these from `base-app/.env` or the shell:
   server draws the page with it and sets the theme cookie, so later visits keep the visitor's choice.
 - `UPLOADS_DIR` (default `./data/uploads`): where uploaded files (avatars) live on disk. Persist it
   (a volume in Docker) and back it up with the database: the `files` table points into it. S3 slots in
-  behind `server/infra/storage` later.
+  behind `@apps/server/storage` later.
 
 Docker, from `apps/`:
 

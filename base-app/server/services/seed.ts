@@ -1,3 +1,4 @@
+import type { DbClient } from '@apps/server/db';
 import {
   FAKE_NOW,
   getAuditLog,
@@ -8,7 +9,6 @@ import {
   getTransactions,
   getUsers,
 } from '../../fixtures/index.ts';
-import type { DbClient } from '../infra/db/types.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { hashPassword } from './passwords.ts';
 

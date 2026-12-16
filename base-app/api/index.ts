@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { SchemaBehindError } from '@apps/server/db';
+import { sendError, sendJson } from '@apps/server/http';
+import { errorFields } from '@apps/server/log';
 import { type App, createApp } from '../server/app.ts';
 import { EnvError, readServerEnv } from '../server/config/env.ts';
-import { SchemaBehindError } from '../server/infra/db/migrate.ts';
-import { sendError, sendJson } from '../server/infra/http/json.ts';
-import { errorFields } from '../server/infra/log/logger.ts';
 
 /* The Vercel entry. One function answers every /api/* request (vercel.json rewrites them here);
    Vercel serves the built client from dist/ itself. It adapts the base app's node:http server

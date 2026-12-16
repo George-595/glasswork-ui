@@ -12,7 +12,7 @@
 // dev:mysql, test:db). Ports: POSTGRES_PORT (5432) and MYSQL_PORT (3306), both bound to
 // 127.0.0.1. The passwords are the fixed, public development values in compose.yaml.
 import { spawn, spawnSync } from 'node:child_process';
-import { readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -101,10 +101,19 @@ switch (cmd) {
   case 'test': {
     up();
     // TEST_*_URL name the app_test database; each test run creates and drops its own database from it
-    exec('vitest', ['run', '--project', 'server', 'infra/db', 'repositories', ...rest], {
-      TEST_POSTGRES_URL: url.pg('app_test'),
-      TEST_MYSQL_URL: url.mysql('app_test'),
-    });
+    const dbEnv = { TEST_POSTGRES_URL: url.pg('app_test'), TEST_MYSQL_URL: url.mysql('app_test') };
+    // the drivers and the migration runner live in @apps/server: where its source sits beside
+    // this app (the kit's own repo), its database suites run first, on the same containers
+    const pkg = join(app, '..', 'packages', 'server');
+    if (existsSync(join(pkg, 'package.json'))) {
+      const r = spawnSync('npx', ['vitest', 'run', 'src/db', ...rest], {
+        cwd: pkg,
+        stdio: 'inherit',
+        env: { ...process.env, ...dbEnv },
+      });
+      if (r.status !== 0) process.exit(r.status ?? 1);
+    }
+    exec('vitest', ['run', '--project', 'server', 'infra/db', 'repositories', ...rest], dbEnv);
     break;
   }
   default:

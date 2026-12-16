@@ -1,4 +1,4 @@
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
 
 /* SQL for single-use tokens (invitations, password resets). Like sessions, only the token's
    SHA-256 is stored. Whether a token is acceptable (unexpired, unused, right purpose) is the

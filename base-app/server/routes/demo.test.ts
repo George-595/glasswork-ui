@@ -1,6 +1,6 @@
+import { HttpError } from '@apps/server/http';
 import { describe, expect, it } from 'vitest';
 import { DEMO_LOGIN } from '../config/env.ts';
-import { HttpError } from '../infra/http/errors.ts';
 import { createDemoGate } from './demo.ts';
 
 const demoUser = {

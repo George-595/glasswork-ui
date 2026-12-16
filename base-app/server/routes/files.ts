@@ -1,6 +1,6 @@
 import { pipeline } from 'node:stream/promises';
-import { HttpError } from '../infra/http/errors.ts';
-import type { RequestContext, Route } from '../infra/http/types.ts';
+import type { RequestContext, Route } from '@apps/server/http';
+import { HttpError } from '@apps/server/http';
 import { IMAGE_TYPES, type Services } from '../services/index.ts';
 import { call } from './errors.ts';
 

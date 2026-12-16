@@ -1,6 +1,7 @@
+import { introspect, type TableInfo } from '@apps/server/db';
+import { openTestDb, TEST_TARGETS, type TestDb } from '@apps/server/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { introspect, type TableInfo } from './introspect.ts';
-import { openTestDb, TEST_TARGETS, type TestDb } from './test-databases.ts';
+import { MIGRATIONS } from './migrations/index.ts';
 
 /* The schema held to its own rules, by reading the LIVE
    schema back from each database after the migrations ran, not by reading the migration
@@ -65,7 +66,7 @@ for (const target of TEST_TARGETS) {
     const broken = (check: (table: TableInfo) => string[]): string[] => tables.flatMap(check);
 
     beforeAll(async () => {
-      t = await openTestDb(target);
+      t = await openTestDb(target, { migrations: MIGRATIONS });
       tables = await introspect(t.db);
     }, 60_000);
     afterAll(async () => {

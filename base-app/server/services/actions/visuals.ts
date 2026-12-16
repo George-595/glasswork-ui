@@ -1,5 +1,5 @@
+import { type Infer, type ObjectSchema, validate } from '@apps/server/schema';
 import type { AgentVisual, Kpi, ValueFormat, VisualTool } from '../../../shared/api.ts';
-import { type Infer, type ObjectSchema, validate } from '../../lib/schema.ts';
 import type { DataService } from '../data.ts';
 import { ServiceError } from '../errors.ts';
 import { DATA_QUERY, describeSeries, resolveQuery } from './queries.ts';

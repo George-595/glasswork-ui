@@ -6,8 +6,8 @@ by `server/app.ts`, never bound to a port, with each invocation's `(req, res)` h
 
 - **What lives here:** `index.ts` and nothing else. No route logic: routes, auth, cookies and logging are
   `server/`. This file only adapts a function to that server.
-- **May import:** `server/` (`app.ts`, `config/env.ts`, `infra/db/migrate.ts` for `SchemaBehindError`,
-  `infra/http/json.ts`, `infra/log/logger.ts`). Nothing from `src/` or `vendor/`.
+- **May import:** `server/` (`app.ts`, `config/env.ts`, `@apps/server/db` (`migrate.ts`) for `SchemaBehindError`,
+  `@apps/server/http` (`json.ts`), `@apps/server/log` (`logger.ts`)). Nothing from `src/` or `vendor/`.
 - **Imported by:** nothing; Vercel loads it. `server/vercel-entry.test.ts` drives it over real HTTP, and
   imports its `shouldDrain` helper.
 - **Never migrates or seeds.** The build did that once (`server/cli/migrate.ts --deploy`); boot only reads
