@@ -10,7 +10,7 @@ every app on its next bump. The design and the plan for what comes next are in
 | Import | What |
 |---|---|
 | `@apps/server/http` | `node:http` server, router (`:param`, `*splat`), JSON envelope, cookies, Origin check, auth policy, security headers and CSP, shield (robots, sitemap, scanner paths), static files, SSR glue, SSE, internal requests, safe log paths |
-| `@apps/server/actions` | `defineAction` (the one contract: REST binding, effect, role, `sensitive`, `agent`, `redact`), the registry, `actionRoutes` |
+| `@apps/server/actions` | `defineAction` (the one contract: REST binding, effect, role, `sensitive`, `agent`, `redact`), the registry, `actionRoutes`, `assertAgentComplete` (every route an action or exempt with a reason) |
 | `@apps/server/mcp` | the MCP door: every action an agent may see, as its person, read-only until a write is granted, audited (`docs/AGENT-ACCESS.md`) |
 | `@apps/server/agents` | the package's own agent tables (`SERVER_MIGRATIONS`, namespace `server`) and `createAgentStore`: the door's grants, audit and database-backed limit, `authenticate`, connections, write grants, audit list, `sweep`, `forgetUser` |
 | `@apps/server/oauth` | `createAgentOAuth`: the OAuth 2.1 sign-in for agents (PKCE S256, Client ID Metadata Documents, RFC 9728/8414 documents, rotating refresh families, RFC 7009 revoke) and the consent calls `readRequest`, `approveRequest`, `denyRequest` |

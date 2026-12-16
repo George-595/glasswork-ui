@@ -148,12 +148,16 @@ neither action-backed nor exempt with a reason. No route is grandfathered.
    `redact`, `fileInput`) moves into the package; the template's routes become actions.
 2. **M2b** `@apps/server/mcp`: protocol core and route (bearer only), grants and audit as
    interfaces, a database-backed limiter; conformance test with the official v1 client.
-3. **M2c** (part 1 merged: the package side; part 2: `base-app` wired, `server/agent-access.e2e.test.ts`, the consent page `/connect/agent`
+3. **M2c** (merged: part 1 the package side, #99; part 2 `base-app` wired, #100, `server/agent-access.e2e.test.ts`, the consent page `/connect/agent`
    and Agent access `/account/agents`) `@apps/server/oauth` and the package-owned migrations; consent and Agent access pages
    in the template; end-to-end test: a client registers by CIMD, signs in as a test user, lists
    tools, is refused a write, is granted it, runs it, uploads a file, is revoked, and a
    password change revokes the rest.
-4. **M2d** `assertAgentComplete` with no grandfathered routes.
+4. **M2d** `assertAgentComplete` with no grandfathered routes (`@apps/server/actions`; the
+   template's `server/actions-rest.test.ts`). It also fails on an exemption with no reason, one
+   that is also an action, one for a route that is gone, and an action binding no route serves.
+   Still exempt with a reason and still to become actions: the avatar upload and the file
+   download (binary bodies wait for `fileInput`).
 
 Queue item 2 then generates OpenAPI and the typed client from the same actions (oRPC tried
 on the template first).

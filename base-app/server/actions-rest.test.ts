@@ -1,7 +1,10 @@
 /* The page's REST routes are the `http` bindings of actions: what that adds beyond the
    per-area tests (which still check each route's behaviour end to end). */
+
+import { readFileSync } from 'node:fs';
+import { assertAgentComplete } from '@apps/server/actions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AGENT_EXEMPT_ROUTES } from './routes/exempt.ts';
+import { AGENT_EXEMPT_ROUTES, VERCEL_FRONT_ROUTES } from './routes/exempt.ts';
 import { createRoutes } from './routes/index.ts';
 import { assistantRegistry } from './services/actions/define.ts';
 import { ORIGIN, startTestApp, type TestApp, VIEWER_EMAIL, VIEWER_PASSWORD } from './testing.ts';
@@ -89,13 +92,33 @@ describe('action-backed routes', () => {
     }
   });
 
-  it('has no route twice, and every action route is listed once', () => {
+  it('has no route twice', () => {
     const routes = createRoutes(app.services, { cookieSecure: false });
     const keys = routes.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`);
     expect(new Set(keys).size).toBe(keys.length);
-    const exempt = new Set(
-      AGENT_EXEMPT_ROUTES.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`),
-    );
-    for (const e of exempt) expect(keys.includes(e) ? e : `missing ${e}`).toBe(e);
+  });
+
+  it('is agent-complete: every route is an action or exempt with a reason, none grandfathered', () => {
+    // no route is behind an option today; if one ever is, build this table with every option on
+    const routes = [
+      ...createRoutes(app.services, { cookieSecure: false, demo: true }),
+      ...VERCEL_FRONT_ROUTES,
+    ];
+    expect(() =>
+      assertAgentComplete(routes, app.services.actions, [
+        ...AGENT_EXEMPT_ROUTES,
+        ...VERCEL_FRONT_ROUTES,
+      ]),
+    ).not.toThrow();
+  });
+
+  it('knows every path the Vercel function answers before the route table', () => {
+    const source = readFileSync(new URL('../api/index.ts', import.meta.url), 'utf8');
+    const answered = [...source.matchAll(/path === '([^']+)'/g)].map((m) => m[1] ?? '');
+    expect(answered.length).toBeGreaterThan(0);
+    const table = new Set(createRoutes(app.services, { cookieSecure: false }).map((r) => r.path));
+    const front = new Set(VERCEL_FRONT_ROUTES.map((r) => r.path));
+    for (const p of answered)
+      expect({ p, known: table.has(p) || front.has(p) }).toEqual({ p, known: true });
   });
 });
