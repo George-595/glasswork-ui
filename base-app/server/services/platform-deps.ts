@@ -1,4 +1,9 @@
 import type { DbExecutor } from '@apps/server/db';
+import {
+  noopNotifier as platformNoopNotifier,
+  noopOutbox as platformNoopOutbox,
+} from '@apps/server/platform';
+import { ServiceError, type ServiceErrorKind } from './errors.ts';
 
 /* The collaborators the account and sign-in services use but do not own. Each is a structural
    copy of the interface its owner exports (the mail outbox in outbox.ts, the notifier in
@@ -35,32 +40,18 @@ export interface Notifier {
   ): Promise<void>;
 }
 
-/** Closes open event streams when the session or the person behind them is revoked. */
-export interface StreamDisconnector {
-  disconnectSession(sessionId: string): void;
-  disconnectUser(userId: string): void;
-}
+/* The rest are the package's, unchanged (`@apps/server/platform`). */
+export type { AgentRevoker, StreamDisconnector } from '@apps/server/platform';
+export { noopAgents, noopStreams } from '@apps/server/platform';
 
-export const noopOutbox: Outbox = { sendEmail: async () => undefined };
-export const noopNotifier: Notifier = {
-  notify: async () => undefined,
-  notifyAdmins: async () => undefined,
-};
-export const noopStreams: StreamDisconnector = {
-  disconnectSession: () => undefined,
-  disconnectUser: () => undefined,
-};
+export const noopOutbox: Outbox = platformNoopOutbox;
+export const noopNotifier: Notifier = platformNoopNotifier;
 
-/** Ends every agent connection of a person (a password change, signing out other sessions, a
-    suspension): an agent is never signed in longer than the person's own account is.
-    `durably` runs inside the change's transaction and queues an idempotent job, so the revoke
-    happens even if the process dies right after the commit; `revokeAll` runs after the commit
-    so it takes effect at once, and never fails the request (the job is the backstop). */
-export interface AgentRevoker {
-  durably(tx: DbExecutor, userId: string, reason: string): Promise<void>;
-  revokeAll(userId: string, reason: string): Promise<void>;
-}
-export const noopAgents: AgentRevoker = {
-  durably: async () => undefined,
-  revokeAll: async () => undefined,
-};
+/** Builds the template's ServiceError for the package's auth services, so every refusal they
+    throw reaches the routes as it always did. */
+export const createServiceError = (
+  kind: ServiceErrorKind,
+  code: string,
+  message: string,
+  field?: string,
+): ServiceError => new ServiceError(kind, code, message, field);
