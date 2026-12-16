@@ -23,6 +23,7 @@ FROM base AS deps
 COPY .npmrc package.json package-lock.json ./
 COPY packages/colors/package.json packages/colors/
 COPY packages/ui/package.json packages/ui/
+COPY packages/server/package.json packages/server/
 COPY base-app/package.json base-app/
 RUN npm ci
 
@@ -40,11 +41,14 @@ ENV NODE_ENV=production \
 COPY .npmrc package.json package-lock.json ./
 COPY packages/colors/package.json packages/colors/
 COPY packages/ui/package.json packages/ui/
+COPY packages/server/package.json packages/server/
 COPY base-app/package.json base-app/
 RUN npm ci --omit=dev \
     && npm cache clean --force
 # the server reads the email colours from @apps/colors (server/services/mail-templates.ts)
 COPY --from=build /app/packages/colors/src ./packages/colors/src
+# the server core (@apps/server: http, db, log, mail, storage) is imported at run time
+COPY --from=build /app/packages/server/src ./packages/server/src
 COPY --from=build /app/base-app/server ./base-app/server
 COPY --from=build /app/base-app/shared ./base-app/shared
 COPY --from=build /app/base-app/lib ./base-app/lib

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   contentSecurityPolicy,
@@ -85,5 +85,39 @@ describe('.vercelignore', () => {
     }
     expect([...ignored].some((l) => l.replace(/^\//, '') === 'dist')).toBe(true);
     expect([...ignored].some((l) => l.startsWith('/data'))).toBe(true);
+  });
+});
+
+describe('Dockerfile and the kit packages', () => {
+  const docker = read('Dockerfile');
+  const repo = join(root, '..');
+  const packages = ['colors', 'ui', 'server'].filter((p) => existsSync(join(repo, 'packages', p)));
+  const imported = (name: string): boolean => {
+    const walk = (dir: string): boolean =>
+      readdirSync(dir, { withFileTypes: true }).some((e) =>
+        e.isDirectory()
+          ? walk(join(dir, e.name))
+          : e.name.endsWith('.ts') &&
+            !e.name.endsWith('.test.ts') &&
+            readFileSync(join(dir, e.name), 'utf8').includes(`'@apps/${name}`),
+      );
+    return walk(join(root, 'server'));
+  };
+
+  it('installs every packages/* workspace in both the build and the runtime stage (#95 broke the deploy)', () => {
+    for (const p of packages) {
+      const copies = docker
+        .split('\n')
+        .filter((l) => l.trim() === `COPY packages/${p}/package.json packages/${p}/`);
+      expect(copies, `packages/${p}/package.json`).toHaveLength(2);
+    }
+  });
+
+  it('ships the source of every package the server imports at run time', () => {
+    for (const p of packages.filter(imported)) {
+      expect(docker, `packages/${p}/src`).toContain(
+        `COPY --from=build /app/packages/${p}/src ./packages/${p}/src`,
+      );
+    }
   });
 });
