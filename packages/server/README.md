@@ -16,8 +16,8 @@ every app on its next bump. The design and the plan for what comes next are in
 | `@apps/server/oauth` | `createAgentOAuth`: the OAuth 2.1 sign-in for agents (PKCE S256, Client ID Metadata Documents, RFC 9728/8414 documents, rotating refresh families, RFC 7009 revoke) and the consent calls `readRequest`, `approveRequest`, `denyRequest` |
 | `@apps/server/platform` | the platform tables every app shares (`PLATFORM_MIGRATIONS`, namespace `platform`, `BASELINE_PROVIDED_BY`, adopted without touching an existing database), their repositories (`createPlatformRepositories(db)`: users, sessions, auth tokens, audit, jobs with `claimNext`, notifications, outbound emails, app settings), `checkPlatformSchema`, the wire types and the collaborator interfaces with their no-ops (`src/platform/README.md`) |
 | `@apps/server/jobs` | the job queue: `createJobsService` (enqueue in the caller's transaction, polling runner, retries with backoff, schedules, the admin `list` and `retry`), `defineJob`, `PermanentJobError`, `registerHousekeeping` (`retention`, `sweeps`). Options: `prefix:*` handlers, `start(kinds)` for a process that runs only some kinds, `idleAfterMs` with `activity()`, `createError` |
-| `@apps/server/realtime` | the realtime hub and event bus (job J3; empty until it lands) |
-| `@apps/server/outbox` | the mail outbox and templates (job J4; empty until it lands) |
+| `@apps/server/realtime` | `createRealtimeHub`, `EventBus`, `createEventsService`: audiences for one session, roles or admins, a per-stream `filterFor` (a filter that throws sends that stream nothing) |
+| `@apps/server/outbox` | the mail outbox (development mail masked before it is stored, dev links, an idempotent send job) and the mail templates (the app passes its palette in) |
 | `@apps/server/notifications` | the notifications service (job J5; empty until it lands) |
 | `@apps/server/settings` | the settings service and its registry types (job J6; empty until it lands) |
 | `@apps/server/limits` | the rate-limit stores, in memory and in the database (job J7; empty until it lands) |

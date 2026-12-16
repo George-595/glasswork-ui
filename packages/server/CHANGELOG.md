@@ -5,6 +5,8 @@ A change in behaviour is a minor version and a line here; a change an app must a
 
 ## Unreleased
 
+## 1.0.47
+
 - **Added** `@apps/server/jobs`: `createJobsService`, `defineJob`, `PermanentJobError`,
   `registerHousekeeping`. Options: `prefix:*` handlers, `start(kinds)` (a process that runs only some
   kinds), `idleAfterMs` with `activity()` (stop polling while idle), `createError` (the app's own
@@ -12,6 +14,10 @@ A change in behaviour is a minor version and a line here; a change an app must a
   (`{ name, run(now) }[]`, one job each, so one failing never stops the others).
 - **Fixed** a `stop()` while a poll was in flight let that poll re-arm the timer after the next
   `start()`, leaving two poll loops. Each `start()` now has its own generation.
+- **Added** `@apps/server/realtime`: the hub, event bus and events service; audiences for one
+  session or a list of roles; a per-stream `filterFor` (a throwing filter sends that stream nothing).
+- **Added** `@apps/server/outbox`: the outbox and mail templates; development mail masked before it
+  is stored and dev links as before; the app passes its palette in.
 
 ## 1.0.46
 
