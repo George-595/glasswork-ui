@@ -1,3 +1,5 @@
+import type { RequestContext, Route } from '@apps/server/http';
+import { HttpError, sendJson } from '@apps/server/http';
 import type {
   AccountResponse,
   AccountSessionsResponse,
@@ -8,9 +10,6 @@ import type {
   SessionUser,
   UpdateAccountResponse,
 } from '../../shared/api.ts';
-import { HttpError } from '../infra/http/errors.ts';
-import { sendJson } from '../infra/http/json.ts';
-import type { RequestContext, Route } from '../infra/http/types.ts';
 import { AVATAR_MAX_BYTES, type Services } from '../services/index.ts';
 import { clientIp, sessionToken } from './auth.ts';
 import { declaredLength, drainBody, rawBody, readObjectBody, stringField } from './body.ts';

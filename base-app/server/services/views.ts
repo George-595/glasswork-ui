@@ -1,7 +1,7 @@
+import type { DbClient } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
+import { validate } from '@apps/server/schema';
 import type { SavedView, SessionUser, VisualTool } from '../../shared/api.ts';
-import type { DbClient } from '../infra/db/types.ts';
-import { newId } from '../lib/ids.ts';
-import { validate } from '../lib/schema.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { renderSaved, VISUAL_SCHEMAS } from './actions/visuals.ts';
 import type { DataService } from './data.ts';

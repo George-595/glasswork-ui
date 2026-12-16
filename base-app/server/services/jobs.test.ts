@@ -1,8 +1,8 @@
+import type { DbClient } from '@apps/server/db';
+import { createDbClient, migrate } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDbClient } from '../infra/db/index.ts';
-import { migrate } from '../infra/db/migrate.ts';
-import type { DbClient } from '../infra/db/types.ts';
-import { newId } from '../lib/ids.ts';
+import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';
 import {
   backoffMs,
@@ -58,7 +58,7 @@ async function enqueue(jobs: JobsService, kind: string, payload: unknown = {}, o
 beforeEach(async () => {
   clock = new Date(T0);
   db = await createDbClient('sqlite::memory:');
-  await migrate(db);
+  await migrate(db, MIGRATIONS);
   await db.execute(
     `INSERT INTO users (id, email, name, role, status, team, created_at, updated_at)
      VALUES ('admin-1', 'ada@example.com', 'Ada Admin', 'admin', 'active', 'Ops', ?, ?)`,

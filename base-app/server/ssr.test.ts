@@ -6,9 +6,9 @@
 import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { viteSource } from '@apps/server/http';
 import type { ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { viteSource } from './infra/http/ssr-source.ts';
 import {
   ADMIN_EMAIL,
   ADMIN_PASSWORD,

@@ -1,5 +1,5 @@
-import type { DbClient } from '../infra/db/types.ts';
-import { type Logger, silentLogger } from '../infra/log/logger.ts';
+import type { DbClient } from '@apps/server/db';
+import { type Logger, silentLogger } from '@apps/server/log';
 import { createRepositories } from '../repositories/index.ts';
 import { defineJob, type JobDefinition, type JobsService } from './jobs.ts';
 

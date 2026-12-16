@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { DbExecutor } from '../infra/db/types.ts';
-import { newId } from '../lib/ids.ts';
+import type { DbExecutor } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import type { AuthTokenRecord, TokenPurpose } from '../repositories/auth-tokens.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { ServiceError } from './errors.ts';

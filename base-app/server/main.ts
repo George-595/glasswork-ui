@@ -1,6 +1,6 @@
+import { errorFields } from '@apps/server/log';
 import { createApp } from './app.ts';
 import { EnvError, readServerEnv, type ServerEnv } from './config/env.ts';
-import { errorFields } from './infra/log/logger.ts';
 
 /* The long-lived Node process: reads config, builds the app (server/app.ts), listens on a port,
    runs the job poller and shuts down cleanly. On Vercel, api/index.ts takes this place. */

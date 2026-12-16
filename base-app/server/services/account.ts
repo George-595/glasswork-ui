@@ -1,6 +1,6 @@
+import type { DbClient } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import type { AccountProfile, AccountSession, SessionUser } from '../../shared/api.ts';
-import type { DbClient } from '../infra/db/types.ts';
-import { newId } from '../lib/ids.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { formatWhen } from './credentials.ts';
 import { ServiceError } from './errors.ts';

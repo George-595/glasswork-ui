@@ -1,4 +1,4 @@
-import type { DbExecutor } from '../infra/db/types.ts';
+import type { DbExecutor } from '@apps/server/db';
 import { agentRepository, savedViewsRepository } from './agent.ts';
 import { appSettingsRepository } from './app-settings.ts';
 import { authTokensRepository } from './auth-tokens.ts';

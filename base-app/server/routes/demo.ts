@@ -1,6 +1,6 @@
+import type { RequestGate } from '@apps/server/http';
+import { HttpError } from '@apps/server/http';
 import { DEMO_AI_MESSAGE, DEMO_LOGIN } from '../config/env.ts';
-import { HttpError } from '../infra/http/errors.ts';
-import type { RequestGate } from '../infra/http/types.ts';
 
 /* DEMO_MODE: the shared demo login may look at everything and change nothing. Every request
    from it that would change something is refused, except signing out. Any other account (the

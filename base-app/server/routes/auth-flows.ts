@@ -1,11 +1,11 @@
+import type { Route } from '@apps/server/http';
+import { sendJson } from '@apps/server/http';
 import type {
   AcceptInviteResponse,
   ForgotPasswordResponse,
   InviteInfoResponse,
   ResetPasswordResponse,
 } from '../../shared/api.ts';
-import { sendJson } from '../infra/http/json.ts';
-import type { Route } from '../infra/http/types.ts';
 import type { Services } from '../services/index.ts';
 import { clientIp, sessionCookie, userAgentOf } from './auth.ts';
 import { readObjectBody, stringField } from './body.ts';

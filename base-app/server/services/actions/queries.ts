@@ -1,3 +1,4 @@
+import type { Infer } from '@apps/server/schema';
 import {
   AGGREGATE_GROUPS,
   AGGREGATE_METRICS,
@@ -7,7 +8,6 @@ import {
 } from '../../../lib/aggregate.ts';
 import { TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from '../../../lib/transactions.ts';
 import type { ValueFormat, VisualSeries } from '../../../shared/api.ts';
-import type { Infer } from '../../lib/schema.ts';
 import type { DataService } from '../data.ts';
 import { ServiceError } from '../errors.ts';
 

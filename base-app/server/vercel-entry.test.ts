@@ -3,10 +3,9 @@ import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createDbClient, migrate } from '@apps/server/db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { shouldDrain } from '../api/index.ts';
-import { createDbClient } from './infra/db/index.ts';
-import { migrate } from './infra/db/migrate.ts';
 import { MIGRATIONS } from './infra/db/migrations/index.ts';
 import { seedIfEmpty } from './services/index.ts';
 
@@ -217,7 +216,7 @@ describe('api/index.ts boot: verify only, never migrate', () => {
     const db = tempDb();
     // migrated but never seeded: a boot that seeded would create the admin
     const raw = await createDbClient(db.url);
-    await migrate(raw);
+    await migrate(raw, MIGRATIONS);
     await raw.close();
     const before = await schemaOf(db.url);
     expect(before.users).toBe(0);

@@ -2,18 +2,23 @@ import { existsSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createDbClient, migrate, verifySchema } from '@apps/server/db';
+import {
+  createApiServer,
+  createShield,
+  createSsrHandler,
+  createStaticHandler,
+  distSource,
+  type SsrSource,
+  startViteDev,
+  type ViteDev,
+} from '@apps/server/http';
+import { createLogger, errorFields, type Logger } from '@apps/server/log';
+import { createMailTransport } from '@apps/server/mail';
+import { createLocalFileStorage } from '@apps/server/storage';
 import { DEMO_LOGIN, DEV_ADMIN_PASSWORD, describeEnv, type ServerEnv } from './config/env.ts';
-import { createDbClient } from './infra/db/index.ts';
-import { migrate, verifySchema } from './infra/db/migrate.ts';
-import { createApiServer } from './infra/http/server.ts';
-import { createShield } from './infra/http/shield.ts';
-import { createSsrHandler, type SsrSource } from './infra/http/ssr.ts';
-import { distSource, startViteDev, type ViteDev } from './infra/http/ssr-source.ts';
-import { createStaticHandler } from './infra/http/static.ts';
+import { MIGRATIONS } from './infra/db/migrations/index.ts';
 import { createLlmClient } from './infra/llm/index.ts';
-import { createLogger, errorFields, type Logger } from './infra/log/logger.ts';
-import { createMailTransport } from './infra/mail/index.ts';
-import { createLocalFileStorage } from './infra/storage/index.ts';
 import { sessionToken, setTrustProxy } from './routes/auth.ts';
 import { createDemoGate } from './routes/demo.ts';
 import { createRoutes } from './routes/index.ts';
@@ -60,7 +65,7 @@ export async function createApp(
 
   const db = await createDbClient(env.databaseUrl, { poolMax: env.dbPoolMax });
   if (schema === 'migrate') {
-    const applied = await migrate(db);
+    const applied = await migrate(db, MIGRATIONS);
     log.info('migrations', { applied, driver: db.driver });
 
     const seed = await seedIfEmpty(db, {
@@ -77,7 +82,7 @@ export async function createApp(
     }
   } else {
     try {
-      await verifySchema(db, undefined, { warn: (msg, fields) => log.warn(msg, fields) });
+      await verifySchema(db, MIGRATIONS, { warn: (msg, fields) => log.warn(msg, fields) });
     } catch (err) {
       await db.close().catch(() => undefined);
       throw err;

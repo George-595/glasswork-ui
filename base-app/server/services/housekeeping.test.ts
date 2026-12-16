@@ -1,8 +1,8 @@
+import type { DbClient } from '@apps/server/db';
+import { createDbClient, migrate } from '@apps/server/db';
+import { newId } from '@apps/server/ids';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDbClient } from '../infra/db/index.ts';
-import { migrate } from '../infra/db/migrate.ts';
-import type { DbClient } from '../infra/db/types.ts';
-import { newId } from '../lib/ids.ts';
+import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { registerHousekeeping } from './housekeeping.ts';
 import { createJobsService, type JobsService } from './jobs.ts';
@@ -16,7 +16,7 @@ let jobs: JobsService;
 
 beforeEach(async () => {
   db = await createDbClient('sqlite::memory:');
-  await migrate(db);
+  await migrate(db, MIGRATIONS);
   jobs = createJobsService(db, { now: () => NOW, random: () => 0.5 });
   registerHousekeeping(jobs, db, { now: () => NOW });
   await db.execute(

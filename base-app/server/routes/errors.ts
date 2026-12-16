@@ -1,4 +1,4 @@
-import { HttpError } from '../infra/http/errors.ts';
+import { HttpError } from '@apps/server/http';
 import { ServiceError } from '../services/index.ts';
 
 /* Maps a service's business-rule failure to the HTTP envelope. Anything that

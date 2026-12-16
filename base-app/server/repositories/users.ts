@@ -1,5 +1,5 @@
+import type { DbExecutor } from '@apps/server/db';
 import type { Role, User, UserStatus } from '../../shared/api.ts';
-import type { DbExecutor } from '../infra/db/types.ts';
 
 /* SQL for users. Repositories map rows to records and back; they hold no
    business rules (those live in services/). password_hash never leaves this

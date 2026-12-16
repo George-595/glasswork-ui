@@ -1,5 +1,5 @@
-import { type Dialect, dialectFor } from './dialect.ts';
-import type { Migration } from './types.ts';
+import type { Migration } from '@apps/server/db';
+import { type Dialect, dialectFor } from '@apps/server/db';
 
 /* The baseline schema. See ../SCHEMA.md for the diagram and every table's purpose, and
    schema-conventions.test.ts for the rules this file is held to:

@@ -49,6 +49,7 @@
   },
   "dependencies": {
     "@apps/colors": "1.0.38",
+    "@apps/server": "1.0.38",
     "@apps/ui": "1.0.38",
     "mysql2": "3.24.6",
     "pg": "8.23.1",

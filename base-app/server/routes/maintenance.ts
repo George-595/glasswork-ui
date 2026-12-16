@@ -1,5 +1,5 @@
-import { HttpError } from '../infra/http/errors.ts';
-import type { RequestGate } from '../infra/http/types.ts';
+import type { RequestGate } from '@apps/server/http';
+import { HttpError } from '@apps/server/http';
 import type { Services } from '../services/index.ts';
 
 /* Maintenance mode, as a gate on the HTTP layer (main.ts passes it to createApiServer).

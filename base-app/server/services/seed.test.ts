@@ -1,12 +1,12 @@
+import { createDbClient, migrate } from '@apps/server/db';
 import { describe, expect, it } from 'vitest';
-import { createDbClient } from '../infra/db/index.ts';
-import { migrate } from '../infra/db/migrate.ts';
+import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { verifyPassword } from './passwords.ts';
 import { seedIfEmpty } from './seed.ts';
 
 const fresh = async () => {
   const db = await createDbClient('sqlite::memory:');
-  await migrate(db);
+  await migrate(db, MIGRATIONS);
   return db;
 };
 const adminHash = async (db: Awaited<ReturnType<typeof fresh>>, email: string) =>
