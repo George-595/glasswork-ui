@@ -255,7 +255,7 @@ const DEMO_NOTE = [
 ].join('\n');
 
 /** The agent-access paths: the MCP door, the OAuth endpoints and their well-known documents. */
-function isAgentDoor(path: string): boolean {
+export function isAgentDoor(path: string): boolean {
   return (
     path === '/api/mcp' ||
     path.startsWith('/oauth/') ||
