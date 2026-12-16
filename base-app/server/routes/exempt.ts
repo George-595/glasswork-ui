@@ -144,3 +144,14 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
     reason: 'an operator’s database probe; nothing a person acts on',
   },
 ];
+
+/** Paths the Vercel function (api/index.ts) answers itself, before the route table. They are
+    checked with the table: each is exempt here, with its reason, or is a table route it only
+    answers differently on Vercel. */
+export const VERCEL_FRONT_ROUTES: readonly ExemptRoute[] = [
+  {
+    method: 'GET',
+    path: '/api/cron/jobs',
+    reason: 'Vercel Cron runs due jobs; bearer CRON_SECRET only, nothing a person or agent calls',
+  },
+];

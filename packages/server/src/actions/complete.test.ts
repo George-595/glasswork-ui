@@ -48,12 +48,24 @@ describe('assertAgentComplete', () => {
       { method: 'GET', path: '/api/gone', reason: 'a route that was removed' },
     ]);
     expect(c).toEqual({
+      duplicate: [],
       uncovered: [],
       unexplained: ['GET /api/health'],
       doubled: ['GET /api/notes'],
       stale: ['GET /api/gone'],
       unserved: [],
     });
+  });
+
+  it('refuses an exemption listed twice', () => {
+    expect(agentCompleteness(routes, registry, [health, health]).duplicate).toEqual([
+      'GET /api/health',
+    ]);
+  });
+
+  it('matches whatever the params are called and whatever case the method is in', () => {
+    const c = agentCompleteness([{ method: 'patch', path: '/api/notes/:x' }], registry, []);
+    expect(c.uncovered).toEqual([]);
   });
 
   it('notices an action binding the route table does not serve', () => {

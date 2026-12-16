@@ -17,6 +17,8 @@ export interface AgentExemption extends RouteKey {
 export interface AgentCompleteness {
   /** Routes that are neither an action's binding nor exempt. */
   uncovered: string[];
+  /** Exemptions listed more than once. */
+  duplicate: string[];
   /** Exemptions with no reason, or a reason too short to say anything. */
   unexplained: string[];
   /** Exemptions for a route that is also an action's binding: one or the other. */
@@ -45,7 +47,10 @@ export function agentCompleteness(
     ),
   );
   const exempt = new Map(exemptions.map((e) => [key(e), e]));
+  const seen = new Set<string>();
+  const duplicate = exemptions.map(key).filter((k) => seen.has(k) || !seen.add(k));
   return {
+    duplicate,
     uncovered: [...routeKeys].filter((k) => !bound.has(k) && !exempt.has(k)),
     unexplained: exemptions.filter((e) => e.reason.trim().length < MIN_REASON).map(key),
     doubled: [...exempt.keys()].filter((k) => bound.has(k)),
@@ -65,6 +70,7 @@ export function assertAgentComplete(
     ...c.uncovered.map(
       (k) => `${k}: neither an action nor exempt (make it an action, or exempt it with a reason)`,
     ),
+    ...c.duplicate.map((k) => `${k}: exempt twice`),
     ...c.unexplained.map((k) => `${k}: exempt without a reason`),
     ...c.doubled.map((k) => `${k}: an action and exempt; drop the exemption`),
     ...c.stale.map((k) => `${k}: exempt, but no such route`),
