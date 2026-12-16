@@ -1,5 +1,6 @@
 import type { DbClient } from '@apps/server/db';
 import { newId } from '@apps/server/ids';
+import type { LlmService } from '@apps/server/llm';
 import type {
   AgentApprovalPart,
   AgentContext,
@@ -22,7 +23,6 @@ import { createRepositories } from '../repositories/index.ts';
 import type { ActionContext, ActionRegistry, ApprovalText } from './actions/define.ts';
 import { VISUAL_TOOLS } from './actions/visuals.ts';
 import { ServiceError } from './errors.ts';
-import type { LlmService } from './llm.ts';
 
 /* The agent: a conversation with the model in which it acts through the app's actions
    (services/actions). One run is one request from the page:

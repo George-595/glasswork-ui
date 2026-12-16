@@ -90,16 +90,30 @@ export function createGeminiClient(o: LlmClientOptions<'gemini'>): LlmClient<'ge
         apiKey: o.apiKey,
         signal: opts?.signal,
       });
-      const result = parseResponse(raw, model);
-      reportUsage(o.onUsage, {
-        provider: PROVIDER,
-        model,
-        usage: result.usage ?? {},
-        stopReason: result.stopReason,
-        streamed: false,
-        ok: true,
-      });
-      return result;
+      try {
+        const result = parseResponse(raw, model);
+        reportUsage(o.onUsage, {
+          provider: PROVIDER,
+          model,
+          usage: result.usage ?? {},
+          stopReason: result.stopReason,
+          streamed: false,
+          ok: true,
+        });
+        return result;
+      } catch (err) {
+        // A safety refusal or an unusable body was still billed: report it, like Anthropic.
+        if (err instanceof LlmError && err.usage) {
+          reportUsage(o.onUsage, {
+            provider: PROVIDER,
+            model,
+            usage: err.usage,
+            streamed: false,
+            ok: false,
+          });
+        }
+        throw err;
+      }
     },
     async *stream(req, opts) {
       const model = req.model ?? o.model;
@@ -250,23 +264,36 @@ function usageOf(raw: unknown, into: LlmUsage = {}): LlmUsage {
   return out;
 }
 
+/** An error that keeps what the call was billed (the usage Gemini reported with it). */
+function billed(err: LlmError, usage: LlmUsage): LlmError {
+  if (hasUsage(usage)) err.usage = usage;
+  return err;
+}
+
 function parseResponse(raw: unknown, model: string): LlmCompleteResult<'gemini'> {
   if (!isRecord(raw)) {
     throw new LlmError('bad_response', PROVIDER, 'Unexpected Gemini response shape');
   }
+  const usage = usageOf(raw.usageMetadata);
 
   const feedback = raw.promptFeedback;
   if (isRecord(feedback) && typeof feedback.blockReason === 'string') {
-    throw new LlmError('refusal', PROVIDER, `Prompt blocked: ${feedback.blockReason}`, 200);
+    throw billed(
+      new LlmError('refusal', PROVIDER, `Prompt blocked: ${feedback.blockReason}`, 200),
+      usage,
+    );
   }
 
   if (!Array.isArray(raw.candidates) || !isRecord(raw.candidates[0])) {
-    throw new LlmError('bad_response', PROVIDER, 'Gemini response has no candidates');
+    throw billed(
+      new LlmError('bad_response', PROVIDER, 'Gemini response has no candidates'),
+      usage,
+    );
   }
   const candidate = raw.candidates[0];
   const finish = typeof candidate.finishReason === 'string' ? candidate.finishReason : 'unknown';
   if (BLOCKING_FINISH_REASONS.includes(finish)) {
-    throw new LlmError('refusal', PROVIDER, `Response blocked: ${finish}`, 200);
+    throw billed(new LlmError('refusal', PROVIDER, `Response blocked: ${finish}`, 200), usage);
   }
 
   let text = '';
@@ -286,7 +313,7 @@ function parseResponse(raw: unknown, model: string): LlmCompleteResult<'gemini'>
     provider: PROVIDER,
     model,
     stopReason: finish,
-    usage: usageOf(raw.usageMetadata),
+    usage,
     toolCalls,
   };
 }

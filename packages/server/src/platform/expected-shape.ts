@@ -803,6 +803,47 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
       ],
       checks: [],
     },
+    {
+      name: 'rate_limit_hits',
+      columns: [
+        {
+          name: 'id',
+          type: 'varchar(36)',
+          precision: null,
+          nullable: false,
+        },
+        {
+          name: 'bucket',
+          type: 'varchar(100)',
+          precision: null,
+          nullable: false,
+        },
+        {
+          name: 'created_at',
+          type: 'text',
+          precision: null,
+          nullable: false,
+        },
+      ],
+      primaryKey: {
+        name: 'pk_rate_limit_hits',
+        columns: ['id'],
+      },
+      foreignKeys: [],
+      indexes: [
+        {
+          name: 'ix_rate_limit_hits_created_at',
+          columns: ['created_at'],
+          unique: false,
+        },
+        {
+          name: 'ix_rate_limit_hits_bucket_created_at',
+          columns: ['bucket', 'created_at'],
+          unique: false,
+        },
+      ],
+      checks: [],
+    },
   ],
   postgres: [
     {
@@ -899,7 +940,7 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
           unique: true,
         },
       ],
-      checks: ['ck_users_role', 'ck_users_status', 'ck_users_email_lower'],
+      checks: ['ck_users_email_lower', 'ck_users_role', 'ck_users_status'],
     },
     {
       name: 'files',
@@ -1234,7 +1275,7 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
           unique: false,
         },
       ],
-      checks: ['ck_audit_events_outcome', 'ck_audit_events_action'],
+      checks: ['ck_audit_events_action', 'ck_audit_events_outcome'],
     },
     {
       name: 'notifications',
@@ -1302,13 +1343,13 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
       ],
       indexes: [
         {
-          name: 'ix_notifications_user_id_read_at',
-          columns: ['user_id', 'read_at'],
+          name: 'ix_notifications_user_id_created_at',
+          columns: ['user_id', 'created_at'],
           unique: false,
         },
         {
-          name: 'ix_notifications_user_id_created_at',
-          columns: ['user_id', 'created_at'],
+          name: 'ix_notifications_user_id_read_at',
+          columns: ['user_id', 'read_at'],
           unique: false,
         },
       ],
@@ -1361,7 +1402,7 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
         },
       ],
       indexes: [],
-      checks: ['ck_notification_preferences_in_app', 'ck_notification_preferences_email'],
+      checks: ['ck_notification_preferences_email', 'ck_notification_preferences_in_app'],
     },
     {
       name: 'jobs',
@@ -1462,7 +1503,7 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
           unique: true,
         },
       ],
-      checks: ['ck_jobs_status', 'ck_jobs_attempts'],
+      checks: ['ck_jobs_attempts', 'ck_jobs_status'],
     },
     {
       name: 'outbound_emails',
@@ -1598,6 +1639,47 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
         {
           name: 'ix_app_settings_updated_by_user_id',
           columns: ['updated_by_user_id'],
+          unique: false,
+        },
+      ],
+      checks: [],
+    },
+    {
+      name: 'rate_limit_hits',
+      columns: [
+        {
+          name: 'id',
+          type: 'character varying',
+          precision: null,
+          nullable: false,
+        },
+        {
+          name: 'bucket',
+          type: 'character varying',
+          precision: null,
+          nullable: false,
+        },
+        {
+          name: 'created_at',
+          type: 'timestamp with time zone',
+          precision: 3,
+          nullable: false,
+        },
+      ],
+      primaryKey: {
+        name: 'pk_rate_limit_hits',
+        columns: ['id'],
+      },
+      foreignKeys: [],
+      indexes: [
+        {
+          name: 'ix_rate_limit_hits_bucket_created_at',
+          columns: ['bucket', 'created_at'],
+          unique: false,
+        },
+        {
+          name: 'ix_rate_limit_hits_created_at',
+          columns: ['created_at'],
           unique: false,
         },
       ],
@@ -2398,6 +2480,47 @@ export const EXPECTED_SHAPE: Record<DbDriver, readonly TableInfo[]> = {
         {
           name: 'ix_app_settings_updated_by_user_id',
           columns: ['updated_by_user_id'],
+          unique: false,
+        },
+      ],
+      checks: [],
+    },
+    {
+      name: 'rate_limit_hits',
+      columns: [
+        {
+          name: 'id',
+          type: 'varchar',
+          precision: null,
+          nullable: false,
+        },
+        {
+          name: 'bucket',
+          type: 'varchar',
+          precision: null,
+          nullable: false,
+        },
+        {
+          name: 'created_at',
+          type: 'datetime',
+          precision: 3,
+          nullable: false,
+        },
+      ],
+      primaryKey: {
+        name: 'PRIMARY',
+        columns: ['id'],
+      },
+      foreignKeys: [],
+      indexes: [
+        {
+          name: 'ix_rate_limit_hits_bucket_created_at',
+          columns: ['bucket', 'created_at'],
+          unique: false,
+        },
+        {
+          name: 'ix_rate_limit_hits_created_at',
+          columns: ['created_at'],
           unique: false,
         },
       ],

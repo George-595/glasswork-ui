@@ -1,3 +1,4 @@
+import { hashPassword } from '@apps/server/auth';
 import type { DbClient } from '@apps/server/db';
 import {
   FAKE_NOW,
@@ -10,7 +11,6 @@ import {
   getUsers,
 } from '../../fixtures/index.ts';
 import { createRepositories } from '../repositories/index.ts';
-import { hashPassword } from './passwords.ts';
 
 /* After migrations: fills EMPTY tables with the deterministic demo fixtures
    (development only, unless seedDemoData says otherwise), and makes sure the

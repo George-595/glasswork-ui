@@ -5,6 +5,23 @@ A change in behaviour is a minor version and a line here; a change an app must a
 
 ## Unreleased
 
+## 1.0.50
+
+- **Changed** (template) the base app counts every sign-in, token and password limit in the
+  database store (`databaseRateStore`), so every instance of a serverless host shares one budget;
+  sign-in stays closed when the database cannot count. `createServices` takes an optional
+  `rateStore` (tests pass `memoryRateStore`) and hands the store's `sweep` to housekeeping.
+  Template files that only re-exported the package are gone (`rate-limit.ts`, `passwords.ts`,
+  `session-user.ts`, `llm.ts`, `housekeeping.ts`): import from `@apps/server/limits`, `auth`,
+  `llm` and `jobs`.
+- **Fixed** `checkPlatformSchema` now knows `rate_limit_hits` (`platform:003_rate_limits`): a
+  database that lacks the table reports it `missing`, and one whose table differs reports
+  `different`.
+- **Fixed** `introspect()` lists a Postgres or MySQL table's indexes and constraints in name order, so
+  two databases with the same shape compare equal whatever order the catalogue returned them in.
+- **Fixed** Gemini `complete()` keeps what a safety refusal, a blocked prompt or a body with no
+  candidates was billed, like Anthropic: it calls `onUsage` (`ok: false`) and sets `err.usage`.
+
 ## 1.0.49
 
 - **Added** `@apps/server/auth`: one sign-in path whatever proves the person.

@@ -346,6 +346,31 @@ describe('gemini request fields', () => {
     expect((err as LlmError).message).not.toContain('g-secret');
     expect(seen[0]).toMatchObject({ ok: false, streamed: true, usage: { inputTokens: 9 } });
   });
+
+  it('complete() keeps the billed usage on a safety refusal and on an unusable body', async () => {
+    const bodies = [
+      {
+        candidates: [{ finishReason: 'SAFETY' }],
+        usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 1 },
+      },
+      { candidates: [], usageMetadata: { promptTokenCount: 4 } },
+      { promptFeedback: { blockReason: 'OTHER' }, usageMetadata: { promptTokenCount: 3 } },
+    ];
+    const usages = [{ inputTokens: 7, outputTokens: 1 }, { inputTokens: 4 }, { inputTokens: 3 }];
+    const codes = ['refusal', 'bad_response', 'refusal'];
+    for (const [i, body] of bodies.entries()) {
+      const seen: LlmUsageRecord[] = [];
+      const r = recorder([json(body)]);
+      const client = gemini(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+      const err = await client.complete(ask).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(LlmError);
+      expect((err as LlmError).code).toBe(codes[i]);
+      expect((err as LlmError).usage).toEqual(usages[i]);
+      expect(seen).toEqual([
+        { provider: 'gemini', model: 'gemini-x', usage: usages[i], streamed: false, ok: false },
+      ]);
+    }
+  });
 });
 
 describe('test-environment guard', () => {

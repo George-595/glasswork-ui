@@ -4,7 +4,7 @@ import {
   type CredentialsDeps as PackageDeps,
 } from '@apps/server/auth';
 import type { DbClient, DbExecutor } from '@apps/server/db';
-import { memoryRateStore, type RateStore } from '@apps/server/limits';
+import type { RateStore } from '@apps/server/limits';
 import type { SessionUser } from '../../shared/api.ts';
 import type { SignedIn } from './auth.ts';
 import { EXTRA_BLOCKED_PASSWORDS } from './password-policy.ts';
@@ -22,7 +22,7 @@ import type { TokenService } from './tokens.ts';
    (read the header of its `credentials.ts` for the security decisions: the same answer and a
    floor on the time for a known and an unknown address, tokens spent in the transaction of the
    change, every session and agent connection ended by a reset); this file keeps the template's
-   names and signatures, counts attempts in memory unless given a shared `rateStore`, and throws
+   names and signatures, counts attempts in the `rateStore` it is given, and throws
    ServiceError. */
 export { formatWhen };
 
@@ -53,15 +53,15 @@ export interface CredentialsDeps {
     tokenPerIp?: number;
     windowMs?: number;
   };
-  /** Where attempts are counted. Default: in memory. */
-  rateStore?: RateStore;
+  /** Where attempts are counted (the database store in createServices). */
+  rateStore: RateStore;
 }
 
 export function createCredentialsService(deps: CredentialsDeps) {
   const { limits, rateStore, ...rest } = deps;
   const options: PackageDeps = {
     ...rest,
-    limits: rateStore ?? memoryRateStore(deps.now ? { now: deps.now } : {}),
+    limits: rateStore,
     createError: createServiceError,
     passwordPolicy: { extraBlocked: EXTRA_BLOCKED_PASSWORDS },
     ...(limits ? { tuning: limits } : {}),

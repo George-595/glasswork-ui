@@ -4,12 +4,17 @@ The business rules, independent of HTTP: `auth.ts` (sign-in, sessions, rate limi
 `data.ts` (the read models, and the user writes: invite, change role or status, resend an
 invite, each audited), `kpi-range.ts` (the KPIs over a 7/30/90-day range, compared with the
 range before: revenue from the daily history, the other three from their weekly trend),
-`llm.ts` (provider choice, tools passed through), `seed.ts`
-(demo data into empty tables, the admin account), `passwords.ts` (scrypt), `notifications.ts` (the `Notifier` every service tells people through: preferences per kind,
+`seed.ts`
+(demo data into empty tables, the admin account), `notifications.ts` (the `Notifier` every service tells people through: preferences per kind,
 the inbox row, the email through the Outbox, and the push queued with `afterCommit`; plus the inbox reads, keyset
 paging, the preferences and the admin test and broadcast), `events.ts` (the in-process `RealtimeHub`, the
 `EventBus` seam for more than one process, and the service that attaches `GET /api/events` streams).
 
+- **From the package (`index.ts` wires them):** `@apps/server/llm` (`createLlmService`: provider choice, tools passed
+  through), `@apps/server/auth` (`hashPassword`, `verifyPassword`), `@apps/server/jobs` (`registerHousekeeping`) and
+  `@apps/server/limits`. A file here that only re-exported one of them was deleted in M3 J10 (`rate-limit.ts`,
+  `passwords.ts`, `session-user.ts`, `llm.ts`, `housekeeping.ts`); the files that remain add the template's names,
+  its `ServiceError`, its registries or its colours (`docs/SERVER-PLATFORM.md`).
 - **`actions/`:** everything the app can do, defined once with `defineAction` (`define.ts`): a name,
   a JSON-Schema input (`@apps/server/schema`, which also types `run`), an `effect` (read, visual,
   write), the least `role`, and `confirm`/`destructive` for writes the assistant must ask about.
@@ -47,8 +52,9 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   could run, capped at `AGENT_ROLE_CAP` (editor), minus sensitive, `confirm` and `agent: false`), the `sweep_agent_access`
   daily job, and the `AgentRevoker` the account, credentials and data services call after a password change, "sign out
   others", a reset or a suspension. Its actions are `actions/agent-access.ts`.
-- **`housekeeping.ts`:** the scheduled sweeps and retention (sessions, tokens, read notifications 90 d,
-  finished jobs 14 d, emails 30 d). `prune_jobs` is also the retention of job dedupe keys.
+- **Housekeeping** is `registerHousekeeping` from `@apps/server/jobs`, called in `index.ts` (sessions, tokens, read
+  notifications 90 d, finished jobs 14 d, emails 30 d; `prune_jobs` is also the retention of job dedupe keys). The one
+  app sweep, `rate_limit_hits`, is the database rate store's `sweep`, passed in `sweeps`.
 - **Inside a transaction, pass the `tx`.** SQLite has one connection and a transaction holds it, so a read
   through the client from inside `db.transaction` waits for itself forever. Anything a service reads while
   it is called with a `tx` (the outbox reads the workspace name) takes the `tx` too.
@@ -72,7 +78,11 @@ The account and sign-in flows:
 - `files.ts`: avatar upload and file access. A hard 2 MB limit enforced while streaming, a SHA-256 on the
   way, and a magic-byte sniff that must agree with the declared type. An avatar is readable by any
   signed-in user, an attachment only by its owner; anyone else gets the same 404 as a missing file.
-- `rate-limit.ts`: an in-memory sliding window used by the above.
+- **Rate limits** are `@apps/server/limits`. `createServices` builds one `databaseRateStore` (table `rate_limit_hits`) and
+  hands it to `auth.ts`, `credentials.ts` and `account.ts` (each requires a `rateStore`), so every instance of a
+  serverless host shares one budget; when the database cannot count, sign-in and every other limit refuses (no
+  `failOpen` name). A test may pass `rateStore: memoryRateStore({ now })`. The upload limit in `files.ts` is the
+  package's synchronous in-process `createRateLimiter`.
 - `platform-deps.ts`: the `Outbox`, `Notifier` and `StreamDisconnector` shapes these services consume
   (structural copies of the owners' interfaces) and their no-op defaults.
 

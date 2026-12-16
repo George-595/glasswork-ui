@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { isUniqueViolation } from '@apps/server/db';
 import { openTestDb, TEST_TARGETS, type TestDb } from '@apps/server/db/testing';
 import { newId } from '@apps/server/ids';
+import { memoryRateStore } from '@apps/server/limits';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS } from './infra/db/migrations/index.ts';
 import { createRepositories, type Repositories } from './repositories/index.ts';
@@ -1335,7 +1336,11 @@ for (const target of TEST_TARGETS) {
             'notifications',
           ]);
           let now = at('2026-10-12T09:00:00.000Z');
-          const auth = createAuthService(fresh.db, { sessionTtlHours: 1, now: () => now });
+          const auth = createAuthService(fresh.db, {
+            sessionTtlHours: 1,
+            rateStore: memoryRateStore({ now: () => now }),
+            now: () => now,
+          });
           const signedIn = await auth.login(
             'Admin@Example.test',
             'adminpassword',

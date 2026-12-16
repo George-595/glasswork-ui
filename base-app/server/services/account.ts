@@ -3,7 +3,7 @@ import {
   type AccountDeps as PackageDeps,
 } from '@apps/server/auth';
 import type { DbClient } from '@apps/server/db';
-import { memoryRateStore, type RateStore } from '@apps/server/limits';
+import type { RateStore } from '@apps/server/limits';
 import { EXTRA_BLOCKED_PASSWORDS } from './password-policy.ts';
 import {
   type AgentRevoker,
@@ -18,8 +18,7 @@ import {
    about the caller and nothing else; changing the password needs the current one, counts wrong
    guesses per person, ends every OTHER session, and cuts off the person's agents; a session id
    from the URL is matched against the caller's own sessions in the same statement); this file
-   keeps the template's names and signatures, counts wrong passwords in memory unless given a
-   shared `rateStore`, and throws ServiceError. */
+   keeps the template's names and signatures, counts wrong passwords in the `rateStore` it is given, and throws ServiceError. */
 export interface AccountDeps {
   db: DbClient;
   outbox?: Outbox;
@@ -32,15 +31,15 @@ export interface AccountDeps {
   /** Wrong current passwords allowed per person per window. */
   maxWrongPasswords?: number;
   windowMs?: number;
-  /** Where wrong passwords are counted. Default: in memory. */
-  rateStore?: RateStore;
+  /** Where wrong passwords are counted (the database store in createServices). */
+  rateStore: RateStore;
 }
 
 export function createAccountService(deps: AccountDeps) {
   const { rateStore, ...rest } = deps;
   const options: PackageDeps = {
     ...rest,
-    limits: rateStore ?? memoryRateStore(deps.now ? { now: deps.now } : {}),
+    limits: rateStore,
     createError: createServiceError,
     passwordPolicy: { extraBlocked: EXTRA_BLOCKED_PASSWORDS },
   };

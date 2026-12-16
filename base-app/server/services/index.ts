@@ -1,5 +1,9 @@
+import { hashPassword, verifyPassword } from '@apps/server/auth';
 import type { DbClient } from '@apps/server/db';
 import { withAfterCommit } from '@apps/server/db';
+import { registerHousekeeping } from '@apps/server/jobs';
+import { databaseRateStore, type RateStore } from '@apps/server/limits';
+import { createLlmService } from '@apps/server/llm';
 import { type Logger, silentLogger } from '@apps/server/log';
 import type { MailTransport } from '@apps/server/mail';
 import { createLogTransport } from '@apps/server/mail';
@@ -22,9 +26,7 @@ import { type CredentialsDeps, createCredentialsService } from './credentials.ts
 import { createDataService } from './data.ts';
 import { createEventsService, createRealtimeHub, type EventBus } from './events.ts';
 import { createFilesService } from './files.ts';
-import { registerHousekeeping } from './housekeeping.ts';
 import { createJobsService, type JobsOptions } from './jobs.ts';
-import { createLlmService } from './llm.ts';
 import { createNotificationsService } from './notifications.ts';
 import { createOutbox } from './outbox.ts';
 import type { Notifier, Outbox, StreamDisconnector } from './platform-deps.ts';
@@ -37,10 +39,10 @@ export { ServiceError, type ServiceErrorKind } from './errors.ts';
 export type { RealtimeHub } from './events.ts';
 export { AVATAR_MAX_BYTES, IMAGE_TYPES } from './files.ts';
 export type { EmailMessage, EmailTemplate } from './outbox.ts';
-export { hashPassword, verifyPassword } from './passwords.ts';
 export type { Notifier, Outbox, StreamDisconnector } from './platform-deps.ts';
 export { type SeedReport, seedIfEmpty } from './seed.ts';
 export type { Publish } from './settings.ts';
+export { hashPassword, verifyPassword };
 
 /* Every service over one database and one LLM factory. main.ts builds this
    once; the routes close over it.
@@ -66,6 +68,10 @@ export function createServices(deps: {
   /** Job runner knobs (poll interval, concurrency, lease...) and the clock. */
   jobs?: JobsOptions;
   log?: Logger;
+  /** Where sign-in, token and password limits are counted. By default the database, so every
+      instance of a serverless host shares one budget and a limit that cannot be counted refuses
+      (sign-in fails closed). Tests may pass `memoryRateStore`. */
+  rateStore?: RateStore;
   /** Tests: observe or replace the outbox, the notifier and the stream disconnector. */
   wrap?: {
     outbox?: (real: Outbox) => Outbox;
@@ -110,7 +116,12 @@ export function createServices(deps: {
 
   const settings = createSettingsService(db, { publish, ...now });
   const jobs = createJobsService(db, { log, ...deps.jobs });
-  registerHousekeeping(jobs, db, { log, ...now });
+  const rateStore = deps.rateStore ?? databaseRateStore({ db, log, ...now });
+  registerHousekeeping(jobs, db, {
+    log,
+    ...now,
+    sweeps: [{ name: 'rate_limit_hits', run: (at) => rateStore.sweep(at) }],
+  });
   // the registry holds agent access's own actions, and agent access reads the registry (to know
   // which writes may be allowed), so it is reached through a closure that runs after both exist
   let actions: ReturnType<typeof createActionRegistry>;
@@ -141,6 +152,7 @@ export function createServices(deps: {
   const tokens = createTokenService();
   const auth = createAuthService(db, {
     sessionTtlHours: deps.sessionTtlHours,
+    rateStore,
     notifier,
     onViewAs: (sessionId, role, actingRole) => realtime.setSessionRole(sessionId, role, actingRole),
   });
@@ -163,6 +175,7 @@ export function createServices(deps: {
     db,
     tokens,
     startSession: auth.startSession,
+    rateStore,
     appBaseUrl,
     outbox,
     notifier,
@@ -172,6 +185,7 @@ export function createServices(deps: {
   });
   const account = createAccountService({
     db,
+    rateStore,
     outbox,
     notifier,
     streams,
