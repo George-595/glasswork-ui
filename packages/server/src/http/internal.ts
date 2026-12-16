@@ -69,7 +69,7 @@ class MemoryResponse extends EventEmitter {
 /** Builds the in-process GET for one request. `real` is the browser's own request: its address,
     forwarding header and user agent are carried over, so rate limits and logs see the same caller. */
 export function createInternalGet(
-  deps: Pick<ApiDeps, 'routes' | 'settings' | 'gate'>,
+  deps: Pick<ApiDeps, 'routes' | 'settings' | 'gate' | 'authorize' | 'logQuery'>,
   real: Pick<IncomingMessage, 'headers' | 'socket'>,
   principal: Principal | null,
   context: Pick<Parameters<typeof dispatch>[0], 'requestId' | 'log' | 'startedAt'>,
@@ -102,6 +102,9 @@ export function createInternalGet(
         settings: deps.settings,
         authenticate: async () => principal,
         ...(deps.gate ? { gate: deps.gate } : {}),
+        // the app's own policy and log rules, so the answer is the one the browser's call would get
+        ...(deps.authorize ? { authorize: deps.authorize } : {}),
+        ...(deps.logQuery ? { logQuery: deps.logQuery } : {}),
       },
     );
     const text = res.text();

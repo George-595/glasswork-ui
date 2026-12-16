@@ -7,8 +7,8 @@ import { BlockList, isIP } from 'node:net';
 
    1. Scanner paths (/.env, /wp-login.php, /.git/config, *.php...) get a bare 404. Nobody is ever
       banned for them: one address is often shared by many people (iCloud Private Relay, mobile
-      networks, a home with a browser agent in it), and a ban once locked George out of his own
-      site (17 Nov 2026). Cloudflare stops most of these before they arrive.
+      networks, a home with a browser agent in it), and a ban once locked an owner out of their own
+      site. Cloudflare stops most of these before they arrive.
    2. Attack tools that name themselves (sqlmap, nikto, nuclei...) get a 403.
    3. AI crawlers and AI agents may read the public paths only; everything else answers 403.
    4. Every address has a request budget per minute (a tighter one on sign-in), then 429.
@@ -80,7 +80,7 @@ const SCANNER_FILE = new RegExp(
 );
 
 /* Tools that say what they are in the User-Agent. Ordinary clients (browsers, curl, fetch,
-   python) are never on this list: the Macs' hub-agent and George's own scripts use them. */
+   python) are never on this list: an owner's own agents and scripts use them. */
 const ATTACK_TOOL =
   /sqlmap|nikto|nmap|masscan|zgrab|nuclei|dirbuster|dirb\/|gobuster|feroxbuster|ffuf|wfuzz|wpscan|joomscan|acunetix|nessus|openvas|qualys|w3af|arachni|skipfish|whatweb|jaeles|hydra|medusa|xsstrike|commix|l9explore|l9tcpid|leakix|censysinspect|expanse|internet-measurement|odin\.io|netsystemsresearch|zmeu|morfeus|fuzz faster/i;
 

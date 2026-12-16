@@ -91,7 +91,7 @@ routes and services stay in the app.
 1. The package never imports app code: no `shared/`, `src/`, `server/`, `lib/` of an app. Types
    it needs from the app are generic parameters (`Principal<Role extends string>`,
    `Route<Level extends string>`). **Who may call a route is the app's policy**, not the
-   package's: `dispatch` takes `authorize(level, principal, route) => void` (throw `HttpError`
+   package's: `dispatch` takes `authorize(route, principal) => void` (the level is `route.auth`) (throw `HttpError`
    401/403 to refuse). The package exports `standardPolicy` for `public | user | admin`; an app
    with a `manager` level or a must-change-password gate passes its own. Checked by oxlint
    `no-restricted-imports` on `packages/server`.

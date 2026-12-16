@@ -65,7 +65,7 @@ export interface SsrSource {
 export interface SsrOptions {
   source: SsrSource;
   /** The API's routes, for the in-process calls. */
-  api: Pick<ApiDeps, 'routes' | 'settings' | 'gate' | 'authenticate'>;
+  api: Pick<ApiDeps, 'routes' | 'settings' | 'gate' | 'authenticate' | 'authorize' | 'logQuery'>;
   log: Logger;
   /** Development: Vite's own inline scripts are in the page, so no script policy is sent. */
   dev?: boolean;

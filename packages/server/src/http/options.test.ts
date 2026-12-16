@@ -183,4 +183,27 @@ describe('internal GET', () => {
     const signedOut = await createInternalGet(deps, real, null, context)('/api/cookie');
     expect(signedOut.body).toEqual({ cookie: null });
   });
+
+  it("runs the app's own authorize policy, as the browser's call would", async () => {
+    const userRoute: Route = {
+      method: 'GET',
+      path: '/api/mine',
+      auth: 'user',
+      handler: async (ctx) => sendJson(ctx.res, 200, { ok: true }),
+    };
+    // a must-change-password style gate: refuses every user route to this caller
+    const refuseViewers: AuthorizePolicy = (route, principal) => {
+      standardPolicy(route, principal);
+      if (principal?.role === 'viewer' && route.auth !== 'public')
+        throw new HttpError(403, 'forbidden', 'Change your password first.');
+    };
+    const real = { headers: {}, socket: undefined } as never;
+    const withPolicy = { ...deps, routes: [userRoute], authorize: refuseViewers };
+    expect((await createInternalGet(withPolicy, real, viewer, context)('/api/mine')).status).toBe(
+      403,
+    );
+    expect((await createInternalGet(withPolicy, real, admin, context)('/api/mine')).status).toBe(
+      200,
+    );
+  });
 });
