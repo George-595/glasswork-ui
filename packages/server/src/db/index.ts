@@ -53,6 +53,7 @@ export {
   APP_NAMESPACE,
   checksum,
   ledgerId,
+  type MigrateOptions,
   MigrationError,
   migrate,
   parseLedgerId,
