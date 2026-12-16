@@ -2,16 +2,11 @@ import type { RequestContext, Route } from '@apps/server/http';
 import { HttpError, openSse, readJsonBody, type SseWriter, sendJson } from '@apps/server/http';
 import { errorFields } from '@apps/server/log';
 import { validate } from '@apps/server/schema';
-import type {
-  AgentAvailabilityResponse,
-  AgentConversationResponse,
-  AgentConversationsResponse,
-  LlmStreamError,
-} from '../../shared/api.ts';
+import type { AgentAvailabilityResponse, LlmStreamError } from '../../shared/api.ts';
 import { DEMO_AI_MESSAGE, DEMO_LOGIN } from '../config/env.ts';
 import { LlmError, ServiceError, type Services } from '../services/index.ts';
 import { clientIp } from './auth.ts';
-import { call, toHttp } from './errors.ts';
+import { toHttp } from './errors.ts';
 import { admit, toStreamError } from './llm.ts';
 
 /* The assistant over HTTP (services/agent.ts does the work).
@@ -20,10 +15,9 @@ import { admit, toStreamError } from './llm.ts';
                              `delta` / `tool` / `approval`, then `done` or `error`. Everything
                              refusable before the first event (bad body, no such chat, quota) is
                              the JSON envelope; the stream opens on the first event.
-   GET  /api/agent/conversations          the caller's saved chats, newest first
-   GET  /api/agent/conversations/:id      one chat, as the page shows it
-   PATCH /api/agent/conversations/:id     { title } renames it
-   DELETE /api/agent/conversations/:id    deletes it and its messages
+   GET  /api/agent/availability  whether the assistant is on for this person
+
+   The saved chats (list, open, rename, delete) are actions: services/actions/conversations.ts.
 
    A run shares the model quota with /api/llm/* (2 in flight, 20 a minute per person). */
 
@@ -64,13 +58,6 @@ const RUN_BODY = {
     },
     provider: { type: 'string', enum: ['anthropic', 'gemini'] },
   },
-  additionalProperties: false,
-} as const;
-
-const RENAME_BODY = {
-  type: 'object',
-  properties: { title: { type: 'string', minLength: 1, maxLength: 200 } },
-  required: ['title'],
   additionalProperties: false,
 } as const;
 
@@ -157,45 +144,5 @@ export function agentRoutes(services: Services, opts: { demo?: boolean } = {}): 
       },
     },
     { method: 'POST', path: '/api/agent/stream', auth: 'user', handler: streamHandler(services) },
-    {
-      method: 'GET',
-      path: '/api/agent/conversations',
-      auth: 'user',
-      handler: async (ctx) => {
-        const conversations = await call(() => services.agent.list(principalOf(ctx)));
-        sendJson(ctx.res, 200, { ok: true, conversations } satisfies AgentConversationsResponse);
-      },
-    },
-    {
-      method: 'GET',
-      path: '/api/agent/conversations/:id',
-      auth: 'user',
-      handler: async (ctx) => {
-        const r = await call(() => services.agent.get(principalOf(ctx), ctx.params.id ?? ''));
-        sendJson(ctx.res, 200, { ok: true, ...r } satisfies AgentConversationResponse);
-      },
-    },
-    {
-      method: 'PATCH',
-      path: '/api/agent/conversations/:id',
-      auth: 'user',
-      handler: async (ctx) => {
-        const user = principalOf(ctx);
-        const { title } = body(RENAME_BODY, await readJsonBody(ctx.req, 4096));
-        const conversation = await call(() =>
-          services.agent.rename(user, ctx.params.id ?? '', title),
-        );
-        sendJson(ctx.res, 200, { ok: true, conversation });
-      },
-    },
-    {
-      method: 'DELETE',
-      path: '/api/agent/conversations/:id',
-      auth: 'user',
-      handler: async (ctx) => {
-        await call(() => services.agent.remove(principalOf(ctx), ctx.params.id ?? ''));
-        sendJson(ctx.res, 200, { ok: true });
-      },
-    },
   ];
 }

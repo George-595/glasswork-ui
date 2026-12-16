@@ -56,3 +56,28 @@ export function createActionRegistry(actions: readonly Action[]): ActionRegistry
     },
   };
 }
+
+/* What the in-app assistant is offered: an action that asks the person first (`confirm`) may
+   be sensitive, because the approval card is the person's own say; one that needs no approval
+   and is sensitive (a password change, the list of sessions, an email with a sign-in link)
+   is the person's to do in the app, and an action marked `agent: false` is not for models at
+   all. The assistant sees the registry through this, so the model cannot even name them. */
+const offered = (a: Action): boolean => a.agent && (!a.sensitive || a.confirm);
+
+export function assistantRegistry(registry: ActionRegistry): ActionRegistry {
+  const unknown = (name: string) =>
+    new ServiceError('not_found', 'unknown_action', `There is no action "${name.slice(0, 64)}".`);
+  return {
+    ...registry,
+    list: (user) => registry.list(user).filter(offered),
+    find(user, name) {
+      const action = registry.find(user, name);
+      if (!offered(action)) throw unknown(name);
+      return action;
+    },
+    async run(ctx, name, raw) {
+      if (!offered(registry.find(ctx.user, name))) throw unknown(name);
+      return registry.run(ctx, name, raw);
+    },
+  };
+}

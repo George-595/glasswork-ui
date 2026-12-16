@@ -1,0 +1,84 @@
+/* The page's REST routes are the `http` bindings of actions: what that adds beyond the
+   per-area tests (which still check each route's behaviour end to end). */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AGENT_EXEMPT_ROUTES } from './routes/exempt.ts';
+import { createRoutes } from './routes/index.ts';
+import { assistantRegistry } from './services/actions/define.ts';
+import { ORIGIN, startTestApp, type TestApp, VIEWER_EMAIL, VIEWER_PASSWORD } from './testing.ts';
+
+let app: TestApp;
+let viewer = '';
+
+beforeAll(async () => {
+  app = await startTestApp();
+  viewer = await app.signIn(VIEWER_EMAIL, VIEWER_PASSWORD);
+});
+afterAll(() => app.close());
+
+// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
+type Json = any; // oxlint-disable-line typescript/no-explicit-any
+const req = (method: string, path: string, cookie: string, body?: unknown) =>
+  fetch(`${app.base}${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+const json = async (r: Response | Promise<Response>): Promise<Json> => (await r).json();
+
+describe('action-backed routes', () => {
+  it('marks what an agent must never run', () => {
+    const bySensitive = (name: string) =>
+      app.services.actions.all.find((a) => a.name === name)?.sensitive;
+    for (const name of [
+      'list_sessions',
+      'revoke_session',
+      'revoke_other_sessions',
+      'change_password',
+      'get_email',
+      'update_settings',
+      'broadcast_notification',
+      'invite_user',
+      'update_user',
+      'resend_invite',
+    ]) {
+      expect([name, bySensitive(name)]).toEqual([name, true]);
+    }
+    expect(app.services.actions.all.find((a) => a.name === 'change_password')?.redact).toEqual([
+      'currentPassword',
+      'newPassword',
+    ]);
+  });
+
+  it('keeps the same URL and answer shape through the action', async () => {
+    const res = await req('GET', '/api/notifications/unread-count', viewer);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, unreadCount: expect.any(Number) });
+  });
+
+  it('tells the page which session is its own (the cookie reaches the action)', async () => {
+    const { sessions } = await json(req('GET', '/api/account/sessions', viewer));
+    expect(sessions.filter((s: { current: boolean }) => s.current)).toHaveLength(1);
+  });
+
+  it('offers the assistant neither a sensitive action without an approval card nor a page-only one', () => {
+    const user = { id: 'u', name: 'A', email: 'a@example.test', role: 'admin' as const };
+    const assistant = assistantRegistry(app.services.actions);
+    const names = assistant.list(user).map((a) => a.name);
+    expect(names).toContain('invite_user'); // sensitive, but the person approves it
+    for (const hidden of ['list_sessions', 'change_password', 'get_email', 'list_conversations']) {
+      expect(names).not.toContain(hidden);
+      expect(() => assistant.find(user, hidden)).toThrow(/no action/);
+      expect(app.services.actions.list(user).map((a) => a.name)).toContain(hidden);
+    }
+  });
+
+  it('has no route twice, and every action route is listed once', () => {
+    const routes = createRoutes(app.services, { cookieSecure: false });
+    const keys = routes.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    const exempt = new Set(
+      AGENT_EXEMPT_ROUTES.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`),
+    );
+    for (const e of exempt) expect(keys.includes(e) ? e : `missing ${e}`).toBe(e);
+  });
+});

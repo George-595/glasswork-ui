@@ -1,15 +1,15 @@
 import type { RequestContext, Route } from '@apps/server/http';
 import { HttpError, readJsonBody, sendJson } from '@apps/server/http';
-import type { ActionRunResponse, ActionsResponse, ViewsResponse } from '../../shared/api.ts';
+import type { ActionRunResponse, ActionsResponse } from '../../shared/api.ts';
 import type { Services } from '../services/index.ts';
-import { clientIp } from './auth.ts';
+import { clientIp, sessionToken } from './auth.ts';
 import { call } from './errors.ts';
 
 /* Actions over HTTP: the page half of "define it once" (services/actions/define.ts). A page
    runs an action with POST /api/actions/:name { input }; the assistant runs the same action as
    a tool. The registry checks the role and the input, so this file only reads the body.
-   GET /api/actions lists what the caller may run. GET /api/views draws the caller's saved
-   views; saving and removing one are the save_view and delete_view actions. */
+   GET /api/actions lists what the caller may run. This is the generic door; an action with an
+   `http` binding is also mounted at its own REST route (routes/index.ts), where the pages call it. */
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -18,7 +18,7 @@ function principalOf(ctx: RequestContext) {
   return ctx.principal;
 }
 
-export function actionRoutes(services: Services): Route[] {
+export function actionDoorRoutes(services: Services): Route[] {
   return [
     {
       method: 'GET',
@@ -49,9 +49,16 @@ export function actionRoutes(services: Services): Route[] {
           throw new HttpError(400, 'invalid_body', 'Send { "input": { … } }.');
         }
         const input = (raw as { input?: unknown }).input ?? {};
+        const token = sessionToken(ctx.req.headers.cookie);
         const outcome = await call(() =>
           services.actions.run(
-            { user, ip: clientIp(ctx), now: new Date(), actor: { kind: 'person' } },
+            {
+              user,
+              ip: clientIp(ctx),
+              now: new Date(),
+              actor: { kind: 'person' },
+              ...(token ? { sessionToken: token } : {}),
+            },
             ctx.params.name ?? '',
             input,
           ),
@@ -62,18 +69,6 @@ export function actionRoutes(services: Services): Route[] {
           ...(outcome.summary ? { summary: outcome.summary } : {}),
           ...(outcome.visual ? { visual: outcome.visual } : {}),
         } satisfies ActionRunResponse);
-      },
-    },
-    {
-      method: 'GET',
-      path: '/api/views',
-      auth: 'user',
-      handler: async (ctx) => {
-        const user = principalOf(ctx);
-        sendJson(ctx.res, 200, {
-          ok: true,
-          views: await call(() => services.views.list(user)),
-        } satisfies ViewsResponse);
       },
     },
   ];

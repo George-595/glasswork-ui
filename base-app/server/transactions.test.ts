@@ -144,10 +144,10 @@ describe('table mode rejects bad input with 400', () => {
   it.each([
     ['pageSize=101', 'invalid_page_size'],
     ['pageSize=0', 'invalid_page_size'],
-    ['pageSize=abc', 'invalid_page_size'],
+    ['pageSize=abc', 'invalid_input'],
     ['page=0', 'invalid_page'],
     ['page=-1', 'invalid_page'],
-    ['page=1.5', 'invalid_page'],
+    ['page=1.5', 'invalid_input'],
     ['sort=nope', 'invalid_sort'],
     ['sort=-nope', 'invalid_sort'],
     ['sort=date,-date', 'invalid_sort'],

@@ -14,10 +14,16 @@ export interface ActionRoutesOptions {
   ip(ctx: RequestContext): string;
   /** Turns the app's own errors into HttpErrors; anything returned unchanged becomes a 500. */
   mapError?(err: unknown): unknown;
-  /** The route's auth level; default 'user' (every action needs a signed-in person). */
-  auth?: AuthLevel;
+  /** The route's auth level, for all actions or chosen per action (an app whose router asks
+      the effective role at its door maps `action.role` to its level, so a too-low role is
+      refused there, a 403, before the app's gate runs). Default 'user': every action needs a
+      signed-in person, and the registry's role check answers 404 for a role too low. */
+  auth?: AuthLevel | ((action: Action) => AuthLevel);
   /** Largest JSON body, in bytes; default 64 KiB. */
   bodyLimitBytes?: number;
+  /** The caller's session token (the cookie value), handed to the action as
+      `ctx.sessionToken` for the few that act on "this session". */
+  sessionToken?(ctx: RequestContext): string | undefined;
 }
 
 const STATUS: Record<ActionError['kind'], number> = {
@@ -81,11 +87,12 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
       return {
         method: http.method,
         path: http.path,
-        auth: options.auth ?? 'user',
+        auth: typeof options.auth === 'function' ? options.auth(action) : (options.auth ?? 'user'),
         handler: async (ctx: RequestContext) => {
           if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
           const hasBody = http.method !== 'GET' && http.method !== 'DELETE';
           const body = hasBody ? await readOptionalJson(ctx, limit) : undefined;
+          const sessionToken = options.sessionToken?.(ctx);
           try {
             const outcome = await registry.run(
               {
@@ -93,6 +100,7 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
                 ip: options.ip(ctx),
                 now: new Date(),
                 actor: { kind: 'person' },
+                ...(sessionToken ? { sessionToken } : {}),
               },
               action.name,
               inputOf(action, ctx, body),

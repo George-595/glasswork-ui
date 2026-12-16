@@ -44,6 +44,16 @@ const renameNote = defineAction({
   },
   run: async (ctx, input) => ({ note: { id: input.id, title: input.title, by: ctx.user.id } }),
 });
+const whoAmI = defineAction({
+  name: 'session_of',
+  title: 'This session',
+  description: 'Echoes the session token the page sent.',
+  effect: 'read',
+  role: 'viewer',
+  http: { method: 'GET', path: '/api/session' },
+  input: { type: 'object', properties: {}, additionalProperties: false },
+  run: async (ctx) => ({ token: ctx.sessionToken ?? null }),
+});
 const count = defineAction({
   name: 'count_notes',
   title: 'Count',
@@ -116,10 +126,10 @@ describe('REST binding', () => {
     await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
     server = undefined;
   });
-  async function start(): Promise<string> {
-    const registry = createActionRegistry([listNotes, renameNote, count], { roleRank });
+  async function start(options: Partial<Parameters<typeof actionRoutes>[1]> = {}): Promise<string> {
+    const registry = createActionRegistry([listNotes, renameNote, whoAmI, count], { roleRank });
     const made = createApiServer({
-      routes: actionRoutes(registry, { ip: () => '127.0.0.1' }),
+      routes: actionRoutes(registry, { ip: () => '127.0.0.1', ...options }),
       settings: { allowedOrigins: [], publicHosts: [] },
       authenticate: async (cookie) =>
         cookie === 'sid=e' ? editor : cookie === 'sid=v' ? viewer : null,
@@ -162,5 +172,27 @@ describe('REST binding', () => {
       body: JSON.stringify({ id: 'n2', title: 'X' }),
     });
     expect(((await sneaky.json()) as { note: { id: string } }).note.id).toBe('n1');
+  });
+  it("takes each route's auth level from the app, so the router refuses a role too low", async () => {
+    const base = await start({ auth: (a) => (a.role === 'editor' ? 'admin' : 'user') });
+    const res = await fetch(`${base}/api/notes/n1`, {
+      method: 'PATCH',
+      headers: { ...as('v'), 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'New' }),
+    });
+    expect(res.status).toBe(403);
+    expect((await fetch(`${base}/api/notes`, { headers: as('v') })).status).toBe(200);
+  });
+  it('hands the session token to an action when the app supplies it', async () => {
+    const base = await start({
+      sessionToken: (ctx) => /sid=([^;]+)/.exec(ctx.req.headers.cookie ?? '')?.[1],
+    });
+    const res = await fetch(`${base}/api/session`, { headers: as('v') });
+    expect(await res.json()).toEqual({ ok: true, token: 'v' });
+    const plain = await start();
+    expect(await (await fetch(`${plain}/api/session`, { headers: as('v') })).json()).toEqual({
+      ok: true,
+      token: null,
+    });
   });
 });

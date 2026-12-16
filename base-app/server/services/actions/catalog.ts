@@ -186,14 +186,15 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         "The app's headline KPIs (revenue, active users, conversion, open tickets), optionally over the last 7, 30 or 90 days against the period before. Money is pence; percent is a ratio.",
       effect: 'read',
       role: 'viewer',
+      http: { method: 'GET', path: '/api/metrics/kpis' },
       input: {
         type: 'object',
         properties: { days: { type: 'integer', enum: [7, 30, 90] } },
         additionalProperties: false,
       },
-      run: (_ctx, i) => data.kpis(i.days as 7 | 30 | 90 | undefined),
-      summary: (r) => `${r.length} KPIs`,
-      forModel: (r) => json(r.map(({ trend: _trend, ...k }) => k)),
+      run: async (_ctx, i) => ({ kpis: await data.kpis(i.days as 7 | 30 | 90 | undefined) }),
+      summary: (r) => `${r.kpis.length} KPIs`,
+      forModel: (r) => json(r.kpis.map(({ trend: _trend, ...k }) => k)),
     }),
 
     defineAction({
@@ -202,10 +203,11 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       description: 'The latest things that happened in the workspace.',
       effect: 'read',
       role: 'viewer',
+      http: { method: 'GET', path: '/api/activity' },
       input: { type: 'object', properties: {}, additionalProperties: false },
-      run: () => data.activity(),
-      summary: (r) => `${r.length} events`,
-      forModel: (r) => json(r),
+      run: async () => ({ activity: await data.activity() }),
+      summary: (r) => `${r.activity.length} events`,
+      forModel: (r) => json(r.activity),
     }),
 
     defineAction({
@@ -214,18 +216,21 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       description: 'Everyone with an account: id, name, email, role, status, team.',
       effect: 'read',
       role: 'admin',
+      http: { method: 'GET', path: '/api/users' },
       input: { type: 'object', properties: {}, additionalProperties: false },
-      run: async () =>
-        (await data.users()).map((u) => ({
-          id: u.id,
-          name: u.name,
-          email: u.email,
-          role: u.role,
-          status: u.status,
-          team: u.team,
-        })),
-      summary: (r) => `${r.length} users`,
-      forModel: (r) => json(r),
+      run: async () => ({ users: await data.users() }),
+      summary: (r) => `${r.users.length} users`,
+      forModel: (r) =>
+        json(
+          r.users.map((u) => ({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            role: u.role,
+            status: u.status,
+            team: u.team,
+          })),
+        ),
     }),
 
     defineAction({
@@ -234,14 +239,26 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       description: 'Recent security and admin events: who did what, when, from where.',
       effect: 'read',
       role: 'admin',
+      http: { method: 'GET', path: '/api/audit-log' },
       input: {
         type: 'object',
-        properties: { limit: { type: 'integer', minimum: 1, maximum: 50 } },
+        properties: {
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 50,
+            description: 'newest N events; the page asks for all of them',
+          },
+        },
         additionalProperties: false,
       },
-      run: async (_ctx, i) => (await data.auditLog()).slice(0, i.limit ?? 20),
-      summary: (r) => `${r.length} events`,
-      forModel: (r) => json(r),
+      run: async (_ctx, i) => {
+        const events = await data.auditLog();
+        return { events: i.limit ? events.slice(0, i.limit) : events };
+      },
+      summary: (r) => `${r.events.length} events`,
+      // the model is told the newest 20 unless it asked for a number
+      forModel: (r, i) => json(r.events.slice(0, i.limit ?? 20)),
     }),
 
     // ---- visual ----
@@ -365,6 +382,8 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       effect: 'write',
       role: 'admin',
       confirm: true,
+      sensitive: true,
+      http: { method: 'POST', path: '/api/users', status: 201 },
       input: {
         type: 'object',
         properties: {
@@ -376,14 +395,16 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['name', 'email', 'role'],
         additionalProperties: false,
       },
-      run: (ctx, i) =>
-        data.inviteUser(
+      run: async (ctx, i) => ({
+        user: await data.inviteUser(
           { name: i.name, email: i.email, role: i.role, sendWelcome: i.sendWelcome ?? true },
           ctx.user,
           ctx.ip,
         ),
-      summary: (u) => `Invited ${u.email}`,
-      forModel: (u) => json({ invited: { id: u.id, name: u.name, email: u.email, role: u.role } }),
+      }),
+      summary: ({ user }) => `Invited ${user.email}`,
+      forModel: ({ user: u }) =>
+        json({ invited: { id: u.id, name: u.name, email: u.email, role: u.role } }),
       describe: (i) => ({
         title: `Invite ${i.name}`,
         details: [
@@ -402,6 +423,8 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       role: 'admin',
       confirm: true,
       destructive: true,
+      sensitive: true,
+      http: { method: 'PATCH', path: '/api/users/:userId' },
       input: {
         type: 'object',
         properties: {
@@ -412,15 +435,16 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['userId'],
         additionalProperties: false,
       },
-      run: (ctx, i) =>
-        data.updateUser(
+      run: async (ctx, i) => ({
+        user: await data.updateUser(
           i.userId,
           { ...(i.role ? { role: i.role } : {}), ...(i.status ? { status: i.status } : {}) },
           ctx.user,
           ctx.ip,
         ),
-      summary: (u) => `${u.email}: ${u.role}, ${u.status}`,
-      forModel: (u) =>
+      }),
+      summary: ({ user: u }) => `${u.email}: ${u.role}, ${u.status}`,
+      forModel: ({ user: u }) =>
         json({ updated: { id: u.id, email: u.email, role: u.role, status: u.status } }),
       describe: async (i) => {
         const target = (await data.users()).find((u) => u.id === i.userId);

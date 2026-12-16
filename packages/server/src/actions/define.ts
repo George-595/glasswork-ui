@@ -34,6 +34,9 @@ export interface ActionContext {
   ip: string;
   now: Date;
   actor: Actor;
+  /** The session cookie's value, when a page called (an action about "this session" needs it:
+      "sign out my other sessions"). Never set for an agent. */
+  sessionToken?: string;
   signal?: AbortSignal;
 }
 

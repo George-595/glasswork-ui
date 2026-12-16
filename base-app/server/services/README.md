@@ -19,6 +19,14 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   numbers from (transactions, revenue or signups, aggregated by `lib/aggregate.ts`), `visuals.ts`
   the show_chart / show_kpis / show_table / show_diagram renderers. Adding an action: one
   `defineAction` in `catalog.ts` and a test; it is offered to pages and the assistant at once.
+  Give it an `http: { method, path }` binding and it is also the page's REST route (`routes/index.ts`
+  mounts them all with `actionRoutes`), with the same input check and role rule; every route a person
+  uses is one of these (the exceptions are listed in `routes/exempt.ts`). By area: `notifications.ts`,
+  `platform.ts`, `account.ts`, `data.ts`, `users.ts`, `conversations.ts`, and the assistant's own readers
+  and the user actions in `catalog.ts`. `sensitive: true` marks what an agent over MCP never runs (a
+  credential or sign-in link, sessions, password, roles and invites, settings, broadcasts); the in-app
+  assistant sees only what `assistantRegistry` (`define.ts`) offers: not a sensitive action that needs
+  no approval card, not an `agent: false` one.
 - **`agent.ts`:** the assistant loop (read its header comment). One run saves the message, calls the
   model with the caller's actions as tools, runs each call as the caller, stops at a `confirm`
   action (the waiting call lives in `agent_conversations.pending` until the person decides), and
