@@ -51,7 +51,7 @@ export function actionRoutes(services: Services): Route[] {
         const input = (raw as { input?: unknown }).input ?? {};
         const outcome = await call(() =>
           services.actions.run(
-            { user, ip: clientIp(ctx), now: new Date() },
+            { user, ip: clientIp(ctx), now: new Date(), actor: { kind: 'person' } },
             ctx.params.name ?? '',
             input,
           ),

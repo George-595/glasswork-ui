@@ -435,6 +435,7 @@ export function createAgentService(deps: {
         user,
         ip: opts.ip,
         now: now(),
+        actor: { kind: 'person' },
         ...(opts.signal ? { signal: opts.signal } : {}),
       };
       const tools: LlmTool[] = actions

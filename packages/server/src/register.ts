@@ -25,3 +25,6 @@ export type AppRole = Register extends { role: infer R extends string } ? R : st
 export type AppAuthLevel = Register extends { authLevel: infer L extends string }
   ? L
   : 'public' | 'user' | 'admin';
+
+/** What an action may draw in the app's chat (the app's own visual union), or `unknown`. */
+export type AppVisual = Register extends { visual: infer V } ? V : unknown;
