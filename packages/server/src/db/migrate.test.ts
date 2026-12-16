@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dialectFor } from './dialect.ts';
 import { createDbClient } from './index.ts';
+import { introspect } from './introspect.ts';
 import { checksum, MigrationError, migrate, SchemaBehindError, verifySchema } from './migrate.ts';
 import type { Migration } from './migration.ts';
 import { openTestDb, TEST_TARGETS } from './test-databases.ts';
@@ -134,9 +135,10 @@ for (const target of TEST_TARGETS) {
       const t = await openTestDb(target, {});
       try {
         await migrate(t.db, [a, b]);
-        const err = await migrate(t.db, [a]).catch((e: unknown) => e);
+        // an id after the code's last is a newer deployment's (tolerated); one before it is gone
+        const err = await migrate(t.db, [b]).catch((e: unknown) => e);
         expect(err).toBeInstanceOf(MigrationError);
-        expect((err as Error).message).toContain('"002_b" is not in the code');
+        expect((err as Error).message).toContain('"001_a" is not in the code');
         expect((err as Error).message).toContain('npm run db:reset');
       } finally {
         await t.close();
@@ -402,9 +404,10 @@ for (const target of TEST_TARGETS) {
         ]).catch((e: unknown) => e);
         expect(late).toBeInstanceOf(MigrationError);
         expect((late as Error).message).toContain('"server:001_core" is new but sorts before');
-        const gone = await migrate(t.db, [{ namespace: 'app', migrations: [app1] }]).catch(
-          (e: unknown) => e,
-        );
+        const gone = await migrate(t.db, [
+          { namespace: 'server', migrations: [{ id: '003_late', up: () => ['SELECT 1'] }] },
+          { namespace: 'app', migrations: [app1] },
+        ]).catch((e: unknown) => e);
         expect(gone).toBeInstanceOf(MigrationError);
         expect((gone as Error).message).toContain('"server:002_more" is not in the code');
       } finally {
@@ -420,7 +423,8 @@ for (const target of TEST_TARGETS) {
           { namespace: 'app', migrations: [app1] },
         ]);
         expect(await verifySchema(t.db, [app1])).toEqual({ newer: ['server:001_core'] });
-        await expect(migrate(t.db, [app1])).rejects.toBeInstanceOf(MigrationError);
+        // migrate tolerates it too (rule 5): applies nothing, warns
+        expect(await migrate(t.db, [app1])).toEqual([]);
       } finally {
         await t.close();
       }
@@ -445,6 +449,59 @@ describe('migration sets', () => {
     await expect(
       migrate(db, [m, { namespace: 'x', migrations: [] }] as unknown as typeof MIGRATIONS),
     ).rejects.toThrow(/not a mix/);
+    await db.close();
+  });
+});
+
+/* providedBy, the pure code checks and rollback on SQLite (the same rules on every driver:
+   migrate-provided.integration.test.ts). */
+describe('providedBy (sqlite)', () => {
+  const base = {
+    id: '001_baseline',
+    up: () => ['CREATE TABLE pv_a (id INTEGER)', 'CREATE TABLE pv_b (id INTEGER)'],
+  };
+  const platform = (up: () => string[], providedBy: Record<string, string>) => ({
+    namespace: 'platform',
+    migrations: [{ id: '001_platform', up }],
+    providedBy,
+  });
+
+  it('rule 1: a refusal happens before schema_migrations is created', async () => {
+    const db = await createDbClient('sqlite::memory:');
+    const bad = platform(() => ['CREATE TABLE pv_c (id INTEGER)'], {
+      '001_platform': '001_baseline',
+    });
+    const err = await migrate(db, [{ namespace: 'app', migrations: [base] }, bad]).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(MigrationError);
+    expect((err as Error).message).toContain('CREATE TABLE pv_c (id INTEGER)');
+    expect(await introspect(db)).toEqual([]); // no schema_migrations, no table at all
+    await db.close();
+  });
+
+  it('rules 2, 3: a provided migration never runs; its row follows the provider', async () => {
+    const db = await createDbClient('sqlite::memory:');
+    const good = platform(() => ['CREATE  TABLE pv_b (id INTEGER)'], {
+      '001_platform': '001_baseline',
+    });
+    const sets = [{ namespace: 'app', migrations: [base] }, good];
+    expect(await migrate(db, sets)).toEqual(['001_baseline', 'platform:001_platform']);
+    expect(await migrate(db, sets)).toEqual([]);
+    await db.close();
+  });
+
+  it('rule 5: an older code over platform rows applies nothing, warns, does not throw', async () => {
+    const db = await createDbClient('sqlite::memory:');
+    const good = platform(() => ['CREATE TABLE pv_b (id INTEGER)'], {
+      '001_platform': '001_baseline',
+    });
+    await migrate(db, [{ namespace: 'app', migrations: [base] }, good]);
+    const warn = vi.fn<(message: string, fields: Record<string, unknown>) => void>();
+    expect(await migrate(db, [base], undefined, { warn })).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('newer deployment'), {
+      newer: ['platform:001_platform'],
+    });
     await db.close();
   });
 });

@@ -31,12 +31,24 @@ import type { DbClient, DbExecutor } from './types.ts';
    - a pending migration that sorts before one already applied (added out of order).
    Any of these throws MigrationError and nothing is applied.
 
+   Adoption (`providedBy`). A set may say which of its migrations an `app` migration already
+   made (the shared server package's platform tables, made by an app's own baseline). Those never
+   run; their rows are written with the provider's, so an existing database adopts the set without
+   one table changing. The code checks for that (set after `app`, a prefix of the set, statements
+   covered by the provider's) are pure functions of the code and the driver and run first, before
+   `schema_migrations` is created, the lock is taken or any set is looked at, so a refusal changes
+   nothing on any driver, MySQL included.
+
    Namespaces. The migrations come as sets, each with a namespace: the app's own (`app`) and,
    later, the shared server package's. Each set has its own order: the checks above run per
    namespace, so a package release that adds a migration never trips the app's order check and
    the reverse. Sets apply in the order given, each in id order. In schema_migrations an `app` id
    is stored bare (so a database migrated before namespaces existed reads the same), any other as
    `<namespace>:<id>`. A plain array of migrations is the `app` set.
+
+   Rollback. `migrate` tolerates what `verifySchema` tolerates: rows of a namespace this code has
+   no set for and ids that sort after a known set's last migration (a newer deployment migrated).
+   It applies what is pending, leaves those rows alone and reports them through `warn`.
 
    `verifySchema` is the read-only boot check of a deployed function. It is more forgiving in
    exactly one way: an applied id that sorts AFTER the code's last migration is allowed, because
@@ -104,6 +116,8 @@ interface IndexedSet {
   namespace: string;
   ordered: Migration[];
   byId: Map<string, Migration>;
+  /** This set's id -> the app migration that already made it. */
+  provided: Map<string, string>;
 }
 
 export function toSets(sets: MigrationSets): readonly MigrationSet[] {
@@ -114,9 +128,69 @@ export function toSets(sets: MigrationSets): readonly MigrationSet[] {
   return [{ namespace: APP_NAMESPACE, migrations: list as readonly Migration[] }];
 }
 
-function indexSets(sets: MigrationSets): IndexedSet[] {
+const squash = (statement: string): string => statement.replace(/\s+/g, ' ').trim();
+
+/** The first of `wanted` that does not appear, in order, within `have` (whitespace collapsed). */
+function firstUncovered(wanted: readonly string[], have: readonly string[]): string | undefined {
+  const pool = have.map(squash);
+  let from = 0;
+  for (const statement of wanted) {
+    const at = pool.indexOf(squash(statement), from);
+    if (at < 0) return squash(statement);
+    from = at + 1;
+  }
+  return undefined;
+}
+
+/** The code checks of `providedBy` (pure: the code and the driver, no database). */
+function checkProvided(sets: readonly IndexedSet[], driver: DbClient['driver']): void {
+  const appAt = sets.findIndex((s) => s.namespace === APP_NAMESPACE);
+  const app = sets[appAt];
+  sets.forEach((set, at) => {
+    if (set.provided.size === 0) return;
+    const ns = set.namespace;
+    if (ns === APP_NAMESPACE) {
+      throw new MigrationError('providedBy is not allowed on the "app" set: it is the provider.');
+    }
+    if (appAt >= 0 && at < appAt) {
+      throw new MigrationError(
+        `Set "${ns}" has providedBy but is listed before the "app" set: list it after.`,
+      );
+    }
+    const provided = set.ordered.filter((m) => set.provided.has(m.id));
+    for (const id of set.provided.keys()) {
+      if (!set.byId.has(id)) {
+        throw new MigrationError(`providedBy of "${ns}" names "${id}", which is not in that set.`);
+      }
+    }
+    if (!provided.every((m, i) => set.ordered[i] === m)) {
+      throw new MigrationError(
+        `The provided migrations of "${ns}" must be a prefix of the set: ` +
+          `${provided.map((m) => m.id).join(', ')} are not its first ${provided.length}.`,
+      );
+    }
+    for (const m of provided) {
+      const providerId = set.provided.get(m.id) as string;
+      const provider = app?.byId.get(providerId);
+      if (!provider) {
+        throw new MigrationError(
+          `"${ledgerId(ns, m.id)}" is provided by "${providerId}", which is not a migration of the "app" set.`,
+        );
+      }
+      const missing = firstUncovered(m.up(driver), provider.up(driver));
+      if (missing !== undefined) {
+        throw new MigrationError(
+          `"${ledgerId(ns, m.id)}" is provided by "${providerId}", but this statement of it is missing ` +
+            `from the provider, or out of order there (${driver}): ${missing}`,
+        );
+      }
+    }
+  });
+}
+
+function indexSets(sets: MigrationSets, driver: DbClient['driver']): IndexedSet[] {
   const seen = new Set<string>();
-  return toSets(sets).map(({ namespace, migrations }) => {
+  const indexed = toSets(sets).map(({ namespace, migrations, providedBy }) => {
     if (!NAMESPACE.test(namespace)) throw new Error(`Bad migration namespace "${namespace}"`);
     if (seen.has(namespace)) throw new Error(`Migration namespace "${namespace}" given twice`);
     seen.add(namespace);
@@ -127,8 +201,10 @@ function indexSets(sets: MigrationSets): IndexedSet[] {
       if (byId.has(m.id)) throw new Error(`Duplicate migration id ${m.id}`);
       byId.set(m.id, m);
     }
-    return { namespace, ordered, byId };
+    return { namespace, ordered, byId, provided: new Map(Object.entries(providedBy ?? {})) };
   });
+  checkProvided(indexed, driver);
+  return indexed;
 }
 
 /** The applied rows of one namespace, keyed by bare id. Rows of a namespace the code has no set
@@ -168,7 +244,8 @@ async function readApplied(exec: DbExecutor): Promise<Map<string, string>> {
 
 /** Refuses a history that disagrees with the code, one namespace at a time. `allowNewer` lets
     applied ids that sort after a namespace's last migration through, and rows of a namespace this
-    code does not know (verifySchema: a newer deployment migrated); it returns their ledger ids. */
+    code does not know (a newer deployment migrated: verifySchema and migrate both); it returns
+    their ledger ids. */
 function checkHistory(
   done: Map<string, string>,
   sets: readonly IndexedSet[],
@@ -200,13 +277,25 @@ function checkHistory(
   return newer.toSorted();
 }
 
-/** Applies every pending migration; returns the ledger ids applied, in order. */
+const NEWER_MESSAGE = 'the database was migrated by a newer deployment than this one';
+
+export interface MigrateOptions {
+  /** Told about rows a newer deployment wrote (unknown namespaces, ids after a set's last). */
+  warn?: (message: string, fields: Record<string, unknown>) => void;
+}
+
+/** Applies every pending migration; returns the ledger ids written, in order (a provided
+    migration's id is listed when its row is written, though it never runs). Rows of a
+    namespace this code has no set for, and ids after a known set's last, are left alone and
+    reported through `opts.warn`: an older build can boot over a database a newer one migrated. */
 export async function migrate(
   db: DbClient,
   migrations: MigrationSets,
   now: () => Date = () => new Date(),
+  opts: MigrateOptions = {},
 ): Promise<string[]> {
-  const sets = indexSets(migrations);
+  // Pure checks of the code first: before the table, the lock or any set (nothing to undo on MySQL).
+  const sets = indexSets(migrations, db.driver);
   const ts = dialectFor(db.driver).timestamp;
 
   return db.transaction(async (tx) => {
@@ -238,7 +327,7 @@ export async function migrate(
       );
 
       const done = await readApplied(tx);
-      checkHistory(done, sets, db.driver, false);
+      const newer = checkHistory(done, sets, db.driver, true);
       const doneBy = byNamespace(done);
       for (const set of sets) {
         const rows = doneBy.get(set.namespace) ?? new Map<string, string>();
@@ -255,21 +344,47 @@ export async function migrate(
         }
       }
 
+      if (newer.length > 0) opts.warn?.(NEWER_MESSAGE, { newer });
+
       const applied: string[] = [];
+      const record = async (key: string, statements: readonly string[]): Promise<void> => {
+        await tx.execute(
+          'INSERT INTO schema_migrations (id, checksum, applied_at) VALUES (?, ?, ?)',
+          [key, checksum(statements), now()],
+        );
+        done.set(key, checksum(statements));
+        applied.push(key);
+      };
+      // The rows of the provided migrations an app migration made, written with that
+      // migration's own row (the same transaction, or straight after it on MySQL).
+      const recordProvidedBy = async (providerId: string): Promise<void> => {
+        for (const set of sets) {
+          for (const m of set.ordered) {
+            if (set.provided.get(m.id) !== providerId) continue;
+            const key = ledgerId(set.namespace, m.id);
+            if (!done.has(key)) await record(key, m.up(db.driver));
+          }
+        }
+      };
       for (const set of sets) {
         for (const m of set.ordered) {
           const key = ledgerId(set.namespace, m.id);
           if (done.has(key)) continue;
+          const providerId = set.provided.get(m.id);
+          if (providerId !== undefined) {
+            // Never runs. The provider is applied by now (the app set came first): this is a
+            // database that adopts, or a MySQL run that was cut off between the two rows.
+            await record(key, m.up(db.driver));
+            if (db.driver === 'mysql') await tx.execute('COMMIT');
+            continue;
+          }
           const statements = m.up(db.driver);
           for (const sql of statements) await tx.execute(sql);
-          await tx.execute(
-            'INSERT INTO schema_migrations (id, checksum, applied_at) VALUES (?, ?, ?)',
-            [key, checksum(statements), now()],
-          );
-          // MySQL commits DDL implicitly; commit the row with it so a later failure cannot
+          await record(key, statements);
+          if (set.namespace === APP_NAMESPACE) await recordProvidedBy(m.id);
+          // MySQL commits DDL implicitly; commit the rows with it so a later failure cannot
           // leave an applied migration unrecorded.
           if (db.driver === 'mysql') await tx.execute('COMMIT');
-          applied.push(key);
         }
       }
       return applied;
@@ -300,7 +415,7 @@ export async function verifySchema(
   migrations: MigrationSets,
   opts: { warn?: (message: string, fields: Record<string, unknown>) => void } = {},
 ): Promise<SchemaStatus> {
-  const sets = indexSets(migrations);
+  const sets = indexSets(migrations, db.driver);
   const all = sets.flatMap((s) => s.ordered.map((m) => ledgerId(s.namespace, m.id)));
   let done: Map<string, string>;
   try {
@@ -313,7 +428,7 @@ export async function verifySchema(
   const pending = all.filter((key) => !done.has(key));
   if (pending.length > 0) throw new SchemaBehindError(pending);
   if (newer.length > 0) {
-    opts.warn?.('the database was migrated by a newer deployment than this one', { newer });
+    opts.warn?.(NEWER_MESSAGE, { newer });
   }
   return { newer };
 }
