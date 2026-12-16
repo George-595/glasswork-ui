@@ -334,7 +334,8 @@ for (const target of TEST_TARGETS) {
     it('a good sign-in gives its count back, so signing in over and over never locks anyone out', async () => {
       const s = service({ limits: memoryRateStore({ now: () => NOW }) });
       for (let i = 0; i < 30; i++) {
-        await s.loginWithVerifiedEmail(OWNER, '10.0.0.1', UA_MAC, { proven: false });
+        const ok = await s.loginWithVerifiedEmail(OWNER, '10.0.0.1', UA_MAC, { proven: false });
+        expect(ok.token).toBeTruthy();
       }
     });
 
@@ -363,7 +364,9 @@ for (const target of TEST_TARGETS) {
     });
 
     it('refuses a pinned column that is not a plain column name', () => {
-      expect(() => service({ sessions: { pinnedColumn: 'x; DROP TABLE sessions' } })).toThrow();
+      expect(() => service({ sessions: { pinnedColumn: 'x; DROP TABLE sessions' } })).toThrow(
+        'sessions.pinnedColumn must be a plain column name',
+      );
     });
   });
 }

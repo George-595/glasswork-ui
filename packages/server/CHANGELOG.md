@@ -5,6 +5,16 @@ A change in behaviour is a minor version and a line here; a change an app must a
 
 ## Unreleased
 
+## 1.0.49
+
+- **Added** `@apps/server/auth`: one sign-in path whatever proves the person.
+  `loginWithVerifiedEmail(email, ip, ua, { proven })` is counted (a `RateStore`), gated, noticed
+  and audited like a password sign-in, refuses with `sign_in_refused`, and takes at least
+  `verifiedMinMs` for known and unknown accounts alike. `proven` (the provider verified the email)
+  skips only the email-wide limit, so strangers' wrong passwords cannot lock the owner out of
+  external sign-in. Also tokens, credentials, account, password hashing and policy (`extraBlocked`),
+  `sessions.pinnedColumn`. Agent revocation is kept on password change, reset and sign-out of others.
+
 ## 1.0.48
 
 - **Added** `@apps/server/notifications`: `createNotificationsService` with a `kinds` registry, an
