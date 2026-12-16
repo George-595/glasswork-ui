@@ -12,7 +12,15 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 import { DbQueryError } from './errors.ts';
-import type { DbClient, DbExecutor, ExecResult, Row, SqlParam } from './types.ts';
+import { createTxGuard } from './transaction-signal.ts';
+import type {
+  DbClient,
+  DbExecutor,
+  ExecResult,
+  Row,
+  SqlParam,
+  TransactionOptions,
+} from './types.ts';
 
 type NativeParam = string | number | bigint | Uint8Array | null;
 
@@ -249,12 +257,17 @@ export function createSqliteClient(path: string, options?: SqliteOptions): DbCli
     query: <T extends Row = Row>(sql: string, params?: readonly SqlParam[]) =>
       withLock(async () => runQuery<T>(sql, params)),
     execute: (sql, params) => withLock(async () => runExecute(sql, params)),
-    transaction: <T>(fn: (tx: DbExecutor) => Promise<T>) =>
-      withLock(async () => {
+    transaction: async <T>(fn: (tx: DbExecutor) => Promise<T>, options?: TransactionOptions) => {
+      const signal = options?.signal;
+      signal?.throwIfAborted();
+      return withLock(async () => {
+        signal?.throwIfAborted();
         assertOpen();
+        const guard = signal ? createTxGuard(signal) : undefined;
         exec('BEGIN');
         try {
-          const out = await fn(txExec);
+          const out = guard ? await guard.run(fn(guard.wrap(txExec))) : await fn(txExec);
+          guard?.check();
           exec('COMMIT');
           return out;
         } catch (err) {
@@ -267,8 +280,11 @@ export function createSqliteClient(path: string, options?: SqliteOptions): DbCli
             }
           }
           throw err;
+        } finally {
+          guard?.end();
         }
-      }),
+      });
+    },
     ping: () =>
       withLock(async () => {
         const started = performance.now();

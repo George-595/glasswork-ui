@@ -15,9 +15,16 @@ export interface DbExecutor {
   query<T extends Row = Row>(sql: string, params?: readonly SqlParam[]): Promise<T[]>;
   execute(sql: string, params?: readonly SqlParam[]): Promise<ExecResult>;
 }
+export interface TransactionOptions {
+  /** Cancels the transaction: see `DbClient.transaction`. */
+  signal?: AbortSignal;
+}
 export interface DbClient extends DbExecutor {
-  /** Commits if fn resolves, rolls back and rethrows if it rejects. Nested calls are not supported. */
-  transaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T>;
+  /** Commits if fn resolves, rolls back and rethrows if it rejects. Nested calls are not supported.
+      With `options.signal`: a signal already aborted throws its reason before BEGIN and runs
+      nothing; an abort while fn runs rolls back, rejects with the reason, and makes every later
+      statement on `tx` throw; it never commits after an abort. */
+  transaction<T>(fn: (tx: DbExecutor) => Promise<T>, options?: TransactionOptions): Promise<T>;
   ping(): Promise<{ latencyMs: number }>;
   close(): Promise<void>;
   /** A consistent copy of the whole database written to `file` while it stays in use (SQLite's

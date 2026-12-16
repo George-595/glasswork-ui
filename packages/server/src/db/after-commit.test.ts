@@ -93,4 +93,41 @@ describe('afterCommit', () => {
     });
     expect(seen).toEqual(['a', 'b']);
   });
+
+  it('passes the signal through, runs nothing for an aborted signal and no hook after an abort', async () => {
+    const { db } = await open();
+    const hooks: string[] = [];
+    const before = new AbortController();
+    before.abort(new Error('early'));
+    await expect(
+      db.transaction(async () => hooks.push('ran'), { signal: before.signal }),
+    ).rejects.toThrow('early');
+    expect(hooks).toEqual([]);
+
+    const mid = new AbortController();
+    await expect(
+      db.transaction(
+        async (tx) => {
+          await tx.execute('INSERT INTO t (n) VALUES (1)');
+          afterCommit(tx, () => void hooks.push('hook'));
+          mid.abort(new Error('mid'));
+          await new Promise((r) => setTimeout(r, 10));
+        },
+        { signal: mid.signal },
+      ),
+    ).rejects.toThrow('mid');
+    expect(hooks).toEqual([]);
+    expect(await db.query('SELECT n FROM t')).toEqual([]);
+
+    // an unaborted signal still commits and runs its hooks
+    const live = new AbortController();
+    await db.transaction(
+      async (tx) => {
+        await tx.execute('INSERT INTO t (n) VALUES (2)');
+        afterCommit(tx, () => void hooks.push('hook'));
+      },
+      { signal: live.signal },
+    );
+    expect(hooks).toEqual(['hook']);
+  });
 });

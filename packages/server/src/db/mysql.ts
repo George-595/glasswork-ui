@@ -1,6 +1,14 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { DbQueryError } from './errors.ts';
-import type { DbClient, DbExecutor, ExecResult, Row, SqlParam } from './types.ts';
+import { createTxGuard } from './transaction-signal.ts';
+import type {
+  DbClient,
+  DbExecutor,
+  ExecResult,
+  Row,
+  SqlParam,
+  TransactionOptions,
+} from './types.ts';
 
 /** Booleans become 1/0 and bigints become decimal text; Buffers pass through as Uint8Array. */
 function toMysqlParam(p: SqlParam): string | number | Date | Buffer | null {
@@ -77,12 +85,21 @@ export async function createMysqlClient(url: string): Promise<DbClient> {
     query: <T extends Row = Row>(sql: string, params?: readonly SqlParam[]) =>
       runQuery<T>(pool, sql, params),
     execute: (sql, params) => runExecute(pool, sql, params),
-    transaction: async <T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T> => {
+    transaction: async <T>(
+      fn: (tx: DbExecutor) => Promise<T>,
+      options?: TransactionOptions,
+    ): Promise<T> => {
+      const signal = options?.signal;
+      signal?.throwIfAborted();
       const conn = await pool.getConnection();
+      const guard = signal ? createTxGuard(signal) : undefined;
       let broken = false;
       try {
+        signal?.throwIfAborted();
         await conn.beginTransaction();
-        const out = await fn(executorFor(conn));
+        const tx = executorFor(conn);
+        const out = guard ? await guard.run(fn(guard.wrap(tx))) : await fn(tx);
+        guard?.check();
         await conn.commit();
         return out;
       } catch (err) {
@@ -95,6 +112,7 @@ export async function createMysqlClient(url: string): Promise<DbClient> {
         }
         throw err;
       } finally {
+        guard?.end();
         // A connection whose rollback failed is destroyed rather than returned to the pool.
         if (broken) conn.destroy();
         else conn.release();

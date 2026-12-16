@@ -14,6 +14,7 @@ export type {
   ParsedDbUrl,
   Row,
   SqlParam,
+  TransactionOptions,
 } from './types.ts';
 export { parseDatabaseUrl, redactUrl } from './url.ts';
 
