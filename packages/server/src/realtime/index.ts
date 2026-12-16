@@ -1,3 +1,20 @@
-/* @apps/server/realtime: a stub until its job lands (docs/SERVER-PLATFORM.md section 4). It exports
-   nothing yet, so the entry resolves and `kit-release --check` can import it. */
-export {};
+/* @apps/server/realtime: the hub, the bus and the stream service (docs/SERVER-PLATFORM.md J3). */
+export {
+  type Audience,
+  type ConnectionInfo,
+  createMemoryEventBus,
+  createRealtimeHub,
+  type EventBus,
+  type EventEnvelope,
+  type EventSink,
+  type RealtimeHub,
+  type RealtimeHubOptions,
+  type StreamEvent,
+  type StreamFilter,
+} from './hub.ts';
+export {
+  createEventsService,
+  type EventsService,
+  type EventsServiceDeps,
+  type StreamUser,
+} from './service.ts';

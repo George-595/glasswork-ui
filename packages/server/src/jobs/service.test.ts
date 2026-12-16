@@ -1,0 +1,281 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDbClient } from '../db/index.ts';
+import { migrate } from '../db/migrate.ts';
+import type { DbClient } from '../db/types.ts';
+import { PLATFORM_MIGRATIONS } from '../platform/index.ts';
+import { createJobsService, defineJob, type JobsOptions, JobsServiceError } from './service.ts';
+
+/* The queue's new surface (docs/SERVER-PLATFORM.md J2): the stop/start generation fix,
+   `prefix:*` handlers, `start(kinds)` and `idleAfterMs`. The core (claim, retry, backoff,
+   schedules) is proven through the template's own jobs.test.ts, which runs on this code. */
+const T0 = new Date('2026-12-16T10:00:00.000Z');
+
+let db: DbClient;
+let polls: number;
+let gate: Promise<void> | undefined;
+
+/** The db with the queue's "what is due" read counted, and optionally held open on `gate`. */
+function counting(real: DbClient): DbClient {
+  return new Proxy(real, {
+    get(target, prop, receiver) {
+      if (prop !== 'query') return Reflect.get(target, prop, receiver);
+      return async (sql: string, params?: unknown[]) => {
+        if (sql.includes("FROM jobs WHERE status = 'queued'")) {
+          polls += 1;
+          if (gate) await gate;
+        }
+        return (target.query as (s: string, p?: unknown[]) => Promise<unknown>)(sql, params);
+      };
+    },
+  });
+}
+
+const make = (over: JobsOptions = {}, wrap = false) =>
+  createJobsService(wrap ? counting(db) : db, { random: () => 0.5, ...over });
+const noop = (kind: string) =>
+  defineJob<undefined>({ kind, parse: () => undefined, run: async () => undefined });
+const enqueue = (jobs: ReturnType<typeof make>, kind: string) =>
+  db.transaction((tx) => jobs.enqueue(tx, kind, {}));
+const statusOf = async (kind: string) =>
+  (await db.query<{ status: string }>('SELECT status FROM jobs WHERE kind = ?', [kind]))[0]?.status;
+
+beforeEach(async () => {
+  db = await createDbClient('sqlite::memory:');
+  await migrate(db, [{ namespace: 'platform', migrations: PLATFORM_MIGRATIONS }]);
+  polls = 0;
+  gate = undefined;
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  await db.close();
+});
+
+describe('stop() then start() with a poll in flight', () => {
+  it('leaves one poll loop, not two', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000 }, true);
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(0);
+    // Hold the next poll open inside the database read.
+    let release = (): void => undefined;
+    gate = new Promise<void>((r) => {
+      release = r;
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    const inFlight = polls;
+    await jobs.stop(0);
+    jobs.start();
+    gate = undefined;
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    // From here on one loop polls once per interval. With two loops it would poll twice.
+    const before = polls;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(polls - before).toBeLessThanOrEqual(5);
+    expect(polls - before).toBeGreaterThanOrEqual(4);
+    expect(inFlight).toBeGreaterThan(0);
+    await jobs.stop(0);
+  });
+});
+
+describe('prefix:* handlers', () => {
+  it('runs every kind under the prefix, an exact handler first, and refuses a bad pattern', async () => {
+    const seen: string[] = [];
+    const jobs = make({ now: () => T0 });
+    jobs.register(
+      defineJob<undefined>({
+        kind: 'mail:*',
+        parse: () => undefined,
+        run: async (_p, ctx) => void seen.push(`prefix ${ctx.kind}`),
+      }),
+    );
+    jobs.register(
+      defineJob<undefined>({
+        kind: 'mail:special',
+        parse: () => undefined,
+        run: async (_p, ctx) => void seen.push(`exact ${ctx.kind}`),
+      }),
+    );
+    for (const kind of ['mail:welcome', 'mail:special', 'mailer:other']) await enqueue(jobs, kind);
+    await jobs.tick();
+    await jobs.idle();
+    expect(seen.sort()).toEqual(['exact mail:special', 'prefix mail:welcome']);
+    // `mailer:other` has no handler: the prefix is `mail:`, not `mail`.
+    expect(await statusOf('mailer:other')).toBe('failed');
+    expect(() => jobs.register(noop('mail:*'))).toThrow(/already registered/);
+    for (const bad of ['*', 'a*b:*', 'mail*', ':*', 'a:*:b'])
+      expect(() => jobs.register(noop(bad))).toThrow(/not a valid kind/);
+  });
+
+  it('the longer prefix wins', async () => {
+    const seen: string[] = [];
+    const jobs = make({ now: () => T0 });
+    for (const kind of ['a:*', 'a:b:*'])
+      jobs.register(
+        defineJob<undefined>({
+          kind,
+          parse: () => undefined,
+          run: async () => void seen.push(kind),
+        }),
+      );
+    await enqueue(jobs, 'a:b:c');
+    await enqueue(jobs, 'a:x');
+    await jobs.tick();
+    await jobs.idle();
+    expect(seen.sort()).toEqual(['a:*', 'a:b:*']);
+  });
+});
+
+describe('start(kinds)', () => {
+  it('runs only the named kinds and prefixes and leaves the rest queued', async () => {
+    const ran: string[] = [];
+    const jobs = make({ now: () => T0, pollMs: 60_000 });
+    for (const kind of ['email', 'report:*', 'other'])
+      jobs.register(
+        defineJob<undefined>({
+          kind,
+          parse: () => undefined,
+          run: async (_p, ctx) => void ran.push(ctx.kind),
+        }),
+      );
+    for (const kind of ['email', 'report:daily', 'other']) await enqueue(jobs, kind);
+    jobs.start(['email', 'report:*']);
+    await vi.waitFor(() => expect(ran).toHaveLength(2));
+    await jobs.idle();
+    expect(ran.sort()).toEqual(['email', 'report:daily']);
+    expect(await statusOf('other')).toBe('queued');
+    await jobs.stop(0);
+    // A process without a list takes the rest.
+    const all = make({ now: () => T0, pollMs: 60_000 });
+    all.register(noop('other'));
+    await all.tick();
+    await all.idle();
+    expect(await statusOf('other')).toBe('succeeded');
+  });
+
+  it('enqueues only the schedules for kinds it runs', async () => {
+    const jobs = make({ now: () => T0, pollMs: 60_000 });
+    jobs.schedule({ name: 'mine', every: '1h', job: noop('mine') });
+    jobs.schedule({ name: 'theirs', every: '1h', job: noop('theirs') });
+    jobs.register(noop('mine'));
+    jobs.register(noop('theirs'));
+    jobs.start(['mine']);
+    await vi.waitFor(async () => expect(await statusOf('mine')).toBeDefined());
+    await jobs.stop(0);
+    expect(await statusOf('theirs')).toBeUndefined();
+  });
+});
+
+describe('idleAfterMs', () => {
+  it('stops polling when idle and starts again on an enqueue or activity()', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000, idleAfterMs: 5_000 }, true);
+    jobs.register(noop('ping'));
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(20_000);
+    const afterIdle = polls;
+    expect(afterIdle).toBeGreaterThan(2);
+    expect(afterIdle).toBeLessThan(10);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(polls).toBe(afterIdle); // asleep: no database reads at all
+
+    jobs.activity();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(polls).toBeGreaterThan(afterIdle);
+
+    await vi.advanceTimersByTimeAsync(20_000); // idle again
+    const second = polls;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(polls).toBe(second);
+
+    await enqueue(jobs, 'ping'); // an enqueue wakes it and the job runs
+    await vi.advanceTimersByTimeAsync(2_000);
+    await jobs.idle();
+    expect(await statusOf('ping')).toBe('succeeded');
+    await jobs.stop(0);
+  });
+
+  it('does not strand a retry or a later job: idle wakes itself when the next one is due', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000, idleAfterMs: 2_000 }, true);
+    let calls = 0;
+    jobs.register(
+      defineJob<undefined>({
+        kind: 'flaky',
+        parse: () => undefined,
+        run: async () => {
+          calls += 1;
+          if (calls === 1) throw new Error('first try fails');
+        },
+      }),
+    );
+    jobs.register(noop('later'));
+    jobs.start();
+    await enqueue(jobs, 'flaky');
+    await db.transaction((tx) =>
+      jobs.enqueue(tx, 'later', {}, { runAt: new Date(T0.getTime() + 120_000) }),
+    );
+    // the retry is due seconds later, after idleAfterMs: polling must not sleep through it
+    await vi.advanceTimersByTimeAsync(60_000);
+    await jobs.idle();
+    expect(await statusOf('flaky')).toBe('succeeded');
+    expect(calls).toBe(2);
+    // the runAt job is two minutes out: polling may pause, but wakes for it
+    await vi.advanceTimersByTimeAsync(70_000);
+    await jobs.idle();
+    expect(await statusOf('later')).toBe('succeeded');
+    await jobs.stop(0);
+  });
+
+  it('keeps polling while a job is running, however long', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000, idleAfterMs: 2_000, concurrency: 2 }, true);
+    let release = (): void => undefined;
+    jobs.register(
+      defineJob<undefined>({
+        kind: 'slow',
+        parse: () => undefined,
+        timeoutMs: 600_000,
+        run: () =>
+          new Promise<void>((r) => {
+            release = r;
+          }),
+      }),
+    );
+    await enqueue(jobs, 'slow');
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    const during = polls;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(polls).toBeGreaterThan(during);
+    release();
+    await jobs.stop();
+  });
+
+  it('never idles without the option', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000 }, true);
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(polls).toBeGreaterThanOrEqual(59);
+    await jobs.stop(0);
+  });
+});
+
+describe('list and retry errors', () => {
+  it('throw JobsServiceError, or what createError builds', async () => {
+    const jobs = make();
+    await expect(jobs.list({ status: 'nope' })).rejects.toBeInstanceOf(JobsServiceError);
+    await expect(jobs.retry('missing', { id: 'u', name: 'U' }, '::1')).rejects.toMatchObject({
+      kind: 'not_found',
+      code: 'job_not_found',
+    });
+    const custom = make({
+      createError: (kind, code) => Object.assign(new Error('x'), { kind, code, custom: true }),
+    });
+    await expect(custom.list({ page: 0 })).rejects.toMatchObject({
+      custom: true,
+      code: 'invalid_page',
+    });
+  });
+});
