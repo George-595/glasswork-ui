@@ -3,7 +3,7 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
-## Unreleased
+## 1.0.51
 
 - **Added** `transaction(fn, { signal })` on the SQLite, Postgres and MySQL clients (`TransactionOptions`).
   A signal already aborted throws its reason before BEGIN and runs nothing. An abort while `fn` runs
