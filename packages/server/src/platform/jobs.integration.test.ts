@@ -118,6 +118,17 @@ for (const target of TEST_TARGETS) {
       expect(await claim({ prefixes: ['mail'], kinds: ['mail'] })).toBeNull();
     });
 
+    it('nextQueuedAt is the earliest queued run_at as an exact instant, or null', async () => {
+      await clear();
+      expect(await jobs().nextQueuedAt()).toBeNull();
+      await queue('later', 30);
+      await queue('sooner', 7);
+      expect((await jobs().nextQueuedAt())?.toISOString()).toBe(minute(7).toISOString());
+      const running = await queue('due', -1);
+      expect((await claim())?.id).toBe(running); // running jobs do not count
+      expect((await jobs().nextQueuedAt())?.toISOString()).toBe(minute(7).toISOString());
+    });
+
     it('only a queued job is taken: running, finished and not-yet-due jobs are left alone', async () => {
       await clear();
       const id = await queue('report');
