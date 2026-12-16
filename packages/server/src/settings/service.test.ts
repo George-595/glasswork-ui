@@ -224,9 +224,26 @@ describe('guard', () => {
     expect(guard).toHaveBeenCalledTimes(1);
   });
 
-  it('with no guard option a guarded key is simply writable', async () => {
-    await make().update({ 'door.code': '9' }, ADMIN, 'ip');
-    expect(await make().get('door.code')).toBe('9');
+  it('fails closed: with no guard option, or a guard that throws, a guarded key is refused', async () => {
+    await expect(make().update({ 'door.code': '9' }, ADMIN, 'ip')).rejects.toMatchObject({
+      kind: 'forbidden',
+      field: 'door.code',
+    });
+    const throwing = make({
+      guard: () => {
+        throw new Error('guard broke');
+      },
+    });
+    await expect(throwing.update({ 'door.code': '9' }, ADMIN, 'ip')).rejects.toMatchObject({
+      kind: 'forbidden',
+    });
+    expect(await make().get('door.code')).not.toBe('9');
+  });
+
+  it('refuses a caller transaction that would publish before its commit', async () => {
+    await expect(
+      raw.transaction((tx) => make().update({ 'workspace.name': 'x' }, ADMIN, 'ip', { tx })),
+    ).rejects.toThrow(/withAfterCommit/);
   });
 });
 

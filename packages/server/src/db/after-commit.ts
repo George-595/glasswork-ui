@@ -47,10 +47,19 @@ export function withAfterCommit(
     ...(db.snapshotTo ? { snapshotTo: db.snapshotTo.bind(db) } : {}),
     async transaction(fn) {
       const queue: AfterCommitHook[] = [];
-      const result = await db.transaction((tx) => {
+      let held: DbExecutor | undefined;
+      const result = await db.transaction(async (tx) => {
+        held = tx;
         queues.set(tx, queue);
-        return fn(tx);
+        try {
+          return await fn(tx);
+        } finally {
+          // a driver may hand out the same executor for its next transaction: unmark it, or a later
+          // bare transaction would queue hooks that never run
+          queues.delete(tx);
+        }
       });
+      if (held) queues.delete(held);
       // Committed: run what was queued, one at a time, in order.
       for (const hook of queue) {
         try {

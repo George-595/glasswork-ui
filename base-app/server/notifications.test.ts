@@ -269,7 +269,7 @@ describe('Notifier', () => {
     await call('PUT', '/api/notifications/preferences', viewer, {
       preferences: [{ kind: 'team', inApp: false, email: true }],
     });
-    await app.db.transaction((tx) =>
+    await withAfterCommit(app.db).transaction((tx) =>
       notifier().notify(tx, {
         userId: viewerId,
         kind: 'team',
@@ -295,7 +295,7 @@ describe('Notifier', () => {
     await call('PUT', '/api/notifications/preferences', viewer, {
       preferences: [{ kind: 'team', inApp: true, email: false }],
     });
-    await app.db.transaction((tx) =>
+    await withAfterCommit(app.db).transaction((tx) =>
       notifier().notify(tx, { userId: viewerId, kind: 'team', title: 'Again' }),
     );
     expect(mail).toHaveLength(0);
@@ -310,7 +310,7 @@ describe('Notifier', () => {
        VALUES (?, 'security', 0, 0, ?)`,
       [viewerId, new Date()],
     );
-    await app.db.transaction((tx) =>
+    await withAfterCommit(app.db).transaction((tx) =>
       notifier().notify(tx, { userId: viewerId, kind: 'security', title: 'New sign-in' }),
     );
     const list = await json(await call('GET', '/api/notifications', viewer));
@@ -320,7 +320,7 @@ describe('Notifier', () => {
 
   it('rejects an external link and an unknown kind (a programming error, not user input)', async () => {
     await expect(
-      app.db.transaction((tx) =>
+      withAfterCommit(app.db).transaction((tx) =>
         notifier().notify(tx, {
           userId: viewerId,
           kind: 'system',
@@ -330,14 +330,14 @@ describe('Notifier', () => {
       ),
     ).rejects.toThrow(/in-app path/);
     await expect(
-      app.db.transaction((tx) =>
+      withAfterCommit(app.db).transaction((tx) =>
         notifier().notify(tx, { userId: viewerId, kind: 'nope' as 'system', title: 't' }),
       ),
     ).rejects.toThrow(/Unknown notification kind/);
   });
 
   it('does nothing for a user that does not exist', async () => {
-    await app.db.transaction((tx) =>
+    await withAfterCommit(app.db).transaction((tx) =>
       notifier().notify(tx, { userId: 'no-such-user', kind: 'system', title: 't' }),
     );
     expect(

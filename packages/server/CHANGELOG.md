@@ -20,6 +20,11 @@ A change in behaviour is a minor version and a line here; a change an app must a
   `jsonSchema`, `cacheSystem`, `cache`, images, `forceTool`, cache token counts and `onUsage`; a
   stream that fails part-way keeps its billed usage; a non-loopback base is refused under
   `NODE_ENV=test` without an injected fetch; `LlmClient<P>` types an app's own providers.
+- **Fixed** `withAfterCommit` left a finished transaction's executor marked, so on a driver that
+  reuses it a later bare transaction queued hooks that never ran. Settings `update({ tx })` and
+  `notify` (with a publisher) now refuse a transaction that is not from `withAfterCommit`, so
+  nothing is published before a commit. A guarded setting with no `guard` option, or a guard that
+  throws, is refused (fails closed).
 
 ## 1.0.47
 

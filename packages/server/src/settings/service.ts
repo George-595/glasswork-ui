@@ -1,4 +1,4 @@
-import { afterCommit } from '../db/after-commit.ts';
+import { afterCommit, isAfterCommitTx } from '../db/after-commit.ts';
 import type { DbClient, DbExecutor } from '../db/types.ts';
 import { newId } from '../ids.ts';
 import { createPlatformRepositories, type Publish } from '../platform/index.ts';
@@ -278,7 +278,15 @@ export function createSettingsService<V extends CoreSettingsValues>(
           });
         }
         if (def.guard !== undefined) {
-          const refused = opts.guard?.(def.guard, o.ctx) ?? null;
+          // fails closed: a guarded key with no guard to ask, or a guard that throws, is refused
+          let refused: { code: string; message: string } | null;
+          try {
+            refused = opts.guard
+              ? opts.guard(def.guard, o.ctx)
+              : { code: 'guarded', message: 'This setting cannot be changed here.' };
+          } catch {
+            refused = { code: 'guarded', message: 'This setting cannot be changed here.' };
+          }
           if (refused) {
             throw new SettingError(refused.message, {
               code: refused.code,
@@ -338,6 +346,13 @@ export function createSettingsService<V extends CoreSettingsValues>(
 
       let after: V;
       if (o.tx) {
+        // the cache reset and the publish must wait for the commit; a bare transaction would run
+        // them at once, and a rollback would leave an event with no row behind it
+        if (!isAfterCommitTx(o.tx)) {
+          throw new Error(
+            'settings.update: pass a transaction from withAfterCommit(db).transaction',
+          );
+        }
         after = await work(o.tx);
         const committed = after;
         afterCommit(o.tx, () => afterwards(committed));

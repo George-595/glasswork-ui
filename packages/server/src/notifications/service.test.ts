@@ -190,6 +190,15 @@ for (const target of TEST_TARGETS) {
       expect(published).toHaveLength(0);
     });
 
+    it('refuses a bare transaction, which would publish before its commit', async () => {
+      const s = service();
+      published.length = 0;
+      await expect(
+        t.db.transaction((tx) => s.notify(tx, { userId: 'u1', kind: 'account', title: 'Hi' })),
+      ).rejects.toThrow(/withAfterCommit/);
+      expect(published).toHaveLength(0);
+    });
+
     it('an onNotify that throws rolls the whole action back', async () => {
       const s = service();
       hookFails = true;

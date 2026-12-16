@@ -1,4 +1,4 @@
-import { afterCommit } from '../db/after-commit.ts';
+import { afterCommit, isAfterCommitTx } from '../db/after-commit.ts';
 import type { DbClient, DbExecutor } from '../db/types.ts';
 import { newId } from '../ids.ts';
 import { createPlatformRepositories } from '../platform/index.ts';
@@ -177,6 +177,12 @@ export function createNotificationsService<Kind extends string>(
 
   async function notify(tx: DbExecutor, input: NotifyInput<Kind>): Promise<void> {
     checkInput(input);
+    if (publisher && tx !== db && !isAfterCommitTx(tx)) {
+      // a bare transaction would publish at once, before a rollback could take the row back
+      throw new Error(
+        'notify: pass the client or a transaction from withAfterCommit(db).transaction',
+      );
+    }
     const r = repos(tx);
     const user = await r.users.findById(input.userId);
     if (!user) return;
@@ -231,7 +237,7 @@ export function createNotificationsService<Kind extends string>(
     }
 
     if (publisher && notification) {
-      // Only if the surrounding transaction commits.
+      // Only if the surrounding transaction commits (checked at the top of notify).
       afterCommit(tx, () =>
         publisher.publish(user.id, 'notification', { notification, unreadCount }),
       );
