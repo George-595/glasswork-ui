@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// kit-release — publishes @apps/ui and @apps/colors as versioned packages that any app installs
-// with npm, so an app takes the kit by pinning a version, not by copying files.
+// kit-release — publishes @apps/ui, @apps/colors and @apps/server as versioned packages that any
+// app installs with npm, so an app takes the kit by pinning a version, not by copying files. The
+// three share one version (docs/SERVER-PACKAGE.md, section 1).
 //
 //   node scripts/kit-release.mjs          # pack the current version into releases/
 //   node scripts/kit-release.mjs --check  # prove releases/ holds the current version, unchanged
@@ -37,7 +38,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASES = join(ROOT, 'releases');
 export const RAW = 'https://raw.githubusercontent.com/George-595/glasswork-ui/main/releases';
-const PACKAGES = { colors: 'packages/colors', ui: 'packages/ui' };
+const PACKAGES = { colors: 'packages/colors', ui: 'packages/ui', server: 'packages/server' };
+/** Packages whose every entry also ships as plain JS in node/, for Node to run from node_modules. */
+const NODE_BUILT = new Set(['colors', 'server']);
+/** Files under src/ that never ship: tests and their helpers stay in the repo. */
+const TEST_ONLY = /\.test\.tsx?$/;
 const RUNTIME = [
   /^src\//,
   /^css\//,
@@ -78,7 +83,25 @@ export function releaseManifest(pkg, version) {
 /* @apps/colors is also imported by app servers (mail templates, share pages), which run on Node's
    own type stripping, and Node refuses to strip types inside node_modules. So the release carries
    a plain-JS copy of src/ in node/ for Node, while bundlers and TypeScript keep reading src/. */
-const NODE_ENTRY = { types: './src/index.ts', node: './node/index.js', default: './src/index.ts' };
+/** `./src/x.ts` as an export with a Node condition: `{ types, node: ./node/x.js, default }`. */
+export function nodeEntry(src) {
+  return {
+    types: src,
+    node: src.replace(/^\.\/src\//, './node/').replace(/\.ts$/, '.js'),
+    default: src,
+  };
+}
+
+/** Every export of a manifest that points at a .ts file under src/, given its Node condition. */
+export function nodeExports(exports) {
+  const out = {};
+  for (const [key, value] of Object.entries(exports ?? {})) {
+    out[key] =
+      typeof value === 'string' && /^\.\/src\/.+\.ts$/.test(value) ? nodeEntry(value) : value;
+  }
+  return out;
+}
+
 function nodeBuild(dir) {
   for (const rel of walk(join(dir, 'src')).filter((f) => f.endsWith('.ts'))) {
     const js = stripTypeScriptTypes(readFileSync(join(dir, 'src', rel), 'utf8'), {
@@ -93,15 +116,17 @@ function nodeBuild(dir) {
 function stage(name, version) {
   const src = join(ROOT, PACKAGES[name]);
   const dir = mkdtempSync(join(tmpdir(), `glasswork-${name}-`));
-  for (const rel of walk(src).filter((f) => RUNTIME.some((re) => re.test(f)))) {
+  const ships = (f) =>
+    RUNTIME.some((re) => re.test(f)) && !(name === 'server' && TEST_ONLY.test(f));
+  for (const rel of walk(src).filter(ships)) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     copyFileSync(join(src, rel), join(dir, rel));
   }
   for (const f of ['LICENSE.md', 'NOTICE']) copyFileSync(join(ROOT, f), join(dir, f));
   const manifest = releaseManifest(readJson(join(src, 'package.json')), version);
-  if (name === 'colors') {
+  if (NODE_BUILT.has(name)) {
     nodeBuild(dir);
-    manifest.exports = { ...manifest.exports, '.': NODE_ENTRY };
+    manifest.exports = nodeExports(manifest.exports);
   }
   writeFileSync(join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   return dir;
@@ -118,6 +143,48 @@ function pack(name, version, dest) {
     rmSync(dir, { recursive: true, force: true });
   }
   return join(dest, tarball(name, version));
+}
+
+/** Unpacks a server tarball as `node_modules/@apps/server` and imports every entry with plain Node
+    (no type stripping: Node refuses it under node_modules anyway). Returns what failed. */
+function importsUnderNode(file) {
+  const dir = mkdtempSync(join(tmpdir(), 'glasswork-node-'));
+  try {
+    const at = join(dir, 'node_modules', '@apps', 'server');
+    mkdirSync(at, { recursive: true });
+    execFileSync('tar', ['-xzf', file, '-C', at, '--strip-components=1']);
+    const pkg = readJson(join(at, 'package.json'));
+    const failed = [];
+    for (const key of Object.keys(pkg.exports ?? {})) {
+      const spec = `@apps/server${key.slice(1)}`;
+      try {
+        execFileSync(
+          process.execPath,
+          [
+            '--no-experimental-strip-types',
+            '--input-type=module',
+            '-e',
+            `await import(${JSON.stringify(spec)});`,
+          ],
+          {
+            cwd: dir,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          },
+        );
+      } catch (err) {
+        failed.push(
+          `${spec}: ${String(err.stderr ?? err.message)
+            .trim()
+            .split('\n')
+            .slice(0, 3)
+            .join(' ')}`,
+        );
+      }
+    }
+    return failed;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** A digest of what a tarball holds (paths and bytes), so a different gzip never counts as a change. */
@@ -143,7 +210,7 @@ function main() {
   );
   if (new Set(versions).size !== 1) {
     console.error(
-      `@apps/ui and @apps/colors must share one version (have ${versions.join(', ')}).`,
+      `@apps/ui, @apps/colors and @apps/server must share one version (have ${versions.join(', ')}).`,
     );
     process.exit(1);
   }
@@ -162,8 +229,10 @@ function main() {
         const fresh = pack(name, version, tmp);
         if (contents(fresh) !== contents(file))
           problems.push(
-            `${tarball(name, version)} no longer matches packages/${name}: a released version never changes, so raise "version" in both packages and run node scripts/kit-release.mjs`,
+            `${tarball(name, version)} no longer matches packages/${name}: a released version never changes, so raise "version" in every package and run node scripts/kit-release.mjs`,
           );
+        if (name === 'server')
+          for (const f of importsUnderNode(file)) problems.push(`${tarball(name, version)}: ${f}`);
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }
@@ -185,7 +254,7 @@ function main() {
   if (check) console.log(`Kit release check passed: releases/ holds ${version}, unchanged.`);
   else
     console.log(
-      `\nIn an app's package.json:\n  "@apps/colors": "${url('colors', version)}",\n  "@apps/ui": "${url('ui', version)}"`,
+      `\nIn an app's package.json:\n  "@apps/colors": "${url('colors', version)}",\n  "@apps/server": "${url('server', version)}",\n  "@apps/ui": "${url('ui', version)}"`,
     );
 }
 

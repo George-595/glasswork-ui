@@ -48,9 +48,9 @@
     "db:verify": "node --env-file-if-exists=.env server/cli/migrate.ts --verify"
   },
   "dependencies": {
-    "@apps/colors": "1.0.38",
-    "@apps/server": "1.0.38",
-    "@apps/ui": "1.0.38",
+    "@apps/colors": "1.0.39",
+    "@apps/server": "1.0.39",
+    "@apps/ui": "1.0.39",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
     "react": "19.3.1",

@@ -1,4 +1,4 @@
-# server/infra/http
+# @apps/server/http
 
 The HTTP framework, with no app knowledge: `server.ts` (request IDs, JSON request logs, the
 loopback/`PUBLIC_HOSTS` Host guard, static files first in production), `router.ts` (match,
@@ -9,7 +9,7 @@ fallback for extensionless paths unless pages are server-rendered, precompressed
 render code comes from, the in-process API call), `types.ts`.
 
 - The app's routes live in `server/routes/`; `main.ts` passes them in.
-- **May import:** `infra/log`, `shared/`. **Never:** routes, services, repositories, config.
+- **May import:** `@apps/server/log`, `../register.ts` types. No app code (an oxlint rule enforces it). **Never:** routes, services, repositories, config.
 
 **Streaming (`sse.ts`).** A handler that wants an event stream calls `openSse(req, res, opts)` after it has
 validated and authorised the request, and then writes only through the returned writer. It sets

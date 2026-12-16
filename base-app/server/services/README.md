@@ -11,7 +11,7 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
 `EventBus` seam for more than one process, and the service that attaches `GET /api/events` streams).
 
 - **`actions/`:** everything the app can do, defined once with `defineAction` (`define.ts`): a name,
-  a JSON-Schema input (`server/lib/schema.ts`, which also types `run`), an `effect` (read, visual,
+  a JSON-Schema input (`@apps/server/schema`, which also types `run`), an `effect` (read, visual,
   write), the least `role`, and `confirm`/`destructive` for writes the assistant must ask about.
   Pages run one with `POST /api/actions/:name`; the assistant gets the same list as tools. The
   registry checks the role (an action the caller may not run is a 404, like an unknown one) and the
@@ -65,4 +65,4 @@ The account and sign-in flows:
 - A failure the caller should see is a `ServiceError` (kind + code + message); routes map it.
 - Writes that must happen together use `db.transaction` and the repositories over `tx`.
 - **May import:** `repositories/`, `infra/db` types, `infra/llm`, `lib/`, `shared/`, and
-  `fixtures/` (seed only). **Never:** `routes/`, `infra/http`.
+  `fixtures/` (seed only). **Never:** `routes/`, `@apps/server/http`.

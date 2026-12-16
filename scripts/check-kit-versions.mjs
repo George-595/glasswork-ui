@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // check-kit-versions — a kit release moves every version line together, or the check fails.
 //
-// The two packages ship as one release, so these must all name the same version:
-//   packages/ui "version", packages/colors "version", packages/ui's dependency on @apps/colors,
-//   base-app's pins on @apps/ui and @apps/colors, and the same five lines in package-lock.json.
+// The packages ship as one release, so these must all name the same version:
+//   packages/ui, packages/colors and packages/server "version", packages/ui's dependency on
+//   @apps/colors, base-app's pins on all three, and the same lines in package-lock.json.
 // Found by the agent-text ablation (6 Dec 2026): 6 of 18 agent-made releases left one of these
 // behind (the ui -> colors dependency, or base-app pins without the lockfile), and nothing caught it.
 //
@@ -18,22 +18,27 @@ const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 export function versionLines(root) {
   const ui = readJson(join(root, 'packages/ui/package.json'));
   const colors = readJson(join(root, 'packages/colors/package.json'));
+  const server = readJson(join(root, 'packages/server/package.json'));
   const app = readJson(join(root, 'base-app/package.json'));
   const lock = readJson(join(root, 'package-lock.json')).packages ?? {};
   return [
     ['packages/colors version', colors.version],
     ['packages/ui version', ui.version],
+    ['packages/server version', server.version],
     ['packages/ui -> @apps/colors', ui.dependencies?.['@apps/colors']],
     ['base-app -> @apps/ui', app.dependencies?.['@apps/ui']],
     ['base-app -> @apps/colors', app.dependencies?.['@apps/colors']],
+    ['base-app -> @apps/server', app.dependencies?.['@apps/server']],
     ['package-lock packages/colors', lock['packages/colors']?.version],
     ['package-lock packages/ui', lock['packages/ui']?.version],
+    ['package-lock packages/server', lock['packages/server']?.version],
     [
       'package-lock packages/ui -> @apps/colors',
       lock['packages/ui']?.dependencies?.['@apps/colors'],
     ],
     ['package-lock base-app -> @apps/ui', lock['base-app']?.dependencies?.['@apps/ui']],
     ['package-lock base-app -> @apps/colors', lock['base-app']?.dependencies?.['@apps/colors']],
+    ['package-lock base-app -> @apps/server', lock['base-app']?.dependencies?.['@apps/server']],
   ];
 }
 

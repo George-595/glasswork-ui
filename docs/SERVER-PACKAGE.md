@@ -1,6 +1,6 @@
 # `@apps/server`: the shared server core
 
-Status: spec, 16 Dec 2026. Milestone 1 is being built from this page.
+Status: spec, 16 Dec 2026. Milestone 1 is built from this page; milestone 2 (agent-drivable apps, section 6) is the next design.
 
 ## Why
 
@@ -23,7 +23,7 @@ The server core moves to the same model.
 | One versioned package, consumed by pinning; never copied | the kit's own release flow (`scripts/kit-release.mjs`); "paved road" platform teams | `@apps/server` ships in the kit release, same tarball flow, same sha512 lock |
 | The paved road must be easier to stay on than to fork | platform-engineering practice | every app difference found in the drift becomes an **option** (table below), so no app needs to edit the core |
 | Composition stays in the app | Fastify/Hono style: the framework gives factories, the app wires them | the package exports factories and types; `main.ts` in each app still reads config and wires layers |
-| Contract-first routes: one table says what each route returns | ts-rest, oRPC | a type-only `ApiContract` in `shared/api.ts`; the server's route table and the client's calls are both checked against it (section 6) |
+| Contract-first: one definition says what each operation takes and returns, and every surface is generated from it | ts-rest, oRPC, Builder.io's agent-native actions (the template's `defineAction` already follows it) | the action is the contract: REST route, typed client call, assistant tool and MCP tool all come from it (section 6) |
 | Node refuses to strip types under `node_modules` | Node's TypeScript docs | the release carries a plain-JS `node/` copy next to `src/`, exactly as `@apps/colors` does |
 
 Rejected: moving to tRPC or oRPC (a rewrite of every route for a property a type map and one
@@ -42,8 +42,9 @@ already makes at build time; request bodies keep `lib/schema.ts`).
   `src/`; Node at run time reads `node/`. `kit-release --check` unpacks the server tarball into a
   scratch `node_modules` and imports every entry with plain Node (no type stripping): a release
   whose `node/` build is missing or broken fails the check.
-- `vite`, `pg` and `mysql2` are bare dynamic imports inside the package, so they are declared as
-  optional `peerDependencies` (`peerDependenciesMeta.optional`) and resolve from the app.
+- `vite`, `pg` and `mysql2` are bare dynamic imports inside the package, and resolve from the app,
+  which installs the ones it uses. They are not declared as peers: the 7-day check refuses a
+  range, and an exact peer pin would clash with each app's own pin.
 - The base app in this repo depends on the workspace copy; an exported app or a downstream app
   pins the release URL.
 - Licence: the kit's (PolyForm Shield). This repo is public: nothing app-specific, nothing about
@@ -62,8 +63,7 @@ Subpath entries only, no root barrel, so an import says which layer it reaches:
 | `@apps/server/storage` | file storage (local) and its types | `server/infra/storage` |
 | `@apps/server/schema` | the small JSON Schema validator and `Infer` | `server/lib/schema.ts` |
 | `@apps/server/ids` | `newId()` (UUIDv7) | `server/lib/ids.ts` |
-| `@apps/server/sse` | the SSE parser (client and server share it) | `lib/sse.ts` |
-| `@apps/server/contract` | `ApiContract` helpers: typed route builder, `checkContract` | new (section 6) |
+| `@apps/server/register` | the `Register` interface an app augments with its role union and auth levels (type-only) | new |
 
 ### 2a. Migrations: namespaced from M1
 
@@ -95,7 +95,7 @@ routes and services stay in the app.
    401/403 to refuse). The package exports `standardPolicy` for `public | user | admin`; an app
    with a `manager` level or a must-change-password gate passes its own. Checked by oxlint
    `no-restricted-imports` on `packages/server`.
-2. No runtime dependencies. `pg` and `mysql2` are optional peer dependencies, loaded with a
+2. No runtime dependencies. `pg` and `mysql2` come from the app, loaded with a
    dynamic `import()` only when that driver is chosen (as today).
 3. Erasable TypeScript only (no enums, namespaces, parameter properties), relative imports end
    in `.ts`: the `node/` build is a pure strip.
@@ -122,7 +122,7 @@ Default = today's template behaviour unless the change is a plain fix, which eve
 | internal GET | forward the caller's cookie to in-process API calls | fix |
 | sse, internal GET | `req.socket` may be absent under a serverless adapter | fix: guarded |
 | security headers | `worker-src 'self'` for a service worker | option `workerSrc` |
-| server | a host split (one process answering two hostnames with different route sets) | option `hostRoutes(host) => routes` hook; the app keeps its own host rules |
+| server | a host split (one process answering two hostnames with different route sets) | stays in the app: it wraps the `shield` hook, which already runs first on every request |
 | router | role levels beyond public/user/admin; a must-change-password gate | `authorize` policy (rule 1) |
 | server | an app that runs behind a CDN shield turns the in-process shield off | already optional (`shield` absent) |
 | shield | `/llms.txt` summary line | template, kept |
@@ -145,48 +145,56 @@ outbox change (a service), so it moves in M2, not here.
   unchanged against the package: that is the proof the move changed no behaviour.
 - `npm run verify` at the root covers both.
 
-## 6. The route contract (closes "nothing checks that server and client agree")
+## 6. Agent-drivable apps: one action contract (milestone 2)
 
-`shared/api.ts` gains one type-only table:
+George, 16 Dec 2026: "an MCP access can do everything a user could do on the app ... every read,
+write ... I can restrict those as of and when I want to ... all to be read-only by default", and
+"linked, obviously, to the logged in user's authentication account". This replaces the type-only
+route table first drafted here: MCP needs a runtime input schema for every tool, so the contract
+must exist at run time, and the template already has one in `defineAction`.
 
-```ts
-export interface ApiContract {
-  'GET /api/health': { auth: 'public'; response: HealthResponse };
-  'POST /api/auth/login': { auth: 'public'; body: LoginBody; response: LoginResponse };
-  // one line per route
-}
-```
-
-- **Server:** routes are declared with `route<ApiContract>()('POST /api/auth/login', handler)`.
-  The handler keeps today's shape but answers with `ctx.reply(status, body)`, whose `body` must
-  be the contract's `response` (a mechanical change from `sendJson(ctx.res, status, body)`; the
-  status code stays the handler's). `ctx.params` is typed from the path (`:id` → `{ id: string }`,
-  template-literal types) and `ctx.query` from the contract's `query`. The route's auth level
-  comes from the contract, so the table and the contract cannot disagree. Handlers that stream
-  (SSE) or send bytes declare `response: Stream` or `response: Bytes` and write to `res` themselves.
-- **Completeness, both ways, at compile time:** the app keeps
-  `const CONTRACT: Record<keyof ApiContract, true> = { … }`. A missing key and an extra key are
-  both type errors (an object literal), so no parsing of `shared/api.ts`. A test then builds the
-  route table **with every option on** (demo, dev sign-in) and fails on any route without a key in
-  `CONTRACT` and any key with no route. One line covers a parameterised family such as
-  `/api/actions/:name` (actions carry their own input schemas).
-- **Client:** `apiCall('GET /api/auth/invite/:token', { params, query, body })` returns
-  `Promise<Response>` for that key, with params, query and body typed from the contract.
-  `src/core/api/endpoints.ts` is built on it, and a check (`scripts/check-rules.mjs`) refuses
-  raw `apiGet`/`apiSend` outside `src/core/api/`, so nothing bypasses the contract.
-- **Adoption:** the template converts every route in milestone 1. A downstream app can adopt
-  route by route: the completeness test takes an allow-list of uncontracted routes and fails if
-  that list grows (a ratchet).
+- **The action is the contract.** Every operation a person can do (each read, write, form field,
+  choice and upload) is one `defineAction` with an input schema (`@apps/server/schema`, plain
+  JSON Schema, which MCP takes as is), a response type, an effect (`read`, `visual`, `write`) and
+  the least role. From it come: the REST route (`/api/...`, method and path declared on the
+  action), the typed client call, the in-app assistant's tool and the MCP tool.
+- **The agent is the signed-in user.** MCP clients (Claude Code, Codex CLI, any agent) connect
+  with MCP OAuth 2.1 against the app's own sign-in; a tool call runs with that person's
+  principal through the same `authorize` policy and role checks, so an agent can never do more
+  than its user.
+- **Read-only by default, writes granted per action.** Each connection starts with read and
+  visual actions only; the owner grants a write action (or a group of them) to a connection and
+  can revoke it at any time. Grants are rows, checked on every call, audited.
+- **Audited.** Every agent call is logged with the connection, the user, the action, the input
+  digest and the outcome.
+- **Complete by check.** A test builds the route table with every option on and fails on any
+  route that is neither action-backed nor on a short exemption list with a reason (sign-in,
+  OAuth itself, the event stream, health). A file upload is an action whose input names a file
+  (MCP sends bytes base64-encoded, or a resource link).
+- **Typed both ways.** The client's calls are generated from the actions, and a check refuses raw
+  `apiGet`/`apiPost` outside `src/core/api/`, so a changed response breaks the page that reads it
+  at compile time.
+- **Prior art to lift, not rebuild:** Home OS's MCP protocol core (dual protocol era) and its
+  OAuth 2.1 door, compared against the official MCP TypeScript SDK before choosing; the
+  template's `defineAction`, approvals and visual results.
 
 ## 7. Milestones
 
 | # | Scope | Done when |
 |---|---|---|
-| M1 | `packages/server` with section 2, every row of section 4, the contract (section 6); the base app consumes it; release `1.0.39` | root `npm run verify` green, `test:db` green on three databases, the base app's e2e unchanged, release tarball checks |
-| M2 | Platform services move in with package-owned migrations (namespace `server`, section 2a). Measure `services/` drift first (auth differs in all four apps): auth and sessions, tokens, credentials, passwords, rate limit, outbox, jobs, realtime hub, notifications, settings core; LLM adapters | the same, plus a downstream app's existing database migrates forward with no change in its tables |
-| M3+ | Downstream apps move one at a time, each in its own PR: delete the copied infra, import the package, keep its options in `main.ts`, adopt the contract with a ratchet | that app's full verify green on the PR head; the running app checked through its own entry point |
+| M1 | `packages/server` with section 2 and every row of section 4; namespaced migrations; the base app consumes it; release `1.0.39` | root `npm run verify` green, `test:db` green on three databases, the base app's e2e unchanged, release tarball checks |
+| M2 | Agent-drivable apps (section 6): actions as the one contract, REST + client + assistant + MCP from it, MCP OAuth as the user, per-action write grants (read-only default), agent audit log, the completeness check; template converted. Its tables are the first package-owned migrations (namespace `server`) | every template route action-backed or exempt with a reason; Claude Code connects, reads, is refused a write, is granted it, writes, and the audit shows all four |
+| M3 | Platform services move in with package-owned migrations. Measure `services/` drift first (auth differs in all four apps): auth and sessions, tokens, credentials, passwords, rate limit, outbox, jobs, realtime hub, notifications, settings core; LLM adapters | the same, plus a downstream app's existing database migrates forward with no change in its tables |
+| M4+ | Downstream apps move one at a time, each in its own PR: delete the copied infra, import the package, keep its options in `main.ts`, adopt actions with a ratchet | that app's full verify green on the PR head; the running app checked through its own entry point |
 
-## 8. Risks
+## 8. Later, noted
+
+- An OpenTelemetry hook on the request (a span and the trace id in the log line; MCP carries
+  `traceparent`).
+- An OpenAPI file generated from the actions, beside the MCP tool list.
+- Whether the template keeps MySQL: no app runs it in production. George's call.
+
+## 9. Risks
 
 - **An app relied on a drifted behaviour that becomes an option with a different default.**
   Each app's migration PR sets its options to what it has today; the table in section 4 is the
@@ -196,3 +204,8 @@ export interface ApiContract {
 - **Two copies of the envelope type.** The type test in rule 4 catches a difference.
 - **A release that forgets the `node/` build.** `kit-release --check` unpacks the tarball and
   imports every `node/` entry with plain Node before it passes.
+- **Home OS moves last, after its in-flight work.** Its startup wiring, action guard and policy,
+  action catalogue and SQLite open are being changed by other jobs now. When it moves, the
+  package must keep what Home OS has there: a guarded open that never creates a missing
+  database file, and the delivery-snapshot lock. Auth, sessions, HTTP, shield and jobs are
+  clear to share earlier.

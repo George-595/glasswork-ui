@@ -1,4 +1,4 @@
-# server/infra/mail
+# @apps/server/mail
 
 Mail transports: one finished message in, a provider id out. Nothing here renders a template, writes the outbox or
 retries (that is `services/outbox.ts` and the job queue).
@@ -13,4 +13,4 @@ retries (that is `services/outbox.ts` and the job queue).
 - **`index.ts`:** `createMailTransport({ transport, resendApiKey }, { log, fetchImpl? })`.
 - **Config:** `MAIL_TRANSPORT` (`log` | `resend`), `RESEND_API_KEY`, `MAIL_FROM`, `APP_BASE_URL`, read once in
   `config/env.ts`. Production must say which transport it wants (a silent `log` would drop every invite).
-- **Imports:** `infra/log` types only. **Imported by:** `server/main.ts` and `services/outbox.ts` (types).
+- **Imports:** `@apps/server/log` types only. **Imported by:** `server/main.ts` and `services/outbox.ts` (types).

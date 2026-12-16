@@ -1,7 +1,8 @@
 # Using the kit in an app
 
 Every app built on Glasswork installs `@apps/ui` and `@apps/colors` as packages, pinned to one
-released version. Nothing is copied into the app: a kit change reaches an app only when that app
+released version, and, once it has moved its server core over, `@apps/server` at the same version
+(`packages/server/README.md`). Nothing is copied into the app: a kit change reaches an app only when that app
 bumps its pin, so one change can never break every app at once.
 
 ```text
@@ -21,9 +22,9 @@ bumps its pin, so one change can never break every app at once.
 
 1. **Change the kit here, never in an app.** A bug found in an app is fixed in glasswork-ui and
    merged, then each app that wants it bumps its pin.
-2. **Every change to what an app ships is a new version.** Raise `version` in both
-   `packages/ui/package.json` and `packages/colors/package.json` (they move together), run
-   `node scripts/kit-release.mjs`, and commit the two new tarballs in `releases/` with the change.
+2. **Every change to what an app ships is a new version.** Raise `version` in
+   `packages/ui/package.json`, `packages/colors/package.json` and `packages/server/package.json`
+   (they move together), run `node scripts/kit-release.mjs`, and commit the new tarballs in `releases/` with the change.
    A released tarball is never overwritten; `npm run check` (`kit-release.mjs --check`) fails if
    the packages differ from their current release.
 3. **An app pins an exact release** in its `package.json`:

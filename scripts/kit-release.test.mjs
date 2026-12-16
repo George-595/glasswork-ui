@@ -1,7 +1,7 @@
 // kit-release: the manifest an app installs is installable, script-free and points at its releases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { releaseManifest, url } from './kit-release.mjs';
+import { nodeExports, releaseManifest, url } from './kit-release.mjs';
 
 test('release manifest', () => {
   const out = releaseManifest(
@@ -25,4 +25,15 @@ test('release manifest', () => {
     'https://raw.githubusercontent.com/George-595/glasswork-ui/main/releases/apps-colors-1.2.3.tgz',
   );
   assert.equal(url('ui', '1.2.3').endsWith('/releases/apps-ui-1.2.3.tgz'), true);
+});
+
+test('every src entry also gets a plain-JS Node condition; other exports are left alone', () => {
+  assert.deepEqual(nodeExports({ './http': './src/http/index.ts', './x.css': './css/x.css' }), {
+    './http': {
+      types: './src/http/index.ts',
+      node: './node/http/index.js',
+      default: './src/http/index.ts',
+    },
+    './x.css': './css/x.css',
+  });
 });

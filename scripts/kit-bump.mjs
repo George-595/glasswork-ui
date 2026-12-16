@@ -3,7 +3,7 @@
 //
 //   node scripts/kit-bump.mjs <app-dir> [version]   # version defaults to the one in packages/ui
 //
-// An app pins the kit as two release URLs (…/releases/apps-{ui,colors}-<version>.tgz) in one or
+// An app pins the kit as release URLs (…/releases/apps-{ui,colors,server}-<version>.tgz) in one or
 // more package.json files, and its package-lock.json records each tarball's version, sha512 and
 // dependencies. This rewrites both from the tarballs in this repo's releases/ folder: no network,
 // no install scripts, nothing from the app is executed. It prints a JSON report:
@@ -17,16 +17,27 @@
 // scripts/kit-bump-prs.mjs, and safe to run by hand.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = 'https://raw.githubusercontent.com/George-595/glasswork-ui/main/releases';
+/** The packages whose public names can clash with an app's star exports (exportClashes). */
 const NAMES = ['ui', 'colors'];
+/** Every package a release ships and an app may pin (the server core since 1.0.39). */
+const PINNED = ['ui', 'colors', 'server'];
 const SKIP = new Set(['node_modules', '.git', 'dist', 'coverage', '.vite', '.turbo']);
-const PIN = /glasswork-ui\/main\/releases\/apps-(ui|colors)-(\d+\.\d+\.\d+)\.tgz/g;
+const PIN = /glasswork-ui\/main\/releases\/apps-(ui|colors|server)-(\d+\.\d+\.\d+)\.tgz/g;
 
 export const tarballUrl = (name, version) => `${RAW}/apps-${name}-${version}.tgz`;
 
@@ -77,9 +88,10 @@ export function rewritePins(text, version) {
 export function updateLock(lock, facts) {
   let changed = false;
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
-    const m = /(?:^|\/)node_modules\/@apps\/(ui|colors)$/.exec(path);
+    const m = /(?:^|\/)node_modules\/@apps\/(ui|colors|server)$/.exec(path);
     if (!m || !entry.resolved?.includes('glasswork-ui/main/releases/')) continue;
     const f = facts[m[1]];
+    if (!f) throw new Error(`@apps/${m[1]} is pinned, but this release has no tarball for it`);
     if (thirdParty(entry.dependencies) !== thirdParty(f.dependencies)) changed = true;
     entry.version = f.version;
     entry.resolved = tarballUrl(m[1], f.version);
@@ -204,7 +216,12 @@ export function exportClashes(appDir, releasesDir, from, to) {
 }
 
 export function bumpApp(appDir, version, releasesDir = join(ROOT, 'releases')) {
-  const facts = Object.fromEntries(NAMES.map((n) => [n, releaseFacts(releasesDir, n, version)]));
+  const facts = Object.fromEntries(
+    PINNED.filter((n) => existsSync(join(releasesDir, `apps-${n}-${version}.tgz`))).map((n) => [
+      n,
+      releaseFacts(releasesDir, n, version),
+    ]),
+  );
   const report = {
     from: [],
     to: version,

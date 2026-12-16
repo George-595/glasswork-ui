@@ -13,9 +13,10 @@
    `standardPolicy` (http/authorize.ts) understands. An app with another level (`manager`) or
    an extra gate registers the level and passes its own `authorize` to the server. */
 
+/* An interface, not a type alias: only an interface can be merged into from the app. */
+// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type
 // biome-ignore lint/suspicious/noEmptyInterface: an interface, so the app can merge its types into it
-// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type -- the same reason
-export type Register = {};
+export interface Register {}
 
 /** The app's role union, or `string` before the app registers one. */
 export type AppRole = Register extends { role: infer R extends string } ? R : string;
