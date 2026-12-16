@@ -115,6 +115,7 @@ switch (cmd) {
           'src/agents',
           'src/platform',
           'src/notifications',
+          'src/limits',
           'tests',
           ...rest,
         ],
