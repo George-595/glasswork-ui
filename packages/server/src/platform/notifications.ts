@@ -1,4 +1,3 @@
-import { isUniqueViolation } from '../db/errors.ts';
 import type { DbExecutor, SqlParam } from '../db/types.ts';
 
 /* SQL for in-app notifications and each user's per-kind delivery preferences. No rules here:
@@ -156,8 +155,9 @@ export function notificationsRepository(db: DbExecutor) {
         updatedAt: r.updated_at,
       }));
     },
-    /** Sets one preference. UPDATE first, INSERT when nothing matched (portable upsert); if a
-        concurrent writer inserted in between, the INSERT's key violation falls back to UPDATE. */
+    /** Sets one preference in one statement: ON CONFLICT (or ON DUPLICATE KEY on MySQL) on the
+        (user_id, kind) key, never a caught duplicate (a failed statement aborts a Postgres
+        transaction). */
     async setPreference(p: {
       userId: string;
       kind: string;
@@ -165,23 +165,15 @@ export function notificationsRepository(db: DbExecutor) {
       email: boolean;
       at: Date;
     }): Promise<void> {
-      const update = () =>
-        db.execute(
-          `UPDATE notification_preferences SET in_app = ?, email = ?, updated_at = ?
-           WHERE user_id = ? AND kind = ?`,
-          [p.inApp ? 1 : 0, p.email ? 1 : 0, p.at, p.userId, p.kind],
-        );
-      if ((await update()).rowsAffected > 0) return;
-      try {
-        await db.execute(
-          `INSERT INTO notification_preferences (user_id, kind, in_app, email, updated_at)
-           VALUES (?, ?, ?, ?, ?)`,
-          [p.userId, p.kind, p.inApp ? 1 : 0, p.email ? 1 : 0, p.at],
-        );
-      } catch (err) {
-        if (!isUniqueViolation(err)) throw err;
-        await update();
-      }
+      const upsert =
+        db.driver === 'mysql'
+          ? ' ON DUPLICATE KEY UPDATE in_app = VALUES(in_app), email = VALUES(email), updated_at = VALUES(updated_at)'
+          : ' ON CONFLICT (user_id, kind) DO UPDATE SET in_app = excluded.in_app, email = excluded.email, updated_at = excluded.updated_at';
+      await db.execute(
+        `INSERT INTO notification_preferences (user_id, kind, in_app, email, updated_at)
+         VALUES (?, ?, ?, ?, ?)${upsert}`,
+        [p.userId, p.kind, p.inApp ? 1 : 0, p.email ? 1 : 0, p.at],
+      );
     },
   };
 }
