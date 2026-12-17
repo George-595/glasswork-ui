@@ -134,8 +134,13 @@ function some(gen, pred) {
   return false;
 }
 
-// .oxlintrc.json is JSON with // comments (none of ours sit inside a string) and no trailing commas.
-const readJsonc = (path) => JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+// .oxlintrc.json is JSON with // comments (none of ours sit inside a string) and maybe trailing commas.
+const readJsonc = (path) =>
+  JSON.parse(
+    readFileSync(path, 'utf8')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/,(\s*[}\]])/g, '$1'),
+  );
 
 /**
  * For each oxlint config (repo-relative path), the overrides whose `files` globs match no file
