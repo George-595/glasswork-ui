@@ -1,5 +1,1 @@
-{
-  "sql-in-data-layer": {
-    "packages/server/src/auth/auth.ts": 1
-  }
-}
+{}

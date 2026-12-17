@@ -341,11 +341,8 @@ export function createAuthService(db: DbClient, opts: AuthOptions) {
       const changed = await db.transaction(async (tx) => {
         const r = createPlatformRepositories(tx);
         if (pinnedColumn !== undefined && target === null && before !== null) {
-          const [row] = await tx.query<{ pinned: unknown }>(
-            `SELECT ${pinnedColumn} AS pinned FROM sessions WHERE token_hash = ? AND revoked_at IS NULL`,
-            [tokenHash],
-          );
-          if (row && row.pinned !== null && row.pinned !== undefined) {
+          const pinned = await r.sessions.columnValue(tokenHash, pinnedColumn);
+          if (pinned !== null && pinned !== undefined) {
             throw create(
               'forbidden',
               'forbidden_role',
