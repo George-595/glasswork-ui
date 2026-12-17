@@ -9,6 +9,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string | undefined;
+  /** A stable key for retrying the same delivery without sending another copy. */
+  idempotencyKey?: string | undefined;
 }
 
 export interface MailTransport {

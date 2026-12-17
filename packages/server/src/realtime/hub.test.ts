@@ -45,6 +45,40 @@ afterEach(() => {
 });
 
 describe('audiences', () => {
+  it('does not send ready or evict a stream for an already-aborted connection', () => {
+    hub = createRealtimeHub({ maxConnectionsPerUser: 1 });
+    const active = fakeSink();
+    const aborted = fakeSink();
+    hub.connect(active, info('ann'));
+    aborted.leave();
+    hub.connect(aborted, info('ann'));
+
+    expect(aborted.sent).toEqual([]);
+    expect(active.closed).toBe(false);
+    expect(hub.count()).toBe(1);
+  });
+
+  it('releases its subscription exactly once when closed', () => {
+    const bus = createMemoryEventBus();
+    const subscribe = bus.subscribe;
+    const unsubscribe = vi.fn<() => void>();
+    bus.subscribe = (handler) => {
+      const off = subscribe(handler);
+      return () => {
+        off();
+        unsubscribe();
+      };
+    };
+    hub = createRealtimeHub({ bus });
+    hub.close();
+    hub.close();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    const late = fakeSink();
+    hub.connect(late, info('ann'));
+    expect(late.closed).toBe(true);
+    expect(late.sent).toEqual([]);
+  });
+
   it('a sink that throws drops that stream only; the others still get the event', () => {
     const errors: unknown[] = [];
     hub = createRealtimeHub({ onError: (e) => void errors.push(e) });

@@ -6,7 +6,8 @@ import type { DbExecutor } from './types.ts';
    runs nothing. An abort while the callback runs rejects the transaction with the signal's
    reason at once and rolls back; the callback may still be running, so every statement it tries
    afterwards throws the same reason instead of reaching a connection that is rolled back or
-   already back in the pool. A transaction never commits after an abort. */
+   already back in the pool. Cancellation stops at COMMIT dispatch: an acknowledgment can arrive
+   after a signal aborts, even if the database had already committed. */
 export interface TxGuard {
   /** The executor the callback gets: it refuses statements once aborted or once the
       transaction is over. */
@@ -14,8 +15,8 @@ export interface TxGuard {
   /** Starts `work` and settles with it, or rejects with the signal's reason as soon as it aborts.
       If the signal has already aborted (say, during BEGIN), `work` is never started. */
   run<T>(work: () => Promise<T>): Promise<T>;
-  /** Throws the signal's reason if it has aborted (called just before COMMIT). */
-  check(): void;
+  /** Closes cancellation and statement admission immediately before dispatching COMMIT. */
+  beginCommit(): void;
   /** Ends the transaction's life: later statements throw. Call before the connection is released. */
   end(): void;
 }
@@ -23,6 +24,11 @@ export interface TxGuard {
 export function createTxGuard(signal: AbortSignal): TxGuard {
   let over = false;
   let onAbort: (() => void) | undefined;
+  const end = () => {
+    over = true;
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+    onAbort = undefined;
+  };
   const refuse = (): never => {
     signal.throwIfAborted();
     throw new Error('transaction is over');
@@ -44,19 +50,17 @@ export function createTxGuard(signal: AbortSignal): TxGuard {
     }),
     run: <T>(start: () => Promise<T>) => {
       if (signal.aborted) return Promise.reject(signal.reason);
-      const work = start();
       const aborted = new Promise<never>((_, reject) => {
         onAbort = () => reject(signal.reason);
         signal.addEventListener('abort', onAbort, { once: true });
       });
-      // if the abort wins, `work` may still reject later: that must not be unhandled
-      work.catch(() => undefined);
+      const work = new Promise<T>((resolve) => resolve(start()));
       return Promise.race([work, aborted]);
     },
-    check: () => signal.throwIfAborted(),
-    end: () => {
-      over = true;
-      if (onAbort) signal.removeEventListener('abort', onAbort);
+    beginCommit: () => {
+      signal.throwIfAborted();
+      end();
     },
+    end,
   };
 }

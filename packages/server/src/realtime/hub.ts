@@ -246,7 +246,7 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
   };
 
   // Everything that is published, here or (with another bus) on another process, arrives here.
-  bus.subscribe((envelope) => {
+  const unsubscribe = bus.subscribe((envelope) => {
     const { audience } = envelope;
     if (audience.to === 'user') return deliverTo(byUser.get(audience.userId), envelope);
     if (audience.to === 'session') return deliverTo(bySession.get(audience.sessionId), envelope);
@@ -260,6 +260,7 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
       }
     }
   });
+  let closed = false;
 
   const publish = (audience: Audience, event: string, data: unknown): void => {
     nextEventId += 1;
@@ -322,6 +323,15 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
     broadcast: (event, data = {}) => publish({ to: 'all' }, event, data),
 
     connect(sink, info) {
+      const refuse = (): boolean => {
+        if (sink.signal.aborted) return true;
+        if (!closed) return false;
+        sink.close();
+        return true;
+      };
+      if (refuse()) return () => undefined;
+      const filter = filterOf(info.sessionId);
+      if (refuse()) return () => undefined;
       // At the limit, the oldest stream (the lowest key) makes room.
       const mine = byUser.get(info.userId);
       while (mine && mine.size >= maxPerUser) {
@@ -330,6 +340,7 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
         if (!conn) break;
         dropConnection(conn);
       }
+      if (refuse()) return () => undefined;
       nextKey += 1;
       const conn: Connection = {
         key: nextKey,
@@ -337,7 +348,7 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
         userId: info.userId,
         sessionId: info.sessionId,
         stillValid: info.stillValid,
-        filter: filterOf(info.sessionId),
+        filter,
         role: info.role,
         acting: info.actingRole ?? null,
         pending: 0,
@@ -348,8 +359,7 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
       startTimer();
 
       const leave = (): void => remove(conn);
-      if (sink.signal.aborted) leave();
-      else sink.signal.addEventListener('abort', leave, { once: true });
+      sink.signal.addEventListener('abort', leave, { once: true });
 
       // The first event tells the client it is connected (and when, by the server's clock).
       send(conn, { event: 'ready', data: { time: new Date().toISOString() } });
@@ -375,6 +385,9 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
     },
     count: (userId) => (userId === undefined ? connections.size : (byUser.get(userId)?.size ?? 0)),
     close() {
+      if (closed) return;
+      closed = true;
+      unsubscribe();
       closeAll([...connections.keys()]);
       stopTimer();
     },

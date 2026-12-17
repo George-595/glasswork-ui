@@ -24,19 +24,23 @@ export function createRateLimiter(opts: RateLimiterOptions) {
     return list;
   };
 
+  const append = (key: string, list: number[]): void => {
+    list.push(now().getTime());
+    hits.delete(key);
+    hits.set(key, list);
+    while (hits.size > maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === undefined) break;
+      hits.delete(oldest);
+    }
+  };
+
   return {
     /** Counts an attempt. False when the key is already at its limit (the attempt is not counted). */
     hit(key: string): boolean {
       const list = recent(key);
       if (list.length >= opts.max) return false;
-      list.push(now().getTime());
-      hits.delete(key);
-      hits.set(key, list);
-      while (hits.size > maxKeys) {
-        const oldest = hits.keys().next().value;
-        if (oldest === undefined) break;
-        hits.delete(oldest);
-      }
+      append(key, list);
       return true;
     },
     /** True when the key is at its limit, without counting. */
@@ -45,10 +49,7 @@ export function createRateLimiter(opts: RateLimiterOptions) {
     },
     /** Counts an attempt unconditionally (a failure recorded after the fact). */
     record(key: string): void {
-      const list = recent(key);
-      list.push(now().getTime());
-      hits.delete(key);
-      hits.set(key, list);
+      append(key, recent(key));
     },
     clear(key: string): void {
       hits.delete(key);

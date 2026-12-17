@@ -55,6 +55,9 @@ export async function postJson(args: PostJsonArgs): Promise<unknown> {
     }
   } catch (err) {
     if (err instanceof LlmError) throw err;
+    if (args.signal?.aborted) {
+      throw new LlmError('aborted', args.provider, 'The request was cancelled');
+    }
     const name = errorName(err);
     if (name === 'AbortError' || name === 'TimeoutError') {
       throw new LlmError('timeout', args.provider, `${args.provider} request timed out`);

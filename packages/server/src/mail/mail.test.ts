@@ -58,6 +58,17 @@ describe('resend transport', () => {
     expect(await t.send(MSG)).toEqual({ providerMessageId: null });
   });
 
+  it('retries a concurrent idempotent request, but not a conflicting payload', async () => {
+    const message = { ...MSG, idempotencyKey: 'outbox/email-id' };
+    for (const [name, retryable] of [
+      ['concurrent_idempotent_requests', true],
+      ['invalid_idempotent_request', false],
+    ]) {
+      const t = createResendTransport({ apiKey: KEY, fetchImpl: stub(409, { name }) });
+      await expect(t.send(message)).rejects.toMatchObject({ status: 409, retryable });
+    }
+  });
+
   it.each([429, 500, 503])('a %i is retryable', async (status) => {
     const t = createResendTransport({ apiKey: KEY, fetchImpl: stub(status, { name: 'x' }) });
     const err = await t.send(MSG).catch((e: unknown) => e);

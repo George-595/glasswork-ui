@@ -65,6 +65,19 @@ const gemini = (fetchImpl: typeof fetch, extra: Record<string, unknown> = {}) =>
 const ask = { messages: [{ role: 'user' as const, content: 'q' }] };
 
 describe('anthropic request fields', () => {
+  it('distinguishes caller cancellation from a provider timeout on complete()', async () => {
+    const controller = new AbortController();
+    const client = anthropic(async (_url, init) => {
+      if (controller.signal.aborted) init?.signal?.throwIfAborted();
+      throw new DOMException('timed out', 'TimeoutError');
+    });
+    await expect(client.complete(ask)).rejects.toMatchObject({ code: 'timeout' });
+    controller.abort();
+    await expect(client.complete(ask, { signal: controller.signal })).rejects.toMatchObject({
+      code: 'aborted',
+    });
+  });
+
   it('effort and jsonSchema go in output_config', async () => {
     const r = recorder([json(MESSAGE), json(MESSAGE)]);
     const schema = { type: 'object', properties: { a: { type: 'string' } } };

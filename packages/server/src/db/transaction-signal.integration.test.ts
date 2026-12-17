@@ -93,6 +93,34 @@ function runSuite(label: string, url: string | undefined): void {
       expect(await count(c, 110)).toBe(0);
     });
 
+    it('rolls back when the callback aborts synchronously before waiting', async () => {
+      const c = await client();
+      const ctl = new AbortController();
+      const reason = new Error('synchronous abort');
+      let finish = () => {};
+      const callback = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const tx = c.transaction(
+        async () => {
+          ctl.abort(reason);
+          await callback;
+        },
+        { signal: ctl.signal },
+      );
+      try {
+        const outcome = await Promise.race([
+          tx.catch((err: unknown) => err),
+          new Promise((resolve) => setTimeout(resolve, 500, 'still pending')),
+        ]);
+        expect(outcome).toBe(reason);
+        expect(await count(c, 115)).toBe(0);
+      } finally {
+        finish();
+        await tx.catch(() => undefined);
+      }
+    });
+
     it('commits normally when the signal never aborts, and refuses tx after the end', async () => {
       const c = await client();
       const ctl = new AbortController();

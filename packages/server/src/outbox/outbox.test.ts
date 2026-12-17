@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openTestDb, TEST_TARGETS } from '../db/test-databases.ts';
 import type { DbClient, DbExecutor } from '../db/types.ts';
+import { createResendTransport } from '../mail/resend.ts';
 import { MailError, type MailMessage, type MailTransport } from '../mail/types.ts';
 import { PLATFORM_MIGRATIONS } from '../platform/index.ts';
 import {
@@ -224,6 +225,49 @@ describe('the send job', () => {
     await runJob(row?.id ?? '');
     await runJob(row?.id ?? '');
     expect(sent).toHaveLength(1);
+  });
+
+  it('uses the same provider idempotency key when a reclaimed job overlaps the first send', async () => {
+    transportName = 'resend';
+    let start = () => {};
+    const started = new Promise<void>((resolve) => {
+      start = resolve;
+    });
+    let deliver = () => {};
+    const delivery = new Promise<void>((resolve) => {
+      deliver = resolve;
+    });
+    const deliveries = new Map<string, Promise<string>>();
+    let delivered = 0;
+    const resend = createResendTransport({
+      apiKey: 'test',
+      fetchImpl: async (_url, init) => {
+        const key = new Headers(init?.headers).get('idempotency-key');
+        const send = async () => {
+          start();
+          await delivery;
+          return `msg-${++delivered}`;
+        };
+        const result = (key ? deliveries.get(key) : undefined) ?? send();
+        if (key) deliveries.set(key, result);
+        return Response.json({ id: await result });
+      },
+    });
+    behave = resend.send;
+    await send();
+    const [queued] = await emails();
+    const emailId = queued?.id ?? '';
+    const first = runJob(emailId);
+    await started;
+    const second = runJob(emailId);
+    try {
+      await vi.waitFor(() => expect(sent).toHaveLength(2));
+    } finally {
+      deliver();
+      await Promise.all([first, second]);
+    }
+    expect(delivered).toBe(1);
+    expect(await emails()).toEqual([expect.objectContaining({ id: emailId, status: 'sent' })]);
   });
 
   it('a row that is gone, or failed for good, fails permanently', async () => {

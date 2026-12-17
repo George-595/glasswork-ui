@@ -140,7 +140,7 @@ export async function createPostgresClient(
         await client.query('BEGIN');
         const tx = executorFor(client);
         const out = guard ? await guard.run(() => fn(guard.wrap(tx))) : await fn(tx);
-        guard?.check();
+        guard?.beginCommit();
         await client.query('COMMIT');
         return out;
       } catch (err) {

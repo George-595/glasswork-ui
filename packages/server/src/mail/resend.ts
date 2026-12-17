@@ -5,7 +5,7 @@ import { MailError, type MailMessage, type MailTransport } from './types.ts';
    never logged, stored or put in an error.
 
    Failure mapping, which the outbox's retry policy relies on:
-   - network error, timeout, 429, 5xx  -> MailError retryable
+   - network error, timeout, concurrent idempotent request, 429, 5xx -> MailError retryable
    - any other 4xx (validation, bad key, unverified domain) -> MailError NOT retryable
    - 2xx without an id -> success with a null id */
 const ENDPOINT = 'https://api.resend.com/emails';
@@ -32,6 +32,7 @@ export function createResendTransport(opts: ResendOptions): MailTransport {
           headers: {
             authorization: `Bearer ${opts.apiKey}`,
             'content-type': 'application/json',
+            ...(message.idempotencyKey ? { 'idempotency-key': message.idempotencyKey } : {}),
           },
           body: JSON.stringify({
             from: message.from,
@@ -50,7 +51,10 @@ export function createResendTransport(opts: ResendOptions): MailTransport {
       const text = await response.text().catch(() => '');
       const body = parse(text);
       if (!response.ok) {
-        const retryable = response.status === 429 || response.status >= 500;
+        const retryable =
+          response.status === 429 ||
+          response.status >= 500 ||
+          (response.status === 409 && body.name === 'concurrent_idempotent_requests');
         // Resend's error `name` (validation_error, ...) is a fixed vocabulary, safe to keep;
         // its free-text `message` can echo the request, so it is not stored.
         const kind = typeof body.name === 'string' ? ` (${body.name.slice(0, 60)})` : '';

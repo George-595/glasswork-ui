@@ -99,7 +99,7 @@ export async function createMysqlClient(url: string): Promise<DbClient> {
         await conn.beginTransaction();
         const tx = executorFor(conn);
         const out = guard ? await guard.run(() => fn(guard.wrap(tx))) : await fn(tx);
-        guard?.check();
+        guard?.beginCommit();
         await conn.commit();
         return out;
       } catch (err) {

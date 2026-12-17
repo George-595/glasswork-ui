@@ -383,6 +383,14 @@ for (const target of TEST_TARGETS) {
           expect(rows).toHaveLength(2);
           for (const r of rows)
             expect(new Date(String(r.expires_at)).toISOString()).toBe(conn?.expiresAt);
+          short.advance(86_400_000 - 30_500);
+          const renewed = await short.form('/oauth/token', {
+            grant_type: 'refresh_token',
+            refresh_token: s.refresh,
+            client_id: short.clientId,
+          });
+          expect(renewed.status).toBe(200);
+          expect(await renewed.json()).toMatchObject({ expires_in: 30 });
           short.advance(2 * 86_400_000);
           expect((await short.rpc(s.access, 'tools/list')).status).toBe(401);
           const res = await short.form('/oauth/token', {

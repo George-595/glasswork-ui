@@ -185,6 +185,7 @@ export function createOutbox(db: DbClient, deps: OutboxDeps) {
           to: email.toAddress,
           subject: email.subject,
           text: email.bodyText,
+          idempotencyKey: `outbox/${email.id}`,
           ...(email.bodyHtml ? { html: email.bodyHtml } : {}),
         });
         lastSafeError.delete(email.id);

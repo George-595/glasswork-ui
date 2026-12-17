@@ -22,8 +22,9 @@ export interface TransactionOptions {
 export interface DbClient extends DbExecutor {
   /** Commits if fn resolves, rolls back and rethrows if it rejects. Nested calls are not supported.
       With `options.signal`: a signal already aborted throws its reason before BEGIN and runs
-      nothing; an abort while fn runs rolls back, rejects with the reason, and makes every later
-      statement on `tx` throw; it never commits after an abort. */
+      nothing. An abort before COMMIT is dispatched rolls back, rejects with the reason, and
+      makes every later statement on `tx` throw. After dispatch, the database determines the
+      outcome; cancellation cannot undo a COMMIT in flight. */
   transaction<T>(fn: (tx: DbExecutor) => Promise<T>, options?: TransactionOptions): Promise<T>;
   ping(): Promise<{ latencyMs: number }>;
   close(): Promise<void>;
