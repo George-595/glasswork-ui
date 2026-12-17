@@ -3,7 +3,7 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
-## Unreleased
+## 1.0.54
 
 - **Added** `Route.input`, declared beside the auth level: `{ json: ObjectSchema, maxBytes? }` (the
   router reads the body, 16 KiB by default, checks it with the `schema.ts` subset after authorize
