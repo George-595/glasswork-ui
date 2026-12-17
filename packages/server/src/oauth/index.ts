@@ -186,6 +186,7 @@ export function createAgentOAuth(options: AgentOAuthOptions) {
       path: '/oauth/token',
       auth: 'public',
       anyOrigin: true,
+      input: { custom: 'RFC 6749 form body, read by the handler' },
       handler: async (ctx) => {
         const form = await readForm(ctx);
         if (!form) return notForm(ctx);
@@ -197,6 +198,7 @@ export function createAgentOAuth(options: AgentOAuthOptions) {
       path: '/oauth/revoke',
       auth: 'public',
       anyOrigin: true,
+      input: { custom: 'RFC 6749 form body, read by the handler' },
       handler: async (ctx) => {
         const form = await readForm(ctx);
         if (!form) return notForm(ctx);

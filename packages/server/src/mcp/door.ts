@@ -346,11 +346,12 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
 
   return [
     { method: 'GET', path, auth: 'public', handler: notAllowed },
-    { method: 'DELETE', path, auth: 'public', handler: notAllowed },
+    { method: 'DELETE', path, auth: 'public', input: { none: true }, handler: notAllowed },
     {
       method: 'POST',
       path,
       auth: 'public',
+      input: { custom: 'JSON-RPC body read as text and handed to the MCP handler' },
       handler: async (ctx) => {
         if (ctx.req.headers.origin !== undefined) {
           throw new HttpError(403, 'origin_refused', 'Agents connect without a browser Origin.');

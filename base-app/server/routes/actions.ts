@@ -43,6 +43,7 @@ export function actionDoorRoutes(services: Services): Route[] {
       method: 'POST',
       path: '/api/actions/:name',
       auth: 'user',
+      input: { custom: 'The body limit is per action, and the registry checks the input' },
       handler: async (ctx) => {
         const user = principalOf(ctx);
         // per action: only one with a file field takes more than the ordinary limit

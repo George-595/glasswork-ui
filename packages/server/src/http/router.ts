@@ -1,9 +1,11 @@
 import type { ServerResponse } from 'node:http';
 import { errorFields } from '../log/logger.ts';
+import { validate } from '../schema.ts';
 import { standardPolicy } from './authorize.ts';
 import { HttpError } from './errors.ts';
-import { sendError } from './json.ts';
+import { readJsonBody, sendError } from './json.ts';
 import { loggablePath } from './log-path.ts';
+import { DEFAULT_JSON_BYTES } from './route-input.ts';
 import type { ApiDeps, RequestContext, Route } from './types.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -54,7 +56,8 @@ export function matchPath(pattern: string, pathname: string): Record<string, str
 
 /* Never throws: every outcome is written to the response. In order:
    match → 404/405; state-changing request from a foreign Origin → 403 (unless the route says
-   `anyOrigin`); the authorize policy → 401/403; the optional gate (maintenance mode → 503); handler; an HttpError → its envelope; anything
+   `anyOrigin`); the authorize policy → 401/403; the optional gate (maintenance mode → 503); the
+   declared JSON body, read and checked (400 `invalid_body`); handler; an HttpError → its envelope; anything
    else → 500 with an errorId that matches the logged line, and no details. */
 export async function dispatch(
   ctx: Omit<RequestContext, 'principal' | 'params'>,
@@ -99,7 +102,16 @@ export async function dispatch(
 
     await deps.gate?.({ principal, method, path: url.pathname });
 
-    await route.handler({ ...ctx, params: hit.params, principal });
+    // `{ json }` input: read and check here, after auth and the gate, so a refused caller never
+    // makes the server read a body. `{ none }` and `{ custom }` never read.
+    const body = await readDeclaredBody(route, req);
+
+    await route.handler({
+      ...ctx,
+      params: hit.params,
+      principal,
+      ...(body === undefined ? {} : { body }),
+    });
   } catch (err) {
     if (err instanceof HttpError) {
       if (!res.headersSent) {
@@ -123,6 +135,15 @@ export async function dispatch(
       endStarted(res);
     }
   }
+}
+
+async function readDeclaredBody(route: Route, req: RequestContext['req']): Promise<unknown> {
+  const input = route.input;
+  if (!input || !('json' in input)) return undefined;
+  const raw = await readJsonBody(req, input.maxBytes ?? DEFAULT_JSON_BYTES);
+  const checked = validate(input.json, raw);
+  if (!checked.ok) throw new HttpError(400, 'invalid_body', checked.error);
+  return checked.value;
 }
 
 /* A handler failed after it began a streamed response (SSE): the status is gone, so the best

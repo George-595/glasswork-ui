@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from '../log/logger.ts';
 import type { AppAuthLevel, AppRole } from '../register.ts';
+import type { ObjectSchema } from '../schema.ts';
 import type { LogQueryRule } from './log-path.ts';
 
 /* The HTTP framework's types. The framework knows routes, auth levels and the
@@ -47,7 +48,23 @@ export interface RequestContext {
   principal: Principal | null;
   log: Logger;
   startedAt: number;
+  /** The validated JSON body of a route declared `input: { json }` (the router read and checked
+      it before the handler ran). `undefined` for every other route. `defineRoute` types it. */
+  body?: unknown;
 }
+
+/** What a route does with the request body, declared beside its auth level. Required on every
+    POST, PUT, PATCH and DELETE route (`assertRouteInputs`).
+    - `{ json }`: the router reads a JSON body (16 KiB unless `maxBytes`), checks it against the
+      schema after the auth check and the gate, answers 400 `invalid_body` naming the field, and
+      passes it as `ctx.body`.
+    - `{ none: true }`: the route takes no body; the router never reads one.
+    - `{ custom }`: the handler reads the body itself (a form, a raw file, a stream, an action's
+      own schema); `custom` is the reason, 12 characters or more. */
+export type RouteInput<S extends ObjectSchema = ObjectSchema> =
+  | { readonly json: S; readonly maxBytes?: number }
+  | { readonly none: true }
+  | { readonly custom: string };
 
 export interface Route {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -58,6 +75,8 @@ export interface Route {
       forger could want. Browsers send `Origin: null` from pages with a strict referrer policy
       and from some in-app browsers. */
   anyOrigin?: boolean;
+  /** What the route does with the body. Required on a mutating method; a GET needs none. */
+  input?: RouteInput;
   handler: (ctx: RequestContext) => Promise<void>;
 }
 

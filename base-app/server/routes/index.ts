@@ -11,7 +11,7 @@ import { authRoutes, clientIp, sessionToken } from './auth.ts';
 import { createAuthFlowRoutes } from './auth-flows.ts';
 import { toHttp } from './errors.ts';
 import { eventsRoutes } from './events.ts';
-import { llmCompleteHandler, llmStreamHandler } from './llm.ts';
+import { LLM_INPUT, llmCompleteHandler, llmStreamHandler } from './llm.ts';
 import { platformRoutes } from './platform.ts';
 
 /* The route table: method, path, who may call it, handler. Two kinds of entry:
@@ -43,18 +43,40 @@ export function createRoutes(
 
   return [
     { method: 'GET', path: '/api/health', auth: 'public', handler: health },
-    { method: 'POST', path: '/api/auth/login', auth: 'public', handler: auth.login },
-    { method: 'POST', path: '/api/auth/logout', auth: 'public', handler: auth.logout },
+    auth.loginRoute,
+    {
+      method: 'POST',
+      path: '/api/auth/logout',
+      auth: 'public',
+      input: { none: true },
+      handler: auth.logout,
+    },
     { method: 'GET', path: '/api/auth/me', auth: 'public', handler: auth.me },
-    { method: 'POST', path: '/api/auth/view-as', auth: 'user', handler: auth.viewAs },
+    {
+      method: 'POST',
+      path: '/api/auth/view-as',
+      auth: 'user',
+      input: {
+        custom:
+          'role is a role name or null, which the schema subset cannot say; checked in the handler',
+      },
+      handler: auth.viewAs,
+    },
     ...createAuthFlowRoutes(services, opts),
     {
       method: 'POST',
       path: '/api/llm/complete',
       auth: 'user',
+      input: LLM_INPUT,
       handler: llmCompleteHandler(services),
     },
-    { method: 'POST', path: '/api/llm/stream', auth: 'user', handler: llmStreamHandler(services) },
+    {
+      method: 'POST',
+      path: '/api/llm/stream',
+      auth: 'user',
+      input: LLM_INPUT,
+      handler: llmStreamHandler(services),
+    },
     ...actionDoorRoutes(services),
     ...agentRoutes(services, {
       demo: opts.demo ?? false,

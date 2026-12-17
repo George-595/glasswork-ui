@@ -1,5 +1,5 @@
 import type { Route } from '@apps/server/http';
-import { sendJson } from '@apps/server/http';
+import { defineRoute, sendJson } from '@apps/server/http';
 import type {
   AcceptInviteResponse,
   ForgotPasswordResponse,
@@ -8,7 +8,6 @@ import type {
 } from '../../shared/api.ts';
 import type { Services } from '../services/index.ts';
 import { clientIp, sessionCookie, userAgentOf } from './auth.ts';
-import { readObjectBody, stringField } from './body.ts';
 import { call } from './errors.ts';
 
 /* The public sign-in flows that start from a link in an email or a forgotten password:
@@ -31,15 +30,24 @@ export function createAuthFlowRoutes(services: Services, opts: { cookieSecure: b
         sendJson(ctx.res, 200, { ok: true, invite } satisfies InviteInfoResponse);
       },
     },
-    {
+    defineRoute({
       method: 'POST',
       path: '/api/auth/accept-invite',
       auth: 'public',
+      input: {
+        json: {
+          type: 'object',
+          properties: {
+            token: { type: 'string', maxLength: 200 },
+            name: { type: 'string', maxLength: 400 },
+            password: { type: 'string', maxLength: 1024 },
+          },
+          required: ['token', 'name', 'password'],
+        },
+        maxBytes: 8 * 1024,
+      },
       handler: async (ctx) => {
-        const body = await readObjectBody(ctx.req, 8 * 1024);
-        const token = stringField(body, 'token', 200);
-        const name = stringField(body, 'name', 400);
-        const password = stringField(body, 'password', 1024);
+        const { token, name, password } = ctx.body;
         const signedIn = await call(() =>
           services.credentials.acceptInvite(
             { token, name, password },
@@ -51,27 +59,45 @@ export function createAuthFlowRoutes(services: Services, opts: { cookieSecure: b
           'set-cookie': cookie(signedIn.token, signedIn.maxAgeSec),
         });
       },
-    },
-    {
+    }),
+    defineRoute({
       method: 'POST',
       path: '/api/auth/forgot-password',
       auth: 'public',
+      input: {
+        json: {
+          type: 'object',
+          properties: {
+            email: { type: 'string', maxLength: 254 },
+          },
+          required: ['email'],
+        },
+        maxBytes: 2 * 1024,
+      },
       handler: async (ctx) => {
-        const body = await readObjectBody(ctx.req, 2 * 1024);
-        const email = stringField(body, 'email', 254);
+        const { email } = ctx.body;
         await call(() => services.credentials.forgotPassword(email, clientIp(ctx)));
         // 202 and this exact body, whether or not the address has an account
         sendJson(ctx.res, 202, { ok: true } satisfies ForgotPasswordResponse);
       },
-    },
-    {
+    }),
+    defineRoute({
       method: 'POST',
       path: '/api/auth/reset-password',
       auth: 'public',
+      input: {
+        json: {
+          type: 'object',
+          properties: {
+            token: { type: 'string', maxLength: 200 },
+            password: { type: 'string', maxLength: 1024 },
+          },
+          required: ['token', 'password'],
+        },
+        maxBytes: 8 * 1024,
+      },
       handler: async (ctx) => {
-        const body = await readObjectBody(ctx.req, 8 * 1024);
-        const token = stringField(body, 'token', 200);
-        const password = stringField(body, 'password', 1024);
+        const { token, password } = ctx.body;
         const signedIn = await call(() =>
           services.credentials.resetPassword({ token, password }, clientIp(ctx), userAgentOf(ctx)),
         );
@@ -79,6 +105,6 @@ export function createAuthFlowRoutes(services: Services, opts: { cookieSecure: b
           'set-cookie': cookie(signedIn.token, signedIn.maxAgeSec),
         });
       },
-    },
+    }),
   ];
 }
