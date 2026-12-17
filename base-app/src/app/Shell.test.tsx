@@ -60,6 +60,16 @@ async function openPalette() {
   await flush(2);
 }
 
+// The help is fetched on its first open (Shell.tsx), so the dialog opens some time after the key:
+// wait for it however long a busy machine takes, never a fixed number of flushes.
+async function helpDialogOpen() {
+  for (let i = 0; i < 400 && !document.querySelector('dialog[open]'); i++) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 25));
+    });
+  }
+}
+
 describe('command palette in the shell', () => {
   it('opens from the top-bar button and from Ctrl+K, and Esc closes it and refocuses the button', async () => {
     mockApi();
@@ -283,7 +293,7 @@ describe('keyboard shortcuts', () => {
     mockApi();
     await mount('/');
     await press(document.body, '?');
-    await flush(2);
+    await helpDialogOpen();
     const dialog = document.querySelector('dialog[open]') as HTMLElement;
     expect(dialog).not.toBeNull();
     expect(dialog.querySelector('h2')?.textContent).toBe('Keyboard shortcuts');
@@ -416,7 +426,7 @@ describe('a11y shell with the command palette', () => {
         mockApi();
         await mount('/', { skin, mode });
         await press(document.body, '?');
-        await flush(2);
+        await helpDialogOpen();
         expect(document.querySelector('dialog[open]')).not.toBeNull();
         expect(formatViolations(await runAxe(document.body))).toBe('');
       });
