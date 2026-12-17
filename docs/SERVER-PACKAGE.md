@@ -181,6 +181,34 @@ the summary.
   OAuth 2.1 door, compared against the official MCP TypeScript SDK before choosing; the
   template's `defineAction`, approvals and visual results.
 
+## 6a. Route input is declared beside the auth level (17 Dec 2026)
+
+George said yes to the architecture audit's practices on 17 Dec. This one belongs to the
+package. Actions already check auth and input in one place. A plain route checks auth in the
+router, but checks its input by hand in the handler (`body.ts`, `readJsonBody` plus `typeof`
+tests), so a new route can forget.
+
+Prior art: Fastify validates `schema.body` before the handler runs, Hono uses validator
+middleware, and tRPC and oRPC use `.input()`. Ours is the JSON Schema subset in `schema.ts`
+that actions already use. The choice is to **enhance**: no new library.
+
+- `Route.input` is required on every POST, PUT, PATCH and DELETE route. It takes one of
+  three forms:
+  - `{ json: ObjectSchema, maxBytes? }`: the router reads the body (default limit 16 KiB),
+    validates it, and passes the value as `ctx.body`. A failure is 400 `invalid_body` naming
+    the field. This runs after authorize and the gate, and before the handler.
+  - `{ none: true }`: any body is ignored and never read.
+  - `{ custom: '<reason, 12 or more characters>' }`: the handler reads the body itself. This
+    covers raw files, streams, the generic action door and MCP, each with its reason.
+- `defineRoute({ ..., input: { json: S } , handler })` types `ctx.body` as `Infer<S>`.
+- `assertRouteInputs(routes)` throws for a mutating route without `input`, or for a custom
+  reason under 12 characters. `actionRoutes` and the MCP and OAuth routes declare theirs. The
+  template's route test calls it, so a new route cannot skip it.
+- Template: login, view-as, accept-invite, forgot and reset password, agent run and LLM
+  complete move to `json` schemas, which retires `body.ts`. Where a schema cannot say it (a
+  role that may be null), the route keeps `custom` with that reason, or the schema subset
+  gains the missing piece, with tests.
+
 ## 7. Milestones
 
 | # | Scope | Done when |
