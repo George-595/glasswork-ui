@@ -5,7 +5,7 @@ import { type Action, defineAction } from './define.ts';
 /* The signed-in person's own account. Every action is about the caller only: there is no user
    id in any input, only a session id, which the service matches against the caller's own
    sessions. Sessions and the password are sensitive: an agent never runs them, whatever it has
-   been granted. The avatar upload stays a route (a binary body, routes/account.ts). */
+   been granted. The avatar upload is `set_avatar` (services/actions/files.ts). */
 const NO_INPUT = { type: 'object', properties: {}, additionalProperties: false } as const;
 
 export function accountActions(deps: { account: AccountService; files: FilesService }): Action[] {

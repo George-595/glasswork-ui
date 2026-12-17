@@ -76,13 +76,7 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
     reason: 'the generic door: runs an action by name (an agent calls tools over MCP)',
   },
 
-  // binary bodies and redirects: a JSON tool cannot carry them (yet)
-  { method: 'GET', path: '/api/files/:id', reason: 'a binary download (streamed, ETag), not JSON' },
-  {
-    method: 'PUT',
-    path: '/api/account/avatar',
-    reason: 'a binary upload; becomes an action with fileInput() later',
-  },
+  // a redirect: an agent cannot follow it
   {
     method: 'GET',
     path: '/api/admin/emails/:id/dev-link',

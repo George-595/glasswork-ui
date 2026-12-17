@@ -9,8 +9,9 @@ every app on its next bump. The design and the plan for what comes next are in
 
 | Import | What |
 |---|---|
-| `@apps/server/http` | `node:http` server, router (`:param`, `*splat`), JSON envelope, cookies, Origin check, auth policy, security headers and CSP, shield (robots, sitemap, scanner paths), static files, SSR glue, SSE, internal requests, safe log paths |
-| `@apps/server/actions` | `defineAction` (the one contract: REST binding, effect, role, `sensitive`, `agent`, `redact`), the registry, `actionRoutes`, `assertAgentComplete` (every route an action or exempt with a reason) |
+| `@apps/server/http` | `node:http` server, router (`:param`, `*splat`), JSON envelope, cookies, Origin check, auth policy, security headers and CSP, shield (robots, sitemap, scanner paths), static files, SSR glue, SSE, internal requests, safe log paths, `readRawBody`, `fileResult` and `sendFile` (safe download headers, ETag/304) |
+| `@apps/server/actions` | `defineAction` (the one contract: REST binding (`body: 'raw'` for a file), effect, role, `sensitive`, `agent`, `grant: 'always'`, `redact`), the registry, `actionRoutes`, `assertAgentComplete` (every route an action or exempt with a reason), `dispatch` and `gateRequestFor` (gate, check, execute for an action a door found; the MCP door and the assistant both run on it) |
+| `@apps/server/assistant` | `createAssistant`: the in-app assistant's loop (run, saved chats, approvals for `confirm` actions, history trimming, `toDisplay`) behind an `AssistantStore` the app implements over its tables (`memoryAssistantStore` for tests). The app passes the registry the model may use (used as given), `instructions`, `visuals`, `messageOf`, `gate`; every tool call goes through `dispatch` (`docs/ASSISTANT-AND-FILES.md`) |
 | `@apps/server/mcp` | the MCP door: every action an agent may see, as its person, read-only until a write is granted, audited (`docs/AGENT-ACCESS.md`) |
 | `@apps/server/agents` | the package's own agent tables (`SERVER_MIGRATIONS`, namespace `server`) and `createAgentStore`: the door's grants, audit and database-backed limit, `authenticate`, connections, write grants, audit list, `sweep`, `forgetUser` |
 | `@apps/server/oauth` | `createAgentOAuth`: the OAuth 2.1 sign-in for agents (PKCE S256, Client ID Metadata Documents, RFC 9728/8414 documents, rotating refresh families, RFC 7009 revoke) and the consent calls `readRequest`, `approveRequest`, `denyRequest` |
@@ -28,7 +29,7 @@ every app on its next bump. The design and the plan for what comes next are in
 | `@apps/server/log` | JSON-lines logger |
 | `@apps/server/mail` | mail transports: `log` (nothing leaves the machine) and `resend` |
 | `@apps/server/storage` | file storage behind one interface |
-| `@apps/server/schema` | JSON-Schema inputs that also type the handler |
+| `@apps/server/schema` | JSON-Schema inputs that also type the handler; `fileInput` (base64, sniffed, `FileValue`) |
 | `@apps/server/ids` | `newId()`, UUIDv7 |
 | `@apps/server/register` | the types an app registers (its role union, its auth levels) |
 

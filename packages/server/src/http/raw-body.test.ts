@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { drainBody, rawBody } from './body.ts';
+import { drainBody } from './raw-body.ts';
 
 /* drainBody against a real socket: what is left of a request after a refusal is read, within a
    byte cap and a time cap, so the answer reaches the client instead of a reset. */
@@ -34,13 +34,13 @@ function exchange<T>(
   });
 }
 
-/** Reads one chunk through rawBody and abandons it, as a refused upload does. */
+/** Reads one chunk through the iterator and abandons it, as a refused upload does. */
 async function abandonAfterOneChunk(req: IncomingMessage): Promise<void> {
-  for await (const _chunk of rawBody(req)) break;
+  await req[Symbol.asyncIterator]().next();
 }
 
 describe('drainBody', () => {
-  it('reads the rest of a body whose rawBody iterator was abandoned (resume() would not)', async () => {
+  it('reads the rest of a body whose async iterator was abandoned (resume() would not)', async () => {
     const { value } = await exchange(
       async (req) => {
         await abandonAfterOneChunk(req);
@@ -81,7 +81,7 @@ describe('drainBody', () => {
   it('answers true at once for a body that was already read to the end', async () => {
     const { value } = await exchange(
       async (req) => {
-        for await (const _chunk of rawBody(req)) {
+        for await (const _chunk of req) {
           // read it all
         }
         return drainBody(req, 64 * KB, 3000);

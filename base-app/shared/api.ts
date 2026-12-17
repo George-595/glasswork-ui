@@ -136,7 +136,7 @@ export type RevokeSessionResponse = { ok: true };
 export type RevokeOtherSessionsResponse = { ok: true; revoked: number };
 /** PUT /api/account/avatar (user). The body is the raw image (Content-Type png, jpeg or webp;
     the bytes must really be that type); at most 2 MB. 413 `file_too_large`, 415
-    `unsupported_image`, 400 `empty_body`. DELETE removes the picture. */
+    `unsupported_media_type`, 400 `empty_body`. DELETE removes the picture. */
 export type AvatarResponse = { ok: true; avatarUrl: string | null };
 
 // ---- domain records ----

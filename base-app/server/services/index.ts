@@ -16,6 +16,7 @@ import { createActions } from './actions/catalog.ts';
 import { conversationActions } from './actions/conversations.ts';
 import { dataActions } from './actions/data.ts';
 import { assistantRegistry, createActionRegistry, ROLE_RANK } from './actions/define.ts';
+import { fileActions } from './actions/files.ts';
 import { notificationActions } from './actions/notifications.ts';
 import { platformActions } from './actions/platform.ts';
 import { userActions } from './actions/users.ts';
@@ -205,6 +206,7 @@ export function createServices(deps: {
     ...notificationActions({ notifications }),
     ...platformActions({ settings, outbox: realOutbox, jobs }),
     ...accountActions({ account, files }),
+    ...fileActions({ files }),
     ...conversationActions({ agent: () => agent }),
     ...agentAccessActions({ access: agentAccess }),
   ]);

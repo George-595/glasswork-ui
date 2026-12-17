@@ -1,6 +1,7 @@
+import { isFileResult } from '../http/file.ts';
 import type { Principal } from '../http/types.ts';
 import type { AppRole, AppVisual } from '../register.ts';
-import type { Infer, ObjectSchema } from '../schema.ts';
+import { fileFieldsOf, type Infer, type ObjectSchema } from '../schema.ts';
 
 /* An action is one thing a person can do in the app, defined once (docs/AGENT-ACCESS.md). The
    same definition is reached three ways, all through `ActionRegistry.run`, so each gets the
@@ -17,7 +18,9 @@ import type { Infer, ObjectSchema } from '../schema.ts';
    role       the least role that may run it; the app ranks its roles (`roleRank`).
    sensitive  never run by an agent, granted or not: anything that returns a credential or a
               sign-in link, or could take over the account or widen access. Reads included.
-   agent      false: not offered to agents at all (managing agent access itself). */
+   agent      false: not offered to agents at all (managing agent access itself).
+   grant      'always': a read that an agent may run only once the person grants it, like a
+              write (a file the person stored). Default: reads need none. */
 
 export type ActionEffect = 'read' | 'visual' | 'write';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -59,6 +62,9 @@ export interface HttpBinding {
   path: string;
   /** Success status; default 200. */
   status?: number;
+  /** 'raw': the request body is the bytes of the action's one file field (Content-Type is the
+      claim, checked against the bytes), so a page sends the file without base64. */
+  body?: 'raw';
   /** Largest JSON body, in bytes; default the routes' option (64 KiB). Keep it small. */
   bodyLimitBytes?: number;
 }
@@ -84,6 +90,8 @@ export interface ActionDef<S extends ObjectSchema, O> {
   idempotent?: boolean;
   sensitive?: boolean;
   agent?: false;
+  /** `'always'`: a read an agent runs only once the person grants it (listed with the writes). */
+  grant?: 'always';
   /** Input fields kept out of audit rows and logs. */
   redact?: readonly string[];
   http?: HttpBinding;
@@ -109,12 +117,18 @@ export interface Action {
   sensitive: boolean;
   /** Offered to agents at all (false for `agent: false`). */
   agent: boolean;
+  grant: 'always' | undefined;
   redact: readonly string[];
   http: HttpBinding | undefined;
   input: ObjectSchema;
   execute(ctx: ActionContext, input: unknown): Promise<ActionOutcome>;
   describe(input: unknown, ctx: ActionContext): Promise<ApprovalText>;
 }
+
+/** Whether an agent needs the person's grant to run it: every write, and a read marked
+    `grant: 'always'`. */
+export const needsGrant = (a: Pick<Action, 'effect' | 'grant'>): boolean =>
+  a.effect === 'write' || a.grant === 'always';
 
 const NAME = /^[a-z][a-z0-9_]{1,63}$/;
 
@@ -124,6 +138,25 @@ export function defineAction<const S extends ObjectSchema, O>(def: ActionDef<S, 
   if (!NAME.test(def.name)) throw new Error(`Bad action name "${def.name}"`);
   if (def.effect !== 'write' && (def.confirm || def.destructive)) {
     throw new Error(`Action "${def.name}": only a write can ask to confirm or be destructive`);
+  }
+  if (def.grant !== undefined && def.effect === 'write') {
+    throw new Error(`Action "${def.name}": a write always needs a grant`);
+  }
+  const files = fileFieldsOf(def.input).map(([name]) => name);
+  if (def.http?.body === 'raw') {
+    const { method, path } = def.http;
+    if (method === 'GET' || method === 'DELETE') {
+      throw new Error(`Action "${def.name}": a ${method} has no body to take raw`);
+    }
+    if (files.length !== 1) {
+      throw new Error(`Action "${def.name}": a raw body needs exactly one file field`);
+    }
+    const params = new Set([...path.matchAll(/:([A-Za-z0-9_]+)/g)].map((m) => m[1] ?? ''));
+    for (const key of Object.keys(def.input.properties ?? {})) {
+      if (!files.includes(key) && !params.has(key)) {
+        throw new Error(`Action "${def.name}": with a raw body, "${key}" must be a path segment`);
+      }
+    }
   }
   if (def.http) {
     const params = [...def.http.path.matchAll(/:([A-Za-z0-9_]+)/g)].map((m) => m[1] ?? '');
@@ -144,7 +177,9 @@ export function defineAction<const S extends ObjectSchema, O>(def: ActionDef<S, 
     idempotent: def.idempotent ?? false,
     sensitive: def.sensitive ?? false,
     agent: def.agent !== false,
-    redact: def.redact ?? [],
+    grant: def.grant,
+    // file bytes never reach the audit digest or a log
+    redact: [...new Set([...(def.redact ?? []), ...files])],
     http: def.http,
     input: def.input,
     async execute(ctx, raw) {
@@ -157,6 +192,9 @@ export function defineAction<const S extends ObjectSchema, O>(def: ActionDef<S, 
       if (visual !== undefined) outcome.visual = visual;
       const forModel = def.forModel?.(result, input);
       if (forModel !== undefined) outcome.forModel = forModel;
+      else if (isFileResult(result)) {
+        outcome.forModel = `File "${result.name}" (${result.type}, ${result.size} bytes). The bytes are not shown here.`;
+      }
       return outcome;
     },
     async describe(raw, ctx) {

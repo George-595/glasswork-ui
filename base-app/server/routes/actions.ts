@@ -1,3 +1,4 @@
+import { actionBodyLimit } from '@apps/server/actions';
 import type { RequestContext, Route } from '@apps/server/http';
 import { HttpError, readJsonBody, sendJson } from '@apps/server/http';
 import type { ActionRunResponse, ActionsResponse } from '../../shared/api.ts';
@@ -44,7 +45,12 @@ export function actionDoorRoutes(services: Services): Route[] {
       auth: 'user',
       handler: async (ctx) => {
         const user = principalOf(ctx);
-        const raw = await readJsonBody(ctx.req, MAX_BODY_BYTES);
+        // per action: only one with a file field takes more than the ordinary limit
+        const named = services.actions.all.find((a) => a.name === ctx.params.name);
+        const raw = await readJsonBody(
+          ctx.req,
+          named ? actionBodyLimit(named, MAX_BODY_BYTES) : MAX_BODY_BYTES,
+        );
         if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
           throw new HttpError(400, 'invalid_body', 'Send { "input": { … } }.');
         }

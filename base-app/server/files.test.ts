@@ -219,24 +219,24 @@ describe('PUT /api/account/avatar', () => {
   it('checks the real bytes against the declared type; the filename is never used', async () => {
     const before = await fileRows();
     const cases: [Buffer | string, string | undefined, number, string][] = [
-      [jpeg(), 'image/png', 415, 'unsupported_image'], // the bytes say JPEG
-      [png(), 'image/webp', 415, 'unsupported_image'],
+      [jpeg(), 'image/png', 415, 'unsupported_media_type'], // the bytes say JPEG
+      [png(), 'image/webp', 415, 'unsupported_media_type'],
       [
         Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
         'image/svg+xml',
         415,
-        'unsupported_image',
+        'unsupported_media_type',
       ],
       [
         Buffer.from('<html><script>alert(1)</script></html>'),
         'image/png',
         415,
-        'unsupported_image',
+        'unsupported_media_type',
       ],
-      [png(), 'text/html', 415, 'unsupported_image'],
-      [png(), 'application/octet-stream', 415, 'unsupported_image'],
-      [png(), undefined, 415, 'unsupported_image'],
-      [Buffer.from([0x89, 0x50]), 'image/png', 415, 'unsupported_image'], // a truncated header
+      [png(), 'text/html', 415, 'unsupported_media_type'],
+      [png(), 'application/octet-stream', 415, 'unsupported_media_type'],
+      [png(), undefined, 415, 'unsupported_media_type'],
+      [Buffer.from([0x89, 0x50]), 'image/png', 415, 'unsupported_media_type'], // a truncated header
       [Buffer.alloc(0), 'image/png', 400, 'empty_body'],
     ];
     for (const [body, type, status, code] of cases) {

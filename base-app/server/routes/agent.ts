@@ -1,4 +1,4 @@
-import type { RequestContext, Route } from '@apps/server/http';
+import type { RequestContext, RequestGate, Route } from '@apps/server/http';
 import { HttpError, openSse, readJsonBody, type SseWriter, sendJson } from '@apps/server/http';
 import { errorFields } from '@apps/server/log';
 import { validate } from '@apps/server/schema';
@@ -9,7 +9,7 @@ import { clientIp } from './auth.ts';
 import { toHttp } from './errors.ts';
 import { admit, toStreamError } from './llm.ts';
 
-/* The assistant over HTTP (services/agent.ts does the work).
+/* The assistant over HTTP (services/agent.ts wires @apps/server/assistant, which does the work).
 
    POST /api/agent/stream    one run, answered as server-sent events: `conversation`, then
                              `delta` / `tool` / `approval`, then `done` or `error`. Everything
@@ -72,7 +72,7 @@ function body<S extends Parameters<typeof validate>[0]>(schema: S, raw: unknown)
   return r.value;
 }
 
-function streamHandler(services: Services) {
+function streamHandler(services: Services, gate?: RequestGate) {
   return async (ctx: RequestContext): Promise<void> => {
     const { req, res, log, requestId } = ctx;
     const user = principalOf(ctx);
@@ -96,7 +96,11 @@ function streamHandler(services: Services) {
     };
 
     try {
-      await services.agent.run(user, input, sink, { ip: clientIp(ctx), signal: abort.signal });
+      await services.agent.run(user, input, sink, {
+        ip: clientIp(ctx),
+        signal: abort.signal,
+        ...(gate ? { gate } : {}),
+      });
     } catch (err) {
       const open = sse as SseWriter | null;
       if (!open) throw toHttp(errOf(err));
@@ -129,7 +133,10 @@ function errOf(err: unknown): unknown {
   return new HttpError(status, safe.code, safe.message);
 }
 
-export function agentRoutes(services: Services, opts: { demo?: boolean } = {}): Route[] {
+export function agentRoutes(
+  services: Services,
+  opts: { demo?: boolean; gate?: RequestGate } = {},
+): Route[] {
   return [
     {
       method: 'GET',
@@ -143,6 +150,11 @@ export function agentRoutes(services: Services, opts: { demo?: boolean } = {}): 
         sendJson(ctx.res, 200, body);
       },
     },
-    { method: 'POST', path: '/api/agent/stream', auth: 'user', handler: streamHandler(services) },
+    {
+      method: 'POST',
+      path: '/api/agent/stream',
+      auth: 'user',
+      handler: streamHandler(services, opts.gate),
+    },
   ];
 }

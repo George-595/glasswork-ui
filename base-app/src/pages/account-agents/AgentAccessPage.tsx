@@ -252,11 +252,11 @@ function Writes({ connectionId, name }: { connectionId: string; name: string }) 
   return (
     <Stack gap={3}>
       <Heading level={4} size={4}>
-        Changes {name} may make
+        What {name} may change or open
       </Heading>
       <Text size="small" tone="muted">
-        Everything is off until you turn it on. Reading is always allowed; sign-in, passwords,
-        sessions, users and settings are never open to an agent.
+        Everything is off until you turn it on. Reading is allowed, except your files, which are
+        listed here; sign-in, passwords, sessions, users and settings are never open to an agent.
       </Text>
       <QueryView
         query={query}

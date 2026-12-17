@@ -4,7 +4,6 @@ import { sendError, sendJson } from '@apps/server/http';
 import type { Logger } from '@apps/server/log';
 import type { DbPingResponse, DevSignInHint, HealthResponse } from '../../shared/api.ts';
 import type { Services } from '../services/index.ts';
-import { createAccountRoutes } from './account.ts';
 import { actionDoorRoutes } from './actions.ts';
 import { agentRoutes } from './agent.ts';
 import { agentAccessRoutes } from './agent-access.ts';
@@ -12,7 +11,6 @@ import { authRoutes, clientIp, sessionToken } from './auth.ts';
 import { createAuthFlowRoutes } from './auth-flows.ts';
 import { toHttp } from './errors.ts';
 import { eventsRoutes } from './events.ts';
-import { createFileRoutes } from './files.ts';
 import { llmCompleteHandler, llmStreamHandler } from './llm.ts';
 import { platformRoutes } from './platform.ts';
 
@@ -35,7 +33,8 @@ export function createRoutes(
     cookieSecure: boolean;
     devSignIn?: DevSignInHint;
     demo?: boolean;
-    /** The request gate the MCP door runs agent calls through (maintenance, demo). */
+    /** The request gate the MCP door and the in-app assistant run every tool call through
+        (maintenance, demo). */
     gate?: RequestGate;
     log?: Logger;
   },
@@ -49,8 +48,6 @@ export function createRoutes(
     { method: 'GET', path: '/api/auth/me', auth: 'public', handler: auth.me },
     { method: 'POST', path: '/api/auth/view-as', auth: 'user', handler: auth.viewAs },
     ...createAuthFlowRoutes(services, opts),
-    ...createAccountRoutes(services),
-    ...createFileRoutes(services),
     {
       method: 'POST',
       path: '/api/llm/complete',
@@ -59,7 +56,10 @@ export function createRoutes(
     },
     { method: 'POST', path: '/api/llm/stream', auth: 'user', handler: llmStreamHandler(services) },
     ...actionDoorRoutes(services),
-    ...agentRoutes(services, { demo: opts.demo ?? false }),
+    ...agentRoutes(services, {
+      demo: opts.demo ?? false,
+      ...(opts.gate ? { gate: opts.gate } : {}),
+    }),
     ...agentAccessRoutes(services, {
       ...(opts.gate ? { gate: opts.gate } : {}),
       ...(opts.log ? { log: opts.log } : {}),

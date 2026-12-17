@@ -1,4 +1,4 @@
-import type { Action, ActionRegistry } from '@apps/server/actions';
+import { type Action, type ActionRegistry, needsGrant } from '@apps/server/actions';
 import { createAgentStore, SERVER_MIGRATIONS } from '@apps/server/agents';
 import type { DbClient } from '@apps/server/db';
 import type { Principal, RequestContext } from '@apps/server/http';
@@ -138,7 +138,7 @@ export function createAgentAccess(options: AgentAccessOptions) {
     grantable(user: Principal): Action[] {
       const registry = options.registry();
       const agent = capped(user);
-      return registry.all.filter((a) => a.effect === 'write' && agentVisible(registry, agent, a));
+      return registry.all.filter((a) => needsGrant(a) && agentVisible(registry, agent, a));
     },
     revoker,
   };

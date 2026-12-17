@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { Action } from '../actions/define.ts';
+import { type Action, needsGrant } from '../actions/define.ts';
+import { dispatch } from '../actions/dispatch.ts';
+import { actionBodyLimit } from '../actions/http.ts';
 import { ActionError, type ActionRegistry } from '../actions/registry.ts';
+import { sniffFileType } from '../files.ts';
 import { HttpError } from '../http/errors.ts';
+import { type FileResult, INLINE_IMAGE_TYPES, isFileResult } from '../http/file.ts';
 import type { Principal, RequestContext, RequestGate, Route } from '../http/types.ts';
 import type { AppRole } from '../register.ts';
 import {
@@ -77,7 +81,8 @@ export interface McpDoorOptions {
   messageOf?(err: unknown): string | undefined;
   /** The URL of the protected-resource metadata, for the 401 challenge. */
   resourceMetadataUrl: string;
-  /** Largest request body; default 1 MiB (base64 file inputs are 4/3 of their bytes). */
+  /** Largest request body of an ordinary action; default 1 MiB. An action with a file field
+      takes more (its base64 size plus 64 KiB), so the route reads up to the largest of them. */
   bodyLimitBytes?: number;
   /** An error the agent is not shown: an action's own failure, or an audit row that could not
       be finished. Log it. */
@@ -85,6 +90,80 @@ export interface McpDoorOptions {
   /** The caller's address for the action's context; default the socket's. */
   ip?(ctx: RequestContext): string;
   now?(): Date;
+}
+
+/** The most of a file an MCP result carries: an image, and any other file as an embedded blob. A
+    bigger blob costs a model too much context. */
+export const MCP_IMAGE_MAX_BYTES = 1024 * 1024;
+export const MCP_BLOB_MAX_BYTES = 256 * 1024;
+const ORDINARY_BODY_BYTES = 1024 * 1024;
+
+async function readUpTo(source: AsyncIterable<Uint8Array>, max: number): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of source) {
+    total += chunk.length;
+    if (total > max) return null;
+    chunks.push(Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+  }
+  return Buffer.concat(chunks);
+}
+
+/** A file an action returned, as MCP content: an allowlisted image up to 1 MiB as `image`, any
+    other file up to 256 KiB as an embedded resource, a text refusal above that. */
+export async function fileOutcome(file: FileResult): Promise<McpToolOutcome> {
+  const structured = { name: file.name, type: file.type, size: file.size, sha256: file.sha256 };
+  const about = `File ${JSON.stringify(file.name)} (${file.type}, ${file.size} bytes).`;
+  const image = INLINE_IMAGE_TYPES.has(file.type);
+  const cap = image ? MCP_IMAGE_MAX_BYTES : MCP_BLOB_MAX_BYTES;
+  const tooLarge = (): McpToolOutcome => ({
+    text: `${about} It is too large to send over this connection (the most is ${cap / 1024} KiB for this kind of file); the person can download it in the app.`,
+    isError: true,
+    structured,
+  });
+  if (file.size > cap) return tooLarge();
+  const bytes = await readUpTo(await file.open(), cap);
+  if (bytes === null) return tooLarge();
+  /* An image is sent as one only when its bytes say so; a stored type is a claim. Bytes that are
+     not the image they claim go as a plain blob, under the blob cap. */
+  if (image && sniffFileType(bytes) !== file.type) {
+    if (bytes.length > MCP_BLOB_MAX_BYTES) return tooLarge();
+    return {
+      text: about,
+      isError: false,
+      structured,
+      content: [
+        { type: 'text', text: about },
+        {
+          type: 'resource',
+          resource: {
+            uri: `file:///${encodeURIComponent(file.name)}`,
+            mimeType: 'application/octet-stream',
+            blob: bytes.toString('base64'),
+          },
+        },
+      ],
+    };
+  }
+  const data = bytes.toString('base64');
+  return {
+    text: about,
+    isError: false,
+    structured,
+    content: [
+      { type: 'text', text: about },
+      image
+        ? { type: 'image', data, mimeType: file.type }
+        : {
+            type: 'resource',
+            resource: {
+              uri: `file:///${encodeURIComponent(file.name)}`,
+              mimeType: file.type,
+              blob: data,
+            },
+          },
+    ],
+  };
 }
 
 const DATA_LINE =
@@ -119,7 +198,7 @@ export function toolOf(a: Action, granted: boolean): McpToolDef {
     name: a.name,
     title: a.title,
     description:
-      write && !granted
+      needsGrant(a) && !granted
         ? `${a.description} (Not allowed yet: the person can allow "${a.title}" for this connection in Agent access.)`
         : a.description,
     inputSchema: a.input,
@@ -145,12 +224,18 @@ function asStructured(result: unknown): Record<string, unknown> {
 
 export function createMcpRoutes(options: McpDoorOptions): Route[] {
   const path = options.path ?? '/api/mcp';
-  const limitBytes = options.bodyLimitBytes ?? 1024 * 1024;
+  const ordinaryBytes = options.bodyLimitBytes ?? ORDINARY_BODY_BYTES;
+  const limitBytes = Math.max(
+    ordinaryBytes,
+    ...options.registry.all
+      .filter((a) => a.agent && !a.sensitive && !a.confirm)
+      .map((a) => actionBodyLimit(a, 0)),
+  );
   const now = options.now ?? (() => new Date());
   const { registry } = options;
   const instructions = [options.instructions ?? '', DATA_LINE].filter((s) => s !== '').join('\n\n');
 
-  function side(session: AgentSession, ip: string): McpServerSide {
+  function side(session: AgentSession, ip: string, bodyBytes: number): McpServerSide {
     const user = capped(registry, session.principal, options.roleCap);
     const connectionId = session.connection.id;
     const visible = () => registry.all.filter((a) => agentVisible(registry, user, a));
@@ -160,8 +245,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
       async listTools() {
         const tools: McpToolDef[] = [];
         for (const a of visible()) {
-          const granted =
-            a.effect !== 'write' || (await options.grants.allows(connectionId, a.name));
+          const granted = !needsGrant(a) || (await options.grants.allows(connectionId, a.name));
           tools.push(toolOf(a, granted));
         }
         return tools;
@@ -199,38 +283,39 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         };
         if (action.sensitive) return refuse(REFUSED.sensitive, 'sensitive');
         if (action.confirm) return refuse(REFUSED.confirm, 'needs_approval');
-        if (
-          action.effect === 'write' &&
-          !(await options.grants.allows(connectionId, action.name))
-        ) {
+        if (needsGrant(action) && !(await options.grants.allows(connectionId, action.name))) {
           return refuse(
             `Not allowed yet: the person can allow "${action.title}" for this connection in Agent access.`,
             'not_granted',
           );
         }
+        if (bodyBytes > actionBodyLimit(action, ordinaryBytes)) {
+          return refuse('The request is too large for this tool.', 'body_too_large');
+        }
         let result: McpToolOutcome;
         try {
-          await options.gate?.({
-            principal: user,
-            method: action.http?.method ?? (action.effect === 'write' ? 'POST' : 'GET'),
-            path: action.http?.path ?? `/api/actions/${action.name}`,
-          });
-          const outcome = await registry.run(
-            {
+          const outcome = await dispatch({
+            registry,
+            action,
+            ctx: {
               user,
               ip,
               now: now(),
               actor: { kind: 'agent', connectionId, clientName: session.connection.clientName },
             },
-            action.name,
-            args,
-          );
-          const structured = asStructured(outcome.result);
-          result = {
-            text: outcome.forModel ?? JSON.stringify(structured),
-            isError: false,
-            structured,
-          };
+            raw: args,
+            gate: options.gate,
+          });
+          if (isFileResult(outcome.result)) {
+            result = await fileOutcome(outcome.result);
+          } else {
+            const structured = asStructured(outcome.result);
+            result = {
+              text: outcome.forModel ?? JSON.stringify(structured),
+              isError: false,
+              structured,
+            };
+          }
         } catch (err) {
           if (err instanceof ActionError) {
             await finish(err.kind === 'invalid' ? 'invalid' : 'refused', err.code);
@@ -292,6 +377,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           throw new HttpError(429, 'rate_limited', 'Too many calls; slow down.');
         }
         const body = await readText(ctx, limitBytes);
+        const bodyBytes = Buffer.byteLength(body);
         const controller = new AbortController();
         ctx.req.once('close', () => controller.abort());
         const headers: Record<string, string | undefined> = {};
@@ -300,7 +386,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         }
         const reply = await handleMcpHttp(
           { method: 'POST', headers, body },
-          side(session, options.ip?.(ctx) ?? ctx.req.socket?.remoteAddress ?? ''),
+          side(session, options.ip?.(ctx) ?? ctx.req.socket?.remoteAddress ?? '', bodyBytes),
           controller.signal,
         );
         ctx.res.writeHead(reply.status, reply.headers);
