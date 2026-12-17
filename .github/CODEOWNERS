@@ -3,3 +3,9 @@
 /.github/        @George-595
 /scripts/kit-*   @George-595
 /releases/       @George-595
+# Guard files: the shrink-only baseline and the rules themselves (George, 17 Dec 2026)
+/scripts/check-rules.baseline.json  @George-595
+/scripts/check-rules.mjs            @George-595
+/scripts/rule-guard.mjs             @George-595
+/.oxlintrc.json                     @George-595
+/base-app/.oxlintrc.json            @George-595

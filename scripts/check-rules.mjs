@@ -1,9 +1,10 @@
 // check-rules: the old ENGINEERING.md rules that a search can prove, as one check.
 // Each rule says what it guards and why, so the message is the documentation.
 // Usage: node scripts/check-rules.mjs [root]   (exits 1 on any finding)
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCli, walk } from './rule-guard.mjs';
 
 const CODE = /\.(ts|tsx|mjs|js)$/;
 const STYLE = /\.(css|ts|tsx)$/;
@@ -14,6 +15,13 @@ export function stripComments(src) {
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 }
+
+/** A SQL statement opening a string or a line of a template literal (keywords are upper case by convention). */
+export const SQL =
+  /(^|[`'"(])\s*(SELECT\s|INSERT\s+INTO\b|UPDATE\s+[A-Za-z_"`.]+\s+SET\b|DELETE\s+FROM\b|CREATE\s+(TABLE|INDEX)\b|ALTER\s+TABLE\b|WITH\s+[a-z_]+\s+AS\s*\()/;
+/** Where SQL may live. */
+export const DATA_LAYER =
+  /\/(repositories|infra\/db|db|migrations)\/|(^|\/)(migrations|sql|[a-z-]*store|[a-z-]*repository|[a-z-]*repositories)\.(ts|mjs|js)$|^packages\/server\/src\/platform\//;
 
 export const RULES = [
   {
@@ -65,6 +73,14 @@ export const RULES = [
     test: (line) => /\bRETURNING\b/.test(line),
   },
   {
+    id: 'sql-in-data-layer',
+    why: "SQL lives in the data layer only (repositories/, db/, migrations, *store.ts, *repository.ts, the package's platform/ repositories): move this query into a repository method and call that",
+    dirs: ['base-app/server', 'packages/server/src'],
+    skip: (f) => DATA_LAYER.test(f) || f.startsWith('base-app/server/cli/'),
+    files: /\.(ts|mjs|js)$/,
+    test: (line) => SQL.test(line),
+  },
+  {
     id: 'skin-is-css',
     why: 'pages never branch on the skin: skin differences are CSS variants in the kit',
     dirs: ['base-app/src/pages', 'base-app/src/app'],
@@ -94,36 +110,24 @@ export const RULES = [
   },
 ];
 
-function* walk(root, dir) {
-  let names;
-  try {
-    names = readdirSync(join(root, dir));
-  } catch {
-    return;
-  }
-  for (const n of names) {
-    if (n === 'node_modules' || n === 'dist' || n.startsWith('.')) continue;
-    const rel = `${dir}/${n}`;
-    if (statSync(join(root, rel)).isDirectory()) yield* walk(root, rel);
-    else yield rel;
-  }
-}
-
 const isTest = (f) => /\.test\.|\/tests?\/|\/test-[^/]*$/.test(f);
 
-/** Every rule finding under root, as "file:line rule-id: why". */
-export function findings(root) {
+/** Whether a rule looks at this file at all (the rule-reach check uses it too). */
+export const eligible = (rule, file) =>
+  rule.files.test(file) && !isTest(file) && !rule.skip?.(file);
+
+/** Every rule finding under root, as { file, line, rule, why }. */
+export function findAll(root) {
   const out = [];
   for (const rule of RULES) {
     for (const dir of rule.dirs) {
-      for (const f of walk(root, dir)) {
-        const file = f.split(sep).join('/');
-        if (!rule.files.test(file) || isTest(file) || rule.skip?.(file)) continue;
+      for (const file of walk(root, dir)) {
+        if (!eligible(rule, file)) continue;
         const src = readFileSync(join(root, file), 'utf8');
         const lines = (rule.comments ? src : stripComments(src)).split('\n');
         lines.forEach((line, i) => {
           if (rule.test(line, lines[i - 1] ?? ''))
-            out.push(`${file}:${i + 1} ${rule.id}: ${rule.why}`);
+            out.push({ file, line: i + 1, rule: rule.id, why: rule.why });
         });
       }
     }
@@ -131,13 +135,16 @@ export function findings(root) {
   return out;
 }
 
+/** Every rule finding under root, as "file:line rule-id: why" (the baseline is not applied). */
+export const findings = (root) =>
+  findAll(root).map((f) => `${f.file}:${f.line} ${f.rule}: ${f.why}`);
+
+/** The oxlint configs whose overrides must each reach a file. */
+export const OXLINT_CONFIGS = ['.oxlintrc.json', 'base-app/.oxlintrc.json'];
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = process.argv[2] ?? join(fileURLToPath(import.meta.url), '..', '..');
-  const bad = findings(root);
-  if (bad.length) {
-    console.error(bad.join('\n'));
-    console.error(`check-rules: ${bad.length} finding(s)`);
-    process.exit(1);
-  }
-  console.log(`check-rules: ${RULES.length} rules, no findings`);
+  const root =
+    process.argv.find((a, i) => i > 1 && !a.startsWith('--')) ??
+    join(fileURLToPath(import.meta.url), '..', '..');
+  runCli({ root, rules: RULES, found: findAll(root), eligible, oxlintConfigs: OXLINT_CONFIGS });
 }
