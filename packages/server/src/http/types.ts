@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from '../log/logger.ts';
 import type { AppAuthLevel, AppRole } from '../register.ts';
-import type { Infer, ObjectSchema } from '../schema.ts';
+import type { ObjectSchema } from '../schema.ts';
 import type { LogQueryRule } from './log-path.ts';
 
 /* The HTTP framework's types. The framework knows routes, auth levels and the
