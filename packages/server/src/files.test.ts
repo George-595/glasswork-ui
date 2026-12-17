@@ -507,6 +507,23 @@ describe('MCP', () => {
     put('p4', 'x.html', 'text/html', Buffer.alloc(300 * KB));
     expect((await call('get_file', { id: 'p4' })).json.result.isError).toBe(true);
   });
+  it('sends bytes that only claim to be an image as a plain blob, never as an image', async () => {
+    const { call, grants } = await start();
+    grants.grant('c1', 'get_file');
+    put('q1', 'fake.png', 'image/png', Buffer.from('<svg onload="x()"/>'));
+    const r = (await call('get_file', { id: 'q1' })).json.result;
+    expect(r.content.map((c: { type: string }) => c.type)).toEqual(['text', 'resource']);
+    expect(r.content[1].resource.mimeType).toBe('application/octet-stream');
+    put('q2', 'big-fake.png', 'image/png', Buffer.alloc(300 * KB, 1));
+    expect((await call('get_file', { id: 'q2' })).json.result.isError).toBe(true);
+  });
+  it('refuses an ungranted agent as not granted, whatever the size of its call', async () => {
+    const { call, audit } = await start();
+    const big = Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(1536 * KB, 1)]);
+    const r = await call('rename_note', { title: big.toString('base64') });
+    expect(r.json.result.isError).toBe(true);
+    expect(audit.rows.at(-1)?.code).toBe('not_granted');
+  });
   it('takes a file as base64, refuses a lie, and keeps its bytes out of the audit', async () => {
     const { call, grants, audit } = await start();
     grants.grant('c1', 'set_avatar');

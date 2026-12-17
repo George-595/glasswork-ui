@@ -4,6 +4,7 @@ import { dispatch } from '../actions/dispatch.ts';
 import { actionBodyLimit } from '../actions/http.ts';
 import { ActionError, type ActionRegistry } from '../actions/registry.ts';
 import { HttpError } from '../http/errors.ts';
+import { sniffFileType } from '../files.ts';
 import { type FileResult, INLINE_IMAGE_TYPES, isFileResult } from '../http/file.ts';
 import type { Principal, RequestContext, RequestGate, Route } from '../http/types.ts';
 import type { AppRole } from '../register.ts';
@@ -123,6 +124,27 @@ export async function fileOutcome(file: FileResult): Promise<McpToolOutcome> {
   if (file.size > cap) return tooLarge();
   const bytes = await readUpTo(await file.open(), cap);
   if (bytes === null) return tooLarge();
+  /* An image is sent as one only when its bytes say so; a stored type is a claim. Bytes that are
+     not the image they claim go as a plain blob, under the blob cap. */
+  if (image && sniffFileType(bytes) !== file.type) {
+    if (bytes.length > MCP_BLOB_MAX_BYTES) return tooLarge();
+    return {
+      text: about,
+      isError: false,
+      structured,
+      content: [
+        { type: 'text', text: about },
+        {
+          type: 'resource',
+          resource: {
+            uri: `file:///${encodeURIComponent(file.name)}`,
+            mimeType: 'application/octet-stream',
+            blob: bytes.toString('base64'),
+          },
+        },
+      ],
+    };
+  }
   const data = bytes.toString('base64');
   return {
     text: about,
@@ -261,14 +283,14 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         };
         if (action.sensitive) return refuse(REFUSED.sensitive, 'sensitive');
         if (action.confirm) return refuse(REFUSED.confirm, 'needs_approval');
-        if (bodyBytes > actionBodyLimit(action, ordinaryBytes)) {
-          return refuse('The request is too large for this tool.', 'body_too_large');
-        }
         if (needsGrant(action) && !(await options.grants.allows(connectionId, action.name))) {
           return refuse(
             `Not allowed yet: the person can allow "${action.title}" for this connection in Agent access.`,
             'not_granted',
           );
+        }
+        if (bodyBytes > actionBodyLimit(action, ordinaryBytes)) {
+          return refuse('The request is too large for this tool.', 'body_too_large');
         }
         let result: McpToolOutcome;
         try {
