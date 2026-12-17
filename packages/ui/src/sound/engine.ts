@@ -12,7 +12,7 @@ import { attentionSoundEnabled, soundEnabled, soundVolume } from './store';
    `playSound(name)` is safe to call from anywhere: it does nothing on the server, with sounds
    off, in a hidden tab or where there is no AudioContext, plays the same sound at most once per
    60 ms, and swallows every error, because a sound must never break the page. Call it only in
-   answer to something a person did (ENGINEERING: interface sounds).
+   answer to something a person did.
 
    Whenever a sound would play (sounds on, tab visible) a `ui:sound` event with `{ name }` is
    dispatched on `window` first, so a test or an e2e run can see sounds without any audio.

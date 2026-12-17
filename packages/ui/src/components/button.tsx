@@ -3,7 +3,7 @@ import { type ButtonHTMLAttributes, forwardRef, type MouseEvent } from 'react';
 import { cn } from '../lib/cn';
 import { playSound, type SoundName } from '../sound';
 
-/* Button — eight levels (ENGINEERING §5), each built from its own colour roles
+/* Button — eight levels, each built from its own colour roles
    and nothing else, so it reads the same in all four themes:
 
      level       rest                          hover / pressed

@@ -10,7 +10,7 @@ near-black in light, near-white in dark. One azure accent marks links, the focus
 selection and the `secondary` level; nothing else is a hue except status, market and chart
 colours.
 
-**The rule (ENGINEERING §5, §14).** No hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
+**The rule.** No hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
 `color-mix()` or named colour anywhere in `apps/` outside this package. `transparent` and
 `currentColor` are keywords, not colours, and are allowed. `npm run check` fails otherwise
 (`scripts/check-colours.mjs`).

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-/* The page-wide WebGL guard (ENGINEERING.md §5: never more than one WebGL context per page).
+/* The page-wide WebGL guard (never more than one WebGL context per page).
 
    Two kinds of claimant share it: the AnimatedBackground behind the glass skin, and a
    SeaGlassStage. A stage outranks a background: it goes to the front of the queue while it

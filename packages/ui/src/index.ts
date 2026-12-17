@@ -63,6 +63,7 @@ export {
 /* ---- Documents, sketch figures and pointer effects (moved up from george595.dev) ---- */
 export { SketchFlow, type SketchFlowProps } from './charts/SketchFlow';
 export { Sparkline, type SparklineProps } from './charts/Sparkline';
+export { type Pt, seedOf, sketchLine } from './charts/sketch';
 export { type Rect, squarify } from './charts/squarify';
 export { fitLabel, Treemap, type TreemapProps } from './charts/Treemap';
 export { UsageMeter, type UsageMeterProps, type UsageSegment } from './charts/UsageMeter';
@@ -453,6 +454,7 @@ export {
 } from './glass';
 export * as Liquid from './glass/controls';
 export { ICON_NAMES, Icon, type IconName, type IconProps } from './icons/Icon';
+export { cn } from './lib/cn';
 export { cx } from './lib/cx';
 export {
   formatAbsoluteDate,
@@ -461,6 +463,7 @@ export {
   type TimeInput,
 } from './lib/relative-time';
 export { COARSE_POINTER, prefersTouch, useInitialFocus } from './lib/touch';
+export { useHydrated } from './lib/use-hydrated';
 export { type OptimisticState, useOptimisticState } from './lib/use-optimistic-state';
 export {
   MarkdownDocument,

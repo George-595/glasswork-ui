@@ -18,7 +18,7 @@ import { cn } from '../lib/cn';
    optional description and a list of the exact details (the command, the account, the
    amount), then Approve and Deny.
 
-   Button levels (ENGINEERING §5): Approve is `success` (confirms a positive, final step), or
+   Button levels: Approve is `success` (confirms a positive, final step), or
    `danger` when `destructive` (the action removes or overwrites something). Deny is
    `neutral`, the everyday button, never a loud one. Neither is `primary`: the page's one
    main action is not the agent's.

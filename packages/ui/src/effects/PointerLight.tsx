@@ -18,8 +18,8 @@ import { useReducedMotion } from './useReducedMotion';
    nothing (data-motion="off"; effects.css also hides the layers), and in forced colours the
    layers are hidden too.
 
-   `surface` gives it the card surface, the same recipe as Card's (ENGINEERING.md §14 rule 53:
-   an effect that needs a surface says so with a prop). Colours are the `spotlight` and `glare` roles; pass another
+   `surface` gives it the card surface, the same recipe as Card's
+   (an effect that needs a surface says so with a prop). Colours are the `spotlight` and `glare` roles; pass another
    role with `glowColor` / `rimColor` (as `var(--role)`). */
 export interface PointerLightProps extends HTMLAttributes<HTMLDivElement> {
   /** Paint the card surface (fill, border, radius, elevation). */

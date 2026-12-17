@@ -11,7 +11,7 @@ import { cn } from '../lib/cn';
 /* Card — a surface with a hairline border. In the glass skin it is a translucent role fill
    with the glass rim and elevation. Where the device can afford it (a desktop Chromium the glass
    environment calls `refract`), it is real Liquid Glass and bends the page at its rim; phones and
-   low-power devices keep the plain fill (ENGINEERING.md §5). `lens={false}` keeps one card
+   low-power devices keep the plain fill. `lens={false}` keeps one card
    frosted and lit but unbent, e.g. in a very long list.
 
    `variant` is how the surface sits on the page:

@@ -8,8 +8,8 @@ import { useWantsSolid } from './shaders/useShaderStage';
 import { useReducedMotion } from './useReducedMotion';
 import { claimWebGl, useWebGlOwner } from './webglGuard';
 
-/* AnimatedBackground — the animated backdrop behind the glass skin (ENGINEERING.md §5:
-   "Motion never costs access"). Two scenes, both the kit's own full-screen shaders on bare
+/* AnimatedBackground — the animated backdrop behind the glass skin
+   ("Motion never costs access"). Two scenes, both the kit's own full-screen shaders on bare
    WebGL (backgrounds/gl.ts): 'tide', slow silk, and 'honeycomb', cells that breathe.
 
    - Decorative: aria-hidden, no pointer events, fixed behind the content.
