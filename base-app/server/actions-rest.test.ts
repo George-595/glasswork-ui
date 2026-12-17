@@ -3,6 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { assertAgentComplete } from '@apps/server/actions';
+import { assertRouteInputs } from '@apps/server/http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENT_EXEMPT_ROUTES, VERCEL_FRONT_ROUTES } from './routes/exempt.ts';
 import { createRoutes } from './routes/index.ts';
@@ -96,6 +97,14 @@ describe('action-backed routes', () => {
     const routes = createRoutes(app.services, { cookieSecure: false });
     const keys = routes.map((r) => `${r.method} ${r.path.replace(/:\w+/g, ':')}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('declares what every mutating route does with its body', () => {
+    // the full table, with the optional parts on: the app's own routes, the sign-in flows, the
+    // agent door's OAuth and MCP routes, and every action's REST binding
+    expect(() =>
+      assertRouteInputs(createRoutes(app.services, { cookieSecure: false, demo: true })),
+    ).not.toThrow();
   });
 
   it('is agent-complete: every route is an action or exempt with a reason, none grandfathered', () => {

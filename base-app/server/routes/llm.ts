@@ -15,6 +15,12 @@ import { LlmError, type LlmMessage, type LlmProvider, type Services } from '../s
    server never answers) and the body is capped at 64 KiB before parsing. */
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+/* The body is read by the handler: exactly one of prompt or messages, and a prompt that is not
+   blank, are rules the schema subset cannot say, and the 400 messages name the field. */
+export const LLM_INPUT = {
+  custom: 'Exactly one of prompt or messages, which the schema subset cannot say',
+} as const;
 const MAX_MESSAGES = 50;
 const MAX_TEXT_CHARS = 20_000;
 const MAX_TOKENS_LIMIT = 32_000;

@@ -1,7 +1,7 @@
 import type { RequestContext, RequestGate, Route } from '@apps/server/http';
-import { HttpError, openSse, readJsonBody, type SseWriter, sendJson } from '@apps/server/http';
+import { defineRoute, HttpError, openSse, type SseWriter, sendJson } from '@apps/server/http';
 import { errorFields } from '@apps/server/log';
-import { validate } from '@apps/server/schema';
+import type { Infer } from '@apps/server/schema';
 import type { AgentAvailabilityResponse, LlmStreamError } from '../../shared/api.ts';
 import { DEMO_AI_MESSAGE, DEMO_LOGIN } from '../config/env.ts';
 import { LlmError, ServiceError, type Services } from '../services/index.ts';
@@ -66,17 +66,11 @@ function principalOf(ctx: RequestContext) {
   return ctx.principal;
 }
 
-function body<S extends Parameters<typeof validate>[0]>(schema: S, raw: unknown) {
-  const r = validate(schema, raw);
-  if (!r.ok) throw new HttpError(400, 'invalid_body', r.error);
-  return r.value;
-}
-
 function streamHandler(services: Services, gate?: RequestGate) {
-  return async (ctx: RequestContext): Promise<void> => {
+  return async (ctx: RequestContext & { body: Infer<typeof RUN_BODY> }): Promise<void> => {
     const { req, res, log, requestId } = ctx;
     const user = principalOf(ctx);
-    const input = body(RUN_BODY, await readJsonBody(req, MAX_BODY_BYTES));
+    const input = ctx.body;
     const release = admit(user.id);
 
     // the client leaving stops the run (and the paid call), stream open or not
@@ -150,11 +144,12 @@ export function agentRoutes(
         sendJson(ctx.res, 200, body);
       },
     },
-    {
+    defineRoute({
       method: 'POST',
       path: '/api/agent/stream',
       auth: 'user',
+      input: { json: RUN_BODY, maxBytes: MAX_BODY_BYTES },
       handler: streamHandler(services, opts.gate),
-    },
+    }),
   ];
 }
