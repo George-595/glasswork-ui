@@ -96,25 +96,26 @@ export function writeBaseline(root, baseline) {
  * count. Shrink-only means these fail. Returns [] when git or a committed copy is missing (the
  * first commit of the file is its starting point).
  */
-/** The committed baselines to compare against: HEAD, and where this branch left main
- *  (`git merge-base origin/main HEAD`), so a raise committed on the branch is still caught. */
+/** The committed baseline to compare against: where this branch left main
+ *  (`git merge-base origin/main HEAD`), so a raise committed on the branch still fails; HEAD when
+ *  there is no origin/main. While the file is new on the branch it has no committed copy there,
+ *  and what the branch lands is the starting point. */
 export function baselineRefs(root) {
-  const refs = ['HEAD'];
   try {
     const base = execFileSync('git', ['merge-base', 'origin/main', 'HEAD'], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
-    if (base) refs.push(base);
+    if (base) return [base];
   } catch {
-    // no origin/main (a fresh repo): HEAD alone
+    // no origin/main (a fresh repo): HEAD
   }
-  return refs;
+  return ['HEAD'];
 }
 
-/** Entries the baseline allows above any committed copy (HEAD or the branch's merge-base with
- *  main). A ref without the file is skipped: the first commit of a baseline is its start. */
+/** Entries the baseline allows above a committed copy (see baselineRefs). A ref without the
+ *  file is skipped. */
 export function grownSinceHead(root, baseline, refs = baselineRefs(root)) {
   const grown = [];
   const seen = new Set();
