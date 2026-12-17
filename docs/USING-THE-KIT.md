@@ -76,9 +76,9 @@ it never runs anyone else's code:
 
 An app that needs a piece the kit does not have, and that is not generic enough to go upstream,
 keeps it in its own small workspace package (george595.dev's `packages/site-ui`) and builds it on
-the kit's public exports. Kit internals it needs (`cn`, `useReducedMotion`, …) import from
-`@apps/ui/src/<path>.ts`; that path is not a stable API, so a kit bump may need those imports
-fixed.
+the kit's public exports only: `@apps/ui`, `@apps/ui/styles.css` and `@apps/ui/tokens.css`.
+Since 1.0.56 the package does not export `./src/*`, so a deep import fails to resolve. If an app
+needs a kit internal, export it from `packages/ui/src/index.ts` in a kit release.
 
 ## Tailwind
 

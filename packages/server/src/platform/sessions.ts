@@ -116,6 +116,16 @@ export function sessionsRepository(db: DbExecutor) {
       );
       return r.rowsAffected > 0;
     },
+    /** A live session's value in an app's own column (an app-chosen `sessions.pinnedColumn`,
+        checked to be a plain column name before it reaches here); undefined when there is no
+        such live session. */
+    async columnValue(tokenHash: string, column: string): Promise<unknown> {
+      const [row] = await db.query<{ value: unknown }>(
+        `SELECT ${column} AS value FROM sessions WHERE token_hash = ? AND revoked_at IS NULL`,
+        [tokenHash],
+      );
+      return row?.value;
+    },
     /** Ends one session by token hash. Idempotent: an already revoked session keeps its time. */
     async revoke(tokenHash: string, at: Date): Promise<void> {
       await db.execute(
