@@ -267,7 +267,7 @@ export function createSqliteClient(path: string, options?: SqliteOptions): DbCli
         exec('BEGIN');
         try {
           const out = guard ? await guard.run(() => fn(guard.wrap(txExec))) : await fn(txExec);
-          guard?.check();
+          guard?.beginCommit();
           exec('COMMIT');
           return out;
         } catch (err) {

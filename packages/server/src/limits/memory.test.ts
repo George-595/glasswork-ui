@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createRateLimiter } from './counter.ts';
 import { bucketOf } from './keys.ts';
 import { memoryRateStore } from './memory.ts';
 
@@ -7,6 +8,20 @@ const clock = () => {
   let t = T0.getTime();
   return { now: () => new Date(t), tick: (ms: number) => (t += ms) };
 };
+
+describe('createRateLimiter', () => {
+  it('caps recorded keys, evicting the least recently recorded key', () => {
+    const limiter = createRateLimiter({ max: 1, windowMs: 60_000, maxKeys: 2, now: () => T0 });
+    limiter.record('first');
+    limiter.hit('second');
+    limiter.record('first');
+    limiter.record('third');
+
+    expect(limiter.blocked('second')).toBe(false);
+    expect(limiter.blocked('first')).toBe(true);
+    expect(limiter.blocked('third')).toBe(true);
+  });
+});
 
 describe('memoryRateStore', () => {
   it('admits up to max in the window, refuses the next and keeps nothing for it', async () => {

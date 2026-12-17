@@ -59,6 +59,10 @@ export function createToken(core: OAuthCore) {
   ): Promise<Record<string, unknown>> {
     const access = core.token.accessPrefix + randomToken(32);
     const refresh = core.token.refreshPrefix + randomToken(32);
+    const accessExpiresAt = Math.min(
+      at.getTime() + core.token.accessTtlSeconds * 1000,
+      Date.parse(i.connectionExpiresAt),
+    );
     const base = {
       familyId: i.familyId,
       codeId: i.codeId,
@@ -73,12 +77,7 @@ export function createToken(core: OAuthCore) {
         id: core.newId(),
         tokenHash: sha256Hex(access),
         kind: 'access',
-        expiresAt: new Date(
-          Math.min(
-            at.getTime() + core.token.accessTtlSeconds * 1000,
-            Date.parse(i.connectionExpiresAt),
-          ),
-        ),
+        expiresAt: new Date(accessExpiresAt),
       },
       at,
     );
@@ -98,7 +97,7 @@ export function createToken(core: OAuthCore) {
     return {
       access_token: access,
       token_type: 'Bearer',
-      expires_in: core.token.accessTtlSeconds,
+      expires_in: Math.max(0, Math.floor((accessExpiresAt - at.getTime()) / 1000)),
       refresh_token: refresh,
       scope: core.scope,
     };

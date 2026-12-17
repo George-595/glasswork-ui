@@ -3,6 +3,16 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.53
+
+- **Fixed** synchronous callback cancellation rolls back instead of stranding a transaction.
+  Cancellable transactions close their executor before dispatching COMMIT. Cancellation before
+  dispatch rolls back; after dispatch, the database determines the outcome.
+- **Fixed** realtime hubs unsubscribe on close and skip already-aborted sinks; the in-memory
+  rate limiter caps keys recorded through either method.
+- **Fixed** outbox retries use a stable Resend idempotency key, JSON LLM requests distinguish
+  cancellation from timeout, and OAuth reports the access token's actual capped lifetime.
+
 ## 1.0.52
 
 - **Added** `dispatch({ registry, action, ctx, raw, gate })` and `gateRequestFor(action, raw)` in
