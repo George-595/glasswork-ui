@@ -36,9 +36,17 @@ export interface McpToolDef {
     openWorldHint: false;
   };
 }
+/** One item of a tool result's `content`. */
+export type McpContent =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mimeType: string }
+  | { type: 'resource'; resource: { uri: string; mimeType: string; blob: string } };
+
 export interface McpToolOutcome {
   text: string;
   isError: boolean;
+  /** What is sent as `content` instead of `text` alone (an image, an embedded file). */
+  content?: McpContent[];
   /** The result as an object, sent as `structuredContent`. */
   structured?: Record<string, unknown>;
 }
@@ -230,7 +238,7 @@ async function called(
   }
   return rpcResult(200, id, {
     ...extra,
-    content: [{ type: 'text', text: o.text }],
+    content: o.content ?? [{ type: 'text', text: o.text }],
     ...(o.structured ? { structuredContent: o.structured } : {}),
     isError: o.isError,
   });

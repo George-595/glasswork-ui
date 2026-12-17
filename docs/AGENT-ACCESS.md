@@ -156,8 +156,8 @@ neither action-backed nor exempt with a reason. No route is grandfathered.
 4. **M2d** `assertAgentComplete` with no grandfathered routes (`@apps/server/actions`; the
    template's `server/actions-rest.test.ts`). It also fails on an exemption with no reason, one
    that is also an action, one for a route that is gone, and an action binding no route serves.
-   Still exempt with a reason and still to become actions: the avatar upload and the file
-   download (binary bodies wait for `fileInput`).
+   The avatar upload and the file
+   download became actions in M5 (`docs/ASSISTANT-AND-FILES.md`, B).
 
 Queue item 2 then generates OpenAPI and the typed client from the same actions (oRPC tried
 on the template first).

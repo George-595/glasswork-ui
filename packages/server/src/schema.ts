@@ -11,9 +11,17 @@
    which providers handle unevenly. Unknown keys are refused when additionalProperties is
    false; otherwise they are dropped, so `value` holds only what the schema names. */
 
+import { checkFile, type FileValue, isFileSchema } from './files.ts';
+
+export * from './files.ts';
+
 export type StringSchema = {
   readonly type: 'string';
   readonly description?: string;
+  /** A file input (`fileInput` in files.ts): base64 text that `validate` turns into a `FileValue`. */
+  readonly contentEncoding?: 'base64';
+  readonly contentMediaType?: string;
+  readonly maxBytes?: number;
   readonly enum?: readonly string[];
   readonly minLength?: number;
   readonly maxLength?: number;
@@ -61,21 +69,23 @@ type ReqKeys<S extends ObjectSchema> = S['required'] extends readonly (infer R)[
   : never;
 
 /** The TypeScript type a value that passed `validate(schema, …)` has. */
-export type Infer<S> = S extends { readonly type: 'string'; readonly enum: readonly (infer E)[] }
-  ? E
-  : S extends StringSchema
-    ? string
-    : S extends { readonly type: 'integer' | 'number'; readonly enum: readonly (infer E)[] }
-      ? E
-      : S extends NumberSchema
-        ? number
-        : S extends BooleanSchema
-          ? boolean
-          : S extends { readonly type: 'array'; readonly items: infer I }
-            ? Infer<I>[]
-            : S extends ObjectSchema
-              ? InferObject<S>
-              : never;
+export type Infer<S> = S extends { readonly contentEncoding: 'base64' }
+  ? FileValue
+  : S extends { readonly type: 'string'; readonly enum: readonly (infer E)[] }
+    ? E
+    : S extends StringSchema
+      ? string
+      : S extends { readonly type: 'integer' | 'number'; readonly enum: readonly (infer E)[] }
+        ? E
+        : S extends NumberSchema
+          ? number
+          : S extends BooleanSchema
+            ? boolean
+            : S extends { readonly type: 'array'; readonly items: infer I }
+              ? Infer<I>[]
+              : S extends ObjectSchema
+                ? InferObject<S>
+                : never;
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -96,6 +106,7 @@ function check(s: Schema, v: unknown, path: string): { value: unknown } | { erro
   const fail = (msg: string) => ({ error: `${at}: ${msg}` });
   switch (s.type) {
     case 'string': {
+      if (isFileSchema(s)) return checkFile(s, v, at);
       if (typeof v !== 'string') return fail('must be a string');
       if (s.enum && !s.enum.includes(v)) return fail(`must be one of ${s.enum.join(', ')}`);
       if (s.minLength !== undefined && [...v].length < s.minLength)

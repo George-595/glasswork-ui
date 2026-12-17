@@ -1,7 +1,15 @@
 import { HttpError } from '../http/errors.ts';
+import { isFileResult, sendFile } from '../http/file.ts';
 import { readJsonBody, sendJson } from '../http/json.ts';
+import { readRawBody } from '../http/raw-body.ts';
 import type { AuthLevel, RequestContext, Route } from '../http/types.ts';
-import type { Schema } from '../schema.ts';
+import {
+  fileFieldsOf,
+  fileJsonBodyLimit,
+  fileTypesOf,
+  fileValueOf,
+  type Schema,
+} from '../schema.ts';
 import type { Action } from './define.ts';
 import { ActionError, type ActionRegistry } from './registry.ts';
 
@@ -24,6 +32,16 @@ export interface ActionRoutesOptions {
   /** The caller's session token (the cookie value), handed to the action as
       `ctx.sessionToken` for the few that act on "this session". */
   sessionToken?(ctx: RequestContext): string | undefined;
+}
+
+/** The largest JSON body this action takes: `fallback` for an ordinary action, and for one with a
+    file field the base64 form of the biggest file plus 64 KiB. Per action, so one upload size
+    never raises the limit of the rest. */
+export function actionBodyLimit(action: Pick<Action, 'input'>, fallback: number): number {
+  const files = fileFieldsOf(action.input);
+  return files.length === 0
+    ? fallback
+    : Math.max(fallback, ...files.map(([, f]) => fileJsonBodyLimit(f.maxBytes)));
 }
 
 const STATUS: Record<ActionError['kind'], number> = {
@@ -92,9 +110,31 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
         handler: async (ctx: RequestContext) => {
           if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
           const hasBody = http.method !== 'GET' && http.method !== 'DELETE';
-          const body = hasBody
-            ? await readOptionalJson(ctx, http.bodyLimitBytes ?? limit)
-            : undefined;
+          const [fileField, fileSchema] = fileFieldsOf(action.input)[0] ?? [];
+          let input: Record<string, unknown>;
+          if (http.body === 'raw' && fileField && fileSchema) {
+            const { bytes, mediaType } = await readRawBody(ctx.req, {
+              maxBytes: fileSchema.maxBytes,
+              mediaTypes: fileTypesOf(fileSchema),
+            });
+            const file = fileValueOf(fileSchema, bytes, mediaType);
+            if (!file.ok) {
+              const [status, code] =
+                file.kind === 'too_large'
+                  ? ([413, 'file_too_large'] as const)
+                  : file.kind === 'empty'
+                    ? ([400, 'empty_body'] as const)
+                    : ([415, 'unsupported_media_type'] as const);
+              throw new HttpError(status, code, file.message, true);
+            }
+            input = inputOf(action, ctx, undefined);
+            input[fileField] = file.value;
+          } else {
+            const body = hasBody
+              ? await readOptionalJson(ctx, http.bodyLimitBytes ?? actionBodyLimit(action, limit))
+              : undefined;
+            input = inputOf(action, ctx, body);
+          }
           const sessionToken = options.sessionToken?.(ctx);
           try {
             const outcome = await registry.run(
@@ -106,9 +146,10 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
                 ...(sessionToken ? { sessionToken } : {}),
               },
               action.name,
-              inputOf(action, ctx, body),
+              input,
             );
             const r = outcome.result;
+            if (isFileResult(r)) return await sendFile(ctx.req, ctx.res, r);
             const reply =
               typeof r === 'object' && r !== null && !Array.isArray(r)
                 ? { ok: true, ...r }

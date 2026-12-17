@@ -21,11 +21,9 @@ The route table (`index.ts`) and its handlers. Each entry: method, path, auth le
 - **What stays a route** is listed, with a reason each, in `exempt.ts` (`AGENT_EXEMPT_ROUTES`): health, sign-in
   and the sign-in link flow (`auth.ts`, `auth-flows.ts`), the event stream (`events.ts`), the model and assistant
   streams (`llm.ts`, `agent.ts`), the generic action door (`actions.ts`: `GET /api/actions`, `POST
-  /api/actions/:name { input }`), the binary file download (`files.ts`: `GET /api/files/:id`, `nosniff`,
-  ETag/304), the avatar upload (`account.ts`: `PUT /api/account/avatar`), the local test-link redirect
-  (`platform.ts`) and `GET /api/db/ping`. `body.ts`: JSON object fields, `rawBody` for an upload (leaving it
-  early does not destroy the socket), and `drainBody`, which reads what is left after a refusal so the 413
-  reaches the client instead of a reset. `maintenance.ts`: the maintenance gate (503 `maintenance` for
+  /api/actions/:name { input }`; its body limit is per action), the local test-link redirect
+  (`platform.ts`) and `GET /api/db/ping`. `body.ts`: JSON object fields. Uploads and downloads are actions (`set_avatar`, `get_file`
+  in `services/actions/files.ts`); the raw body, drain and safe download headers live in `@apps/server/http`. `maintenance.ts`: the maintenance gate (503 `maintenance` for
   non-admins; `/api/auth/*`, `/api/settings` and `/api/health` stay reachable, so a new route for a
   signed-out visitor belongs under `/api/auth/`).
 - User management rules (no self-demotion or self-suspension, never the last admin) and the audit events live

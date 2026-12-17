@@ -3,7 +3,7 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
-## Unreleased
+## 1.0.52
 
 - **Added** `dispatch({ registry, action, ctx, raw, gate })` and `gateRequestFor(action, raw)` in
   `@apps/server/actions`: gate, check, execute for an action a door has already found. The gate is
@@ -20,6 +20,23 @@ A change in behaviour is a minor version and a line here; a change an app must a
   events are unchanged. `toLlmHistory`, `toDisplay` and `titleFrom` move with it.
 - **Changed** (template) `services/agent.ts` is a thin adapter over the assistant; the request gate
   reaches it through `agentRoutes(services, { gate })`.
+- **Added** file actions (docs/ASSISTANT-AND-FILES.md, B). `fileInput({ maxBytes, types })` (a base64
+  string checked for size, strict encoding and a sniffed type: png, jpeg, webp, gif, pdf; at most 8 MiB)
+  gives `run` a `FileValue`; file fields are redacted from audit and logs. An `http` binding with
+  `body: 'raw'` takes the page's request body as the one file field (`readRawBody`: early
+  Content-Length refusal, a counting cap, drain up to 4x then close on 400, 413 and 415; codes
+  `file_too_large`, `empty_body`, `unsupported_media_type`). Body limits are per action
+  (`actionBodyLimit`): only an action with a file field takes more than the ordinary limit, on its own
+  route, the generic door and the MCP route.
+- **Added** `fileResult(...)` and `sendFile` in `@apps/server/http` (nosniff, sandbox CSP, `vary: Cookie`,
+  ETag with 304, inline only for png, jpeg, webp and gif). Over MCP a file result is `image` content up to
+  1 MiB, an embedded resource blob up to 256 KiB, or a text refusal above that (`McpToolOutcome.content`).
+- **Added** the action field `grant: 'always'`: a read an agent runs only once the person grants it;
+  `needsGrant(action)`.
+- **Changed** (template) `set_avatar` (`PUT /api/account/avatar`) and `get_file` (`GET /api/files/:id`,
+  `grant: 'always'`) are actions; the two routes and `routes/exempt.ts` entries are gone. **Breaking
+  for clients reading the code:** an avatar of the wrong type is 415 `unsupported_media_type` (was
+  `unsupported_image`).
 
 ## 1.0.51
 

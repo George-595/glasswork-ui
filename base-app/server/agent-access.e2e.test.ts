@@ -398,6 +398,51 @@ describe('an agent connected by a person', () => {
     expect(listed.body.writes.every((w: Json) => w.granted === false)).toBe(true);
   });
 
+  it('reads a stored file only once allowed (listed with the writes), and sets an avatar like a write', async () => {
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64, 1),
+    ]);
+    const up = await fetch(`${app.base}/api/account/avatar`, {
+      method: 'PUT',
+      headers: { 'content-type': 'image/png', origin: ORIGIN, cookie: viewer },
+      body: png,
+    });
+    expect(up.status).toBe(200);
+    const id = ((await up.json()) as { avatarUrl: string }).avatarUrl.split('/').pop() ?? '';
+
+    const refused = await call(token, 'get_file', { id });
+    expect(refused.json.result.isError).toBe(true);
+    expect(refused.json.result.content[0].text).toMatch(/Not allowed yet/);
+
+    const names = (
+      await pageJson('GET', `/api/agent-access/connections/${connection}/grants`, viewer)
+    ).body.writes.map((w: Json) => w.name);
+    expect(names).toContain('get_file');
+    expect(names).toContain('set_avatar');
+
+    const base = `/api/agent-access/connections/${connection}/grants`;
+    is((await pageJson('PUT', `${base}/get_file`, viewer, {})).status, 200);
+    const read = await call(token, 'get_file', { id });
+    expect(read.json.result.isError).toBe(false);
+    expect(read.json.result.content[1]).toMatchObject({ type: 'image', mimeType: 'image/png' });
+    expect(Buffer.from(read.json.result.content[1].data, 'base64').equals(png)).toBe(true);
+
+    // a type lie is refused before anything is stored; set_avatar still needs its own grant
+    const notYet = await call(token, 'set_avatar', { file: png.toString('base64') });
+    expect(notYet.json.result.content[0].text).toMatch(/Not allowed yet/);
+    is((await pageJson('PUT', `${base}/set_avatar`, viewer, {})).status, 200);
+    const lie = await call(token, 'set_avatar', { file: Buffer.from('<svg/>').toString('base64') });
+    expect(lie.json.result.isError).toBe(true);
+    const set = await call(token, 'set_avatar', { file: png.toString('base64') });
+    expect(set.json.result.isError).toBe(false);
+    expect(set.json.result.structuredContent.avatarUrl).toMatch(/^\/api\/files\//);
+
+    // tidy: take the grants back so later tests start read-only
+    await pageJson('DELETE', `${base}/get_file`, viewer);
+    await pageJson('DELETE', `${base}/set_avatar`, viewer);
+  });
+
   it('records every call, and shows the person theirs and nobody else’s', async () => {
     const mine = await pageJson('GET', '/api/agent-access/audit', viewer);
     const rows = mine.body.entries as Json[];
