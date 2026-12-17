@@ -73,7 +73,7 @@ describe('fileInput and validate', () => {
       '',
       'abc',
     ]) {
-      expect(validate(schema, { file: bad }).ok, bad).toBe(false);
+      expect({ bad, ok: validate(schema, { file: bad }).ok }).toEqual({ bad, ok: false });
     }
   });
   it('refuses a string longer than the base64 of maxBytes before decoding, and a body over maxBytes', () => {
@@ -279,6 +279,7 @@ async function start() {
         params: { name, arguments: args },
       }),
     });
+    // oxlint-disable-next-line typescript/no-explicit-any -- JSON-RPC answers are read loosely in tests
     return { status: res.status, json: (await res.json()) as any };
   };
   return { base, port, call, grants, audit };
@@ -458,6 +459,7 @@ describe('MCP', () => {
       headers: { 'content-type': 'application/json', authorization: 'Bearer tok' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
     });
+    // oxlint-disable-next-line typescript/no-explicit-any -- JSON-RPC answers are read loosely in tests
     const tools = ((await res.json()) as any).result.tools as {
       name: string;
       description: string;
