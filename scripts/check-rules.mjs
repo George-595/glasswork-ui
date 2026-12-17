@@ -81,6 +81,14 @@ export const RULES = [
     test: (line) => SQL.test(line),
   },
   {
+    id: 'no-deleted-doc-citations',
+    why: 'ENGINEERING.md was deleted on 6 Dec 2026 (it is in git history): say the rule in the sentence instead of citing it',
+    dirs: ['packages'],
+    comments: true,
+    files: /\.(ts|tsx|mjs|js|css|md)$/,
+    test: (line) => /\bENGINEERING(\.md)?\b/.test(line),
+  },
+  {
     id: 'skin-is-css',
     why: 'pages never branch on the skin: skin differences are CSS variants in the kit',
     dirs: ['base-app/src/pages', 'base-app/src/app'],

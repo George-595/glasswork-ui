@@ -38,6 +38,6 @@ and home-os).
 - A change that touches SQL is done only when `npm run test:db` passes on SQLite, Postgres and MySQL. Keep migrations small: MySQL DDL cannot roll back, so fix forward.
 - Server rendering: draw the server's value first and browser-only values after mount (`useHydrated`); server-drawn dates use a fixed zone.
 - Pad the known- and unknown-account paths to the same minimum time; mail goes through the outbox.
-- Every audit finding or repeated mistake becomes a check (a rule in `scripts/check-rules.mjs`, a lint or a test), not prose. Kit comments still cite the old `ENGINEERING.md` (deleted 6 Dec 2026 by George's ablation rule; it is in git history): drop them in the next kit release.
+- Every audit finding or repeated mistake becomes a check (a rule in `scripts/check-rules.mjs`, a lint or a test), not prose.
 
 Lint is oxlint, formatting is biome. Do not add ESLint or Prettier.

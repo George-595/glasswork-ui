@@ -16,6 +16,10 @@ const plant = {
   'no-is-has-columns': ['base-app/server/infra/db/migrations/010.ts', "col('is_archived')\n"],
   'no-returning': ['base-app/server/repositories/d.ts', 'INSERT INTO t VALUES (?) RETURNING id\n'],
   'sql-in-data-layer': ['base-app/server/services/q.ts', 'await db.all(`SELECT id FROM users`);\n'],
+  'no-deleted-doc-citations': [
+    'packages/ui/src/z.tsx',
+    '/* blur on chrome only (ENGINEERING.md §5) */\n',
+  ],
   'skin-is-css': ['base-app/src/pages/home/e.tsx', 'const skin = useDocumentSkin();\n'],
   'type-tokens-are-shorthands': ['packages/ui/src/f.css', '.x { font-size: var(--t-body); }\n'],
   'fixtures-are-seeded': ['base-app/fixtures/g.ts', 'const now = Date.now();\n'],
