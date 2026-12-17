@@ -263,7 +263,7 @@ html:has(.ui-app) {
    toasts); it reads --chrome-filter, which is `none` outside glass and in
    the solid fallbacks, so it is safe to use unconditionally. `glass-blur`
    reads --surface-filter, which is `none` in every skin: content that
-   scrolls gets no backdrop filter (ENGINEERING.md §5). Where a surface is
+   scrolls gets no backdrop filter. Where a surface is
    refracting (data-lg="refract", src/glass) the inline SVG backdrop-filter
    replaces both. */
 @custom-variant glass (&:where([data-skin="glass"], [data-skin="glass"] *));

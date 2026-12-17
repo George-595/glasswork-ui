@@ -13,7 +13,7 @@ import { cn } from '../lib/cn';
    - The inputs stay in the tab order (visually hidden, not display:none) and the label shows
      their focus ring, so a keyboard works too. On a desktop "Take photo" opens a file picker.
    - `busy` ("Preparing photo…") disables both while the caller resizes the picture. They take
-     the disabled role pair (never opacity, ENGINEERING §14 rule 24), and a polite status line
+     the disabled role pair (never opacity), and a polite status line
      that is always mounted says "Preparing photo…" so a screen reader hears it.
    - A file that is not an image, or bigger than `maxBytes`, is refused with `onReject` and
      never reaches `onFile`. The same file can be picked twice in a row.

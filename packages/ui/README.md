@@ -92,7 +92,7 @@ skin does the rest.
 
 | Concern | Enterprise (calm) | Glass (liquid) | Role / token to write |
 |---|---|---|---|
-| Surface | solid | translucent fill and the rim; blur only on fixed chrome (`glass-chrome`: top bar, sidebar, sheet and dialog panels, menus, popovers, tooltips); refraction only on a fine pointer | `bg-surface` (card), `bg-raised` (menu, popover), `bg-overlay` (dialog); chrome adds `glass-chrome`; content never gets a backdrop filter (ENGINEERING §5); wrap a floating panel in `LiquidGlass` |
+| Surface | solid | translucent fill and the rim; blur only on fixed chrome (`glass-chrome`: top bar, sidebar, sheet and dialog panels, menus, popovers, tooltips); refraction only on a fine pointer | `bg-surface` (card), `bg-raised` (menu, popover), `bg-overlay` (dialog); chrome adds `glass-chrome`; content never gets a backdrop filter; wrap a floating panel in `LiquidGlass` |
 | Border | hairline | hairline, darker than the pale page in light so it never vanishes | `border-border`, `border-border-strong`; controls `border-border-input` (3:1) |
 | Elevation | restrained shadow | the same ladder, one step higher for cards, plus the specular rim | `--elev-0` flat, `--elev-1` resting, `--elev-2` lifted (menu, popover, tooltip), `--elev-3` overlays that cover content (dialog, sheet, toast); a card uses `--elev-card` |
 | Motion | the same in both skins | the same | `--dur-fast` hover and press, `--dur-base` toggles and exits, `--dur-slow` entrances; `--ease-out` arriving, `--ease-in` leaving, `--ease-in-out` travelling, `--ease-spring` a small overshoot |
@@ -119,7 +119,7 @@ The recipe for a new component:
 5. Glass effects read roles and effects that the solid fallbacks in `@apps/colors` reset, so
    `prefers-reduced-transparency`, `forced-colors` and a browser without `backdrop-filter`
    get plain surfaces for free. Never add a raw `backdrop-filter` or translucent colour, and
-   never a backdrop filter on content that scrolls (ENGINEERING §5, performance).
+   never a backdrop filter on content that scrolls (performance).
 6. Forced colours: box-shadow is dropped, so boundaries come from `border` (set to `CanvasText`
    for the component's `ui-*` hook in the `forced-colors` block of `components.css`), and focus
    is drawn by the global `:focus-visible` outline there.
@@ -129,7 +129,7 @@ The recipe for a new component:
 
 ## Core components
 
-Pages are made of these and nothing else (ENGINEERING §13): no page CSS, no margins, no
+Pages are made of these and nothing else: no page CSS, no margins, no
 colour classes. Spacing is the scale by name (`1` 4px · `2` 8 · `3` 12 · `4` 16 · `5` 24 ·
 `6` 32 · `7` 48 · `8` 64); every layout piece lets its children shrink, so wide content never
 widens the page. Props that take a `Responsive<T>` accept a value or `{ base, sm, md, lg, xl }`.
@@ -193,13 +193,13 @@ const table = useDataTable({ columns, rows, rowKey });
 
 Patterns use roles and the layout props only, and switch skins in CSS (`glass:` variants), so
 the markup, the tab order and the tests are the same in both skins. Use the Button levels in
-ENGINEERING §5: one `primary` per view, and `FormActions` / `SaveBar` put it last.
+One `primary` per view, and `FormActions` / `SaveBar` put it last.
 
 ## Components
 
 | Export | Notes |
 |---|---|
-| `Button`, `buttonAttrs` | Levels (`variant`), the eight: `primary` (the main action), `secondary` (indigo wash), `neutral` (the plain button), `outline`, `ghost`, `link`, `danger` and `success`. Aliases that still resolve: `destructive` is `danger`, `accent-outline` is `secondary`; each has rest, hover, pressed, selected, disabled and focus states from `@apps/colors` (the table is in ENGINEERING §5). Sizes: sm, md, lg and icon. The minimum target is 24px. |
+| `Button`, `buttonAttrs` | Levels (`variant`), the eight: `primary` (the main action), `secondary` (indigo wash), `neutral` (the plain button), `outline`, `ghost`, `link`, `danger` and `success`. Aliases that still resolve: `destructive` is `danger`, `accent-outline` is `secondary`; each has rest, hover, pressed, selected, disabled and focus states from `@apps/colors`. Sizes: sm, md, lg and icon. The minimum target is 24px. |
 | `Card` and its parts | `CardTitle as="h2…h6"` fits the title into the page outline. |
 | `Notice` | An inline message with a tone (`danger`, `warning`, `info`, `success`): boundary in the tone's role, an icon and the words. `danger`/`warning` are `role="alert"`, the others `status`. Takes a ref and `tabIndex={-1}` to move focus to it after a failed submit. Not for a failed load (that is `ErrorState`). |
 | `PasswordInput` | An `Input` with a Show / Hide toggle (`aria-pressed`, the name changes, focus and value are kept). Works inside a `FormField`. |

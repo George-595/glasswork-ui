@@ -205,7 +205,7 @@ function usePause(
   const [pausedInner, setPausedInner] = useState(false);
   const paused = pausedProp ?? pausedInner;
   const [frozen, setFrozen] = useState<readonly LivePoint[] | null>(null);
-  // hold the picture from the moment of pausing (adjusted while rendering, ENGINEERING §14 rule 81)
+  // hold the picture from the moment of pausing (adjusted while rendering)
   if (paused && frozen === null) setFrozen(points);
   if (!paused && frozen !== null) setFrozen(null);
   const held = paused ? frozen : null;

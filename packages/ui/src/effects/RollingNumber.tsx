@@ -13,7 +13,7 @@ import { useReducedMotion } from './useReducedMotion';
    separators, signs and units ("£", ",", ".", "%") are not reels, and they and any place
    `from` lacks (the "1" of 12,840 when counting up from 0) fade in at once, as zeros.
 
-   Access first (ENGINEERING.md §5, "animated counters announce their final value only"):
+   Access first ("animated counters announce their final value only"):
    - A screen reader gets one text: the final figure, from the first render. The reels are
      aria-hidden.
    - Under prefers-reduced-motion, or with `animate={false}`, the figure is plain text at once.

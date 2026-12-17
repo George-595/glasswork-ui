@@ -10,7 +10,7 @@ import type { BackgroundScene } from './types';
      uniform float uTime;   // seconds of visible animation
      uniform vec3  uC0, uC1, uC2;  // the three ramp colours (linear 0..1)
 
-   Pixel budget (ENGINEERING.md §5 rule 4): the canvas is drawn at a device-pixel ratio of at
+   Pixel budget: the canvas is drawn at a device-pixel ratio of at
    most 1, and at most MAX_PIXELS in all; CSS stretches it over the page. A backdrop is soft,
    so the eye cannot tell, and the GPU does a fraction of the work. */
 

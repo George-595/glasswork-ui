@@ -60,7 +60,7 @@
 :root {
   /* backdrop-filter for content surfaces (cards, tiles, controls, tables). `none` in every
      skin: content scrolls with the page, and a backdrop filter on moving content is re-run
-     for every scrolled frame (ENGINEERING.md §5). An app that really wants frost on a
+     for every scrolled frame. An app that really wants frost on a
      surface of its own sets this itself. */
   --surface-filter: none;
   /* backdrop-filter for FIXED chrome only (top bar, sidebar, sheet and dialog panels,

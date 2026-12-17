@@ -8,7 +8,7 @@
    @apps/colors, retuned there for WCAG 2.2 AA against the worst point of the backdrop;
    this file only switches the filters on and lifts a card one elevation step.
 
-   WHERE THE BLUR GOES (ENGINEERING.md §5, the performance rules). A backdrop filter is
+   WHERE THE BLUR GOES. A backdrop filter is
    re-run by the GPU whenever what is behind it changes, so it is spent only where text really
    passes underneath a surface or the surface is fixed:
 

@@ -10,6 +10,12 @@ kit version line, and the search-provable rules in `scripts/check-rules.mjs` (ea
 run verify` (adds typecheck, tests, axe, the bundle budget and the 7-day dependency quarantine)
 must pass before you call a change done; there is no CI.
 
+**Rules only tighten** (George, 17 Dec 2026): SQL lives in the data layer only (`sql-in-data-layer`).
+Old breaks of a rule sit in `scripts/check-rules.baseline.json`, which may only shrink: fix a new
+break, never list it; after a fix run `node scripts/check-rules.mjs --shrink`. A rule or oxlint override
+that reaches no file fails the check (`scripts/rule-guard.mjs`, mirrored in templates, george-595.dev
+and home-os).
+
 **Shipping a kit change:** raise `version` in both packages, `npm run release` (tarballs into
 `releases/`), bump `base-app`'s pins and `npm install`. Apps take the kit by pinning a release
 (`docs/USING-THE-KIT.md`).
@@ -32,6 +38,6 @@ must pass before you call a change done; there is no CI.
 - A change that touches SQL is done only when `npm run test:db` passes on SQLite, Postgres and MySQL. Keep migrations small: MySQL DDL cannot roll back, so fix forward.
 - Server rendering: draw the server's value first and browser-only values after mount (`useHydrated`); server-drawn dates use a fixed zone.
 - Pad the known- and unknown-account paths to the same minimum time; mail goes through the outbox.
-- Every audit finding or repeated mistake becomes a check (a rule in `scripts/check-rules.mjs`, a lint or a test), not prose. Kit comments still cite the old `ENGINEERING.md` (deleted 6 Dec 2026 by George's ablation rule; it is in git history): drop them in the next kit release.
+- Every audit finding or repeated mistake becomes a check (a rule in `scripts/check-rules.mjs`, a lint or a test), not prose.
 
 Lint is oxlint, formatting is biome. Do not add ESLint or Prettier.

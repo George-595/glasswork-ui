@@ -16,7 +16,7 @@ import { Photo, type PhotoRatio } from '../patterns/Photo';
    - `still` shows the poster. `connecting` lays an indeterminate Progress over it. `live` shows
      `live` over the poster with a "Live" chip (a StatusDot, active, pulsing). `unavailable` and
      `off` dim the poster and say the state, then why (`stateText`: "Unavailable · Offline since 14:02"), on a solid chip. Text never sits on the
-     picture itself: every chip is on `surface-solid` (ENGINEERING rule 69).
+     picture itself: every chip is on `surface-solid`.
    - `poster.src` null draws Photo's placeholder with "No picture" and `poster.alt` for assistive tech.
    - `onOpen` makes the picture a button named "Open <title>". It is not drawn while live, so it
      never covers the player's own controls.

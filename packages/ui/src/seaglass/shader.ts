@@ -9,7 +9,7 @@
 
    Changes from upstream:
    - every colour is handed in as a uniform read from a role (uPaper, uSun, uSky, uTint);
-     the shader holds none of its own (ENGINEERING.md §14, 30-31). The numbers left are
+     the shader holds none of its own. The numbers left are
      light amounts, never colours;
    - uClear draws no paper: the canvas is transparent, a piece's shadow is a soft veil and
      the page shows through, so a stage can sit on any surface;

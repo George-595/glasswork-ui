@@ -3,7 +3,7 @@
    figure and the generation reveal. Roles only: no colour value,
    no colour maths (the washes, the shader palette and the scrim are roles in @apps/colors).
 
-   Motion never costs access (ENGINEERING.md §5): every animation here stops
+   Motion never costs access: every animation here stops
    under prefers-reduced-motion, and the components also skip their JS loops.
 ============================================================================ */
 

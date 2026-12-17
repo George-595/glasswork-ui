@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findings, RULES, stripComments } from './check-rules.mjs';
+import { findAll, findings, RULES, stripComments } from './check-rules.mjs';
+import { applyBaseline, readBaseline } from './rule-guard.mjs';
 
 const plant = {
   'lint-disable-reason': ['packages/ui/src/a.tsx', 'x(); // oxlint-disable-line no-console\n'],
@@ -14,6 +15,11 @@ const plant = {
   'portable-ids': ['base-app/server/infra/db/migrations/009.ts', 'id SERIAL PRIMARY KEY\n'],
   'no-is-has-columns': ['base-app/server/infra/db/migrations/010.ts', "col('is_archived')\n"],
   'no-returning': ['base-app/server/repositories/d.ts', 'INSERT INTO t VALUES (?) RETURNING id\n'],
+  'sql-in-data-layer': ['base-app/server/services/q.ts', 'await db.all(`SELECT id FROM users`);\n'],
+  'no-deleted-doc-citations': [
+    'packages/ui/src/z.tsx',
+    '/* blur on chrome only (ENGINEERING.md §5) */\n',
+  ],
   'skin-is-css': ['base-app/src/pages/home/e.tsx', 'const skin = useDocumentSkin();\n'],
   'type-tokens-are-shorthands': ['packages/ui/src/f.css', '.x { font-size: var(--t-body); }\n'],
   'fixtures-are-seeded': ['base-app/fixtures/g.ts', 'const now = Date.now();\n'],
@@ -59,6 +65,45 @@ test('a lint exception with its reason on the line above passes', () => {
   assert.deepEqual(findings(root), []);
 });
 
-test('this repo has no findings', () => {
-  assert.deepEqual(findings(join(dirname(fileURLToPath(import.meta.url)), '..')), []);
+test('this repo has no findings beyond its shrink-only baseline', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const { fresh } = applyBaseline(findAll(root), readBaseline(root));
+  assert.deepEqual(fresh, []);
+});
+
+test('SQL is allowed in the data layer and ignored in prose', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rules-'));
+  const files = {
+    'base-app/server/repositories/users.ts': 'db.all(`SELECT id FROM users`);\n',
+    'packages/server/src/agents/store.ts': "db.run('DELETE FROM agent_codes WHERE id = ?');\n",
+    'packages/server/src/platform/users.ts': "db.run('UPDATE users SET name = ?');\n",
+    'packages/server/src/jobs/migrations.ts': '`CREATE TABLE jobs (`\n',
+    'base-app/server/services/r.ts':
+      "// SELECT the newest\nconst m = 'select a plan from the list';\n",
+  };
+  for (const [f, body] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(f)), { recursive: true });
+    writeFileSync(join(root, f), body);
+  }
+  assert.deepEqual(findings(root), []);
+});
+
+test('SQL the first rule missed is caught, and look-alike file names are not the data layer', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rules-'));
+  const files = {
+    'base-app/server/services/backup/restore.ts': "db.run('DELETE FROM jobs');\n",
+    'base-app/server/services/a.ts': 'db.all("select id, name from users");\n',
+    'base-app/server/services/b.ts': "db.exec('PRAGMA journal_mode = WAL');\n",
+    'base-app/server/services/c.ts': "db.run('INSERT OR IGNORE INTO seen VALUES (?)');\n",
+    'base-app/server/services/d.ts': 'db.run(`UPDATE ${table} SET n = ?`);\n',
+    'base-app/server/services/e.ts': 'db.run(`UPDATE jobs\n  SET n = ?`);\n',
+  };
+  for (const [f, body] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(f)), { recursive: true });
+    writeFileSync(join(root, f), body);
+  }
+  assert.deepEqual(
+    [...new Set(findings(root).map((f) => f.split(':')[0]))].sort(),
+    Object.keys(files).sort(),
+  );
 });

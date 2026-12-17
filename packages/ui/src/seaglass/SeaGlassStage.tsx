@@ -43,7 +43,7 @@ import { rememberedVerdict, rememberVerdict, type SeaGlassVerdict } from './perf
      live   springs, hover lift, press, the pointer nudging the sun, a pulsing glow.
    `mode` forces one (the kit page's switch); reduced transparency and reduced motion still win.
 
-   One WebGL context per page (ENGINEERING.md §5): the stage claims the shared guard while on
+   One WebGL context per page: the stage claims the shared guard while on
    screen, so the glass skin's AnimatedBackground waits on its static gradient meanwhile. */
 export type SeaGlassMode = 'auto' | 'live' | 'still' | 'flat';
 export type SeaGlassView = 'live' | 'still' | 'flat';
