@@ -3,6 +3,24 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## Unreleased
+
+- **Added** `dispatch({ registry, action, ctx, raw, gate })` and `gateRequestFor(action, raw)` in
+  `@apps/server/actions`: gate, check, execute for an action a door has already found. The gate is
+  asked with the action's method and its route path filled from the input (`/api/files/f_123`, not
+  the pattern). It never looks an action up, so each door keeps its own refusals. The MCP door
+  runs on it (its audit row and its sensitive, confirm and grant refusals still come first, with
+  the same codes); a gate on an action with a `:param` route now sees the filled path.
+- **Added** `@apps/server/assistant`: `createAssistant({ registry, llm, store, instructions, gate?,
+  visuals?, messageOf?, createError?, limits?, now?, log? })`, the in-app assistant's loop that each
+  app used to copy (`run`, `conversations`, `show`, `rename`, `remove`), behind an `AssistantStore`
+  (`memoryAssistantStore` for tests). Every tool call goes through the registry it is given (an
+  app's own filter still decides what a model may call) and the gate, so a gate that starts
+  refusing mid-run turns the next call into a failed result. Stored message shapes and streamed
+  events are unchanged. `toLlmHistory`, `toDisplay` and `titleFrom` move with it.
+- **Changed** (template) `services/agent.ts` is a thin adapter over the assistant; the request gate
+  reaches it through `agentRoutes(services, { gate })`.
+
 ## 1.0.51
 
 - **Added** `transaction(fn, { signal })` on the SQLite, Postgres and MySQL clients (`TransactionOptions`).

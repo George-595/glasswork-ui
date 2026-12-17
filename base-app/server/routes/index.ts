@@ -35,7 +35,8 @@ export function createRoutes(
     cookieSecure: boolean;
     devSignIn?: DevSignInHint;
     demo?: boolean;
-    /** The request gate the MCP door runs agent calls through (maintenance, demo). */
+    /** The request gate the MCP door and the in-app assistant run every tool call through
+        (maintenance, demo). */
     gate?: RequestGate;
     log?: Logger;
   },
@@ -59,7 +60,10 @@ export function createRoutes(
     },
     { method: 'POST', path: '/api/llm/stream', auth: 'user', handler: llmStreamHandler(services) },
     ...actionDoorRoutes(services),
-    ...agentRoutes(services, { demo: opts.demo ?? false }),
+    ...agentRoutes(services, {
+      demo: opts.demo ?? false,
+      ...(opts.gate ? { gate: opts.gate } : {}),
+    }),
     ...agentAccessRoutes(services, {
       ...(opts.gate ? { gate: opts.gate } : {}),
       ...(opts.log ? { log: opts.log } : {}),

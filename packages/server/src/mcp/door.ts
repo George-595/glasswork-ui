@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Action } from '../actions/define.ts';
+import { dispatch } from '../actions/dispatch.ts';
 import { ActionError, type ActionRegistry } from '../actions/registry.ts';
 import { HttpError } from '../http/errors.ts';
 import type { Principal, RequestContext, RequestGate, Route } from '../http/types.ts';
@@ -210,21 +211,18 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         }
         let result: McpToolOutcome;
         try {
-          await options.gate?.({
-            principal: user,
-            method: action.http?.method ?? (action.effect === 'write' ? 'POST' : 'GET'),
-            path: action.http?.path ?? `/api/actions/${action.name}`,
-          });
-          const outcome = await registry.run(
-            {
+          const outcome = await dispatch({
+            registry,
+            action,
+            ctx: {
               user,
               ip,
               now: now(),
               actor: { kind: 'agent', connectionId, clientName: session.connection.clientName },
             },
-            action.name,
-            args,
-          );
+            raw: args,
+            gate: options.gate,
+          });
           const structured = asStructured(outcome.result);
           result = {
             text: outcome.forModel ?? JSON.stringify(structured),

@@ -9,6 +9,7 @@
     "./actions": "./src/actions/index.ts",
     "./mcp": "./src/mcp/index.ts",
     "./agents": "./src/agents/index.ts",
+    "./assistant": "./src/assistant/index.ts",
     "./oauth": "./src/oauth/index.ts",
     "./platform": "./src/platform/index.ts",
     "./jobs": "./src/jobs/index.ts",

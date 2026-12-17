@@ -43,6 +43,16 @@ const actions = [
     },
   }),
   defineAction({
+    name: 'get_note',
+    title: 'Get a note',
+    description: 'Reads one note.',
+    effect: 'read',
+    role: 'viewer',
+    http: { method: 'GET', path: '/api/notes/:id' },
+    input: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    run: async (_c, i) => ({ id: i.id, title: notes.get(i.id) ?? null }),
+  }),
+  defineAction({
     name: 'change_password',
     title: 'Change password',
     description: 'Changes the password.',
@@ -98,6 +108,7 @@ async function start(
     maintenance?: boolean;
     audit?: ReturnType<typeof memoryAudit>;
     onError?: (err: unknown) => void;
+    gateSeen?: { method: string; path: string }[];
   } = {},
 ) {
   const grants = memoryGrants();
@@ -117,6 +128,13 @@ async function start(
       resourceMetadataUrl: 'https://app.example.test/.well-known/oauth-protected-resource',
       ...(extra.limit ? { limit: extra.limit } : {}),
       ...(extra.onError ? { onError: extra.onError } : {}),
+      ...(extra.gateSeen
+        ? {
+            gate: async ({ method, path }) => {
+              extra.gateSeen?.push({ method, path });
+            },
+          }
+        : {}),
       ...(extra.maintenance
         ? {
             gate: async ({ method }) => {
@@ -173,7 +191,7 @@ describe('MCP door', () => {
       description: string;
       annotations: Record<string, boolean>;
     }[];
-    expect(tools.map((t) => t.name)).toEqual(['list_notes', 'rename_note']);
+    expect(tools.map((t) => t.name)).toEqual(['list_notes', 'rename_note', 'get_note']);
     const [read, write] = tools;
     expect(read?.annotations).toMatchObject({
       readOnlyHint: true,
@@ -248,6 +266,15 @@ describe('MCP door', () => {
     server = undefined;
     const limited = await start({ limit: async () => false });
     expect((await limited.rpc('tools/list')).status).toBe(429);
+  });
+
+  it('asks the gate with the action route filled from the input, and never for a refused call', async () => {
+    const gateSeen: { method: string; path: string }[] = [];
+    const { call } = await start({ gateSeen });
+    await call('get_note', { id: 'n1' });
+    await call('change_password', { password: 'x' }); // refused before the gate
+    await call('nope');
+    expect(gateSeen).toEqual([{ method: 'GET', path: '/api/notes/n1' }]);
   });
 
   it('tells the model that results are data', async () => {

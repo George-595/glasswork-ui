@@ -32,11 +32,13 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   credential or sign-in link, sessions, password, roles and invites, settings, broadcasts); the in-app
   assistant sees only what `assistantRegistry` (`define.ts`) offers: not a sensitive action that needs
   no approval card, not an `agent: false` one.
-- **`agent.ts`:** the assistant loop (read its header comment). One run saves the message, calls the
-  model with the caller's actions as tools, runs each call as the caller, stops at a `confirm`
-  action (the waiting call lives in `agent_conversations.pending` until the person decides), and
-  goes round again, up to `MAX_STEPS` model calls. Every message is saved; `toDisplay` turns the
-  stored blocks into what the page shows. A run that produced nothing takes its message back out.
+- **`agent.ts`:** the assistant, wired. The loop is `@apps/server/assistant` (`createAssistant`, shared by every
+  app): one run saves the message, calls the model with the registry's actions as tools, gates and runs each call
+  as the caller through `dispatch`, stops at a `confirm` action (the waiting call lives in
+  `agent_conversations.pending` until the person decides), and goes round again, up to `MAX_STEPS` model calls.
+  Every message is saved; `toDisplay` turns the stored blocks into what the page shows. A run that produced
+  nothing takes its message back out. This file holds the app's part: the store (`repositories/agent.ts`), the
+  system prompt, the visual tool names and `ServiceError` as the loop's errors.
 - **`views.ts`:** saved views (`saved_views`): save checks and draws the spec once, list redraws each
   live, at most 50 per person; a change publishes a `views` event.
 - **`jobs.ts`:** the durable job queue and its scheduler (read its header comment). `enqueue(tx, …)` in the
