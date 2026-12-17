@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 /* The page-wide GPU guard for the shader effects.
 
    A WebGPU canvas is not free, and the package would happily open one per
-   <Shader>. A page gets one GPU context, so every
+   <Shader>. Keep to one GPU context per page, so every
    ShaderBackdrop and ShaderAccent claims the guard while it wants to be live
    and only the OWNER may mount a scene; everyone else draws its CSS gradient.
 

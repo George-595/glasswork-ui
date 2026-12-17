@@ -8,6 +8,7 @@ export * from './internal.ts';
 export * from './json.ts';
 export * from './log-path.ts';
 export * from './raw-body.ts';
+export * from './route-input.ts';
 export * from './router.ts';
 export * from './security-headers.ts';
 export * from './server.ts';

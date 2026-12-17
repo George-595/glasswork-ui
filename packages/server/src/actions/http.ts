@@ -107,6 +107,11 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
         method: http.method,
         path: http.path,
         auth: typeof options.auth === 'function' ? options.auth(action) : (options.auth ?? 'user'),
+        // the action registry checks the action's own input schema, and a raw file body is read
+        // by the handler, so the router reads nothing here
+        input: {
+          custom: 'The action registry checks the action input; a file body is read raw',
+        },
         handler: async (ctx: RequestContext) => {
           if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
           const hasBody = http.method !== 'GET' && http.method !== 'DELETE';

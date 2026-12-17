@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import {
   applyBaseline,
   grownSinceHead,
+  guard,
   shrunk,
   unreachedOverrides,
   unreachedRules,
@@ -102,4 +103,50 @@ test('an oxlint override whose globs match no file is reported', () => {
     ),
     ['server/handlers/**', 'gen/**', '(config file missing)'],
   );
+});
+
+test('a raise already committed on the branch is caught against where it left main', () => {
+  const root = tree({ 'scripts/x.txt': '' });
+  const git = (...a) =>
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  git('init', '-q', '-b', 'main');
+  writeBaseline(root, { r: { 'a.ts': 1 } });
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('checkout', '-qb', 'work');
+  writeBaseline(root, { r: { 'a.ts': 3 } });
+  git('commit', '-qam', 'raise');
+  const base = git('rev-parse', 'origin/main').trim();
+  assert.deepEqual(grownSinceHead(root, { r: { 'a.ts': 3 } }, ['HEAD']), []);
+  assert.deepEqual(
+    grownSinceHead(root, { r: { 'a.ts': 3 } }, ['HEAD', base]).map((g) => [g.was, g.allowed]),
+    [[1, 3]],
+  );
+});
+
+const cli = (root, found, argv = []) =>
+  guard({ root, rules: [{ id: 'r', dirs: [''] }], found, eligible: () => true, argv });
+
+test('guard fails on a new finding, a stale entry, and passes when clean', () => {
+  const root = tree({ 'scripts/x.txt': '', 'a.ts': '' });
+  const hit = { rule: 'r', file: 'a.ts', line: 1, why: 'w' };
+  assert.equal(cli(root, [hit]).code, 1);
+  writeBaseline(root, { r: { 'a.ts': 1 } });
+  assert.equal(cli(root, [hit]).code, 0);
+  assert.equal(cli(root, []).code, 1);
+});
+
+test('--shrink lowers the baseline but still fails while new findings remain', () => {
+  const root = tree({ 'scripts/x.txt': '', 'a.ts': '', 'b.ts': '' });
+  writeBaseline(root, { r: { 'a.ts': 2 } });
+  const a = { rule: 'r', file: 'a.ts', line: 1, why: 'w' };
+  const b = { rule: 'r', file: 'b.ts', line: 1, why: 'w' };
+  assert.equal(cli(root, [a], ['--shrink']).code, 0);
+  assert.equal(cli(root, [a]).code, 0);
+  assert.equal(cli(root, [a, b], ['--shrink']).code, 1);
 });

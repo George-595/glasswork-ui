@@ -17,11 +17,21 @@ export function stripComments(src) {
 }
 
 /** A SQL statement opening a string or a line of a template literal (keywords are upper case by convention). */
-export const SQL =
-  /(^|[`'"(])\s*(SELECT\s|INSERT\s+INTO\b|UPDATE\s+[A-Za-z_"`.]+\s+SET\b|DELETE\s+FROM\b|CREATE\s+(TABLE|INDEX)\b|ALTER\s+TABLE\b|WITH\s+[a-z_]+\s+AS\s*\()/;
+export const SQL = new RegExp(
+  [
+    '(^|[`\'"(])\\s*(',
+    'SELECT\\s|INSERT\\s+(OR\\s+(IGNORE|REPLACE)\\s+)?INTO\\b|REPLACE\\s+INTO\\b',
+    '|UPDATE\\s+([A-Za-z_"`.]+|\\$\\{[^}]+\\})(\\s+SET\\b|\\s*$)|DELETE\\s+FROM\\s+[\\w"`$]',
+    '|CREATE\\s+(UNIQUE\\s+)?(TABLE|INDEX)\\b|ALTER\\s+TABLE\\b|DROP\\s+(TABLE|INDEX)\\b',
+    '|PRAGMA\\s+\\w|VACUUM\\b|(BEGIN(\\s+IMMEDIATE)?|COMMIT|ROLLBACK)\\s*[`\'";]',
+    '|WITH\\s+[a-z_]+\\s+AS\\s*\\(',
+    '|select\\s+(\\*|[\\w.]+(\\s*,\\s*[\\w.]+)*)\\s+from\\s+\\w|insert\\s+into\\s+\\w|delete\\s+from\\s+\\w|update\\s+\\w+\\s+set\\s',
+    ')',
+  ].join(''),
+);
 /** Where SQL may live. */
 export const DATA_LAYER =
-  /\/(repositories|infra\/db|db|migrations)\/|(^|\/)(migrations|sql|[a-z-]*store|[a-z-]*repository|[a-z-]*repositories)\.(ts|mjs|js)$|^packages\/server\/src\/platform\//;
+  /\/(repositories|infra\/db|db|migrations)\/|(^|\/)(migrations|sql|([a-z]+-)?store|([a-z]+-)?repository|([a-z]+-)?repositories)\.(ts|mjs|js)$|^packages\/server\/src\/platform\//;
 
 export const RULES = [
   {

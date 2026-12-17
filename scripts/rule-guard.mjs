@@ -96,24 +96,50 @@ export function writeBaseline(root, baseline) {
  * count. Shrink-only means these fail. Returns [] when git or a committed copy is missing (the
  * first commit of the file is its starting point).
  */
-export function grownSinceHead(root, baseline) {
-  let before;
+/** The committed baselines to compare against: HEAD, and where this branch left main
+ *  (`git merge-base origin/main HEAD`), so a raise committed on the branch is still caught. */
+export function baselineRefs(root) {
+  const refs = ['HEAD'];
   try {
-    before = JSON.parse(
-      execFileSync('git', ['show', `HEAD:${BASELINE}`], {
-        cwd: root,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }),
-    );
+    const base = execFileSync('git', ['merge-base', 'origin/main', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (base) refs.push(base);
   } catch {
-    return [];
+    // no origin/main (a fresh repo): HEAD alone
   }
+  return refs;
+}
+
+/** Entries the baseline allows above any committed copy (HEAD or the branch's merge-base with
+ *  main). A ref without the file is skipped: the first commit of a baseline is its start. */
+export function grownSinceHead(root, baseline, refs = baselineRefs(root)) {
   const grown = [];
-  for (const [rule, files] of Object.entries(baseline)) {
-    for (const [file, allowed] of Object.entries(files)) {
-      const was = before[rule]?.[file] ?? 0;
-      if (allowed > was) grown.push({ rule, file, was, allowed });
+  const seen = new Set();
+  for (const ref of refs) {
+    let before;
+    try {
+      before = JSON.parse(
+        execFileSync('git', ['show', `${ref}:${BASELINE}`], {
+          cwd: root,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }),
+      );
+    } catch {
+      continue;
+    }
+    for (const [rule, files] of Object.entries(baseline)) {
+      for (const [file, allowed] of Object.entries(files)) {
+        const was = before[rule]?.[file] ?? 0;
+        const key = `${rule}\0${file}`;
+        if (allowed > was && !seen.has(key)) {
+          seen.add(key);
+          grown.push({ rule, file, was, allowed });
+        }
+      }
     }
   }
   return grown;
@@ -185,11 +211,26 @@ export function runCli({
   oxlintConfigs = [],
   argv = process.argv.slice(2),
 }) {
+  const { code, out } = guard({ root, rules, found, eligible, oxlintConfigs, argv });
+  (code ? console.error : console.log)(out.join('\n'));
+  if (code) process.exit(code);
+}
+
+/** runCli without the console and the exit, so tests can drive it: { code, out }. */
+export function guard({ root, rules, found, eligible, oxlintConfigs = [], argv = [] }) {
   const baseline = readBaseline(root);
   if (argv.includes('--shrink')) {
     writeBaseline(root, shrunk(found, baseline));
-    console.log(`check-rules: ${BASELINE} shrunk to what is left`);
-    return;
+    const { fresh } = applyBaseline(found, baseline);
+    if (fresh.length)
+      return {
+        code: 1,
+        out: [
+          ...fresh.map((f) => `${f.file}:${f.line} ${f.rule}: ${f.why}`),
+          `check-rules: ${BASELINE} shrunk, but ${fresh.length} new finding(s) are not in it and never will be: fix them`,
+        ],
+      };
+    return { code: 0, out: [`check-rules: ${BASELINE} shrunk to what is left`] };
   }
   const problems = [];
   const { fresh, stale } = applyBaseline(found, baseline);
@@ -210,16 +251,16 @@ export function runCli({
     problems.push(
       `${o.config}: the override for ${JSON.stringify(o.files)} matches no file, so its rules guard nothing. Fix the globs or delete it.`,
     );
-  if (problems.length) {
-    console.error(problems.join('\n'));
-    console.error(`check-rules: ${problems.length} problem(s)`);
-    process.exit(1);
-  }
+  if (problems.length)
+    return { code: 1, out: [...problems, `check-rules: ${problems.length} problem(s)`] };
   const listed = Object.values(baseline).reduce(
     (n, files) => n + Object.values(files).reduce((a, b) => a + b, 0),
     0,
   );
-  console.log(
-    `check-rules: ${rules.length} rules, ${oxlintConfigs.length} oxlint config(s) reached; no new findings${listed ? ` (${listed} listed in the baseline, shrinking)` : ''}`,
-  );
+  return {
+    code: 0,
+    out: [
+      `check-rules: ${rules.length} rules, ${oxlintConfigs.length} oxlint config(s) reached; no new findings${listed ? ` (${listed} listed in the baseline, shrinking)` : ''}`,
+    ],
+  };
 }

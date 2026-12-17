@@ -87,3 +87,23 @@ test('SQL is allowed in the data layer and ignored in prose', () => {
   }
   assert.deepEqual(findings(root), []);
 });
+
+test('SQL the first rule missed is caught, and look-alike file names are not the data layer', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rules-'));
+  const files = {
+    'base-app/server/services/backup/restore.ts': "db.run('DELETE FROM jobs');\n",
+    'base-app/server/services/a.ts': 'db.all("select id, name from users");\n',
+    'base-app/server/services/b.ts': "db.exec('PRAGMA journal_mode = WAL');\n",
+    'base-app/server/services/c.ts': "db.run('INSERT OR IGNORE INTO seen VALUES (?)');\n",
+    'base-app/server/services/d.ts': 'db.run(`UPDATE ${table} SET n = ?`);\n',
+    'base-app/server/services/e.ts': 'db.run(`UPDATE jobs\n  SET n = ?`);\n',
+  };
+  for (const [f, body] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(f)), { recursive: true });
+    writeFileSync(join(root, f), body);
+  }
+  assert.deepEqual(
+    [...new Set(findings(root).map((f) => f.split(':')[0]))].sort(),
+    Object.keys(files).sort(),
+  );
+});

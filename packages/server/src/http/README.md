@@ -6,10 +6,18 @@ loopback/`PUBLIC_HOSTS` Host guard, static files first in production), `router.t
 envelopes, 500s with an `errorId`), `json.ts` (body reading with a size cap, `sendJson`, which compresses bodies of 1 kB or more), `encoding.ts` (`Accept-Encoding` negotiation, Brotli/gzip, `Vary` and `If-None-Match` helpers),
 `sse.ts` (the server-sent events writer: `openSse(req, res)` gives `send`, `comment`, `signal`, `close`; see below), `cookies.ts`, `static.ts` (the built client: traversal-safe, hashed assets immutable, SPA
 fallback for extensionless paths unless pages are server-rendered, precompressed `.br` / `.gz` files negotiated, ETags), `ssr.ts` / `ssr-source.ts` / `internal.ts` (server rendering: the page request, where the
-render code comes from, the in-process API call), `types.ts`.
+render code comes from, the in-process API call), `route-input.ts` (`defineRoute`, `assertRouteInputs`), `types.ts`.
 
 - The app's routes live in `server/routes/`; `main.ts` passes them in.
 - **May import:** `@apps/server/log`, `../register.ts` types. No app code (an oxlint rule enforces it). **Never:** routes, services, repositories, config.
+
+**Route input (`route-input.ts`, `router.ts`).** Every POST, PUT, PATCH and DELETE route declares what it does
+with the body, beside its `auth`: `input: { json: ObjectSchema, maxBytes? }` (the router reads it, 16 KiB by
+default, checks it with `schema.ts` `validate` after authorize and the gate, answers 400 `invalid_body` with the
+validation message, and passes the value as `ctx.body`), `{ none: true }` (never read) or `{ custom: '<reason>' }`
+(the handler reads it: a form, a raw file, a stream, an action's own schema; the reason is 12 characters or
+more). Write a `json` route with `defineRoute` so `ctx.body` is typed from the schema. The app's route test
+calls `assertRouteInputs(routes)` on the full table, so a new route cannot skip the declaration.
 
 **Streaming (`sse.ts`).** A handler that wants an event stream calls `openSse(req, res, opts)` after it has
 validated and authorised the request, and then writes only through the returned writer. It sets

@@ -3,6 +3,18 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.54
+
+- **Added** `Route.input`, declared beside the auth level: `{ json: ObjectSchema, maxBytes? }` (the
+  router reads the body, 16 KiB by default, checks it with the `schema.ts` subset after authorize
+  and the gate, answers 400 `invalid_body` with the validation message and passes `ctx.body`),
+  `{ none: true }` (the body is never read) or `{ custom: reason }` (the handler reads it; the reason
+  is 12 characters or more). `defineRoute` types `ctx.body` from the schema, and
+  `assertRouteInputs(routes)` throws for a POST, PUT, PATCH or DELETE route without `input`, or with
+  a short reason. `actionRoutes`, the MCP door and the OAuth routes declare theirs.
+  **Breaking for a test that lists routes:** call `assertRouteInputs` on the app's route list, and add
+  `input` to each mutating route (a route without it still runs; the check is the test's).
+
 ## 1.0.53
 
 - **Fixed** synchronous callback cancellation rolls back instead of stranding a transaction.

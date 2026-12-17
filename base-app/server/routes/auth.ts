@@ -1,6 +1,7 @@
-import type { RequestContext } from '@apps/server/http';
+import type { RequestContext, Route } from '@apps/server/http';
 import {
   clientAddress,
+  defineRoute,
   HttpError,
   parseCookies,
   readJsonBody,
@@ -61,23 +62,31 @@ export function authRoutes(
     sessionCookie(value, maxAgeSec, opts.cookieSecure);
 
   return {
-    async login(ctx: RequestContext): Promise<void> {
-      const raw = await readJsonBody(ctx.req, 4 * 1024);
-      const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-      if (typeof body.email !== 'string' || typeof body.password !== 'string') {
-        throw new HttpError(400, 'invalid_body', 'Send "email" and "password" as strings.');
-      }
-      if (body.email.length > 254 || body.password.length > 1024) {
-        throw new HttpError(400, 'invalid_body', 'Email or password is too long.');
-      }
-      const { email, password } = body;
-      const signedIn = await call(() =>
-        services.auth.login(email, password, clientIp(ctx), userAgentOf(ctx)),
-      );
-      sendJson(ctx.res, 200, { ok: true, user: signedIn.user } satisfies LoginResponse, {
-        'set-cookie': cookie(signedIn.token, signedIn.maxAgeSec),
-      });
-    },
+    loginRoute: defineRoute({
+      method: 'POST',
+      path: '/api/auth/login',
+      auth: 'public',
+      input: {
+        json: {
+          type: 'object',
+          properties: {
+            email: { type: 'string', maxLength: 254 },
+            password: { type: 'string', maxLength: 1024 },
+          },
+          required: ['email', 'password'],
+        },
+        maxBytes: 4 * 1024,
+      },
+      handler: async (ctx) => {
+        const { email, password } = ctx.body;
+        const signedIn = await call(() =>
+          services.auth.login(email, password, clientIp(ctx), userAgentOf(ctx)),
+        );
+        sendJson(ctx.res, 200, { ok: true, user: signedIn.user } satisfies LoginResponse, {
+          'set-cookie': cookie(signedIn.token, signedIn.maxAgeSec),
+        });
+      },
+    }) satisfies Route,
 
     async logout(ctx: RequestContext): Promise<void> {
       await services.auth.logout(
