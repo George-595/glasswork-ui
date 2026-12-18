@@ -117,7 +117,7 @@ describe('ControlTile', () => {
         action={{ kind: 'toggle', pressed: true, onPressedChange }}
       />,
     );
-    const main = byName('Ceiling light, Kitchen');
+    const main = byName('Ceiling light Kitchen');
     expect(main.tagName).toBe('BUTTON');
     expect(main.getAttribute('aria-pressed')).toBe('true');
     expect(describedBy(main)).toContain('On · 70 %');

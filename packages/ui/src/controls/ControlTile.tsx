@@ -13,7 +13,7 @@ import { StatusDot, type StatusTone } from './StatusDot';
    The main target is a <button aria-pressed> (toggle), an <a> or <button> (open), and sits
    over the whole tile through a stretched ::after, as KpiTile's link does. The corner button
    is a sibling above it, never nested, and is its own tab stop. The target is named
-   "label, context" and described by the status and state words, which stay visible text.
+   "label context" and described by the status and state words, which stay visible text.
    A pressed toggle uses the one selected look (`bg-selected`, `border-brand`) plus a heavier
    label and the status words. States are words, not only a colour or a spinner:
    - pending: `stateText` shimmers (still under reduced motion); the tile stays pressable, a
@@ -91,7 +91,12 @@ function TileName({ label, context }: { label: string; context?: string }) {
   return (
     <span className="flex flex-col gap-0.5 text-start">
       <span className="text-[15px] leading-tight font-semibold text-fg">{label}</span>
-      {context && <span className="text-[13px] leading-tight text-fg-muted">{context}</span>}
+      {context && (
+        <>
+          {' '}
+          <span className="text-[13px] leading-tight text-fg-muted">{context}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -114,7 +119,6 @@ function TileTarget({
   const name = <TileName label={label} context={context} />;
   if (action.kind === 'none') return <div className="ui-control-tile-target min-h-12">{name}</div>;
   const common = {
-    'aria-label': context ? `${label}, ${context}` : label,
     'aria-describedby': describedBy,
     'aria-disabled': unavailable || undefined,
     className: cn(

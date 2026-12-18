@@ -82,7 +82,7 @@ const PASSES = [
   { skin: 'glass', theme: 'dark', worst: true },
   { skin: 'glass', theme: 'light', worst: true },
 ];
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 const exe = defaultChrome();
 console.log(`a11y gate browser: ${browserKind(exe)}`);

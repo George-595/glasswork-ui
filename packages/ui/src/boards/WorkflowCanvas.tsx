@@ -173,7 +173,7 @@ function Wires({
   });
 }
 
-const STATE_SAID: Record<StepState, string> = { done: ', done', working: ', running', idle: '' };
+const STATE_SAID: Record<StepState, string> = { done: 'Done', working: 'Running', idle: '' };
 
 /** One step: a button that drags (and moves by the arrow keys), with its in and out ports. */
 function FlowNode({
@@ -190,11 +190,12 @@ function FlowNode({
   onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   const k = KIND[n.kind];
+  const stateId = useId();
   return (
     <div className="absolute" style={{ left: n.x, top: n.y, width: W, height: H }}>
       <button
         type="button"
-        aria-label={`${k.name}: ${n.title}${n.detail ? `, ${n.detail}` : ''}${STATE_SAID[state]}`}
+        aria-describedby={state === 'idle' ? undefined : stateId}
         onPointerDown={onNodeDown}
         onKeyDown={onKeyDown}
         data-state={state}
@@ -230,6 +231,11 @@ function FlowNode({
           )}
         </span>
       </button>
+      {state !== 'idle' && (
+        <span id={stateId} className="sr-only">
+          {STATE_SAID[state]}
+        </span>
+      )}
       {n.kind !== 'trigger' && (
         <span
           aria-hidden="true"

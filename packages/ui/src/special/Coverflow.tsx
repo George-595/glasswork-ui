@@ -149,7 +149,14 @@ export function Coverflow({
               tabIndex={isFront ? 0 : -1}
               onKeyDown={onKey}
               aria-current={isFront || undefined}
-              aria-label={`${it.title}${it.subtitle ? `, ${it.subtitle}` : ''}, ${i + 1} of ${items.length}`}
+              aria-label={[
+                !it.image && it.mark !== it.title ? it.mark : undefined,
+                it.title,
+                it.subtitle,
+                `${i + 1} of ${items.length}`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
               onClick={() => {
                 if (grab.current?.moved) return;
                 if (isFront) onSelect?.(it);

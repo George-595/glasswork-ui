@@ -6,7 +6,7 @@ import {
   TreeItemIndicator,
   TreeItemLabel,
 } from '@ui-sdk/react/tree';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode, useId } from 'react';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
 
@@ -51,11 +51,27 @@ export interface TreeViewProps {
 }
 
 function Rows({ nodes, checkable }: { nodes: readonly TreeNode[]; checkable: boolean }) {
+  const treeId = useId();
   return nodes.map((n) => {
     const branch = Boolean(n.children);
+    const groupId = `${treeId}-group-${encodeURIComponent(n.id)}`;
     return (
       <TreeItem
         key={n.id}
+        branch={branch}
+        render={({ children, ...part }) => {
+          // Own the group in the accessibility tree without treating its rows as this row’s
+          // visible label. Both stay in the SDK’s React context for roving focus and selection.
+          const [row, group] = Children.toArray(children);
+          return (
+            <div className="relative" style={part.style}>
+              <div {...part} aria-owns={branch ? groupId : undefined}>
+                {row}
+              </div>
+              {group}
+            </div>
+          );
+        }}
         value={n.id}
         disabled={n.disabled}
         label={n.label}
@@ -127,7 +143,7 @@ function Rows({ nodes, checkable }: { nodes: readonly TreeNode[]; checkable: boo
           )}
         </TreeItemLabel>
         {n.children && (
-          <TreeGroup className="ui-tree-group relative m-0 p-0">
+          <TreeGroup id={groupId} className="ui-tree-group relative m-0 p-0">
             <span
               aria-hidden="true"
               className="ui-tree-guide pointer-events-none absolute top-0 bottom-2 w-px bg-border-subtle start-[calc((var(--tree-level)-1)*1.25rem+0.85rem)]"

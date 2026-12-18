@@ -63,7 +63,7 @@ function Caption({ label, shortcut }: { label: string; shortcut?: string }) {
       className="pointer-events-none absolute bottom-full start-1/2 z-10 mb-2 -translate-x-1/2 rounded-sm border border-solid border-border bg-overlay px-2 py-1 font-sans text-[13px] font-semibold whitespace-nowrap text-fg opacity-0 [box-shadow:var(--elev-2)] transition-opacity duration-(--dur-fast) group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100 rtl:translate-x-1/2"
     >
       {label}
-      {shortcut && <span className="ms-1.5 font-mono text-fg-muted">{shortcut}</span>}
+      {shortcut && <span className="ms-1.5 font-mono text-fg-muted"> {shortcut}</span>}
     </span>
   );
 }
@@ -91,7 +91,7 @@ function ToggleTool({
   const [on, setOn] = useState(item.defaultPressed ?? false);
   return (
     <ToggleRoot
-      aria-label={item.label}
+      aria-label={[item.label, item.shortcut].filter(Boolean).join(' ')}
       pressed={on}
       onPressedChange={(p: boolean) => {
         setOn(p);
@@ -167,7 +167,7 @@ export function Toolbar({
             return (
               <Fragment key={it.id}>
                 <ToolbarButton
-                  aria-label={it.label}
+                  aria-label={[it.label, it.shortcut].filter(Boolean).join(' ')}
                   onClick={() => onAction?.(it.id)}
                   className={tool}
                 >
