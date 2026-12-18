@@ -207,7 +207,7 @@ function EventBlock({
       type="button"
       data-event-id={ev.id}
       aria-describedby={helpId}
-      aria-label={`${ev.title}, ${dayName} ${clockOf(ev.start)} to ${clockOf(ev.end)}${ev.where ? `, ${ev.where}` : ''}`}
+      aria-label={`${ev.title} ${clockOf(ev.start)}–${clockOf(ev.end)}, ${dayName}${ev.where ? `, ${ev.where}` : ''}`}
       aria-expanded={open}
       onPointerDown={onMoveStart}
       onKeyDown={onKeyDown}
@@ -237,6 +237,7 @@ function EventBlock({
         {/* a block under 45 minutes has room for its name only: the time is in its label */}
         {ev.end - ev.start >= 45 && (
           <span className="truncate text-[13px] leading-tight text-fg-muted tabular-nums">
+            {' '}
             {clockOf(ev.start)}–{clockOf(ev.end)}
           </span>
         )}

@@ -6,16 +6,12 @@
 #   docker build -f base-app/Dockerfile -t base-app .
 #   docker run -p 8787:8787 --env-file base-app/.env base-app
 #
-# The base image is pinned by digest (node:24.22.1-bookworm-slim). It was
-# published on 21 Oct 2026, inside the 7-day dependency quarantine
-# section 3, as the security fix for the eMudhra intermediate CA key compromise
-# (20 Oct 2026): 24.22.1 removes emSign ECC Root CA - G3 from Node's bundled root
-# store, which 24.20.0 trusted. George's exception is recorded in
-# the quarantine allowlist at the time. Otherwise bump the pin only once the new tag
-# is at least 7 days old.
+# Pin the Node 24 LTS image by digest. Before updating, verify the multi-arch
+# index against the official node registry and observe the 7-day quarantine
+# unless a security exception is approved.
 
 # The digest is the multi-arch image index, so it resolves on amd64 hosts (Railway) as well as arm64.
-FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS base
+FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
 WORKDIR /app
 
 # deps: every workspace's manifest, then the full install (build needs devDeps).

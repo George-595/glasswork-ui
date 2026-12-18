@@ -164,6 +164,9 @@ export async function startHarness(
         ? `test-${++addressCount}`
         : (ctx.req.socket?.remoteAddress ?? ''),
     fetchDoc: async (url) => {
+      // Only the fixture owns a document here. Unknown client IDs are unreachable in
+      // this test world; never make its result wait on public DNS or a proxy.
+      if (new URL(url).origin !== new URL(clientId).origin) return null;
       const res = await fetch(url, { redirect: 'manual' });
       return {
         status: res.status,
