@@ -19,11 +19,16 @@ import {
    beat, which is after the caller's commit on every driver). Each tick it (1) returns jobs a
    crashed process left `running` past the lease to the queue, (2) asks which jobs are due,
    (3) claims each with one atomic UPDATE (so any number of processes can run this and a job
-   still runs once at a time), and (4) runs the registered handler with a timeout. Success marks
+   still runs once at a time), and (4) runs the registered handler with a timeout (always below the lease). Success marks
    it `succeeded`. A thrown error records `last_error` and reschedules with exponential backoff
    and jitter, up to `maxAttempts` (`dead` after that; an admin can retry it). A
    PermanentJobError, an unknown kind or an unparseable payload ends it as `failed` at once:
    trying again cannot help. Delivery is at least once, so handlers must be idempotent.
+
+   TIMEOUT. When the timeout passes the handler's `signal` is aborted. A handler that ignores it
+   keeps running, so the job stays `running` under its lease until the handler settles (or the
+   lease ends, at most `leaseMs - timeoutMs` later), and only then is the outcome recorded and a
+   retry made claimable: a retry never starts beside the run it replaces in this process.
 
    SCHEDULING. `schedule({ name, every, job })` enqueues a recurring job. The dedupe key holds
    the time bucket (`schedule:<name>:<bucket>`), so several instances ticking in the same
@@ -141,7 +146,8 @@ export interface JobsOptions {
   concurrency?: number;
   /** A job `running` for longer than this is taken to belong to a crashed process. */
   leaseMs?: number;
-  /** Default handler timeout; a definition can set its own. Keep it under `leaseMs`. */
+  /** Default handler timeout; a definition can set its own. Must be below `leaseMs` (the service
+      throws at creation, `register` and `schedule` otherwise). */
   timeoutMs?: number;
   /** After an in-process enqueue, how long to wait before polling. */
   wakeDelayMs?: number;
@@ -252,6 +258,18 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
       ? opts.createError(kind, code, text, field)
       : new JobsServiceError(kind, code, text, field);
   const repos = createRepositories(db);
+
+  /** A handler that outlives its lease is run a second time by whoever recovers the job, so a
+      timeout must end first. Strictly below the lease; the gap is the time to stop and record. */
+  const checkTimeout = (what: string, timeoutMs: number): void => {
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs >= leaseMs)
+      throw new Error(
+        `${what}: timeoutMs (${timeoutMs}) must be above 0 and below leaseMs (${leaseMs}). ` +
+          'A job still running at the end of its lease is handed to another run. ' +
+          'Lower timeoutMs or raise leaseMs.',
+      );
+  };
+  checkTimeout('Jobs default', defaultTimeoutMs);
 
   const handlers = new Map<string, JobDefinition<unknown>>();
   /** Handlers registered as `prefix:*`, keyed by `prefix:`. */
@@ -378,16 +396,12 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     }
     const timeoutMs = def.timeoutMs ?? defaultTimeoutMs;
     const controller = new AbortController();
-    let timer: NodeJS.Timeout | undefined;
-    const timedOut = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        const err = new Error(`Timed out after ${Math.round(timeoutMs / 1000)}s.`);
-        controller.abort(err);
-        reject(err);
-      }, timeoutMs);
-    });
-    try {
-      await Promise.race([
+    const timers: NodeJS.Timeout[] = [];
+    const sleep = (ms: number) =>
+      new Promise<'timer'>((resolve) => timers.push(setTimeout(() => resolve('timer'), ms)));
+    // The handler's own outcome; it never rejects, so a late failure is never unhandled.
+    const settled: Promise<{ error?: unknown }> = Promise.resolve()
+      .then(() =>
         def.run(payload, {
           jobId: job.id,
           kind: job.kind,
@@ -396,14 +410,37 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
           signal: controller.signal,
           now,
         }),
-        timedOut,
-      ]);
-      if (!(await repos.jobs.complete(job.id, { workerId, attempt: job.attempts }, now())))
-        lostLease(job);
-    } catch (err) {
-      await finish(job, err, err instanceof PermanentJobError);
+      )
+      .then(
+        () => ({}),
+        (error: unknown) => ({ error }),
+      );
+    try {
+      let outcome = await Promise.race([settled, sleep(timeoutMs)]);
+      if (outcome === 'timer') {
+        const timeout = new Error(`Timed out after ${Math.round(timeoutMs / 1000)}s.`);
+        controller.abort(timeout);
+        // The handler may ignore the signal and keep running. Until it settles the row stays
+        // `running` under its lease, so no worker can claim a second run beside it. If it never
+        // settles, the lease (the rest of it, from the claim) ends the wait and recovers the job.
+        const late = await Promise.race([settled, sleep(Math.max(0, leaseMs - timeoutMs))]);
+        if (late === 'timer')
+          log.warn('a timed-out job is still running at the end of its lease', {
+            jobId: job.id,
+            kind: job.kind,
+            attempt: job.attempts,
+          });
+        // A handler that finishes cleanly after the abort did its work: do not run it again.
+        outcome = late !== 'timer' && late.error === undefined ? {} : { error: timeout };
+      }
+      if (outcome.error === undefined) {
+        if (!(await repos.jobs.complete(job.id, { workerId, attempt: job.attempts }, now())))
+          lostLease(job);
+      } else {
+        await finish(job, outcome.error, outcome.error instanceof PermanentJobError);
+      }
     } finally {
-      clearTimeout(timer);
+      for (const t of timers) clearTimeout(t);
     }
   }
 
@@ -599,6 +636,7 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
   return {
     /** Registers the handler for a kind. One handler per kind. */
     register<P>(def: JobDefinition<P>): void {
+      checkTimeout(`Job "${def.kind}"`, def.timeoutMs ?? defaultTimeoutMs);
       const prefix = prefixOf(def.kind);
       if (prefix !== undefined) {
         if (prefixHandlers.has(prefix))
@@ -628,6 +666,7 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
 
     /** Declares a recurring job (a no-payload definition). Call before `start`. */
     schedule(entry: ScheduledJob): void {
+      checkTimeout(`Job "${entry.job.kind}"`, entry.job.timeoutMs ?? defaultTimeoutMs);
       if (schedules.some((s) => s.name === entry.name)) {
         throw new Error(`A schedule named "${entry.name}" already exists.`);
       }

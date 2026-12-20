@@ -301,7 +301,7 @@ describe('failures that cannot be retried', () => {
   });
 
   it('a handler that outlives its timeout is aborted and retried', async () => {
-    const jobs = make({ timeoutMs: 20 });
+    const jobs = make({ timeoutMs: 20, leaseMs: 120 });
     let signal: AbortSignal | undefined;
     jobs.register(
       defineJob<undefined>({
@@ -349,7 +349,7 @@ describe('lease recovery (a crashed process)', () => {
 
   it('a stalled worker that answers after its lease ran out does not overwrite the newer run', async () => {
     let finishSlow = () => {};
-    const slow = make({ leaseMs: 60_000, timeoutMs: 10 * 60_000, workerId: 'slow' });
+    const slow = make({ leaseMs: 60_000, timeoutMs: 30_000, workerId: 'slow' });
     slow.register(
       jsonDef(
         'late',
@@ -375,7 +375,7 @@ describe('lease recovery (a crashed process)', () => {
   });
 
   it('a job that keeps killing its worker is dead-lettered, not run forever', async () => {
-    const jobs = make({ leaseMs: 60_000 });
+    const jobs = make({ leaseMs: 60_000, timeoutMs: 30_000 });
     const run = vi.fn<() => Promise<void>>(async () => {});
     jobs.register(jsonDef('killer', run, { maxAttempts: 2 }));
     await enqueue(jobs, 'killer');
@@ -540,7 +540,7 @@ describe('shutdown', () => {
   });
 
   it('gives up after the grace period and leaves the job running for the lease to recover', async () => {
-    const jobs = make({ leaseMs: 60_000 });
+    const jobs = make({ leaseMs: 60_000, timeoutMs: 30_000 });
     jobs.register(jsonDef('stuck', () => new Promise<void>(() => {})));
     await enqueue(jobs, 'stuck');
     const id = await onlyJob('stuck');
@@ -550,7 +550,7 @@ describe('shutdown', () => {
     expect((await row(id))?.status).toBe('running');
 
     // the next process picks it up once the lease has passed
-    const next = make({ leaseMs: 60_000, workerId: 'next' });
+    const next = make({ leaseMs: 60_000, timeoutMs: 30_000, workerId: 'next' });
     const run = vi.fn<() => Promise<void>>(async () => {});
     next.register(jsonDef('stuck', run));
     advance(61_000);
