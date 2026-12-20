@@ -11,9 +11,19 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-const require = createRequire(import.meta.url);
+// resolve playwright-core from the repo the command runs in (the kit does not depend on it)
+const fromRepo = createRequire(join(process.cwd(), 'package.json'));
+const fromKit = createRequire(import.meta.url);
+const resolvePw = () => {
+  try {
+    return fromRepo.resolve('playwright-core/package.json');
+  } catch {
+    return fromKit.resolve('playwright-core/package.json');
+  }
+};
+const require = fromKit;
 try {
-  const pkgPath = require.resolve('playwright-core/package.json');
+  const pkgPath = resolvePw();
   const pkg = require(pkgPath);
   const bin = join(
     pkgPath,
