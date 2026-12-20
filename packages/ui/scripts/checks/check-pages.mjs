@@ -1,11 +1,13 @@
+#!/usr/bin/env node
 // check-pages — pages are made of kit components and nothing else.
 //
-//   node scripts/check-pages.mjs [--strict] [--all] [root]
+//   glasswork-check-pages [--strict] [--all] [root]
 //
-// Looks at base-app/src (in this repo: base-app/src; in an exported app: src):
+// Looks at the app's src: the first of base-app/src, hub/src and src under the root (default: the
+// current folder, so `npm run` in the repo or in the app both work):
 //   css-file       any .css file under src/ at all
 //   css-import     `import './x.css'` (a relative stylesheet import) anywhere under src/
-//   inline-style   a `style=` prop in src/pages/** or src/app/**
+//   inline-style   a `style=` prop in src/pages/** or src/app/** (more: glasswork-checks.json pages.pageDirs)
 //   arbitrary      an arbitrary Tailwind value (`w-[320px]`, `[--x:…]`) in a className there
 //   classname      a className token on a kit component that is not on the allowlist
 //   raw-element    a className token on a raw <div>/<span>/… that is not on the allowlist
@@ -18,12 +20,15 @@
 // Default mode prints the report and exits 0. `--strict` exits 1 on any finding;
 // `npm run check:pages` (and so `npm run check`) runs strict.
 //
-// Mirrored byte for byte in base-app/scripts/ (so an exported app keeps it); the oxlint mirror
-// check fails when the copies differ. Edit both.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+// Ships in the kit since 1.0.58 (George, 20 Dec 2026, after Warp's factory components): every app
+// runs this one copy through its bin, instead of mirroring the file into each repo and app.
+// Run from the repo or the app folder; the root defaults to the current folder. Per-repo
+// additions go in glasswork-checks.json beside package.json (see ./config.mjs).
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { lexJs } from './check-colours.mjs';
+import { readConfig } from './config.mjs';
 
 export const ALLOWED = [/^sr-only$/, /^not-sr-only$/, /^(?:col|row)-span-(?:\d+|full)$/];
 const RESPONSIVE = /^(?:(?:sm|md|lg|xl|2xl):)+/;
@@ -31,7 +36,7 @@ const RESPONSIVE = /^(?:(?:sm|md|lg|xl|2xl):)+/;
 export const tokenAllowed = (token) => ALLOWED.some((re) => re.test(token.replace(RESPONSIVE, '')));
 
 const RULE = {
-  'css-file': '§13: no .css under base-app/src; the kit owns CSS',
+  'css-file': '§13: no .css under the app src; the kit owns CSS',
   'css-import': '§13: no stylesheet imports in the app',
   'inline-style': '§13: no inline style in a page; a kit prop or component is missing',
   arbitrary: '§13: no arbitrary Tailwind values in a page; a kit prop is missing',
@@ -98,10 +103,15 @@ function* files(dir, root = dir) {
   }
 }
 
+/** The app's src under root: base-app/src (a kit or template repo), hub/src (Home OS) or src. */
+export const appSrc = (root) =>
+  ['base-app/src', 'hub/src', 'src'].map((d) => join(root, d)).find((d) => existsSync(d)) ??
+  join(root, 'src');
+
 export function run(root) {
-  const src = existsSync(join(root, 'base-app/src'))
-    ? join(root, 'base-app/src')
-    : join(root, 'src');
+  const src = appSrc(root);
+  const pageDirs = ['pages', 'app', ...readConfig(root).pages.pageDirs];
+  const isPage = (rel) => pageDirs.some((d) => rel.startsWith(`${d}/`));
   const prefix = relative(root, src).split(sep).join('/');
   const found = [];
   let scanned = 0;
@@ -121,18 +131,18 @@ export function run(root) {
         text: m[1],
       });
     }
-    if (!/^(pages|app)\//.test(rel)) continue;
+    if (!isPage(rel)) continue;
     scanned++;
     for (const f of scanPage(text)) found.push({ ...f, file });
   }
   return { scanned, found, src };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const strict = args.includes('--strict');
   const rootArg = args.find((a) => !a.startsWith('--'));
-  const root = rootArg ?? join(dirname(fileURLToPath(import.meta.url)), '..');
+  const root = rootArg ?? process.cwd();
   const r = run(root);
   const byCat = {};
   const byFile = {};
@@ -151,7 +161,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     .slice(0, 12);
   if (worst.length)
     console.log(
-      `  worst files: ${worst.map(([f, n]) => `${f.replace('base-app/', '')} ${n}`).join(', ')}`,
+      `  worst files: ${worst.map(([f, n]) => `${f.replace(/^(base-app|hub)\//, '')} ${n}`).join(', ')}`,
     );
   if (r.found.length && strict) {
     console.error(

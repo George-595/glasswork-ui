@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* browsers: install playwright-core's chromium-headless-shell, the browser the repo's browser checks drive.
 
-     npm run browsers
+     npm run browsers   (glasswork-browsers, from the kit since 1.0.58)
 
    Idempotent (a second run finds it installed and returns). A download from playwright's CDN of the binary pinned by
    the pinned playwright-core; no new package. It never fails: offline, or behind a proxy, it warns and exits 0, and
@@ -11,9 +11,19 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-const require = createRequire(import.meta.url);
+// resolve playwright-core from the repo the command runs in (the kit does not depend on it)
+const fromRepo = createRequire(join(process.cwd(), 'package.json'));
+const fromKit = createRequire(import.meta.url);
+const resolvePw = () => {
+  try {
+    return fromRepo.resolve('playwright-core/package.json');
+  } catch {
+    return fromKit.resolve('playwright-core/package.json');
+  }
+};
+const require = fromKit;
 try {
-  const pkgPath = require.resolve('playwright-core/package.json');
+  const pkgPath = resolvePw();
   const pkg = require(pkgPath);
   const bin = join(
     pkgPath,

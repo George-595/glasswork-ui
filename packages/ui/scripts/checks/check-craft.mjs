@@ -1,15 +1,16 @@
+#!/usr/bin/env node
 // check-craft — motion and wording habits that make an interface feel generated or janky
 // Adapted from the lint in Leonxlnx/taste-skill (MIT, © 2026 Leonxlnx);
 // only the rules that agree with the kit's own design are kept.
 //
-//   node scripts/check-craft.mjs [--strict] [root]
+//   glasswork-check-craft [--strict] [root]
 //
-// Looks at packages/*/src and base-app/src (in an exported app: src), tests excluded:
+// Looks at packages/*/src and the app's src (base-app/src, hub/src or src), tests excluded:
 //   transition-all  `transition: all` / `transition-all`: name the properties (transform, opacity)
 //   ease-in         ease-in on UI motion feels sluggish; enters and exits use a strong ease-out
 //   scale-zero      entering from scale(0); start at 0.95–0.98 with opacity 0
 //   vh              100vh / h-screen / min-h-screen jump when a phone's toolbar moves; use dvh/svh
-//   stock-copy      stock marketing phrases ("unlock", "seamless", "elevate"…) in strings or JSX text
+//   stock-copy      stock marketing phrases ("unlock your potential", "seamless", "elevate"…) in strings or JSX text
 //   vague-label     a button or link that says "Learn more", "Get started", "Submit"…; name the action
 //
 // A deliberate exception carries `craft-ok: <reason>` in a comment on the same or the line above
@@ -17,11 +18,13 @@
 // Default mode prints the report and exits 0. `--strict` exits 1 on any finding;
 // `npm run check:craft` (and so `npm run check`) runs strict.
 //
-// Mirrored byte for byte in base-app/scripts/ (so an exported app keeps it); the oxlint mirror
-// check fails when the copies differ. Edit both.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+// Ships in the kit since 1.0.58 (George, 20 Dec 2026, after Warp's factory components): every app
+// runs this one copy through its bin, instead of mirroring the file into each repo and app.
+// Run from the repo or the app folder; the root defaults to the current folder. Per-repo
+// additions go in glasswork-checks.json beside package.json (see ./config.mjs).
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { lexJs } from './check-colours.mjs';
 
 const RULE = {
@@ -43,7 +46,7 @@ const MOTION = [
 
 // wording: tested on string literals and JSX text only, never identifiers or comments
 const STOCK =
-  /\b(unlock(?:s|ed)?|unleash|supercharge|seamless(?:ly)?|elevate[sd]?|empower(?:s|ing)?|revolutioni[sz]e|game[- ]chang(?:er|ing)|cutting[- ]edge|next[- ]gen(?:eration)?|world[- ]class|best[- ]in[- ]class|all[- ]in[- ]one|effortless(?:ly)?|blazing(?:ly)?[- ]fast|lightning[- ]fast|reimagin(?:e|ed|ing)|turbocharge|take your .{1,30} to the next level|say goodbye to|in today'?s (?:fast|digital|world)|built for the modern)\b/i;
+  /\b(unlock(?:s|ed|ing)?\s+(?:[\w']+\s+){0,3}(?:potential|power|value|productivity|possibilit(?:y|ies)|growth|insights?|creativity|efficiency|performance|experience|opportunit(?:y|ies)|magic|secrets?|savings)|unleash|supercharge|seamless(?:ly)?|elevate[sd]?|empower(?:s|ing)?|revolutioni[sz]e|game[- ]chang(?:er|ing)|cutting[- ]edge|next[- ]gen(?:eration)?|world[- ]class|best[- ]in[- ]class|all[- ]in[- ]one|effortless(?:ly)?|blazing(?:ly)?[- ]fast|lightning[- ]fast|reimagin(?:e|ed|ing)|turbocharge|take your .{1,30} to the next level|say goodbye to|in today'?s (?:fast|digital|world)|built for the modern)\b/i;
 // a label starts with a capital, so `type="submit"` is not one
 const VAGUE =
   /^\s*(Learn more|Get started|Click here|Read more|Discover more|Explore now|Submit)\s*$/i;
@@ -106,9 +109,10 @@ function* files(dir, root = dir) {
 }
 
 export function run(root) {
-  const dirs = existsSync(join(root, 'base-app/src'))
+  const app = ['base-app/src', 'hub/src'].map((d) => join(root, d)).find((d) => existsSync(d));
+  const dirs = app
     ? [
-        join(root, 'base-app/src'),
+        app,
         ...(existsSync(join(root, 'packages'))
           ? readdirSync(join(root, 'packages')).map((p) => join(root, 'packages', p, 'src'))
           : []),
@@ -136,11 +140,11 @@ export function run(root) {
   return { scanned, found };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const strict = args.includes('--strict');
   const rootArg = args.find((a) => !a.startsWith('--'));
-  const root = rootArg ?? join(dirname(fileURLToPath(import.meta.url)), '..');
+  const root = rootArg ?? process.cwd();
   const r = run(root);
   const byCat = {};
   for (const f of r.found) byCat[f.cat] = (byCat[f.cat] ?? 0) + 1;

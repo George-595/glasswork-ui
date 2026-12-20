@@ -15,8 +15,12 @@ cannot merge until that `verify` check is green.
 **Rules only tighten** (George, 17 Dec 2026): SQL lives in the data layer only (`sql-in-data-layer`).
 Old breaks of a rule sit in `scripts/check-rules.baseline.json`, which may only shrink: fix a new
 break, never list it; after a fix run `node scripts/check-rules.mjs --shrink`. A rule or oxlint override
-that reaches no file fails the check (`scripts/rule-guard.mjs`, mirrored in templates, george-595.dev
-and home-os).
+that reaches no file fails the check (`@apps/ui/checks/rule-guard`).
+
+**One copy of the shared checks** (George, 20 Dec 2026): the colour, page and craft checks, the
+rule guard and the browser installer ship in the kit (`packages/ui/scripts/checks/`, bins
+`glasswork-check-*` and `glasswork-browsers`). Apps run them from the kit; never copy one into a repo.
+Per-repo additions go in `glasswork-checks.json`.
 
 **Shipping a kit change:** raise `version` in both packages, `npm run release` (tarballs into
 `releases/`), bump `base-app`'s pins and `npm install`. Apps take the kit by pinning a release

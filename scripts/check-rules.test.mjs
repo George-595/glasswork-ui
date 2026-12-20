@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { applyBaseline, readBaseline } from '@apps/ui/checks/rule-guard';
 import { findAll, findings, RULES, stripComments } from './check-rules.mjs';
-import { applyBaseline, readBaseline } from './rule-guard.mjs';
 
 const plant = {
   'lint-disable-reason': ['packages/ui/src/a.tsx', 'x(); // oxlint-disable-line no-console\n'],

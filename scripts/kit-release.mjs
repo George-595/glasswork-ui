@@ -6,7 +6,8 @@
 //   node scripts/kit-release.mjs          # pack the current version into releases/
 //   node scripts/kit-release.mjs --check  # prove releases/ holds the current version, unchanged
 //
-// How it works: each package is staged with only what an app imports and ships (src/, css/, its
+// How it works: each package is staged with only what an app imports and ships (src/, css/, the
+// checks every app runs (scripts/checks/, since 1.0.58), its
 // manifest, README, notices, LICENSE.md, NOTICE), its manifest is made installable (no "private",
 // no scripts, no devDependencies, @apps/colors pointed at its own release), and `npm pack` writes
 // releases/apps-<name>-<version>.tgz. That file is committed and merged; an app then depends on
@@ -45,6 +46,7 @@ const NODE_BUILT = new Set(['colors', 'server']);
 const TEST_ONLY = /\.test\.tsx?$/;
 const RUNTIME = [
   /^src\//,
+  /^scripts\/checks\/(?!.*\.test\.mjs$)/,
   /^css\//,
   /^package\.json$/,
   /^README\.md$/,

@@ -13,7 +13,7 @@ colours.
 **The rule.** No hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
 `color-mix()` or named colour anywhere in `apps/` outside this package. `transparent` and
 `currentColor` are keywords, not colours, and are allowed. `npm run check` fails otherwise
-(`scripts/check-colours.mjs`).
+(`glasswork-check-colours`, from `packages/ui/scripts/checks/`).
 
 ## Using a role
 
@@ -197,6 +197,6 @@ does not format them.
 
 | Command (from `apps/`) | Does |
 |---|---|
-| `npm run check:colours` | `scripts/check-colours.mjs`: no hand-rolled colour anywhere in `apps/` |
+| `npm run check:colours` | `glasswork-check-colours` (the kit's check): no hand-rolled colour anywhere in `apps/` |
 | `npm run check:colors --workspace @apps/colors` | generated CSS is current and the contrast gate passes |
 | `npm test --workspace @apps/colors` | the package's tests |

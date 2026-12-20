@@ -1,4 +1,4 @@
-// Tests for check-colours.mjs and check-pages.mjs: `node --test scripts/`.
+// Tests for check-colours.mjs and check-pages.mjs (the kit's checks): `node --test packages/ui/scripts/checks/`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scanText } from './check-colours.mjs';

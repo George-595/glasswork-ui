@@ -1,4 +1,4 @@
-// rule-guard: the shrink-only baseline and the rule-reach checks. MIRRORED with rule-guard.mjs.
+// rule-guard: the shrink-only baseline and the rule-reach checks (ships in @apps/ui since 1.0.58).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
