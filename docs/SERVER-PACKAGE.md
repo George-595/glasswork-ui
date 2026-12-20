@@ -222,7 +222,7 @@ that actions already use. The choice is to **enhance**: no new library.
 
 - An OpenTelemetry hook on the request (a span and the trace id in the log line; MCP carries
   `traceparent`).
-- An OpenAPI file generated from the actions, beside the MCP tool list.
+- An OpenAPI file generated from the actions, beside the MCP tool list: specified in [`CONTRACT.md`](CONTRACT.md) (20 Dec 2026).
 - Whether the template keeps MySQL: no app runs it in production. George's call.
 
 ## 9. Risks

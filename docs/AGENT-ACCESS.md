@@ -159,8 +159,8 @@ neither action-backed nor exempt with a reason. No route is grandfathered.
    The avatar upload and the file
    download became actions in M5 (`docs/ASSISTANT-AND-FILES.md`, B).
 
-Queue item 2 then generates OpenAPI and the typed client from the same actions (oRPC tried
-on the template first).
+Queue item 2 then generates OpenAPI and the typed client from the same actions ([`CONTRACT.md`](CONTRACT.md), 20 Dec 2026;
+oRPC and tRPC were declined on 17 Dec).
 
 Third eye, 16 Dec: 18 points on the first draft (5 must-fix: the limiter was not shared, M2
 left most of the app out, sensitive reads leaked links, the MCP route accepted cookies, account
