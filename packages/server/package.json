@@ -8,6 +8,8 @@
     "./http": "./src/http/index.ts",
     "./actions": "./src/actions/index.ts",
     "./mcp": "./src/mcp/index.ts",
+    "./contract": "./src/contract/index.ts",
+    "./client": "./src/client/index.ts",
     "./agents": "./src/agents/index.ts",
     "./assistant": "./src/assistant/index.ts",
     "./oauth": "./src/oauth/index.ts",
