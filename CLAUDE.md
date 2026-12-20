@@ -8,7 +8,9 @@ on it (`base-app`). Wherever older docs say `apps/`, read the repo root.
 components only, no `.css`, inline `style` or arbitrary Tailwind), craft, the release and every
 kit version line, and the search-provable rules in `scripts/check-rules.mjs` (each says why). `npm
 run verify` (adds typecheck, tests, axe, the bundle budget and the 7-day dependency quarantine)
-must pass before you call a change done; there is no CI.
+must pass before you call a change done. A pull request to main also runs it on GitHub
+(`.github/workflows/verify.yml`, the only PR CI in George's repos: public repo, no minutes) and
+cannot merge until that `verify` check is green.
 
 **Rules only tighten** (George, 17 Dec 2026): SQL lives in the data layer only (`sql-in-data-layer`).
 Old breaks of a rule sit in `scripts/check-rules.baseline.json`, which may only shrink: fix a new
