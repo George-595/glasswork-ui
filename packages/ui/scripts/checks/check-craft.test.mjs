@@ -1,4 +1,4 @@
-// Tests for check-craft.mjs: `node --test scripts/`.
+// Tests for check-craft.mjs (the kit's checks): `node --test packages/ui/scripts/checks/`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scanSource } from './check-craft.mjs';
@@ -41,6 +41,18 @@ test('stock copy in strings and JSX text, not identifiers or comments', () => {
     [],
   );
   assert.deepEqual(cats('const unlocked = elevated(true);', 'js'), []);
+});
+
+test('the door word is an action, the marketing use of it is not', () => {
+  assert.deepEqual(cats("const l = 'Unlock the front door';", 'js'), []);
+  assert.deepEqual(cats('<Button>Unlocked by George</Button>'), []);
+  assert.deepEqual(cats("const a = 'unlock_visit';", 'js'), []);
+  assert.deepEqual(cats('<p>Hold to unlock the back door</p>'), []);
+  assert.deepEqual(cats('const t = "Unlock your home\'s potential";', 'js'), ['stock-copy']);
+  assert.deepEqual(cats('<p>Unlock the full power of your home</p>'), ['stock-copy']);
+  assert.deepEqual(cats("const t = 'Unlock new insights';", 'js'), ['stock-copy']);
+  assert.deepEqual(cats("const t = 'Seamless entry';", 'js'), ['stock-copy']);
+  assert.deepEqual(cats("// craft-ok: tick\nconst t = 'An all-in-one hub';", 'js'), []);
 });
 
 test('vague labels, but not attribute values', () => {

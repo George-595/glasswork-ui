@@ -1,6 +1,6 @@
 // rule-guard — the parts every check-rules shares: a shrink-only baseline and the rule-reach
-// checks. MIRRORED byte for byte in glasswork-templates, george-595.dev and home-os
-// (scripts/rule-guard.mjs); edit one, copy it to the others.
+// checks. Ships in the kit (@apps/ui/checks/rule-guard) since 1.0.58, so every app imports one
+// copy instead of mirroring the file (George, 20 Dec 2026, after Warp's factory components).
 //
 // Why (George, 17 Dec 2026, from a state-of-the-art audit he compared us with):
 //   - A new rule can go on today even when old code breaks it: the breaks it finds are listed in

@@ -1,11 +1,12 @@
+#!/usr/bin/env node
 // check-colours — fails when a colour is written anywhere except @apps/colors.
 //
-//   node scripts/check-colours.mjs [--no-legacy] [--all] [--limit N] [root]
+//   glasswork-check-colours [--no-legacy] [--all] [--limit N] [root]
 //
 // The rule: every colour in apps/ is a role from @apps/colors,
 // used through its Tailwind utility (`bg-surface`, `text-fg-muted`) or `cssVar('role')`.
 // This scans every .css .ts .tsx .js .jsx .mjs .svg .html file (comments ignored) under the
-// folder above this script: the repo root, or the app's own folder in an exported copy. It
+// root (the current folder: the repo root, or the app's own folder). It
 // fails on:
 //   hex            #rgb #rrggbb #rrggbbaa in a CSS value or a string literal / JSX attribute
 //   colour-fn      rgb( rgba( hsl( hsla( hwb( lab( lch( oklab( oklch( color( color-mix(
@@ -22,15 +23,21 @@
 // node_modules, dist, coverage. Anything else that must hold a colour goes in ALLOW below
 // with a reason; the aim is zero entries beyond this checker's own patterns.
 //
-// This file is mirrored byte for byte in base-app/scripts/ (so an exported app keeps it);
-// scripts/check-oxlint-mirror.mjs fails when the copies differ. Edit both.
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+// Ships in the kit since 1.0.58 (George, 20 Dec 2026, after Warp's factory components): every app
+// runs this one copy through its bin, instead of mirroring the file into each repo and app.
+// Run from the repo or the app folder; the root defaults to the current folder. Per-repo
+// additions go in glasswork-checks.json beside package.json (see ./config.mjs).
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readConfig } from './config.mjs';
 
 // The checkers and their tests name colours on purpose.
 export const ALLOW = [
-  { path: /(^|\/)scripts\/check-(colours|pages)(\.test)?\.mjs$/, why: 'the checkers name colours' },
+  {
+    path: /(^|\/)scripts\/(checks\/)?check-(colours|pages)(\.test)?\.mjs$/,
+    why: 'the checkers name colours',
+  },
 ];
 
 const EXTS = new Set(['.css', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.mts', '.svg', '.html']);
@@ -396,7 +403,12 @@ export function* walk(root, dir = root) {
 }
 
 export function readRoles(root) {
-  for (const f of ['packages/colors/src/roles.ts', 'vendor/colors/src/roles.ts']) {
+  for (const f of [
+    'packages/colors/src/roles.ts',
+    'vendor/colors/src/roles.ts',
+    'node_modules/@apps/colors/src/roles.ts',
+    '../node_modules/@apps/colors/src/roles.ts',
+  ]) {
     try {
       const src = readFileSync(join(root, f), 'utf8');
       const block = src.slice(src.indexOf('export const ROLES'), src.indexOf('] as const'));
@@ -410,10 +422,11 @@ export function readRoles(root) {
 
 export function run(root, { noLegacy = false } = {}) {
   const roles = readRoles(root);
+  const allow = [...ALLOW, ...readConfig(root).colours.allow];
   const found = [];
   let files = 0;
   for (const rel of walk(root)) {
-    if (ALLOW.some((a) => a.path.test(rel))) continue;
+    if (allow.some((a) => a.path.test(rel))) continue;
     files++;
     const text = readFileSync(join(root, rel), 'utf8');
     const lines = text.split('\n');
@@ -436,13 +449,13 @@ const count = (list) => {
   );
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const flag = (f) => args.includes(f);
   const li = args.indexOf('--limit');
   const limit = flag('--all') ? Number.POSITIVE_INFINITY : li >= 0 ? Number(args[li + 1]) : 60;
   const rootArg = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--limit');
-  const root = rootArg ?? join(dirname(fileURLToPath(import.meta.url)), '..');
+  const root = rootArg ?? process.cwd();
   const noLegacy = flag('--no-legacy') || process.env.COLOURS_NO_LEGACY === '1';
   const r = run(root, { noLegacy });
   for (const f of r.failing.slice(0, limit)) {

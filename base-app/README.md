@@ -61,7 +61,7 @@ server's value first and browser-only values after mount (`useHydrated`).
 | `@apps/server/mail` | mail transports: `log` (dev, nothing leaves the machine) and `resend` (HTTP API) | nothing app-level |
 | `@apps/server/log` | JSON-lines logger | nothing |
 | `server/config/` | reads env once | — |
-| `scripts/` | browser a11y gate, `ssr-pages.mjs` (the server's real HTML for the hydration test), backdrop contrast sampler, `check-colours.mjs`, `check-pages.mjs` and `check-craft.mjs` (the colour, core-component and motion/wording checks), `precompress.ts` (the build's `.br` / `.gz` files) and `check-budget.ts` (the first-load size budget) | — |
+| `scripts/` | browser a11y gate, `ssr-pages.mjs` (the server's real HTML for the hydration test), backdrop contrast sampler `precompress.ts` (the build's `.br` / `.gz` files) and `check-budget.ts` (the first-load size budget) | — |
 
 Every folder has its own `README.md`; oxlint enforces the import directions.
 
@@ -126,7 +126,7 @@ A page composes kit components (`Stack`, `Cluster`, `Grid`, `Section`, `Card`, `
 a page's `className` may carry only `sr-only` and `col-span-*` / `row-span-*`. If a page needs
 a look the kit cannot give, the kit is missing a component or a prop: add it to `@apps/ui`
 (with its test and axe pass), never style around it. Colours are roles from `@apps/colors`
-only. `scripts/check-pages.mjs` and `scripts/check-colours.mjs` enforce this in
+only. `glasswork-check-pages` and `glasswork-check-colours` (from the kit) enforce this in
 `npm run check`.
 
 ## Recipes
