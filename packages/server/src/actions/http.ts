@@ -9,6 +9,7 @@ import {
   fileTypesOf,
   fileValueOf,
   type Schema,
+  schemaType,
 } from '../schema.ts';
 import type { Action } from './define.ts';
 import { ActionError, type ActionRegistry } from './registry.ts';
@@ -60,14 +61,14 @@ export function toHttpError(err: unknown, mapError?: (e: unknown) => unknown): u
 function fromQuery(schema: Schema | undefined, values: string[]): unknown {
   const one = values[values.length - 1] ?? '';
   if (!schema) return one;
-  switch (schema.type) {
+  switch (schemaType(schema)) {
     case 'integer':
     case 'number':
       return /^-?\d+(\.\d+)?$/.test(one) ? Number(one) : one;
     case 'boolean':
       return one === 'true' || one === '1' ? true : one === 'false' || one === '0' ? false : one;
     case 'array':
-      return values.map((v) => fromQuery(schema.items, [v]));
+      return values.map((v) => fromQuery('items' in schema ? schema.items : undefined, [v]));
     default:
       return one;
   }

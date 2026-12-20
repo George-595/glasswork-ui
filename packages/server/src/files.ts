@@ -104,6 +104,7 @@ export function fileInput(options: {
 
 export function isFileSchema(s: Schema | StringSchema): s is FileSchema {
   return (
+    !('anyOf' in s) &&
     s.type === 'string' &&
     (s as Partial<FileSchema>).contentEncoding === 'base64' &&
     typeof (s as Partial<FileSchema>).maxBytes === 'number'
