@@ -3,6 +3,21 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.59
+
+- **Fixed** a timed-out job no longer runs beside its own retry. On timeout the handler's signal is
+  aborted, but the row stays `running` under its lease until the handler settles (or the rest of the
+  lease passes, `leaseMs - timeoutMs` at most); only then is the outcome recorded and the retry made
+  claimable. Before, a handler that ignored its signal kept running while the requeued job was
+  claimed and started a second time in the same worker set. A handler that finishes cleanly after
+  the abort now counts as done. `stop(graceMs)` still waits at most `graceMs`.
+- **Breaking** `createJobsService`, `register` and `schedule` throw when a timeout (the service's
+  `timeoutMs`, default 60 s, or a definition's own) is not above 0 and strictly below `leaseMs`
+  (default 5 min), naming the kind: a handler still running when its lease ends is handed to
+  another run. **Fix:** lower the definition's `timeoutMs`, or raise `leaseMs`, so timeout < lease
+  (for example `leaseMs: 2 * timeoutMs`). A test that sets `timeoutMs` above the default lease must
+  set `leaseMs` higher too.
+
 ## 1.0.54
 
 - **Added** `Route.input`, declared beside the auth level: `{ json: ObjectSchema, maxBytes? }` (the

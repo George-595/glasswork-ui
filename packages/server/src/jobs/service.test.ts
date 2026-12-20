@@ -229,7 +229,10 @@ describe('idleAfterMs', () => {
 
   it('keeps polling while a job is running, however long', async () => {
     vi.useFakeTimers({ now: T0 });
-    const jobs = make({ pollMs: 1_000, idleAfterMs: 2_000, concurrency: 2 }, true);
+    const jobs = make(
+      { pollMs: 1_000, idleAfterMs: 2_000, concurrency: 2, leaseMs: 900_000 },
+      true,
+    );
     let release = (): void => undefined;
     jobs.register(
       defineJob<undefined>({
@@ -277,5 +280,100 @@ describe('list and retry errors', () => {
       custom: true,
       code: 'invalid_page',
     });
+  });
+});
+
+describe('a timed-out handler that ignores its signal', () => {
+  it('is not run a second time while the first run is still going', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000, leaseMs: 120_000, timeoutMs: 10_000 });
+    let running = 0;
+    let maxRunning = 0;
+    let calls = 0;
+    jobs.register(
+      defineJob<undefined>({
+        kind: 'stubborn',
+        parse: () => undefined,
+        run: async () => {
+          calls += 1;
+          const first = calls === 1;
+          running += 1;
+          maxRunning = Math.max(maxRunning, running);
+          // the first run takes 25 s and never looks at ctx.signal
+          if (first) await new Promise<void>((r) => setTimeout(r, 25_000));
+          running -= 1;
+        },
+      }),
+    );
+    await enqueue(jobs, 'stubborn');
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await jobs.idle();
+    expect(maxRunning).toBe(1);
+    expect(await statusOf('stubborn')).toBe('succeeded');
+    await jobs.stop(0);
+  });
+
+  it('stays running under its lease until it settles, then retries', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 1_000, leaseMs: 60_000, timeoutMs: 10_000 });
+    let calls = 0;
+    jobs.register(
+      defineJob<undefined>({
+        kind: 'hung',
+        parse: () => undefined,
+        run: async (_p, ctx) => {
+          calls += 1;
+          // rejects on abort, but only after 5 s of "cleaning up"
+          if (calls === 1)
+            await new Promise<void>((_r, reject) =>
+              ctx.signal.addEventListener('abort', () =>
+                setTimeout(() => reject(new Error('x')), 5_000),
+              ),
+            );
+        },
+      }),
+    );
+    await enqueue(jobs, 'hung');
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(await statusOf('hung')).toBe('running'); // still within its lease, not claimable
+    expect(calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await jobs.idle();
+    expect(calls).toBe(2);
+    expect(await statusOf('hung')).toBe('succeeded');
+    await jobs.stop(0);
+  });
+});
+
+describe('timeoutMs against leaseMs', () => {
+  const job = (kind: string, timeoutMs?: number) =>
+    defineJob<undefined>({
+      kind,
+      parse: () => undefined,
+      run: async () => undefined,
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    });
+
+  it('refuses a definition whose timeout is not below the lease, naming the kind', () => {
+    const jobs = make({ leaseMs: 60_000, timeoutMs: 10_000 });
+    expect(() => jobs.register(job('equal', 60_000))).toThrow(/"equal".*timeoutMs.*leaseMs/s);
+    expect(() => jobs.register(job('over', 90_000))).toThrow(/"over"/);
+    expect(() => jobs.register(job('ok', 59_999))).not.toThrow();
+    expect(() =>
+      jobs.schedule({ name: 'nightly', every: '1h', job: job('sched', 60_000) }),
+    ).toThrow(/"sched"/);
+  });
+
+  it('refuses a default timeout that is not below the lease', () => {
+    expect(() => make({ leaseMs: 60_000, timeoutMs: 60_000 })).toThrow(/timeoutMs.*leaseMs/s);
+    expect(() => make({ leaseMs: 30_000 })).toThrow(/timeoutMs.*leaseMs/s); // default 60 s
+    expect(() => make({ leaseMs: 120_000 })).not.toThrow();
+  });
+
+  it('checks a prefix handler against the lease too', () => {
+    const jobs = make({ leaseMs: 60_000, timeoutMs: 10_000 });
+    expect(() => jobs.register(job('mail:*', 60_000))).toThrow(/"mail:\*"/);
   });
 });
