@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Fixture",
-    "version": "d3dd9e57794e",
+    "version": "59d193bc65c0",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -1064,6 +1064,83 @@
                   },
                   "required": [
                     "note",
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "default": {
+            "description": "Any other failure, in the ApiError body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{id}/ping": {
+      "post": {
+        "operationId": "ping_note",
+        "summary": "Ping a note",
+        "description": "Marks a note as pinged; nothing comes back.",
+        "tags": [
+          "notes"
+        ],
+        "x-effect": "write",
+        "x-role": "editor",
+        "x-sensitive": false,
+        "x-agent": true,
+        "x-confirm": false,
+        "x-destructive": false,
+        "x-idempotent": false,
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
                     "ok"
                   ]
                 }

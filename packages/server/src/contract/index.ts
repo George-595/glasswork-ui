@@ -5,3 +5,4 @@ export * from './agree.ts';
 export * from './changes.ts';
 export * from './openapi.ts';
 export * from './route.ts';
+export * from './typescript.ts';
