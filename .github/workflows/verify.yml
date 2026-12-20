@@ -31,15 +31,19 @@ jobs:
       NODE_VERSION: v24.24.0
       NODE_SHA256: e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
     steps:
-      - name: Fetch the pull request's merge commit
+      - name: Fetch the pull request's merge commit, and main for the shrink-only checks
         env:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+        # rule-guard compares baselines with `git merge-base origin/main HEAD`; without
+        # origin/main it would compare with the PR's own commit and let a raise through.
         run: |
           git init -q kit
           cd kit
-          git fetch -q --depth 1 "https://github.com/${REPO}.git" "refs/pull/${PR}/merge"
-          git checkout -q FETCH_HEAD
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 2 origin "+refs/heads/main:refs/remotes/origin/main" "+refs/pull/${PR}/merge:refs/pr/merge"
+          git checkout -q refs/pr/merge
+          git merge-base origin/main HEAD
       - name: Install Node 24 (pinned, checksum checked)
         run: |
           f="node-${NODE_VERSION}-linux-x64.tar.xz"
