@@ -1,13 +1,24 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { fileResult } from '../http/file.ts';
 import { createApiServer } from '../http/server.ts';
 import type { Principal } from '../http/types.ts';
 import { silentLogger } from '../log/logger.ts';
-import { defineAction } from './define.ts';
+import { defineAction, fileOutput } from './define.ts';
 import { actionRoutes } from './http.ts';
 import { ActionError, createActionRegistry } from './registry.ts';
 
+const FILE = {
+  open: async () =>
+    (async function* () {
+      yield new Uint8Array([1]);
+    })(),
+  name: 'a.png',
+  type: 'image/png',
+  size: 1,
+  sha256: '0'.repeat(64),
+};
 const roleRank = { viewer: 0, editor: 1, admin: 2 } as Record<string, number>;
 const viewer: Principal = { id: 'u1', name: 'V', email: 'v@example.test', role: 'viewer' };
 const editor: Principal = { id: 'u2', name: 'E', email: 'e@example.test', role: 'editor' };
@@ -209,5 +220,125 @@ describe('REST binding', () => {
       ok: true,
       token: null,
     });
+  });
+});
+
+describe('the output types run', () => {
+  const head = {
+    name: 'typed_x',
+    title: 'T',
+    description: 't',
+    effect: 'read',
+    role: 'viewer',
+  } as const;
+  const input = { type: 'object' } as const;
+
+  it('accepts a run that returns what the output says, and infers it', () => {
+    const a = defineAction({
+      ...head,
+      input,
+      output: {
+        type: 'object',
+        properties: {
+          n: { type: 'integer' },
+          at: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        },
+        required: ['n', 'at'],
+      },
+      run: async () => ({ n: 1, at: null }),
+    });
+    expect(a.output).toMatchObject({ type: 'object' });
+    expect(defineAction({ ...head, input, run: async () => 5 }).output).toBeUndefined();
+  });
+
+  it('refuses a run whose return is not assignable to the output (overloads 1 and 3)', () => {
+    // each of these must fail to typecheck: falling through to the no-output overload would let them pass
+    const wrongValue = () =>
+      defineAction({
+        ...head,
+        input,
+        // @ts-expect-error run returns a number, the output says a string
+        output: { type: 'string' },
+        run: async () => 5,
+      });
+    const wrongObject = () =>
+      defineAction({
+        ...head,
+        input,
+        // @ts-expect-error `n` is missing
+        output: { type: 'object', properties: { n: { type: 'integer' } }, required: ['n'] },
+        run: async () => ({}),
+      });
+    const wrongNullable = () =>
+      defineAction({
+        ...head,
+        input,
+        // @ts-expect-error a number is neither a string nor null
+        output: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        run: async () => 3,
+      });
+    expect([wrongValue, wrongObject, wrongNullable]).toHaveLength(3);
+  });
+
+  it('fileOutput needs a FileResult (overload 2)', () => {
+    const wrongFile = () =>
+      defineAction({
+        ...head,
+        input,
+        // @ts-expect-error an object is not a FileResult
+        output: fileOutput(),
+        run: async () => ({ name: 'a' }),
+      });
+    expect(typeof wrongFile).toBe('function');
+    expect(
+      defineAction({
+        ...head,
+        input,
+        output: fileOutput(['image/png']),
+        run: async () => fileResult(FILE),
+      }).output,
+    ).toEqual({
+      kind: 'file',
+      types: ['image/png'],
+    });
+  });
+});
+
+describe('outputCheck', () => {
+  const declared = defineAction({
+    name: 'typed_y',
+    title: 'T',
+    description: 't',
+    effect: 'read',
+    role: 'viewer',
+    input: { type: 'object' },
+    output: { type: 'object', properties: { n: { type: 'integer' } }, required: ['n'] },
+    run: async () => ({ n: 1 }),
+  });
+  const undeclared = count;
+  it("'throw' throws on a bad result and says where, never what", () => {
+    const registry = createActionRegistry([declared], { roleRank, outputCheck: 'throw' });
+    expect(() => registry.checkOutput(declared, { n: 1 })).not.toThrow();
+    expect(() => registry.checkOutput(declared, { n: 'sk-secret-value' })).toThrow(
+      'Action "typed_y" returned a result that does not match its output: n: must be a number',
+    );
+    expect(() => registry.checkOutput(declared, undefined)).toThrow(/input: must be an object/);
+    expect(() => registry.checkOutput(undeclared, 'anything')).not.toThrow();
+  });
+  it("'off' (the default) does nothing", () => {
+    for (const options of [{ roleRank }, { roleRank, outputCheck: 'off' as const }]) {
+      const registry = createActionRegistry([declared], options);
+      expect(() => registry.checkOutput(declared, { n: 'x' })).not.toThrow();
+    }
+  });
+  it("'log' calls onOutputMismatch", () => {
+    const seen: string[] = [];
+    const registry = createActionRegistry([declared], {
+      roleRank,
+      outputCheck: 'log',
+      onOutputMismatch: (a, e) => seen.push(`${a} ${e}`),
+    });
+    registry.checkOutput(declared, { n: 'x' });
+    expect(seen).toEqual(['typed_y n: must be a number']);
   });
 });

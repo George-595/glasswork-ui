@@ -11,7 +11,7 @@ import {
   type Schema,
   schemaType,
 } from '../schema.ts';
-import type { Action } from './define.ts';
+import { type Action, outputFormOf } from './define.ts';
 import { ActionError, type ActionRegistry } from './registry.ts';
 
 /* Each action with an `http` binding becomes a route, so a page keeps its REST URL and the
@@ -155,20 +155,34 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
               input,
             );
             const r = outcome.result;
+            registry.checkOutput(action, r);
             if (isFileResult(r)) return await sendFile(ctx.req, ctx.res, r);
-            const reply =
-              typeof r === 'object' && r !== null && !Array.isArray(r)
-                ? { ok: true, ...r }
-                : r === undefined
-                  ? { ok: true }
-                  : { ok: true, result: r };
-            sendJson(ctx.res, http.status ?? 200, reply);
+            sendJson(ctx.res, http.status ?? 200, replyOf(action, r));
           } catch (err) {
             throw toHttpError(err, options.mapError);
           }
         },
       } satisfies Route;
     });
+}
+
+/* The web reply (docs/CONTRACT.md 1b). A declared output fixes the envelope by its form; without
+   one the value decides, as before. `ok: true` goes last in the object form so a result's own
+   `ok` can never overwrite it. */
+function replyOf(action: Action, r: unknown): Record<string, unknown> {
+  const isObject = typeof r === 'object' && r !== null && !Array.isArray(r);
+  switch (outputFormOf(action.output)) {
+    case 'object':
+      return { ...(isObject ? r : {}), ok: true };
+    case 'value':
+      return { ok: true, result: r };
+    default:
+      return isObject
+        ? { ...r, ok: true }
+        : r === undefined
+          ? { ok: true }
+          : { ok: true, result: r };
+  }
 }
 
 /* An empty body is an empty input; otherwise it must be JSON. */
