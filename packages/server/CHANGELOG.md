@@ -3,7 +3,7 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
-## Unreleased
+## 1.0.59
 
 - **Fixed** a timed-out job no longer runs beside its own retry. On timeout the handler's signal is
   aborted, but the row stays `running` under its lease until the handler settles (or the rest of the
