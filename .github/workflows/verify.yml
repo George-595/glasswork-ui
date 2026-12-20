@@ -1,0 +1,55 @@
+# Runs `npm run verify` on every pull request to main; the protect-main ruleset requires it.
+#
+# George, 20 Dec 2026 (decision card "Yes, glasswork-ui only"): the one repo with PR CI,
+# because every app installs this kit and kit bump PRs auto-merge into all of them. Listed
+# as an exception in my-toolkit's `factory workflows` (CI_ALLOW) and factory/stages.yaml.
+#
+# Locked down like kit-bump.yml:
+# - Public repository, so standard runners cost no Actions minutes.
+# - pull_request (never pull_request_target): a fork's code runs with no secrets and a
+#   read-only token; outside contributors' runs wait for approval (repo setting).
+# - No third-party actions: plain git fetch of the PR's merge commit, and Node from
+#   nodejs.org checked against a pinned sha256.
+name: Verify
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NODE_VERSION: v24.24.0
+      NODE_SHA256: e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
+    steps:
+      - name: Fetch the pull request's merge commit
+        env:
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git init -q kit
+          cd kit
+          git fetch -q --depth 1 "https://github.com/${REPO}.git" "refs/pull/${PR}/merge"
+          git checkout -q FETCH_HEAD
+      - name: Install Node 24 (pinned, checksum checked)
+        run: |
+          f="node-${NODE_VERSION}-linux-x64.tar.xz"
+          curl -fsSLO "https://nodejs.org/dist/${NODE_VERSION}/${f}"
+          echo "${NODE_SHA256}  ${f}" | sha256sum -c -
+          tar -xf "$f"
+          echo "$PWD/node-${NODE_VERSION}-linux-x64/bin" >> "$GITHUB_PATH"
+      - name: npm ci
+        working-directory: kit
+        run: npm ci --no-audit --no-fund
+      - name: npm run verify
+        working-directory: kit
+        run: npm run verify
