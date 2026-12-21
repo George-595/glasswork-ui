@@ -84,7 +84,6 @@ import type {
   ViewAsResponse,
   ViewsResponse,
 } from '../../../shared/api';
-import { actions } from './actions';
 import {
   ApiError,
   apiDelete,
@@ -224,8 +223,11 @@ export const api = {
     return apiGet(`/notifications${qs ? `?${qs}` : ''}`);
   },
   unreadCount: (): Promise<UnreadCountResponse> => apiGet('/notifications/unread-count'),
-  markNotificationRead: (id: string): Promise<MarkReadResponse> =>
-    actions.call('mark_notification_read', { id }),
+  /* Through the typed action client (docs/CONTRACT.md). It is loaded on first use: its route table
+     covers every action, and pulling it into the first load put home 1.6 kB over its budget
+     before any page needs the rest. The pages that move over (job T3) decide where it lives. */
+  markNotificationRead: async (id: string): Promise<MarkReadResponse> =>
+    (await import('./actions')).actions.call('mark_notification_read', { id }),
   markAllNotificationsRead: (): Promise<MarkAllReadResponse> =>
     apiPost('/notifications/read-all', {}),
   notificationPreferences: (): Promise<NotificationPreferencesResponse> =>
