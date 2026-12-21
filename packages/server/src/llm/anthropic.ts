@@ -261,6 +261,9 @@ async function* readMessageStream(
   let finished = false;
   // tool_use blocks being written, by content block index
   const tools = new Map<number, { id: string; name: string; json: string }>();
+  /* A tool call whose input did not parse. Its block ends before the stop reason arrives: at
+     max_tokens it is a half-written call and is dropped; any other stop makes it an error. */
+  let unparsed: LlmError | undefined;
   try {
     for await (const { data } of events) {
       const payload = jsonData(data, PROVIDER);
@@ -281,13 +284,16 @@ async function* readMessageStream(
           const tool = typeof payload.index === 'number' ? tools.get(payload.index) : undefined;
           if (tool) {
             tools.delete(payload.index as number);
+            let input: Record<string, unknown>;
+            try {
+              input = parseToolInput(tool.json);
+            } catch (err) {
+              if (!(err instanceof LlmError)) throw err;
+              unparsed ??= err;
+              break;
+            }
             called.push(tool.name);
-            yield {
-              type: 'tool_call',
-              id: tool.id,
-              name: tool.name,
-              input: parseToolInput(tool.json),
-            };
+            yield { type: 'tool_call', id: tool.id, name: tool.name, input };
           }
           break;
         }
@@ -312,6 +318,7 @@ async function* readMessageStream(
           if (typeof delta?.stop_reason === 'string') stopReason = delta.stop_reason;
           usage = usageOf(payload.usage, usage);
           if (stopReason === SCHEMA_FAILED) throw schemaFailed();
+          if (unparsed && stopReason !== 'max_tokens') throw unparsed;
           if (stopReason === 'refusal') {
             const details = isRecord(delta?.stop_details) ? delta.stop_details : undefined;
             const why = details?.explanation;
@@ -325,6 +332,7 @@ async function* readMessageStream(
           break;
         }
         case 'message_stop':
+          if (unparsed && stopReason !== 'max_tokens') throw unparsed;
           if (forceTool && !onlyCalled(forceTool, called)) throw missedTool(forceTool);
           finished = true;
           reportUsage(onUsage, {

@@ -120,6 +120,7 @@ export interface LlmClient<P extends string = LlmProvider> {
 export function isCutOff(stopReason: string | undefined): boolean {
   return stopReason === 'max_tokens' || stopReason === 'MAX_TOKENS';
 }
+
 export type LlmErrorCode = 'config' | 'http' | 'refusal' | 'timeout' | 'bad_response' | 'aborted';
 export class LlmError extends Error {
   readonly code: LlmErrorCode;
