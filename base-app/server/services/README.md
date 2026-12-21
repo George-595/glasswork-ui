@@ -50,7 +50,8 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   `Publish` is the injected `(target | '*', event, data)` for realtime events.
 - **`agent-access.ts`:** agent access (`docs/AGENT-ACCESS.md`): the package's agent store and OAuth sign-in wired to this
   app (who the person is: an active account at its real role; the proxy-aware address; the https hosts a client may return
-  to), `enabled()` (the `agents.enabled` setting, off by default), `grantable(user)` (the writes a person may allow: what they
+  to; `AGENT_CLIENT_HOSTS` limits where a client's metadata document may come from; `AGENT_DEV_CLIENT` pre-registers the
+  development proof client, refused in production by the env), `enabled()` (the `agents.enabled` setting, off by default), `grantable(user)` (the writes a person may allow: what they
   could run, capped at `AGENT_ROLE_CAP` (editor), minus sensitive, `confirm` and `agent: false`), the `sweep_agent_access`
   daily job, and the `AgentRevoker` the account, credentials and data services call after a password change, "sign out
   others", a reset or a suspension. Its actions are `actions/agent-access.ts`.

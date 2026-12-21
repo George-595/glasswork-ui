@@ -42,6 +42,10 @@ export interface AgentAccessOptions {
   /** `https:` hosts a client may send the person back to (AGENT_REDIRECT_HOSTS). Default none:
       only a callback on the person's own computer. */
   redirectHosts?: readonly string[];
+  /** Hosts a client metadata document may come from (AGENT_CLIENT_HOSTS). Default: any https host. */
+  clientHosts?: readonly string[];
+  /** DEVELOPMENT ONLY (AGENT_DEV_CLIENT; refused in production): pre-register the MCP proof client. */
+  devClient?: boolean;
   /** TESTS ONLY (refused in production): http client ids, and where their documents come from. */
   allowHttpClientIds?: boolean;
   fetchDoc?: ClientDocFetcher;
@@ -81,6 +85,10 @@ export function createAgentAccess(options: AgentAccessOptions) {
     consentPath: '/connect/agent',
     resourceName: 'Agent access',
     redirectHosts: options.redirectHosts ?? [],
+    ...(options.clientHosts && options.clientHosts.length > 0
+      ? { clientHosts: options.clientHosts }
+      : {}),
+    ...(options.devClient ? { devClient: true } : {}),
     ip: options.ip ?? ((ctx) => ctx.req.socket?.remoteAddress ?? ''),
     ...(options.allowHttpClientIds ? { allowHttpClientIds: true } : {}),
     ...(options.fetchDoc ? { fetchDoc: options.fetchDoc } : {}),

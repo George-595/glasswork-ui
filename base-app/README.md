@@ -281,6 +281,8 @@ It reads these from `base-app/.env` or the shell:
 - `ALLOWED_ORIGINS`: extra origins allowed to send POSTs; the app's own are always allowed.
 - `APP_BASE_URL`: required, `https://…`. The address people reach the app at; links in emails use it, and so do the agent sign-in (its issuer) and the MCP address.
 - `AGENT_REDIRECT_HOSTS`: comma-separated `https` host names an agent (MCP client) may send a person back to after they approve it. Empty by default; only agent access (an admin switch, off by default) uses it.
+- `AGENT_CLIENT_HOSTS`: comma-separated host names (`*.` allowed) a client's metadata document may be fetched from. Empty by default: any `https` host (the fetch itself refuses private addresses).
+- `AGENT_DEV_CLIENT=true`: pre-register the MCP proof client (`glasswork-mcp-proof`) so `node packages/server/scripts/mcp-oauth-proof.mjs` can sign in to a local app. Development only: the server refuses to start with it in production (so not with `npm start`; use `npm run dev`).
 - `MAIL_TRANSPORT`: required. `resend` (with `RESEND_API_KEY` and a `MAIL_FROM` on a domain verified
   with Resend) to send email, or `log` to say, on purpose, that emails are only recorded in the
   Admin → Mail page and never delivered. Without it production refuses to start: a silent `log`
