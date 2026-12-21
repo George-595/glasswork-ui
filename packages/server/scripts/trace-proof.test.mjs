@@ -93,7 +93,7 @@ function fakeApp({ leak = false, noRising = false, lateCapture = 0, wrongLink = 
     const i = body.input ?? {};
     const out = (result) => json(200, { ok: true, result });
     if (name === 'list_errors')
-      return out({ groups: [...groups.values()].map(({ alerts, risen, ...g }) => g) });
+      return out({ groups: [...groups.values()].map(({ alerts: _alerts, risen: _risen, ...g }) => g) });
     if (name === 'list_notifications') {
       if (!(i.limit >= 1 && i.limit <= 50)) return json(400, {});
       /* a dev database also holds seeded notifications, one naming the loopback address */
