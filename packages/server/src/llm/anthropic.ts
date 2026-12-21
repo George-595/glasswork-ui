@@ -10,6 +10,7 @@ import {
   postStream,
   reportUsage,
   resolveTransport,
+  traceClient,
   truncate,
 } from './http.ts';
 import {
@@ -100,7 +101,7 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
     return { model, headers, body, url: `${baseUrl}/v1/messages` };
   }
 
-  return {
+  const client: LlmClient<'anthropic'> = {
     provider: PROVIDER,
     model: o.model,
     async complete(req, opts) {
@@ -155,6 +156,7 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
       yield* readMessageStream(events, model, o.apiKey, o.onUsage);
     },
   };
+  return traceClient(client, o.tracer, o.model);
 }
 
 /* A neutral message as the Messages API wants it: a string stays a string, blocks map 1:1. */

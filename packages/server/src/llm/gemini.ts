@@ -11,6 +11,7 @@ import {
   postStream,
   reportUsage,
   resolveTransport,
+  traceClient,
 } from './http.ts';
 import {
   type LlmBlock,
@@ -75,7 +76,7 @@ export function createGeminiClient(o: LlmClientOptions<'gemini'>): LlmClient<'ge
   const endpoint = (model: string, method: string): string =>
     `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:${method}`;
 
-  return {
+  const client: LlmClient<'gemini'> = {
     provider: PROVIDER,
     model: o.model,
     async complete(req, opts) {
@@ -130,6 +131,7 @@ export function createGeminiClient(o: LlmClientOptions<'gemini'>): LlmClient<'ge
       yield* readChunkStream(events, model, o.apiKey, o.onUsage);
     },
   };
+  return traceClient(client, o.tracer, o.model);
 }
 
 /* A neutral message as a Gemini Content. A tool call goes back with its thought signature
