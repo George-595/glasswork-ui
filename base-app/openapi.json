@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Base app API",
-    "version": "1804f6d8c1c7",
+    "version": "200a47eed371",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -33,13 +33,56 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "account": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "editor",
+                            "viewer"
+                          ]
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "`/api/files/<id>` while there is a picture, null without one"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email",
+                        "role",
+                        "avatarUrl"
+                      ],
+                      "additionalProperties": false
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "account",
                     "ok"
                   ]
                 }
@@ -108,13 +151,56 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "account": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "editor",
+                            "viewer"
+                          ]
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "`/api/files/<id>` while there is a picture, null without one"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email",
+                        "role",
+                        "avatarUrl"
+                      ],
+                      "additionalProperties": false
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "account",
                     "ok"
                   ]
                 }
@@ -237,13 +323,18 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "avatarUrl": {
+                      "type": "null"
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "avatarUrl",
                     "ok"
                   ]
                 }
@@ -319,6 +410,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
                     "ok": {
                       "type": "boolean",
@@ -376,13 +468,69 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "userAgent": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ip": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "lastSeenAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "current": {
+                            "type": "boolean",
+                            "description": "the session this request was made with"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "userAgent",
+                          "ip",
+                          "createdAt",
+                          "lastSeenAt",
+                          "current"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "sessions",
                     "ok"
                   ]
                 }
@@ -444,13 +592,19 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "revoked": {
+                      "type": "integer",
+                      "description": "how many sessions were ended"
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "revoked",
                     "ok"
                   ]
                 }
@@ -513,6 +667,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
                     "ok": {
                       "type": "boolean",
@@ -2740,13 +2895,82 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "connectionId": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "visual",
+                              "write"
+                            ]
+                          },
+                          "outcome": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "ok",
+                                  "invalid",
+                                  "refused",
+                                  "error"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "null while the call is still running"
+                          },
+                          "code": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "connectionId",
+                          "action",
+                          "effect",
+                          "outcome",
+                          "code",
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "entries",
                     "ok"
                   ]
                 }
@@ -2797,13 +3021,73 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "whether agent access is switched on"
+                    },
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "clientId": {
+                            "type": "string"
+                          },
+                          "clientName": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "lastUsedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "null before first use"
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "clientId",
+                          "clientName",
+                          "label",
+                          "createdAt",
+                          "lastUsedAt",
+                          "expiresAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "enabled",
+                    "connections",
                     "ok"
                   ]
                 }
@@ -2866,6 +3150,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
                     "ok": {
                       "type": "boolean",
@@ -2935,13 +3220,42 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "writes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "granted": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "description",
+                          "granted"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "writes",
                     "ok"
                   ]
                 }
@@ -3025,6 +3339,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
                     "ok": {
                       "type": "boolean",
@@ -3102,6 +3417,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
                     "ok": {
                       "type": "boolean",
@@ -3171,13 +3487,53 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "request": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "clientName": {
+                          "type": "string"
+                        },
+                        "clientHost": {
+                          "type": "string"
+                        },
+                        "redirectHost": {
+                          "type": "string"
+                        },
+                        "loopback": {
+                          "type": "boolean"
+                        },
+                        "defaultLabel": {
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        }
+                      },
+                      "required": [
+                        "requestId",
+                        "clientName",
+                        "clientHost",
+                        "redirectHost",
+                        "loopback",
+                        "defaultLabel",
+                        "expiresAt"
+                      ],
+                      "additionalProperties": false
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "request",
                     "ok"
                   ]
                 }
@@ -3256,13 +3612,19 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "redirectTo": {
+                      "type": "string",
+                      "description": "where to send the browser next"
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "redirectTo",
                     "ok"
                   ]
                 }
@@ -3336,13 +3698,19 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "redirectTo": {
+                      "type": "string",
+                      "description": "where to send the browser next"
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "redirectTo",
                     "ok"
                   ]
                 }
@@ -6325,13 +6693,80 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "editor",
+                            "viewer"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "invited",
+                            "suspended"
+                          ]
+                        },
+                        "team": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "lastActiveAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "`/api/files/<id>` while the user has a picture, null without one"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email",
+                        "role",
+                        "status",
+                        "team",
+                        "createdAt",
+                        "lastActiveAt"
+                      ],
+                      "additionalProperties": false
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "user",
                     "ok"
                   ]
                 }
