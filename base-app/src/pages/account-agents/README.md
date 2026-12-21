@@ -5,6 +5,10 @@ Account page. Every call is about the caller; no user id appears here.
 
 - **Connections:** one card per live connection: its name, the client's name and address, when it was connected, last used and
   when it ends (90 days), and **Disconnect** (a `ConfirmDialog`; the agent stops at once).
+- **Acts as:** a native select, per connection: the highest role that agent acts as, Editor unless the person chooses
+  (their own role at most; `set_agent_role_cap`). The words beside it say sensitive actions are never available to an agent and
+  that raising it above the default ends the connection within 14 days; at Admin a warning says the agent can read people's
+  email addresses, the audit log and sent mail. A change reloads the list so the end date and the writes follow it.
 - **What it may change or open:** a `Switch` per write, or read of their files (`grant: 'always'`), the person could run that an agent may ever run (the server leaves out sensitive
   actions, ones that ask first, page-only ones and anything above an agent's role). Everything starts off. A switch applies at once
   and goes back with a message if the server refuses.

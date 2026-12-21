@@ -14,7 +14,8 @@ import { clientIp } from './auth.ts';
 
    The MCP route reads only a bearer token, never the session cookie, and refuses any request that
    carries an Origin header (a browser page): see @apps/server/mcp. An agent runs with at most the
-   `editor` role, and through the same gate (maintenance, demo) as the page. */
+   `editor` role by default, and through the same gate (maintenance, demo) as the page. A person may set one connection's own cap
+   (`set_agent_role_cap`); `AGENT_ROLE_CAP` is the default for the rest. */
 const SERVER_INFO = { name: 'base-app', version: '1.0.0' } as const;
 
 export function agentAccessRoutes(

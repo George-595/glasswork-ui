@@ -646,12 +646,20 @@ export type AgentConnection = {
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string;
+  /** The highest role this agent acts as (the default unless the person set one). */
+  roleCap: Role;
+  /** Whether the cap is above the default, so the connection ends within 14 days. */
+  capRaised: boolean;
 };
 /** GET /api/agent-access/connections (user). The caller's live connections, newest first. */
 export type AgentConnectionsResponse = ActionOutput<'list_agent_connections'>;
 /** DELETE /api/agent-access/connections/:connectionId (user). Ends it and every token of it at once.
     An admin may end anyone's. 404 `connection_not_found`. */
 export type RevokeAgentConnectionResponse = ActionOutput<'revoke_agent_connection'>;
+/** PUT /api/agent-access/connections/:connectionId/role-cap (user). Body `{ roleCap: Role | null }`:
+    the person's own role or lower, or null for the default. 403 `cap_above_role`, 404
+    `connection_not_found`. A cap above the default shortens the connection to at most 14 days. */
+export type AgentRoleCapResponse = ActionOutput<'set_agent_role_cap'>;
 /** A write an agent could be allowed to run for this person, and whether it is allowed now. */
 export type AgentWriteGrant = {
   name: string;

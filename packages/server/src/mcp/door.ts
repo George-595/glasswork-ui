@@ -26,13 +26,16 @@ import {
      writes are still listed, marked, so a grant works without the client reconnecting.
    - Never: sensitive actions, `agent: false` actions, and actions that ask the person first
      (`confirm`), which are done in the app.
-   - Capped: an agent runs with at most `roleCap`, and never above its person's own role.
+   - Capped: an agent runs with at most its connection's own cap (else `roleCap`), and never above
+     its person's own role.
    - Audited: a row before the action runs, completed after, reads included. */
 
 export interface AgentConnection {
   id: string;
   /** The client's name as the person approved it ("Claude Code"). */
   clientName: string;
+  /** This connection's own cap (docs/AGENT-ACCESS.md); null or absent: `McpDoorOptions.roleCap`. */
+  roleCap?: AppRole | null;
 }
 export interface AgentSession {
   principal: Principal;
@@ -73,7 +76,9 @@ export interface McpDoorOptions {
   audit: AgentAudit;
   /** False when this connection is over its rate (429). Back it with the database. */
   limit?(connectionId: string): Promise<boolean>;
-  /** The highest role an agent runs with. */
+  /** The highest role an agent runs with when its connection has no cap of its own. A person
+      may set a connection's own cap (`connection.roleCap`); the agent never runs above its
+      person's role either way. */
   roleCap?: AppRole;
   /** The app's request gate (maintenance, demo), asked with the action's own method and path. */
   gate?: RequestGate;
@@ -257,7 +262,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
   const instructions = [options.instructions ?? '', DATA_LINE].filter((s) => s !== '').join('\n\n');
 
   function side(session: AgentSession, ip: string, bodyBytes: number): McpServerSide {
-    const user = capped(registry, session.principal, options.roleCap);
+    const user = capped(registry, session.principal, session.connection.roleCap ?? options.roleCap);
     const connectionId = session.connection.id;
     const visible = () => registry.all.filter((a) => agentVisible(registry, user, a));
     return {

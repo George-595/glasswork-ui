@@ -5,7 +5,7 @@ import { AuthProvider } from '~/core/auth';
 import { SettingsProvider } from '~/core/settings';
 import { Toaster, toast } from '~/core/ui';
 import { formatViolations, runAxe } from '~/test/axe';
-import { click, getByRole } from '~/test/dom';
+import { changeValue, click, getByRole } from '~/test/dom';
 import { ADMIN, mockApi, VIEWER } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
 import AgentAccessPage from './AgentAccessPage';
@@ -25,6 +25,8 @@ const CONNECTION: AgentConnection = {
   createdAt: '2026-12-10T09:00:00.000Z',
   lastUsedAt: '2026-12-15T18:30:00.000Z',
   expiresAt: '2027-03-10T09:00:00.000Z',
+  roleCap: 'editor',
+  capRaised: false,
 };
 const WRITES: AgentWriteGrant[] = [
   {
@@ -79,6 +81,8 @@ async function mount(
       'GET /api/agent-access/connections': ok({
         enabled: opts.enabled ?? true,
         connections: opts.connections ?? [CONNECTION],
+        defaultRoleCap: 'editor',
+        roleCapOptions: opts.user === VIEWER ? ['viewer'] : ['viewer', 'editor', 'admin'],
       }),
       'GET /api/agent-access/connections/c-1/grants': ok({ writes: WRITES }),
       'GET /api/agent-access/audit': ok({ entries: AUDIT }),
@@ -163,7 +167,13 @@ describe('AgentAccessPage', () => {
     const api = await mount({
       user: VIEWER,
       routes: {
-        'GET /api/agent-access/connections': () => ok({ enabled: true, connections }),
+        'GET /api/agent-access/connections': () =>
+          ok({
+            enabled: true,
+            connections,
+            defaultRoleCap: 'editor',
+            roleCapOptions: ['viewer'],
+          }),
         'DELETE /api/agent-access/connections/c-1': () => {
           connections = [];
           return ok();
@@ -177,6 +187,58 @@ describe('AgentAccessPage', () => {
     await flush(6);
     expect(api.calls).toContain('DELETE /api/agent-access/connections/c-1');
     expect(text()).toContain('No agents connected');
+  });
+
+  it('shows who the agent acts as, with the choices up to the person’s own role', async () => {
+    await mount({ user: ADMIN });
+    const select = getByRole(document.body, 'combobox', 'Acts as') as HTMLSelectElement;
+    expect(select.value).toBe('editor');
+    expect([...select.options].map((o) => o.textContent)).toEqual([
+      'Viewer',
+      'Editor (default)',
+      'Admin',
+    ]);
+    expect(text()).toContain('Sensitive actions are never available to an agent');
+    expect(text()).toContain('ends this connection within 14 days');
+    expect(text()).not.toContain('As Admin it can read');
+  });
+
+  it('raises the cap at once, warns what an admin agent can read, and puts it back on a refusal', async () => {
+    let cap: 'editor' | 'admin' = 'editor';
+    const api = await mount({
+      user: ADMIN,
+      routes: {
+        'GET /api/agent-access/connections': () =>
+          ok({
+            enabled: true,
+            connections: [{ ...CONNECTION, roleCap: cap, capRaised: cap === 'admin' }],
+            defaultRoleCap: 'editor',
+            roleCapOptions: ['viewer', 'editor', 'admin'],
+          }),
+        'PUT /api/agent-access/connections/c-1/role-cap': (req: { body?: unknown }) => {
+          const next = (req.body as { roleCap: string | null }).roleCap;
+          if (next === 'admin') {
+            cap = 'admin';
+            return ok({ roleCap: 'admin', capRaised: true, expiresAt: '2026-12-31T09:00:00.000Z' });
+          }
+          cap = 'editor';
+          return ok({ roleCap: 'editor', capRaised: false, expiresAt: '2026-12-31T09:00:00.000Z' });
+        },
+      },
+    });
+    const select = () => getByRole(document.body, 'combobox', 'Acts as') as HTMLSelectElement;
+    await changeValue(select(), 'admin');
+    await flush(6);
+    expect(api.calls).toContain('PUT /api/agent-access/connections/c-1/role-cap');
+    expect(select().value).toBe('admin');
+    expect(text()).toContain(
+      'As Admin it can read people’s email addresses, the audit log and sent mail.',
+    );
+    // back to the default is sent as null: it follows the app's default
+    await changeValue(select(), 'editor');
+    await flush(6);
+    expect(select().value).toBe('editor');
+    expect(text()).not.toContain('As Admin it can read');
   });
 
   it('shows what agents did, with why a call was refused', async () => {

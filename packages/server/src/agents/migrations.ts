@@ -156,4 +156,11 @@ export const migration001: Migration = {
   },
 };
 
-export const SERVER_MIGRATIONS: readonly Migration[] = [migration001];
+/* The highest role this one connection's agent runs with (docs/AGENT-ACCESS.md, role cap). NULL:
+   the app's default cap (`roleCap` on the door). Additive: nothing else changes. */
+export const migration002: Migration = {
+  id: '002_agent_role_cap',
+  up: () => ['ALTER TABLE agent_connections ADD COLUMN role_cap VARCHAR(40)'],
+};
+
+export const SERVER_MIGRATIONS: readonly Migration[] = [migration001, migration002];

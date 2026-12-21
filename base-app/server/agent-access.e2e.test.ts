@@ -189,7 +189,13 @@ describe('agent access is off by default', () => {
     expect(read.status).toBe(503);
     expect(read.body.error.code).toBe('agents_disabled');
     const list = await pageJson('GET', '/api/agent-access/connections', viewer);
-    expect(list.body).toEqual({ ok: true, enabled: false, connections: [] });
+    expect(list.body).toEqual({
+      ok: true,
+      enabled: false,
+      connections: [],
+      defaultRoleCap: 'editor',
+      roleCapOptions: ['viewer'],
+    });
   });
 
   it('is an admin choice: a viewer cannot turn it on, and the setting is not shown to them', async () => {
@@ -281,6 +287,7 @@ describe('an agent connected by a person', () => {
       'revoke_agent_connection',
       'list_agent_grants',
       'grant_agent_write',
+      'set_agent_role_cap',
       'revoke_agent_write',
       'list_agent_audit',
       // above a viewer
@@ -497,6 +504,90 @@ describe('an agent connected by a person', () => {
     expect((await rpc(a.access, 'tools/list')).status).toBe(401);
   });
 
+  it('acts as the role its person sets for that connection: an admin read is invisible at the default, visible once raised, invisible again once lowered', async () => {
+    const a = await connect(admin, 'Admin laptop');
+    const toolNames = async () =>
+      ((await rpc(a.access, 'tools/list')).json.result.tools as Json[]).map((t: Json) => t.name);
+    const setCap = (roleCap: string | null, cookie = admin, id = a.connection) =>
+      pageJson('PUT', `/api/agent-access/connections/${id}/role-cap`, cookie, { roleCap });
+    const endsInDays = async () => {
+      const list = await pageJson('GET', '/api/agent-access/connections', admin);
+      const mine = list.body.connections.find((c: Json) => c.id === a.connection);
+      return { mine, days: (Date.parse(mine.expiresAt) - Date.now()) / 86_400_000 };
+    };
+
+    // the default: an editor, though the person is an admin
+    const before = await endsInDays();
+    expect(before.mine).toMatchObject({ roleCap: 'editor', capRaised: false });
+    expect(before.days).toBeGreaterThan(80);
+    expect(await toolNames()).not.toContain('get_audit_log');
+    expect((await call(a.access, 'get_audit_log')).json.error.code).toBe(-32602);
+
+    // the person raises it: the admin read is listed and runs, and the connection now ends within 14 days
+    const raised = await setCap('admin');
+    expect(raised.status).toBe(200);
+    expect(raised.body).toMatchObject({ roleCap: 'admin', capRaised: true });
+    const after = await endsInDays();
+    expect(after.mine).toMatchObject({ roleCap: 'admin', capRaised: true });
+    expect(after.days).toBeLessThanOrEqual(14);
+    expect(after.days).toBeGreaterThan(13);
+    const raisedTools = await toolNames();
+    expect(raisedTools).toContain('get_audit_log');
+    expect(raisedTools).toContain('list_emails');
+    expect((await call(a.access, 'get_audit_log')).json.result.isError).toBe(false);
+    // whatever the cap, sensitive and page-only actions are never listed, and the agent cannot
+    // change its own cap: it is not a tool, so it gets "unknown tool"
+    for (const never of [
+      'change_password',
+      'list_sessions',
+      'update_settings',
+      'update_user',
+      'invite_user',
+      'grant_agent_write',
+      'set_agent_role_cap',
+    ]) {
+      expect(raisedTools).not.toContain(never);
+    }
+    const self = await call(a.access, 'set_agent_role_cap', {
+      connectionId: a.connection,
+      roleCap: 'admin',
+    });
+    expect(self.json.error.code).toBe(-32602);
+
+    // lowered again: invisible again, and the end date is not lengthened
+    const lowered = await setCap(null);
+    expect(lowered.status).toBe(200);
+    expect(lowered.body).toMatchObject({ roleCap: 'editor', capRaised: false });
+    expect(await toolNames()).not.toContain('get_audit_log');
+    expect((await call(a.access, 'get_audit_log')).json.error.code).toBe(-32602);
+    const lowered2 = await endsInDays();
+    expect(lowered2.days).toBeLessThanOrEqual(14);
+
+    // a cap can be set only for one's own connection, and never above one's own role
+    const v = await connect(viewer, 'Viewer laptop');
+    expect((await setCap('viewer', admin, v.connection)).status).toBe(404);
+    const tooHigh = await setCap('admin', viewer, v.connection);
+    expect(tooHigh.status).toBe(403);
+    expect(tooHigh.body.error.code).toBe('cap_above_role');
+    expect((await setCap('editor', viewer, v.connection)).status).toBe(403);
+    expect((await setCap('viewer', viewer, v.connection)).status).toBe(200);
+    // an unknown role is refused by the input check
+    expect((await setCap('owner', viewer, v.connection)).status).toBe(400);
+    expect((await setCap('viewer', viewer, 'no-such-connection')).status).toBe(404);
+    // an agent that is a viewer gets only viewer actions, and a connection that was revoked has no cap to set
+    const viewerTools = ((await rpc(v.access, 'tools/list')).json.result.tools as Json[]).map(
+      (t: Json) => t.name,
+    );
+    expect(viewerTools).toContain('list_transactions');
+    for (const id of [a.connection, v.connection]) {
+      const owner = id === a.connection ? admin : viewer;
+      expect((await pageJson('DELETE', `/api/agent-access/connections/${id}`, owner)).status).toBe(
+        200,
+      );
+    }
+    expect((await setCap('viewer', viewer, v.connection)).status).toBe(404);
+  });
+
   it('is cut off when the person changes their password', async () => {
     const a = await connect(viewer);
     expect((await rpc(a.access, 'tools/list')).status).toBe(200);
@@ -586,6 +677,7 @@ describe('the in-app assistant', () => {
       'revoke_agent_connection',
       'list_agent_grants',
       'grant_agent_write',
+      'set_agent_role_cap',
       'revoke_agent_write',
       'list_agent_audit',
     ]) {

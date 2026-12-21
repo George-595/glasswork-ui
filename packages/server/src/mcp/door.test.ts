@@ -111,12 +111,25 @@ async function start(
     onError?: (err: unknown, where: { stage: string; action: string }) => void;
     actions?: Action[];
     gateSeen?: { method: string; path: string }[];
+    /** The person behind the token (default an admin) and the connection's own cap. */
+    principal?: Principal;
+    connectionCap?: string | null;
   } = {},
 ) {
   const grants = memoryGrants();
   const audit = extra.audit ?? memoryAudit();
   const sessions = new Map<string, AgentSession>([
-    ['tok-admin', { principal: admin, connection: { id: 'c1', clientName: 'Test client' } }],
+    [
+      'tok-admin',
+      {
+        principal: extra.principal ?? admin,
+        connection: {
+          id: 'c1',
+          clientName: 'Test client',
+          ...(extra.connectionCap !== undefined ? { roleCap: extra.connectionCap } : {}),
+        },
+      },
+    ],
   ]);
   const registry = createActionRegistry(extra.actions ?? actions, { roleRank });
   const made = createApiServer({
@@ -202,6 +215,48 @@ describe('MCP door', () => {
     });
     expect(write?.annotations.readOnlyHint).toBe(false);
     expect(write?.description).toMatch(/Not allowed yet/);
+  });
+
+  describe("a connection's own role cap", () => {
+    const names = async (extra: Parameters<typeof start>[0]) => {
+      const { rpc } = await start(extra);
+      return ((await rpc('tools/list')).json.result.tools as { name: string }[]).map((t) => t.name);
+    };
+
+    it('lists admin actions when the connection is capped at admin and the person is an admin', async () => {
+      expect(await names({ connectionCap: 'admin' })).toContain('set_roles');
+      // the door's default (editor) still applies without a cap, and for null
+      expect(await names({})).not.toContain('set_roles');
+      expect(await names({ connectionCap: null })).not.toContain('set_roles');
+    });
+
+    it('never gives an editor person more than their own role, whatever the cap', async () => {
+      const editor: Principal = { ...admin, role: 'editor' };
+      const list = await names({ principal: editor, connectionCap: 'admin' });
+      expect(list).toContain('rename_note');
+      expect(list).not.toContain('set_roles');
+    });
+
+    it('a cap below the default narrows the agent', async () => {
+      const list = await names({ connectionCap: 'viewer' });
+      expect(list).toEqual(['list_notes', 'get_note']);
+    });
+
+    it('lists sensitive, confirm and page-only actions at no cap, and runs the admin action at admin', async () => {
+      const { call, rpc, grants } = await start({ connectionCap: 'admin' });
+      const list = ((await rpc('tools/list')).json.result.tools as { name: string }[]).map(
+        (t) => t.name,
+      );
+      for (const never of ['change_password', 'delete_all', 'grant_access']) {
+        expect(list).not.toContain(never);
+      }
+      expect((await call('set_roles')).result.content[0].text).toMatch(/Not allowed yet/);
+      grants.grant('c1', 'set_roles');
+      expect((await call('set_roles')).result.isError).toBe(false);
+      expect(
+        (await rpc('tools/call', { name: 'grant_access', arguments: {} })).json.error.code,
+      ).toBe(-32602);
+    });
   });
 
   it('runs reads at once and writes only once granted, and a revoke works at once', async () => {

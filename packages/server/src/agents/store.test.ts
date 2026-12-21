@@ -109,6 +109,7 @@ for (const target of TEST_TARGETS) {
       );
       expect(ids).toContain('001_app');
       expect(ids).toContain('server:001_agent_access');
+      expect(ids).toContain('server:002_agent_role_cap');
     });
 
     it("names no foreign key to the app's users table", async () => {
@@ -124,7 +125,11 @@ for (const target of TEST_TARGETS) {
       const s = store();
       const first = await s.authenticate(token);
       expect(first?.principal.role).toBe('editor');
-      expect(first?.connection).toEqual({ id: connectionId, clientName: 'My client' });
+      expect(first?.connection).toEqual({
+        id: connectionId,
+        clientName: 'My client',
+        roleCap: null,
+      });
       users.set('u-auth', person('u-auth', 'viewer'));
       expect((await s.authenticate(token))?.principal.role).toBe('viewer');
     });
@@ -227,6 +232,61 @@ for (const target of TEST_TARGETS) {
       expect(await s.revokeWrite(connectionId, 'rename_note', { userId: 'u-grant' })).toBe(true);
       expect(await s.revokeWrite(connectionId, 'rename_note', { userId: 'u-grant' })).toBe(false);
       expect(await s.grants.allows(connectionId, 'rename_note')).toBe(false);
+    });
+
+    it("sets a connection's role cap for its own person only, and authenticate returns it", async () => {
+      users.set('u-cap', person('u-cap', 'admin'));
+      const s = store();
+      const { connectionId, token } = await seed('u-cap');
+      expect((await s.connection(connectionId))?.roleCap).toBeNull();
+      expect(await s.setRoleCap({ connectionId, userId: 'u-other', roleCap: 'admin' })).toBe(false);
+      expect((await s.connection(connectionId))?.roleCap).toBeNull();
+      expect(await s.setRoleCap({ connectionId, userId: 'u-cap', roleCap: 'admin' })).toBe(true);
+      expect((await s.authenticate(token))?.connection.roleCap).toBe('admin');
+      expect((await s.listConnections('u-cap'))[0]?.roleCap).toBe('admin');
+      expect(await s.setRoleCap({ connectionId, userId: 'u-cap', roleCap: null })).toBe(true);
+      expect((await s.authenticate(token))?.connection.roleCap).toBeNull();
+    });
+
+    it('will not set a cap on a revoked or ended connection, or on one that is not there', async () => {
+      const s = store();
+      const revoked = await seed('u-cap2');
+      await s.revokeConnection(revoked.connectionId, { userId: 'u-cap2' });
+      expect(
+        await s.setRoleCap({
+          connectionId: revoked.connectionId,
+          userId: 'u-cap2',
+          roleCap: 'admin',
+        }),
+      ).toBe(false);
+      const ended = await seed('u-cap2', { expiresAt: plus(-DAY) });
+      expect(
+        await s.setRoleCap({
+          connectionId: ended.connectionId,
+          userId: 'u-cap2',
+          roleCap: 'admin',
+        }),
+      ).toBe(false);
+      expect(await s.setRoleCap({ connectionId: 'nope', userId: 'u-cap2', roleCap: 'admin' })).toBe(
+        false,
+      );
+    });
+
+    it('shortens a connection with expiresAt and never lengthens it', async () => {
+      const s = store();
+      const { connectionId } = await seed('u-cap3', { expiresAt: plus(90 * DAY) });
+      const set = (expiresAt: Date) =>
+        s.setRoleCap({ connectionId, userId: 'u-cap3', roleCap: 'admin', expiresAt });
+      expect(await set(plus(14 * DAY))).toBe(true);
+      expect((await s.connection(connectionId))?.expiresAt).toBe(plus(14 * DAY).toISOString());
+      // a later date never lengthens it; the cap is still set
+      expect(await set(plus(30 * DAY))).toBe(true);
+      expect((await s.connection(connectionId))?.expiresAt).toBe(plus(14 * DAY).toISOString());
+      // already short: lowering the cap without an expiry leaves it alone
+      expect(await s.setRoleCap({ connectionId, userId: 'u-cap3', roleCap: null })).toBe(true);
+      const after = await s.connection(connectionId);
+      expect(after?.expiresAt).toBe(plus(14 * DAY).toISOString());
+      expect(after?.roleCap).toBeNull();
     });
 
     it('will not grant on a connection that is revoked', async () => {
