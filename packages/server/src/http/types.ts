@@ -1,7 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ErrorStore } from '../errors/store.ts';
 import type { Logger } from '../log/logger.ts';
 import type { AppAuthLevel, AppRole } from '../register.ts';
 import type { ObjectSchema, Schema } from '../schema.ts';
+import type { FinishedSpan, Span, Tracer } from '../trace/types.ts';
 import type { LogQueryRule } from './log-path.ts';
 
 /* The HTTP framework's types. The framework knows routes, auth levels and the
@@ -51,6 +53,9 @@ export interface RequestContext {
   /** The validated JSON body of a route declared `input: { json }` (the router read and checked
       it before the handler ran). `undefined` for every other route. `defineRoute` types it. */
   body?: unknown;
+  /** The request's server span, only when the server was given `observe`. Never put a request
+      value on it: `setAttribute` drops any key outside the allowlist (`@apps/server/trace`). */
+  span?: Span;
 }
 
 /** What a route does with the request body, declared beside its auth level. Required on every
@@ -125,4 +130,18 @@ export interface ApiDeps {
       answered. */
   shield?: (req: IncomingMessage, res: ServerResponse, url: URL) => boolean;
   startedAt?: number;
+  /** Tracing and error capture for the HTTP layer (README, "Wiring tracing and error alerts").
+      Without it nothing here changes: no span, no new log field, no capture. */
+  observe?: {
+    tracer: Tracer;
+    /** Captures unexpected errors (an ErrorStore). */
+    errors?: Pick<ErrorStore, 'capture'>;
+    /** Recent spans, to store the failed request's spans with its group. */
+    recent?: { take(traceId: string): FinishedSpan[] };
+    /** An incoming `traceparent` header: 'ignore' (default) or 'link'. There is no 'parent' mode:
+        an outside caller must not choose our trace id or sampling (SPEC section 3.C). */
+    incomingTraceparent?: 'ignore' | 'link';
+    /** Paths that never make a span. Default ['/api/health']. */
+    untraced?: readonly string[];
+  };
 }

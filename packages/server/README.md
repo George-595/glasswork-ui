@@ -27,6 +27,8 @@ every app on its next bump. The design and the plan for what comes next are in
 | `@apps/server/limits` | `RateStore` with `memoryRateStore` and `databaseRateStore` (insert-first counting across instances, hashed keys, a hit survives the caller's rollback, closed when the database is down unless `failOpen`), `sweep`; table `rate_limit_hits` (`platform:003_rate_limits`). On SQLite never call the database store's `hit` inside a transaction: its own write waits on that transaction's lock and hangs |
 | `@apps/server/auth` | `createAuthService` (`login` and `loginWithVerifiedEmail` share one counted, gated, noticed, padded path; `proven` skips only the email-wide limit; `viewAs`, `sessions.pinnedColumn`), `createTokenService`, `createCredentialsService`, `createAccountService`, `hashPassword`, `verifyPassword`, `checkPasswordPolicy` (`extraBlocked`), `toSessionUser`, `effectiveRole`; refusals via `createError` |
 | `@apps/server/llm` | Anthropic and Gemini adapters and `createLlmClient`: `effort`, `jsonSchema`, `cacheSystem`, `cache`, images, `forceTool`, cache token counts, `onUsage`; a stream that fails part-way keeps its billed usage; a non-loopback base is refused under `NODE_ENV=test` without an injected fetch; `LlmClient<P>` |
+| `@apps/server/trace` | the package's own tracer, shaped on `@opentelemetry/api` (no SDK, no dependency): `createTracer`, `noopTracer`, sinks (`memorySink`, `logSink`, `recentTraces`), `parseTraceparent`, the attribute allowlist and span-name pattern that keep every request value off a span, `fromOtelApi` to swap in the official API. Nothing is exported; off until an app passes a tracer (`src/trace/README.md`) |
+| `@apps/server/errors` | error groups in the app's own database: `createErrorStore` (`capture` never throws or blocks), the versioned fingerprint, `ERROR_MIGRATIONS` (namespace `errors`), alert rules (new, regressed, rising), the delivery outbox `errorDelivery` and `watchProcess` (`src/errors/README.md`) |
 | `@apps/server/db` | one `DbClient` over SQLite (`node:sqlite`), Postgres (`pg`) and MySQL (`mysql2`); transactions, after-commit hooks, the migrator with namespaced sets, `verifySchema`, introspection |
 | `@apps/server/db/testing` | `openTestDb(target, { migrations })` for tests on all three databases |
 | `@apps/server/log` | JSON-lines logger |
@@ -75,6 +77,19 @@ createApiServer({ routes: [...appRoutes, ...oauth.routes, ...createMcpRoutes({ .
 ```
 
 `/.well-known/` and `/oauth/` are not under `/api`: without `routedPrefixes` (`isRouted`, `http/server.ts`) the static files and the app shell answer them. The `users` table is the app's, so the agent tables have no foreign key to it: the app calls `store.forgetUser(id)` when it deletes a person, `store.revokeAllForUser(id, reason)` on a password change or "sign out everywhere", and `store.sweep()` daily. `resource` (the MCP URL, the audience every token is compared to) and `ip` (the caller's address, which `/oauth/authorize`, `/oauth/token` and `/oauth/revoke` are limited by) are required: behind a proxy the socket address is the proxy's, so pass the app's own. `allowHttpClientIds` is for tests and throws when `NODE_ENV` is `production`; so does `devClient`, a pre-registered client (`glasswork-mcp-proof`, any loopback callback) that lets a local run complete the sign-in, which no real client document can (the fetch refuses `http:` and loopback addresses). `npx glasswork-mcp-proof --base <url> --email … --password … --read <action> --write <action>` (`scripts/mcp-oauth-proof.mjs`, plain Node) runs the whole flow against a running app with that client and exits 0 only if every step matched: 401 challenge, both metadata documents, PKCE sign-in, consent, tools, a read, a refused write, the grant, the write, the audit rows, a revoke. A wrong `code_verifier` burns the code on purpose (a thief with the code must not get to keep guessing); the honest client starts again. `clientHosts` entries match exactly like `redirectHosts`; write `*.example` to allow subdomains. Redirect hosts are deny-by-default (loopback callbacks excepted); the app's consent page calls `readRequest` / `approveRequest` / `denyRequest` through actions marked `agent: false`.
+
+## Wiring tracing and error alerts
+
+Both are opt-in; an app that passes neither behaves exactly as on 1.0.62 (no span, no new log field, no capture). Make one tracer and one error store, then give the HTTP server an `observe`:
+
+```ts
+const recent = recentTraces();
+const tracer = createTracer({ service: { name: 'my-app', version: RELEASE }, sinks: [logSink(log), recent] });
+const errors = createErrorStore({ db, log, release: RELEASE, enqueue });  // migrate(db, [..., { namespace: 'errors', migrations: ERROR_MIGRATIONS }])
+createApiServer({ ..., observe: { tracer, errors, recent } });
+```
+
+Every request then makes one `server` span named by the route template (`GET /api/things/:id`, never the path), and every log line of the request carries `traceId` and `spanId`. An unexpected error (never an `HttpError`) marks the span, and after the span has ended the server hands the error and the request's spans to `errors.capture`. An incoming `traceparent` is ignored unless `incomingTraceparent: 'link'`, and then it is a link, never the parent: an outside caller does not choose our trace id or sampling. `/api/health` makes no span (`untraced`). Nothing leaves the process; there is no exporter.
 
 ## Adopting the platform tables (`docs/SERVER-PLATFORM.md`)
 

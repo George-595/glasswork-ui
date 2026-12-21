@@ -6,6 +6,7 @@ import { constants, createBrotliCompress, createGzip } from 'node:zlib';
 import { errorFields, type Logger } from '../log/logger.ts';
 import { acceptedEncoding, addVary, type Encoding } from './encoding.ts';
 import { createInternalGet, type InternalGet } from './internal.ts';
+import { recordUnexpected } from './router.ts';
 import { inlineScriptHashes, securityHeaders } from './security-headers.ts';
 import type { ApiDeps, Principal } from './types.ts';
 
@@ -330,6 +331,7 @@ export function createSsrHandler(
       return true;
     } catch (err) {
       if (err instanceof Error) opts.source.fixStacktrace?.(err);
+      recordUnexpected(res, 'ssr', 'page', err, requestId);
       log.error('page render failed', errorFields(err));
       plain(res, 500, 'Something went wrong on the server.');
       return true;
