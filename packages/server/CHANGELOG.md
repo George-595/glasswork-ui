@@ -24,7 +24,8 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
   loopback callback so a local run can sign in (throws when `NODE_ENV` is `production`); the
   `glasswork-mcp-proof` script (`scripts/mcp-oauth-proof.mjs`, plain Node, in the server tarball)
   runs the whole sign-in, a read, a refused and a granted write, the audit and a revoke against a
-  running app; and a conformance test drives the door with `@modelcontextprotocol/sdk` 1.32.2 and
+  running app on this machine (any other `--base` needs `--allow-remote-base`; it follows only its
+  own loopback callback); and a conformance test drives the door with `@modelcontextprotocol/sdk` 1.32.2 and
   `@modelcontextprotocol/client` 2.5.0 (exact devDependencies, never shipped).
 - **Added** (W1) the template wires `AGENT_DEV_CLIENT` (the dev client; the env refuses it in
   production) and `AGENT_CLIENT_HOSTS` (hosts a client metadata document may come from; empty keeps

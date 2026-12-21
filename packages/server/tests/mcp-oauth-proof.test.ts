@@ -117,3 +117,28 @@ describe.skipIf(!target)('glasswork-mcp-proof against the real door', () => {
     expect(out.some((l) => l.startsWith('FAIL') && l.includes('before a grant'))).toBe(true);
   });
 });
+
+describe('glasswork-mcp-proof options', () => {
+  const base = ['--email', 'a@example.test', '--read', 'r', '--write', 'w'];
+  const parse = (host: string, extra: string[] = []) =>
+    parseArgs(['--base', host, ...base, ...extra], { PROOF_PASSWORD: 'x' });
+
+  it('accepts this machine as --base', () => {
+    for (const host of ['http://127.0.0.1:3000', 'http://[::1]:3000', 'http://localhost:3000']) {
+      expect(parse(host).base).toBe(new URL(host).origin);
+    }
+  });
+
+  it('refuses any other --base unless --allow-remote-base is passed', () => {
+    for (const host of [
+      'https://hub.example.com',
+      'http://127.0.0.1.example.com',
+      'http://10.0.0.5:3000',
+    ]) {
+      expect(() => parse(host)).toThrow(/--allow-remote-base/);
+    }
+    expect(parse('https://hub.example.com', ['--allow-remote-base']).base).toBe(
+      'https://hub.example.com',
+    );
+  });
+});

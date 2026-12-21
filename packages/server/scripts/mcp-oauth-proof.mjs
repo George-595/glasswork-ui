@@ -7,7 +7,7 @@
    revoke. One line per step with the HTTP status; the exit code is 0 only if every step matched.
    It never prints a token, a password or a code.
 
-     glasswork-mcp-proof --base http://127.0.0.1:3000 --email me@example.test --password '...' \
+     PROOF_PASSWORD='...' glasswork-mcp-proof --base http://127.0.0.1:3000 --email me@example.test \
        --read list_notes --write rename_note --write-input '{"id":"n1","title":"Proof"}' \
        [--client-id glasswork-mcp-proof] [--enable] [--cap admin] [--origin http://127.0.0.1:3000]
 
@@ -32,6 +32,7 @@ export const USAGE = `glasswork-mcp-proof: prove the MCP sign-in and a granted w
   --client-id <id>       the pre-registered client (default ${DEFAULT_CLIENT_ID})
   --origin <url>         the Origin the page calls send (default: --base)
   --enable               first switch agent access on (the user must be an admin)
+  --allow-remote-base    allow a --base that is not this machine (127.0.0.1, [::1] or localhost)
   --cap <role>           call set_agent_role_cap for the connection before listing tools
   --help                 this text
 `;
@@ -48,17 +49,18 @@ const VALUE_FLAGS = [
   'origin',
   'cap',
 ];
-const BOOLEAN_FLAGS = ['enable', 'help'];
+const BOOLEAN_FLAGS = ['enable', 'help', 'allow-remote-base'];
+const LOOPBACK_HOSTS = ['127.0.0.1', '[::1]', 'localhost'];
 
 /** Arguments to options, or an Error that says what is wrong. */
 export function parseArgs(argv, env = {}) {
-  const out = { clientId: DEFAULT_CLIENT_ID, enable: false, help: false };
+  const out = { clientId: DEFAULT_CLIENT_ID, enable: false, help: false, allowRemoteBase: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (!arg.startsWith('--')) throw new Error(`unexpected argument: ${arg}`);
     const [name, inline] = arg.slice(2).split(/=(.*)/s, 2);
     if (BOOLEAN_FLAGS.includes(name)) {
-      out[name] = true;
+      out[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = true;
       continue;
     }
     if (!VALUE_FLAGS.includes(name)) throw new Error(`unknown option: --${name}`);
@@ -79,6 +81,11 @@ export function parseArgs(argv, env = {}) {
   }
   if (base.protocol !== 'http:' && base.protocol !== 'https:')
     throw new Error('--base must be http: or https:');
+  /* the proof signs a test user in with a password: refuse anything but this machine unless asked */
+  if (!LOOPBACK_HOSTS.includes(base.hostname) && !out.allowRemoteBase)
+    throw new Error(
+      '--base must be this machine (127.0.0.1, [::1] or localhost); pass --allow-remote-base to override',
+    );
   out.base = base.origin;
   out.origin ??= out.base;
   for (const key of ['writeInput', 'readInput']) {
@@ -240,7 +247,10 @@ export async function runProof(options, { fetch: fetchImpl = fetch, log = consol
     const approve = await action('approve_agent_request', { requestId });
     const redirectTo = approve.json?.result?.redirectTo;
     step(
-      approve.status === 200 && Boolean(redirectTo),
+      approve.status === 200 &&
+        typeof redirectTo === 'string' &&
+        /* follow only our own loopback callback, never a URL the server picked */
+        redirectTo.startsWith(`${redirectUri}?`),
       approve.status,
       'approve_agent_request: the app sends the person back to the client',
     );
