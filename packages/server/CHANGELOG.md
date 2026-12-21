@@ -24,6 +24,9 @@ actions are refused over MCP).
   `assertContractAgrees` an `approvals` flag, and `inputDigest`, `redactedText` and
   `memoryApprovals` are exported. The template adds `list_agent_approvals` and
   `decide_agent_approval` (both `agent: false`) and a "Waiting for you" list on `/account/agents`.
+- An input whose redacted summary is over 4,000 characters is refused (`too_large_to_approve`)
+  instead of being shown cut short. Redaction stays top-level (`redact` names fields): keep
+  secrets out of nested input on `confirm` actions.
 
 ## 1.0.61
 

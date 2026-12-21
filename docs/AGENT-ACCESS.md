@@ -98,7 +98,10 @@ on a page that shows what is being approved, and the next identical call runs on
 - The row stores a SHA-256 of the canonical input (keys sorted) and `input_summary`, the audit
   row's redaction of the input (`redact` fields replaced, long strings as their length). The page
   shows the action's title and that summary, so what is approved is what is shown, and a secret is
-  never shown. Only the same action with the same input matches the approval.
+  never shown. Only the same action with the same input matches the approval. Redaction is by
+  top-level field name, as in the audit row: a `confirm` action must not take a secret inside a
+  nested object or array, or that value is shown. An input whose summary is over 4,000
+  characters is refused ("too long to show for approval") rather than shown cut short.
 - The person's decision is `UPDATE ... WHERE id AND status = 'pending'` on their own live
   connection (the page actions `list_agent_approvals` and `decide_agent_approval`, `agent: false`).
   An approval lasts 24 hours and runs one call: the door consumes it with

@@ -671,6 +671,43 @@ describe('MCP door: declared outputs', () => {
     const text = (r: { result: { content: { text: string }[] } }) =>
       r.result.content[0]?.text ?? '';
 
+    it('never offers an input too long to show whole for approval', async () => {
+      const tagged: string[][] = [];
+      const approvals = memoryApprovals();
+      const { call, grants } = await start({
+        actions: [
+          ...confirmActions,
+          defineAction({
+            name: 'tag_notes',
+            title: 'Tag notes',
+            description: 'Tags notes.',
+            effect: 'write',
+            role: 'editor',
+            confirm: true,
+            input: {
+              type: 'object',
+              properties: { tags: { type: 'array', items: { type: 'string' } } },
+              required: ['tags'],
+              additionalProperties: false,
+            },
+            run: async (_c, i) => {
+              tagged.push(i.tags);
+              return {};
+            },
+          }),
+        ],
+        approvals,
+      });
+      grants.grant('c1', 'tag_notes');
+      const tags = Array.from({ length: 300 }, (_, n) => `a-fairly-long-tag-${n}`);
+      const big = await call('tag_notes', { tags });
+      expect(big.result.isError).toBe(true);
+      expect(text(big)).toMatch(/too long to show for approval/);
+      expect(approvals.rows).toHaveLength(0);
+      expect(tagged).toEqual([]);
+      expect(text(await call('tag_notes', { tags: tags.slice(0, 3) }))).toMatch(/Needs your OK/);
+    });
+
     it('without approvals nothing changes: confirm stays refused and unlisted', async () => {
       removals.length = 0;
       const { call, rpc, grants } = await start({ actions: confirmActions });

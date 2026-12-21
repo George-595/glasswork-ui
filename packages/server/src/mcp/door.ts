@@ -426,11 +426,21 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
             const input = registry.check(action, args);
             const digest = inputDigest(input);
             if (!(await approvals.consume(connectionId, action.name, digest))) {
+              /* the person approves exactly what they read: an input too long to show whole is
+                 never offered for approval, rather than shown cut short */
+              const summary = redactedText(action, input);
+              if (summary.length > SUMMARY_MAX) {
+                await finish('refused', 'too_large_to_approve');
+                return {
+                  text: `This call's input is too long to show for approval (${summary.length} characters; the most is ${SUMMARY_MAX}). Make the change in smaller calls.`,
+                  isError: true,
+                };
+              }
               const id = await approvals.request({
                 connectionId,
                 action: action.name,
                 digest,
-                summary: redactedText(action, input).slice(0, SUMMARY_MAX),
+                summary,
                 at: now(),
               });
               await finish('refused', 'needs_approval');
