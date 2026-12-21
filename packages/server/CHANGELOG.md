@@ -3,6 +3,25 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.64
+
+Non-breaking and opt-in: an app that passes no `tracer` and no `errors` behaves exactly as in 1.0.63.
+
+- **Added** `@apps/server/trace`: a zero-dependency tracer (W3C `traceparent`, head sampling, an
+  allowlist of span attribute keys, span names from route templates only), log and in-memory
+  sinks, and `fromOtelApi`, an adapter over `@opentelemetry/api` with a conformance test.
+- **Added** `@apps/server/errors`: error groups by fingerprint (migration namespace `errors`),
+  `capture` from requests, actions, MCP calls, jobs and streams, alert rules (new, back, rising)
+  with an outbox (`sending` lease, bucketed dedupe keys, a daily cap and quiet hours) and
+  `watchProcess` for uncaught errors. Nothing personal is stored: messages are reduced to their
+  type and location.
+- **Added** spans around requests, actions, MCP calls, jobs, database queries (`tracedDb`; wrap it
+  as `withAfterCommit(tracedDb(raw))`) and model calls (`createLlmClient` takes `tracer`).
+- **Added** bin `glasswork-trace-proof` (loopback `--base` only unless `--allow-remote-base`).
+- **ui:** `Badge` takes an `icon`.
+- **Template:** tracing and error capture off unless `TRACING` is set; admin actions
+  `list_errors`, `get_error`, `set_error_status`; the Errors page at `/admin/errors`.
+
 ## 1.0.63
 
 - **Fixed** `memoryApprovals` (the in-memory approval store for tests) takes every expiry from
