@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type Action, isFileOutput, needsGrant, outputFormOf } from '../actions/define.ts';
-import { dispatch } from '../actions/dispatch.ts';
+import { dispatch, gateRequestFor } from '../actions/dispatch.ts';
 import { actionBodyLimit } from '../actions/http.ts';
 import { ActionError, type ActionRegistry, outputProblem } from '../actions/registry.ts';
 import { sniffFileType } from '../files.ts';
@@ -24,8 +24,9 @@ import {
    - Read-only by default. Reads and visuals run; a write runs only once the person granted it
      to this connection (`grants`), checked on every call, so a revoke works at once. Ungranted
      writes are still listed, marked, so a grant works without the client reconnecting.
-   - Never: sensitive actions, `agent: false` actions, and actions that ask the person first
-     (`confirm`), which are done in the app.
+   - Never: sensitive actions and `agent: false` actions. Actions that ask the person first
+     (`confirm`) are refused too, unless the app gave the door `approvals`: then a call makes a
+     pending approval the person decides on in the app, and an approved one runs once.
    - Capped: an agent runs with at most its connection's own cap (else `roleCap`), and never above
      its person's own role.
    - Audited: a row before the action runs, completed after, reads included. */
@@ -62,6 +63,23 @@ export interface AgentAudit {
   finish(id: string, outcome: AuditOutcome, durationMs: number, code?: string): Promise<void>;
 }
 
+/** Approval links for `confirm` actions (docs/AGENT-ACCESS.md). The app's store implements it. */
+export interface AgentApprovals {
+  /** An approved, unexpired row for (connection, action, digest), consumed:
+      `UPDATE ... SET status = 'used' WHERE id = ? AND status = 'approved'`; true on
+      rowsAffected = 1, so one approval runs one call. */
+  consume(connectionId: string, action: string, digest: string): Promise<boolean>;
+  /** A pending row (24 h), reusing an unexpired pending one for the same triple; returns its id.
+      `summary` is the audit row's redaction of the input: what the page shows. */
+  request(entry: {
+    connectionId: string;
+    action: string;
+    digest: string;
+    summary: string;
+    at: Date;
+  }): Promise<string>;
+}
+
 export interface McpDoorOptions {
   registry: ActionRegistry;
   /** Default `/api/mcp`. */
@@ -74,6 +92,14 @@ export interface McpDoorOptions {
   authenticate(token: string): Promise<AgentSession | null>;
   grants: AgentGrants;
   audit: AgentAudit;
+  /** Opt in to `confirm` actions over MCP through an approval link: they are listed like writes
+      (a grant first), a call without an approved row makes a pending one and answers with its
+      link, and an approved row runs once. Absent: `confirm` actions are refused, as before.
+      `sensitive` never changes. */
+  approvals?: AgentApprovals;
+  /** The page a person approves on (`<base>/account/agents`); required with `approvals`. The
+      link an agent is told is `<approvalUrl>#approval-<id>`. */
+  approvalUrl?: string;
   /** False when this connection is over its rate (429). Back it with the database. */
   limit?(connectionId: string): Promise<boolean>;
   /** The highest role an agent runs with when its connection has no cap of its own. A person
@@ -204,7 +230,9 @@ const REFUSED = {
   confirm: 'This needs the person to approve it in the app; it cannot be run by an agent.',
 };
 
-export function redactedInput(action: Action, input: unknown): string {
+/** The input as the audit row keeps it: `redact` fields replaced, long strings as their length,
+    as JSON text. Never a secret, so it is what an approval page may show. */
+export function redactedText(action: Action, input: unknown): string {
   const copy: Record<string, unknown> =
     typeof input === 'object' && input !== null ? { ...(input as Record<string, unknown>) } : {};
   for (const key of action.redact) if (key in copy) copy[key] = '[redacted]';
@@ -213,14 +241,47 @@ export function redactedInput(action: Action, input: unknown): string {
     if (typeof value === 'string' && value.length > 1024)
       copy[key] = `[${value.length} characters]`;
   }
-  const text = JSON.stringify(copy);
+  return JSON.stringify(copy);
+}
+
+export function redactedInput(action: Action, input: unknown): string {
+  const text = redactedText(action, input);
   return action.effect === 'write' ? text : createHash('sha256').update(text).digest('hex');
 }
 
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value === 'object' && value !== null) {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value).sort()) {
+      out[key] = canonical((value as Record<string, unknown>)[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** SHA-256 (hex) of the input with every object's keys sorted: the same call, whatever the order
+    its fields arrived in, has the same digest. An approval is for exactly this input. */
+export function inputDigest(input: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(canonical(input ?? {})))
+    .digest('hex');
+}
+
+/** What the page shows of an approval: the redacted input, kept to a sensible length. */
+const SUMMARY_MAX = 4000;
+
 /** What an agent may see at all: the person's role (capped), never sensitive, confirm or
     page-only actions. Writes are seen; running one needs a grant. */
-export function agentVisible(registry: ActionRegistry, user: Principal, a: Action): boolean {
-  return a.agent && !a.sensitive && !a.confirm && registry.mayRun(user, a);
+export function agentVisible(
+  registry: ActionRegistry,
+  user: Principal,
+  a: Action,
+  /** The door has approval links: `confirm` actions are offered too. */
+  withApprovals = false,
+): boolean {
+  return a.agent && !a.sensitive && (withApprovals || !a.confirm) && registry.mayRun(user, a);
 }
 
 /** The tool's `outputSchema` for an action's declared output, by the form of
@@ -233,16 +294,23 @@ export function outputSchemaOf(a: Pick<Action, 'output'>): object | undefined {
     : { type: 'object', properties: { result: a.output }, required: ['result'] };
 }
 
-export function toolOf(a: Action, granted: boolean): McpToolDef {
+export function toolOf(a: Action, granted: boolean, approvals = false): McpToolDef {
   const write = a.effect === 'write';
   const outputSchema = outputSchemaOf(a);
   return {
     name: a.name,
     title: a.title,
-    description:
+    description: [
+      a.description,
       needsGrant(a) && !granted
-        ? `${a.description} (Not allowed yet: the person can allow "${a.title}" for this connection in Agent access.)`
-        : a.description,
+        ? `(Not allowed yet: the person can allow "${a.title}" for this connection in Agent access.)`
+        : '',
+      approvals && a.confirm
+        ? '(The person approves each call in the app first: the first call answers with a link.)'
+        : '',
+    ]
+      .filter((t) => t !== '')
+      .join(' '),
     inputSchema: a.input,
     ...(outputSchema ? { outputSchema } : {}),
     annotations: {
@@ -277,17 +345,21 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
   const limitBytes = Math.max(
     ordinaryBytes,
     ...options.registry.all
-      .filter((a) => a.agent && !a.sensitive && !a.confirm)
+      .filter((a) => a.agent && !a.sensitive && (options.approvals !== undefined || !a.confirm))
       .map((a) => actionBodyLimit(a, 0)),
   );
   const now = options.now ?? (() => new Date());
   const { registry } = options;
+  if (options.approvals && !options.approvalUrl) {
+    throw new Error('createMcpRoutes: `approvalUrl` is required with `approvals`');
+  }
   const instructions = [options.instructions ?? '', DATA_LINE].filter((s) => s !== '').join('\n\n');
 
   function side(session: AgentSession, ip: string, bodyBytes: number): McpServerSide {
     const user = capped(registry, session.principal, session.connection.roleCap ?? options.roleCap);
     const connectionId = session.connection.id;
-    const visible = () => registry.all.filter((a) => agentVisible(registry, user, a));
+    const visible = () =>
+      registry.all.filter((a) => agentVisible(registry, user, a, options.approvals !== undefined));
     return {
       info: options.serverInfo,
       instructions: () => instructions,
@@ -295,7 +367,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         const tools: McpToolDef[] = [];
         for (const a of visible()) {
           const granted = !needsGrant(a) || (await options.grants.allows(connectionId, a.name));
-          tools.push(toolOf(a, granted));
+          tools.push(toolOf(a, granted, options.approvals !== undefined));
         }
         return tools;
       },
@@ -331,7 +403,8 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           return { text, isError: true };
         };
         if (action.sensitive) return refuse(REFUSED.sensitive, 'sensitive');
-        if (action.confirm) return refuse(REFUSED.confirm, 'needs_approval');
+        const approvals = action.confirm ? options.approvals : undefined;
+        if (action.confirm && !approvals) return refuse(REFUSED.confirm, 'needs_approval');
         if (needsGrant(action) && !(await options.grants.allows(connectionId, action.name))) {
           return refuse(
             `Not allowed yet: the person can allow "${action.title}" for this connection in Agent access.`,
@@ -344,6 +417,29 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         let result: McpToolOutcome;
         let code: string | undefined;
         try {
+          if (approvals) {
+            /* An approval is for this exact input, checked first so a bad call never makes one,
+               and the app's gate (maintenance, demo) is asked before a request is made. One
+               approved row runs one call: consuming it is the status change. */
+            if (options.gate)
+              await options.gate({ principal: user, ...gateRequestFor(action, args) });
+            const input = registry.check(action, args);
+            const digest = inputDigest(input);
+            if (!(await approvals.consume(connectionId, action.name, digest))) {
+              const id = await approvals.request({
+                connectionId,
+                action: action.name,
+                digest,
+                summary: redactedText(action, input).slice(0, SUMMARY_MAX),
+                at: now(),
+              });
+              await finish('refused', 'needs_approval');
+              return {
+                text: `Needs your OK in the app: ${options.approvalUrl}#approval-${id}. Call again after approving.`,
+                isError: true,
+              };
+            }
+          }
           const outcome = await dispatch({
             registry,
             action,
@@ -509,4 +605,66 @@ export function memoryAudit() {
       if (row) Object.assign(row, { outcome, durationMs, ...(code ? { code } : {}) });
     },
   } satisfies AgentAudit & Record<string, unknown>;
+}
+
+/** In-memory approvals (one day), for tests and a single-process demo. `decide` plays the person. */
+export function memoryApprovals(now: () => Date = () => new Date()) {
+  type Row = {
+    id: string;
+    connectionId: string;
+    action: string;
+    digest: string;
+    summary: string;
+    status: 'pending' | 'approved' | 'denied' | 'used' | 'expired';
+    expiresAt: number;
+  };
+  const rows: Row[] = [];
+  return {
+    rows,
+    async consume(connectionId: string, action: string, digest: string) {
+      const row = rows.find(
+        (r) =>
+          r.connectionId === connectionId &&
+          r.action === action &&
+          r.digest === digest &&
+          r.status === 'approved' &&
+          r.expiresAt > now().getTime(),
+      );
+      if (!row) return false;
+      row.status = 'used';
+      return true;
+    },
+    async request(e: {
+      connectionId: string;
+      action: string;
+      digest: string;
+      summary: string;
+      at: Date;
+    }) {
+      const open = rows.find(
+        (r) =>
+          r.connectionId === e.connectionId &&
+          r.action === e.action &&
+          r.digest === e.digest &&
+          r.status === 'pending' &&
+          r.expiresAt > e.at.getTime(),
+      );
+      if (open) return open.id;
+      const id = `ap${rows.length + 1}`;
+      rows.push({
+        id,
+        connectionId: e.connectionId,
+        action: e.action,
+        digest: e.digest,
+        summary: e.summary,
+        status: 'pending',
+        expiresAt: e.at.getTime() + 86_400_000,
+      });
+      return id;
+    },
+    decide(id: string, approve: boolean) {
+      const row = rows.find((r) => r.id === id && r.status === 'pending');
+      if (row) row.status = approve ? 'approved' : 'denied';
+    },
+  } satisfies AgentApprovals & Record<string, unknown>;
 }

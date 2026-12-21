@@ -1,7 +1,13 @@
 import type { DbClient } from '../db/types.ts';
 import type { Principal } from '../http/types.ts';
 import { newId } from '../ids.ts';
-import type { AgentAudit, AgentGrants, AgentSession, AuditStart } from '../mcp/door.ts';
+import type {
+  AgentApprovals,
+  AgentAudit,
+  AgentGrants,
+  AgentSession,
+  AuditStart,
+} from '../mcp/door.ts';
 import type { AppRole } from '../register.ts';
 import { sha256Hex } from './hash.ts';
 import { bumpRateSql, iso, isoOrNull, upsertSql } from './sql.ts';
@@ -34,6 +40,23 @@ export interface AgentStoreOptions {
       compared to it, so a token issued for another audience (or none) never signs in. */
   resource: string;
   now?(): Date;
+}
+
+/** How long an approval request lives, and the one a person approved stays usable. */
+export const APPROVAL_HOURS = 24;
+export type ApprovalStatus = 'pending' | 'approved' | 'denied' | 'used' | 'expired';
+export interface ApprovalSummary {
+  id: string;
+  connectionId: string;
+  /** The connection's label, as the person named it. */
+  connectionLabel: string;
+  action: string;
+  /** The audit row's redaction of the input: what is being approved. Never a secret. */
+  summary: string;
+  status: ApprovalStatus;
+  createdAt: string;
+  decidedAt: string | null;
+  expiresAt: string;
 }
 
 export type ConnectionState = 'active' | 'revoked' | 'expired';
@@ -81,6 +104,7 @@ export interface SweepResult {
   connections: number;
   audit: number;
   rate: number;
+  approvals: number;
 }
 
 type Row = Record<string, unknown>;
@@ -161,6 +185,89 @@ export function createAgentStore(options: AgentStoreOptions) {
 
   /** The door's limit: false once this connection is over its calls per minute. */
   const limit = (connectionId: string): Promise<boolean> => hit(connectionId, perMinute);
+
+  /* Approval links for `confirm` actions. A request reuses an unexpired pending row for the same
+     (connection, action, input), so an agent that asks twice is one question to the person. */
+  const approvals: AgentApprovals = {
+    async consume(connectionId, action, digest) {
+      const at = now();
+      const [row] = await db.query(
+        `SELECT id FROM agent_approvals
+          WHERE connection_id = ? AND action = ? AND input_digest = ? AND status = 'approved' AND expires_at > ?
+          ORDER BY decided_at, id LIMIT 1`,
+        [connectionId, action.slice(0, 120), digest, at],
+      );
+      if (!row) return false;
+      const done = await db.execute(
+        "UPDATE agent_approvals SET status = 'used' WHERE id = ? AND status = 'approved'",
+        [String(row.id)],
+      );
+      return done.rowsAffected === 1;
+    },
+    async request(e) {
+      const [open] = await db.query(
+        `SELECT id FROM agent_approvals
+          WHERE connection_id = ? AND action = ? AND input_digest = ? AND status = 'pending' AND expires_at > ?
+          ORDER BY created_at, id LIMIT 1`,
+        [e.connectionId, e.action.slice(0, 120), e.digest, e.at],
+      );
+      if (open) return String(open.id);
+      const id = newId();
+      await db.execute(
+        `INSERT INTO agent_approvals (id, connection_id, action, input_digest, input_summary, status, created_at, decided_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL, ?)`,
+        [
+          id,
+          e.connectionId,
+          e.action.slice(0, 120),
+          e.digest,
+          e.summary,
+          e.at,
+          new Date(e.at.getTime() + APPROVAL_HOURS * 3_600_000),
+        ],
+      );
+      return id;
+    },
+  };
+
+  /** What waits for this person (pending and not yet expired), oldest first, with the connection
+      it came from. Only the person's own connections. */
+  async function listApprovals(userId: string): Promise<ApprovalSummary[]> {
+    const rows = await db.query(
+      `SELECT a.id, a.connection_id, c.label, a.action, a.input_summary, a.status, a.created_at, a.decided_at, a.expires_at
+         FROM agent_approvals a
+         JOIN agent_connections c ON c.id = a.connection_id
+        WHERE c.user_id = ? AND c.revoked_at IS NULL AND a.status = 'pending' AND a.expires_at > ?
+        ORDER BY a.created_at, a.id`,
+      [userId, now()],
+    );
+    return rows.map((r) => ({
+      id: String(r.id),
+      connectionId: String(r.connection_id),
+      connectionLabel: String(r.label),
+      action: String(r.action),
+      summary: String(r.input_summary),
+      status: r.status as ApprovalStatus,
+      createdAt: iso(r.created_at),
+      decidedAt: isoOrNull(r.decided_at),
+      expiresAt: iso(r.expires_at),
+    }));
+  }
+
+  /** The person approves or denies a pending request on their own live connection. False when it
+      is not theirs, is already decided or has lapsed: `UPDATE ... WHERE id AND from-state`, acting
+      on rowsAffected. */
+  async function decideApproval(id: string, approve: boolean, by: Actor): Promise<boolean> {
+    const at = now();
+    const done = await db.execute(
+      `UPDATE agent_approvals SET status = ?, decided_at = ?
+        WHERE id = ? AND status = 'pending' AND expires_at > ?
+          AND connection_id IN (
+            SELECT id FROM agent_connections WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?)`,
+      [approve ? 'approved' : 'denied', at, id, at, by.userId, at],
+    );
+    return done.rowsAffected === 1;
+  }
 
   /** The session behind an access token, or null. Everything is checked again, every call. */
   async function authenticate(accessToken: string): Promise<AgentSession | null> {
@@ -369,8 +476,23 @@ export function createAgentStore(options: AgentStoreOptions) {
     }));
   }
 
-  /** Deletes what is past its time: requests, codes, tokens, rate windows, connections that ended
-      a week ago, and audit rows older than 90 days. Run it daily from the app's jobs. */
+  /* A request or an approval nobody used lapses at its expiry; any row is deleted a week after it
+     left `pending` (decided, or lapsed). */
+  async function sweepApprovals(at: Date, weekAgo: Date): Promise<number> {
+    await db.execute(
+      "UPDATE agent_approvals SET status = 'expired' WHERE status IN ('pending', 'approved') AND expires_at < ?",
+      [at],
+    );
+    return (
+      await db.execute(
+        "DELETE FROM agent_approvals WHERE status <> 'pending' AND ((decided_at IS NOT NULL AND decided_at < ?) OR (decided_at IS NULL AND expires_at < ?))",
+        [weekAgo, weekAgo],
+      )
+    ).rowsAffected;
+  }
+
+  /** Deletes what is past its time: requests, codes, tokens, rate windows, approvals a week after they
+      left pending, connections that ended a week ago, and audit rows older than 90 days. Run it daily from the app's jobs. */
   async function sweep(at: Date = now()): Promise<SweepResult> {
     const del = async (sql: string, ...params: (Date | number)[]) =>
       (await db.execute(sql, params)).rowsAffected;
@@ -394,6 +516,7 @@ export function createAgentStore(options: AgentStoreOptions) {
         'DELETE FROM agent_audit WHERE at < ?',
         new Date(at.getTime() - AUDIT_KEEP_DAYS * DAY_MS),
       ),
+      approvals: await sweepApprovals(at, weekAgo),
     };
   }
 
@@ -410,6 +533,9 @@ export function createAgentStore(options: AgentStoreOptions) {
   return {
     grants,
     audit,
+    approvals,
+    listApprovals,
+    decideApproval,
     limit,
     hit,
     authenticate,

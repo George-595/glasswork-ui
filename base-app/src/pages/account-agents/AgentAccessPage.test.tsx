@@ -86,6 +86,7 @@ async function mount(
       }),
       'GET /api/agent-access/connections/c-1/grants': ok({ writes: WRITES }),
       'GET /api/agent-access/audit': ok({ entries: AUDIT }),
+      'GET /api/agent-access/approvals': ok({ approvals: [] }),
       ...opts.routes,
     },
   });
@@ -160,6 +161,81 @@ describe('AgentAccessPage', () => {
     await flush(4);
     expect(toggle('Mark a notification read').getAttribute('aria-checked')).toBe('false');
     expect(document.body.textContent).toContain('Not for agents.');
+  });
+
+  it('says nothing is waiting when no agent has asked', async () => {
+    await mount();
+    expect(text()).toContain('Waiting for you');
+    expect(text()).toContain('Nothing is waiting for you');
+  });
+
+  it('lists what an agent asked with its input, approves one, and takes it off the list', async () => {
+    let waiting = [
+      {
+        id: 'ap-1',
+        connectionId: 'c-1',
+        connectionLabel: 'My laptop',
+        action: 'delete_view',
+        title: 'Remove a saved view',
+        summary: '{"id":"view_42","note":"[redacted]"}',
+        createdAt: '2026-12-21T09:00:00.000Z',
+        expiresAt: '2026-12-22T09:00:00.000Z',
+      },
+    ];
+    const api = await mount({
+      routes: {
+        'GET /api/agent-access/approvals': () => ok({ approvals: waiting }),
+        'POST /api/agent-access/approvals/ap-1/decision': () => {
+          waiting = [];
+          return ok();
+        },
+      },
+    });
+    expect(text()).toContain('Remove a saved view');
+    expect(text()).toContain('Asked by My laptop');
+    expect(text()).toContain('view_42');
+    expect(text()).toContain('[redacted]');
+    expect(document.getElementById('approval-ap-1')).not.toBeNull();
+    await click(getByRole(document.body, 'button', 'Approve'));
+    await flush(6);
+    expect(api.calls).toContain('POST /api/agent-access/approvals/ap-1/decision');
+    expect(text()).toContain('Nothing is waiting for you');
+  });
+
+  it('denies one, and says so when it is no longer waiting', async () => {
+    const api = await mount({
+      routes: {
+        'GET /api/agent-access/approvals': ok({
+          approvals: [
+            {
+              id: 'ap-2',
+              connectionId: 'c-1',
+              connectionLabel: 'My laptop',
+              action: 'delete_view',
+              title: 'Remove a saved view',
+              summary: 'not json',
+              createdAt: '2026-12-21T09:00:00.000Z',
+              expiresAt: '2026-12-22T09:00:00.000Z',
+            },
+          ],
+        }),
+        'POST /api/agent-access/approvals/ap-2/decision': () => ({
+          status: 404,
+          body: {
+            ok: false,
+            error: {
+              code: 'approval_not_found',
+              message: 'This request is not waiting for you any more.',
+            },
+          },
+        }),
+      },
+    });
+    expect(text()).toContain('not json');
+    await click(getByRole(document.body, 'button', 'Deny'));
+    await flush(6);
+    expect(api.calls).toContain('POST /api/agent-access/approvals/ap-2/decision');
+    expect(text()).toContain('not waiting for you any more');
   });
 
   it('disconnects after a confirmation, and reloads the list', async () => {

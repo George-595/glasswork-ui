@@ -294,6 +294,8 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
       routes: ACTION_ROUTES,
       // an agent runs at most as an editor, whoever its person is
       agentRoleCap: { role: 'editor', rank: ROLE_RANK },
+      // actions that ask first are offered through an approval link
+      approvals: true,
     });
   });
 

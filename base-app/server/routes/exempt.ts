@@ -371,6 +371,20 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
     reason:
       'what the person’s agents did: managing agent access is the person’s own call, so not offered to agents',
   },
+  {
+    method: 'GET',
+    path: '/api/agent-access/approvals',
+    kind: 'mechanism',
+    reason:
+      'what the person’s agents wait to run: only the person decides, so the list is not offered to agents',
+  },
+  {
+    method: 'POST',
+    path: '/api/agent-access/approvals/:approvalId/decision',
+    kind: 'mechanism',
+    reason:
+      'the person says yes or no to an agent’s request: an agent must never approve itself, so not offered to agents',
+  },
 
   {
     method: 'GET',

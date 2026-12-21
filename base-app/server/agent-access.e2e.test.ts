@@ -335,12 +335,13 @@ describe('an agent connected by a person', () => {
     const names = grants.body.writes.map((w: Json) => w.name);
     expect(names).toContain('update_notification_preferences');
     expect(names).toContain('mark_notification_read');
+    // an action that asks first is offered too: the agent asks for an approval link
+    expect(names).toContain('delete_view');
     for (const never of [
       'change_password',
       'revoke_other_sessions',
       'update_settings',
       'invite_user',
-      'delete_view', // asks first
       'send_test_notification', // admin only
       'grant_agent_write', // not for agents
     ]) {

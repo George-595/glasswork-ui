@@ -89,6 +89,34 @@ const AUDIT_ENTRY = {
   additionalProperties: false,
 } as const;
 
+const APPROVAL = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    connectionId: { type: 'string' },
+    connectionLabel: { type: 'string' },
+    action: { type: 'string' },
+    title: { type: 'string', description: 'the action’s title, or its name if it is gone' },
+    summary: {
+      type: 'string',
+      description: 'the input as JSON, with secret fields replaced: what is being approved',
+    },
+    createdAt: dateTime(),
+    expiresAt: dateTime(),
+  },
+  required: [
+    'id',
+    'connectionId',
+    'connectionLabel',
+    'action',
+    'title',
+    'summary',
+    'createdAt',
+    'expiresAt',
+  ],
+  additionalProperties: false,
+} as const;
+
 /** A stored cap that is not a role this app has acts as the lowest role (the door ranks an unknown
     role below every known one), so it is shown as that. */
 const roleOf = (stored: string | null): Role =>
@@ -449,6 +477,70 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
       run: async (ctx, i) => {
         await own(ctx.user.id, i.connectionId);
         await store.revokeWrite(i.connectionId, i.action, { userId: ctx.user.id });
+        return {};
+      },
+    }),
+    defineAction({
+      name: 'list_agent_approvals',
+      title: 'List what agents wait to run',
+      description:
+        'The changes agents asked to make that need your OK: what, for which connection, and the input with secret fields hidden. Oldest first.',
+      effect: 'read',
+      role: 'viewer',
+      agent: false,
+      http: { method: 'GET', path: '/api/agent-access/approvals' },
+      input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { approvals: { type: 'array', items: APPROVAL } },
+        required: ['approvals'],
+        additionalProperties: false,
+      },
+      run: async (ctx) => {
+        const titles = access.titles();
+        return {
+          approvals: (await store.listApprovals(ctx.user.id)).map((a) => ({
+            id: a.id,
+            connectionId: a.connectionId,
+            connectionLabel: a.connectionLabel,
+            action: a.action,
+            title: titles.get(a.action) ?? a.action,
+            summary: a.summary,
+            createdAt: a.createdAt,
+            expiresAt: a.expiresAt,
+          })),
+        };
+      },
+    }),
+    defineAction({
+      name: 'decide_agent_approval',
+      title: 'Approve or deny an agent’s request',
+      description:
+        'Say yes or no to one change an agent asked to make. A yes lets that exact call run once, within 24 hours.',
+      effect: 'write',
+      role: 'viewer',
+      agent: false,
+      http: { method: 'POST', path: '/api/agent-access/approvals/:approvalId/decision' },
+      input: {
+        type: 'object',
+        properties: { approvalId: ID, decision: { type: 'string', enum: ['approve', 'deny'] } },
+        required: ['approvalId', 'decision'],
+        additionalProperties: false,
+      },
+      output: DONE,
+      run: async (ctx, i) => {
+        await whenOn();
+        // the caller's own connections only; not theirs, already decided or lapsed are all "not found"
+        const done = await store.decideApproval(i.approvalId, i.decision === 'approve', {
+          userId: ctx.user.id,
+        });
+        if (!done) {
+          throw new ServiceError(
+            'not_found',
+            'approval_not_found',
+            'This request is not waiting for you any more.',
+          );
+        }
         return {};
       },
     }),

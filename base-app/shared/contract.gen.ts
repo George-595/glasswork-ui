@@ -3,6 +3,7 @@ export interface ActionContract {
   approve_agent_request: { input: { requestId: string; label?: string }; output: { redirectTo: string; ok: true } };
   broadcast_notification: { input: { title: string; body?: string }; output: { recipients: number; ok: true } };
   change_password: { input: { currentPassword: string; newPassword: string }; output: { ok: true; [key: string]: unknown } };
+  decide_agent_approval: { input: { approvalId: string; decision: "approve" | "deny" }; output: { ok: true; [key: string]: unknown } };
   delete_conversation: { input: { id: string }; output: { ok: true; [key: string]: unknown } };
   delete_view: { input: { id: string }; output: { ok: true; result: { id: string }; summary?: string; visual?: Record<string, unknown> } };
   deny_agent_request: { input: { requestId: string }; output: { redirectTo: string; ok: true } };
@@ -24,6 +25,7 @@ export interface ActionContract {
   get_unread_count: { input: Record<string, unknown>; output: { unreadCount: number; ok: true } };
   grant_agent_write: { input: { connectionId: string; action: string }; output: { ok: true; [key: string]: unknown } };
   invite_user: { input: { name: string; email: string; role: "admin" | "editor" | "viewer"; sendWelcome?: boolean }; output: { user: { id: string; name: string; email: string; role: "admin" | "editor" | "viewer"; status: "active" | "invited" | "suspended"; team: string; createdAt: string; lastActiveAt: string; avatarUrl?: string | null }; ok: true } };
+  list_agent_approvals: { input: Record<string, unknown>; output: { approvals: { id: string; connectionId: string; connectionLabel: string; action: string; title: string; summary: string; createdAt: string; expiresAt: string }[]; ok: true } };
   list_agent_audit: { input: Record<string, unknown>; output: { entries: ({ id: string; connectionId: string; action: string; effect: "read" | "visual" | "write"; outcome: "ok" | "invalid" | "refused" | "error" | null; code: string | null; at: string })[]; ok: true } };
   list_agent_connections: { input: Record<string, unknown>; output: { enabled: boolean; connections: ({ id: string; clientId: string; clientName: string; label: string; createdAt: string; lastUsedAt: string | null; expiresAt: string; roleCap: "viewer" | "editor" | "admin"; capRaised: boolean })[]; defaultRoleCap: "viewer" | "editor" | "admin"; roleCapOptions: ("viewer" | "editor" | "admin")[]; ok: true } };
   list_agent_grants: { input: { connectionId: string }; output: { writes: { name: string; title: string; description: string; granted: boolean }[]; ok: true } };

@@ -43,6 +43,8 @@ export interface AgreeArgs {
   /** The role the tools were listed at: actions ranked above it are expected to be missing from
       `tools`. Without it every agent-visible action is expected. */
   agentRoleCap?: { role: string; rank: Readonly<Record<string, number>> };
+  /** The door has approval links, so `confirm` actions are listed like writes. */
+  approvals?: boolean;
 }
 
 /** Throws one error listing every way the actions, the OpenAPI document, the MCP tools, the
@@ -158,7 +160,7 @@ export function assertContractAgrees(args: AgreeArgs): void {
     (a) =>
       a.agent &&
       !a.sensitive &&
-      !a.confirm &&
+      (args.approvals === true || !a.confirm) &&
       (capRank === undefined || (rank?.[a.role] ?? Number.POSITIVE_INFINITY) <= capRank),
   );
   const toolByName = new Map(args.tools.map((t) => [t.name, t]));

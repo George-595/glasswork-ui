@@ -163,4 +163,34 @@ export const migration002: Migration = {
   up: () => ['ALTER TABLE agent_connections ADD COLUMN role_cap VARCHAR(40)'],
 };
 
-export const SERVER_MIGRATIONS: readonly Migration[] = [migration001, migration002];
+/* An agent's request to run an action that asks the person first (`confirm`), through an approval
+   link (docs/AGENT-ACCESS.md, "Approval link"). It stores the redacted input (the audit row's own
+   redaction, never a secret) so the page shows what is being approved, and a SHA-256 of the exact
+   input so only that call runs. Additive: nothing else changes. */
+export const migration003: Migration = {
+  id: '003_agent_approvals',
+  up: (driver) => {
+    const d = dialectFor(driver);
+    return [
+      `CREATE TABLE agent_approvals (
+        id ${d.id} NOT NULL,
+        connection_id ${d.id} NOT NULL,
+        action VARCHAR(120) NOT NULL,
+        input_digest CHAR(64) NOT NULL,
+        input_summary ${d.text} NOT NULL,
+        status VARCHAR(16) NOT NULL,
+        created_at ${d.timestamp} NOT NULL,
+        decided_at ${d.timestamp},
+        expires_at ${d.timestamp} NOT NULL,
+        CONSTRAINT pk_agent_approvals PRIMARY KEY (id),
+        CONSTRAINT fk_agent_approvals_connection_id FOREIGN KEY (connection_id)
+          REFERENCES agent_connections (id) ON DELETE CASCADE,
+        CONSTRAINT ck_agent_approvals_status CHECK (status IN ('pending', 'approved', 'denied', 'used', 'expired'))
+      )`,
+      'CREATE INDEX ix_agent_approvals_connection_id ON agent_approvals (connection_id)',
+      'CREATE INDEX ix_agent_approvals_expires_at ON agent_approvals (expires_at)',
+    ];
+  },
+};
+
+export const SERVER_MIGRATIONS: readonly Migration[] = [migration001, migration002, migration003];

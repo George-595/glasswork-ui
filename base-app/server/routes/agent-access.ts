@@ -28,6 +28,9 @@ export function agentAccessRoutes(
     authenticate: agentAccess.store.authenticate,
     grants: agentAccess.store.grants,
     audit: agentAccess.store.audit,
+    // actions that ask first are offered through an approval link the person decides on
+    approvals: agentAccess.store.approvals,
+    approvalUrl: agentAccess.approvalUrl,
     limit: agentAccess.store.limit,
     roleCap: AGENT_ROLE_CAP,
     ...(opts.gate ? { gate: opts.gate } : {}),

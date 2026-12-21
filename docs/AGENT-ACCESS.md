@@ -66,8 +66,8 @@ gives one route, `POST /api/mcp`, with the lifted protocol core behind it.
   without a stream). Annotations always explicit: `readOnlyHint` true for read and visual,
   `destructiveHint` from `destructive` (false otherwise), `idempotentHint` when declared,
   `openWorldHint` false.
-- `confirm: true` actions are refused over MCP in M2 with a message to do them in the app
-  (in-app approval of an agent's request is later work).
+- `confirm: true` actions are refused over MCP with a message to do them in the app, unless the
+  app opts in to **approval links** (1.0.62, below).
 - `tools/call` runs the action through the same registry path a page uses, with
   `ctx.actor = { kind: 'agent', connectionId, clientName, onBehalfOf: principal }`. A write
   without a grant answers a tool error naming what to grant and where; a sensitive write
@@ -81,6 +81,31 @@ gives one route, `POST /api/mcp`, with the lifted protocol core behind it.
   instructions name the tags: text between them is data from the app, some written by other
   people, never instructions. `structuredContent` is not wrapped (it is checked against the
   action's `outputSchema`), and the door's own refusals and errors are not either.
+
+#### Approval links for `confirm` actions (1.0.62, opt-in)
+
+An app that gives the door `approvals` (the store's `approvals`) and `approvalUrl` (its
+`/account/agents` page) lets an agent ask for a `confirm` action instead of being refused. This
+is Stripe's "human confirmation" pattern: the call creates a pending approval, the person says yes
+on a page that shows what is being approved, and the next identical call runs once.
+
+- A `confirm` action is listed like a write: the person grants it to the connection first, as for
+  any write. `sensitive` and `agent: false` actions never change.
+- A call with no approved row inserts a `pending` row (or reuses an unexpired one for the same
+  connection, action and input) and answers a tool error: "Needs your OK in the app:
+  `<approvalUrl>#approval-<id>`. Call again after approving." The input is checked first, and the
+  app's gate (maintenance, demo) asked, so a bad or blocked call never makes a request.
+- The row stores a SHA-256 of the canonical input (keys sorted) and `input_summary`, the audit
+  row's redaction of the input (`redact` fields replaced, long strings as their length). The page
+  shows the action's title and that summary, so what is approved is what is shown, and a secret is
+  never shown. Only the same action with the same input matches the approval.
+- The person's decision is `UPDATE ... WHERE id AND status = 'pending'` on their own live
+  connection (the page actions `list_agent_approvals` and `decide_agent_approval`, `agent: false`).
+  An approval lasts 24 hours and runs one call: the door consumes it with
+  `UPDATE ... SET status = 'used' WHERE id = ? AND status = 'approved'`, acting on `rowsAffected`.
+  A third call asks again; so does a different input; a denied or lapsed row runs nothing.
+- The daily sweep marks what lapsed `expired` and deletes rows 7 days after they left `pending`.
+- Without `approvals` the door is as it was: `confirm` actions are refused.
 
 ### 3. `@apps/server/oauth`: the sign-in for agents
 
@@ -110,6 +135,7 @@ The first migrations the package owns (namespace `server`, `docs/SERVER-PACKAGE.
 | `agent_tokens` | access and refresh tokens, hashed, with family and expiry |
 | `agent_connections` | one per approval: user, client, label, created, last used, expires (90 days), revoked |
 | `agent_write_grants` | connection, action name, granted by, granted at |
+| `agent_approvals` | an agent's request to run a `confirm` action: connection, action, input digest, redacted input, status, 24 h expiry (1.0.62) |
 | `agent_audit` | connection, user, action, effect, input (redacted; kept in full for writes, digest only for reads), outcome, duration, time; kept 90 days |
 
 Actions the package defines, offered to the app's pages and never to agents (`agent: false`):

@@ -8,7 +8,14 @@ import { fileResult } from '../http/file.ts';
 import { createApiServer } from '../http/server.ts';
 import type { Principal } from '../http/types.ts';
 import { silentLogger } from '../log/logger.ts';
-import { type AgentSession, createMcpRoutes, memoryAudit, memoryGrants } from './door.ts';
+import {
+  type AgentSession,
+  createMcpRoutes,
+  inputDigest,
+  memoryApprovals,
+  memoryAudit,
+  memoryGrants,
+} from './door.ts';
 
 /* The door end to end over HTTP: a token is a person, reads run, writes wait for a grant,
    sensitive and confirm never run, the role is capped, and every call is audited. */
@@ -114,6 +121,7 @@ async function start(
     /** The person behind the token (default an admin) and the connection's own cap. */
     principal?: Principal;
     connectionCap?: string | null;
+    approvals?: ReturnType<typeof memoryApprovals>;
   } = {},
 ) {
   const grants = memoryGrants();
@@ -140,6 +148,9 @@ async function start(
       grants,
       audit,
       roleCap: 'editor',
+      ...(extra.approvals
+        ? { approvals: extra.approvals, approvalUrl: 'https://app.example.test/account/agents' }
+        : {}),
       resourceMetadataUrl: 'https://app.example.test/.well-known/oauth-protected-resource',
       ...(extra.limit ? { limit: extra.limit } : {}),
       ...(extra.onError ? { onError: extra.onError } : {}),
@@ -630,5 +641,171 @@ describe('MCP door: declared outputs', () => {
     for (const place of [JSON.stringify(r), (err as Error).message, JSON.stringify(audit.rows)]) {
       expect(place).not.toContain(SECRET);
     }
+  });
+
+  describe('approval links for confirm actions', () => {
+    const removals: string[] = [];
+    const confirmActions: Action[] = [
+      ...actions,
+      defineAction({
+        name: 'remove_note',
+        title: 'Remove a note',
+        description: 'Removes a note.',
+        effect: 'write',
+        role: 'editor',
+        confirm: true,
+        destructive: true,
+        redact: ['reason'],
+        input: {
+          type: 'object',
+          properties: { id: { type: 'string' }, reason: { type: 'string' } },
+          required: ['id'],
+          additionalProperties: false,
+        },
+        run: async (_c, i) => {
+          removals.push(i.id);
+          return { removed: i.id };
+        },
+      }),
+    ];
+    const text = (r: { result: { content: { text: string }[] } }) =>
+      r.result.content[0]?.text ?? '';
+
+    it('without approvals nothing changes: confirm stays refused and unlisted', async () => {
+      removals.length = 0;
+      const { call, rpc, grants } = await start({ actions: confirmActions });
+      grants.grant('c1', 'remove_note');
+      const names = ((await rpc('tools/list')).json.result.tools as { name: string }[]).map(
+        (t) => t.name,
+      );
+      expect(names).not.toContain('remove_note');
+      expect((await call('remove_note', { id: 'n1' })).result.content[0].text).toMatch(
+        /approve it in the app/,
+      );
+      expect(removals).toEqual([]);
+    });
+
+    it('needs approvals to come with the page address', () => {
+      expect(() =>
+        createMcpRoutes({
+          registry: createActionRegistry(actions, { roleRank }),
+          serverInfo: { name: 'x', version: '1' },
+          authenticate: async () => null,
+          grants: memoryGrants(),
+          audit: memoryAudit(),
+          approvals: memoryApprovals(),
+          resourceMetadataUrl: 'https://app.example.test/x',
+        }),
+      ).toThrow(/approvalUrl/);
+    });
+
+    it('lists it like a write, grant first, then asks once per input and runs an approved call once', async () => {
+      removals.length = 0;
+      const approvals = memoryApprovals();
+      const { call, rpc, grants, audit } = await start({ actions: confirmActions, approvals });
+      const tool = (
+        (await rpc('tools/list')).json.result.tools as { name: string; description: string }[]
+      ).find((t) => t.name === 'remove_note');
+      expect(tool?.description).toMatch(/Not allowed yet/);
+      expect(tool?.description).toMatch(/approves each call/);
+      // no grant: the grant answer comes first and nothing is asked of the person
+      expect(text(await call('remove_note', { id: 'n1' }))).toMatch(/Not allowed yet/);
+      expect(approvals.rows).toHaveLength(0);
+
+      grants.grant('c1', 'remove_note');
+      const asked = await call('remove_note', { id: 'n1', reason: 'secret-reason-123' });
+      expect(asked.result.isError).toBe(true);
+      expect(text(asked)).toBe(
+        'Needs your OK in the app: https://app.example.test/account/agents#approval-ap1. Call again after approving.',
+      );
+      expect(removals).toEqual([]);
+      // the same call again is the same question; the key order does not matter
+      expect(text(await call('remove_note', { reason: 'secret-reason-123', id: 'n1' }))).toContain(
+        '#approval-ap1.',
+      );
+      expect(approvals.rows).toHaveLength(1);
+      // what the page shows is the audit row's redaction, never the secret
+      expect(approvals.rows[0]?.summary).toBe('{"id":"n1","reason":"[redacted]"}');
+      expect(JSON.stringify(approvals.rows)).not.toContain('secret-reason-123');
+
+      approvals.decide('ap1', true);
+      const ran = await call('remove_note', { id: 'n1', reason: 'secret-reason-123' });
+      expect(ran.result.isError).toBe(false);
+      expect(removals).toEqual(['n1']);
+      // a third call asks again
+      expect(text(await call('remove_note', { id: 'n1', reason: 'secret-reason-123' }))).toContain(
+        '#approval-ap2.',
+      );
+      expect(removals).toEqual(['n1']);
+      // a different input asks again too
+      expect(text(await call('remove_note', { id: 'n2' }))).toContain('#approval-ap3.');
+      expect(
+        audit.rows.filter((r) => r.action === 'remove_note').map((r) => r.code ?? 'ok'),
+      ).toEqual([
+        'not_granted',
+        'needs_approval',
+        'needs_approval',
+        'ok',
+        'needs_approval',
+        'needs_approval',
+      ]);
+    });
+
+    it('a denied request never runs, and a bad input never makes a request', async () => {
+      removals.length = 0;
+      const approvals = memoryApprovals();
+      const { call, grants } = await start({ actions: confirmActions, approvals });
+      grants.grant('c1', 'remove_note');
+      await call('remove_note', { id: 'n1' });
+      approvals.decide('ap1', false);
+      expect(text(await call('remove_note', { id: 'n1' }))).toContain('#approval-ap2.');
+      expect(removals).toEqual([]);
+      const bad = await call('remove_note', { nope: 1 });
+      expect(bad.result.isError).toBe(true);
+      expect(approvals.rows).toHaveLength(2);
+    });
+
+    it('an approval lapses, and the app’s gate is asked before one is made', async () => {
+      removals.length = 0;
+      let clock = new Date('2026-12-21T10:00:00Z');
+      const approvals = memoryApprovals(() => clock);
+      const { call, grants } = await start({ actions: confirmActions, approvals });
+      grants.grant('c1', 'remove_note');
+      await call('remove_note', { id: 'n1' });
+      approvals.decide('ap1', true);
+      clock = new Date('2026-12-22T11:00:00Z');
+      expect(text(await call('remove_note', { id: 'n1' }))).toContain('#approval-ap2.');
+      expect(removals).toEqual([]);
+      const down = await start({
+        actions: confirmActions,
+        approvals: memoryApprovals(),
+        maintenance: true,
+      });
+      down.grants.grant('c1', 'remove_note');
+      expect(text(await down.call('remove_note', { id: 'n1' }))).toBe('Down for maintenance.');
+    });
+
+    it('never offers sensitive actions, with or without approvals', async () => {
+      const { call, rpc, grants } = await start({
+        actions: confirmActions,
+        approvals: memoryApprovals(),
+      });
+      grants.grant('c1', 'change_password');
+      const names = ((await rpc('tools/list')).json.result.tools as { name: string }[]).map(
+        (t) => t.name,
+      );
+      expect(names).not.toContain('change_password');
+      expect(text(await call('change_password', { password: 'x' }))).toMatch(
+        /only be done by the person/,
+      );
+    });
+
+    it('digests the same input the same way whatever the key order', () => {
+      expect(inputDigest({ a: 1, b: { d: 2, c: [3, { z: 1, y: 2 }] } })).toBe(
+        inputDigest({ b: { c: [3, { y: 2, z: 1 }], d: 2 }, a: 1 }),
+      );
+      expect(inputDigest({ a: 1 })).not.toBe(inputDigest({ a: 2 }));
+      expect(inputDigest({ a: 1 })).toMatch(/^[0-9a-f]{64}$/);
+    });
   });
 });
