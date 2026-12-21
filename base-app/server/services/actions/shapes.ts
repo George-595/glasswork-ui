@@ -68,7 +68,9 @@ export const LABEL_VALUE = {
   additionalProperties: false,
 } as const;
 
-/** The settings a person may see: every key they may read is present, the others are absent. */
+/** The settings a person may see: every key they may read is present, the others are absent.
+    A key added to the settings registry (`services/settings.ts`) must be added here too: the
+    shape is closed, so the output check refuses a reply with a key it does not list. */
 export const SETTINGS = {
   type: 'object',
   properties: {
