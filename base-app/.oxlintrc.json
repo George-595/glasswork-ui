@@ -106,7 +106,7 @@
                 "message": "Only core/ui touches the UI kit."
               },
               {
-                "group": ["**/server/**", "pg", "mysql2", "node:*"],
+                "group": ["**/server/**", "!@apps/server/client", "pg", "mysql2", "node:*"],
                 "message": "The client never imports server code."
               },
               {
@@ -231,7 +231,15 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
+                "group": [
+                  "react",
+                  "react-dom",
+                  "react/*",
+                  "@apps/ui",
+                  "~/**",
+                  "**/src/**",
+                  "!**/src/core/api/routes.gen.ts"
+                ],
                 "message": "The server never imports client code."
               }
             ]

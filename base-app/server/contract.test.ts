@@ -118,6 +118,12 @@ const pageJson = async (method: string, path: string, cookie: string, body?: unk
   return { status: res.status, body: (await res.json()) as Json };
 };
 
+/* A step of the set-up that must go as expected (a standalone `expect` is not allowed in a hook). */
+function is<T>(actual: T, expected: T): void {
+  if (actual !== expected)
+    throw new Error(`set-up: expected ${String(expected)}, got ${String(actual)}`);
+}
+
 /* The agent: no cookie, no Origin, a bearer token. */
 let token = '';
 const rpc = async (method: string, params: object = {}) => {
@@ -288,9 +294,7 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
   let assistantTools: { name: string; input_schema: object }[] = [];
 
   beforeAll(async () => {
-    expect((await pageJson('PUT', '/api/settings', admin, { 'agents.enabled': true })).status).toBe(
-      200,
-    );
+    is((await pageJson('PUT', '/api/settings', admin, { 'agents.enabled': true })).status, 200);
     const connected = await connectAgent(admin);
     token = connected.access;
     // every write the person may allow is allowed: the tools are the same, the proofs can run
@@ -306,7 +310,7 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
         admin,
         {},
       );
-      expect(r.status).toBe(200);
+      is(r.status, 200);
     }
     tools = (await rpc('tools/list')).json.result.tools;
 
@@ -320,7 +324,7 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
     const run = await page('POST', '/api/agent/stream', admin, {
       message: 'hello',
     });
-    expect(run.status).toBe(200);
+    is(run.status, 200);
     for await (const _event of parseSse(run.body as ReadableStream<Uint8Array>)) {
       // read to the end
     }
@@ -328,7 +332,7 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
       name: t.name,
       input_schema: t.inputSchema,
     }));
-    expect(assistantTools.length).toBeGreaterThan(5);
+    is(assistantTools.length > 5, true);
   });
 
   it('says one thing', () => {
