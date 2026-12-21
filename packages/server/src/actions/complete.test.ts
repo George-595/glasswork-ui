@@ -199,10 +199,10 @@ describe('exemption kinds', () => {
 
 describe('assertAgentComplete, strict or not', () => {
   it('warns once, naming every new finding, and does not throw without strict', () => {
-    const warn = vi.fn();
+    const warn = vi.fn<(message: string) => void>();
     expect(() => assertAgentComplete(mixedRoutes, mixed, [health], { warn })).not.toThrow();
     expect(warn).toHaveBeenCalledTimes(1);
-    const message = String(warn.mock.calls[0]?.[0]);
+    const message = warn.mock.calls[0]?.[0] ?? '';
     expect(message).toMatch(/^4 agent-completeness findings \(pass strict: true to fail on them\)/);
     expect(message).toMatch(/GET \/api\/health: exempt without a kind/);
     expect(message).toMatch(/GET \/api\/secret: bound to an action no agent is offered/);
@@ -239,7 +239,7 @@ describe('assertAgentComplete, strict or not', () => {
   });
 
   it('does not warn when there is nothing to say', () => {
-    const warn = vi.fn();
+    const warn = vi.fn<(message: string) => void>();
     assertAgentComplete(routes, registry, [{ ...health, kind: 'mechanism' }], { warn });
     expect(warn).not.toHaveBeenCalled();
   });
