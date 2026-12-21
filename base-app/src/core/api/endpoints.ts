@@ -84,6 +84,7 @@ import type {
   ViewAsResponse,
   ViewsResponse,
 } from '../../../shared/api';
+import { actions } from './actions';
 import {
   ApiError,
   apiDelete,
@@ -224,7 +225,7 @@ export const api = {
   },
   unreadCount: (): Promise<UnreadCountResponse> => apiGet('/notifications/unread-count'),
   markNotificationRead: (id: string): Promise<MarkReadResponse> =>
-    apiPost(`/notifications/${encodeURIComponent(id)}/read`, {}),
+    actions.call('mark_notification_read', { id }),
   markAllNotificationsRead: (): Promise<MarkAllReadResponse> =>
     apiPost('/notifications/read-all', {}),
   notificationPreferences: (): Promise<NotificationPreferencesResponse> =>

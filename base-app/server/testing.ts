@@ -135,6 +135,8 @@ export async function startTestApp(
   const services = createServices({
     db,
     sessionTtlHours: 1,
+    // a result that drifts from its declared output fails the test that ran it
+    outputCheck: 'throw',
     storage: createLocalFileStorage(uploadsDir),
     ...(opts.devMailLinks ? { devMailLinks: true } : {}),
     // every email, notification and disconnect is recorded, then handed to the real service

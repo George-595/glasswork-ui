@@ -3,6 +3,7 @@ import {
   ActionError,
   type ActionRegistry,
   createActionRegistry as createRegistry,
+  type RegistryOptions,
 } from '@apps/server/actions';
 import type { Role } from '../../../shared/api.ts';
 import { ServiceError } from '../errors.ts';
@@ -29,8 +30,11 @@ function asServiceError(err: unknown): unknown {
   return err instanceof ActionError ? new ServiceError(err.kind, err.code, err.message) : err;
 }
 
-export function createActionRegistry(actions: readonly Action[]): ActionRegistry {
-  const registry = createRegistry(actions, { roleRank: ROLE_RANK });
+export function createActionRegistry(
+  actions: readonly Action[],
+  options: Pick<RegistryOptions, 'outputCheck' | 'onOutputMismatch'> = {},
+): ActionRegistry {
+  const registry = createRegistry(actions, { roleRank: ROLE_RANK, ...options });
   return {
     ...registry,
     find(user, name) {

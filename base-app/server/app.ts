@@ -56,6 +56,8 @@ export async function createApp(
     /** Who answers page requests (config/env.ts `ssr`). Default 'off': the API (and, when
         `env.serveDist`, the built client's files) only - what a test or a function wants. */
     ssr?: ServerEnv['ssr'];
+    /** How each action's web result is compared with its declared `output` (default 'off'). */
+    outputCheck?: 'off' | 'log' | 'throw';
   } = {},
 ): Promise<App> {
   const schema = opts.schema ?? 'migrate';
@@ -128,6 +130,7 @@ export async function createApp(
       env.publicHosts.length === 0 &&
       ['localhost', '127.0.0.1', '::1'].includes(env.apiHost) &&
       ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.appBaseUrl).hostname),
+    ...(opts.outputCheck ? { outputCheck: opts.outputCheck } : {}),
     jobs: { pollMs: env.jobs.pollMs, concurrency: env.jobs.concurrency, log },
     // agent access: the proxy-aware address its sign-in limits count by, and the https hosts an
     // agent may send a person back to (none by default: only the person's own computer)

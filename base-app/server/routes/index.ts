@@ -1,4 +1,5 @@
 import { actionRoutes } from '@apps/server/actions';
+import { openApiRoute } from '@apps/server/contract';
 import type { RequestContext, RequestGate, Route } from '@apps/server/http';
 import { sendError, sendJson } from '@apps/server/http';
 import type { Logger } from '@apps/server/log';
@@ -7,12 +8,28 @@ import type { Services } from '../services/index.ts';
 import { actionDoorRoutes } from './actions.ts';
 import { agentRoutes } from './agent.ts';
 import { agentAccessRoutes } from './agent-access.ts';
-import { authRoutes, clientIp, sessionToken } from './auth.ts';
+import { authRoutes, clientIp, SESSION_COOKIE, sessionToken } from './auth.ts';
 import { createAuthFlowRoutes } from './auth-flows.ts';
 import { toHttp } from './errors.ts';
 import { eventsRoutes } from './events.ts';
 import { LLM_INPUT, llmCompleteHandler, llmStreamHandler } from './llm.ts';
 import { platformRoutes } from './platform.ts';
+
+/** The one scope agent access issues (the package's default; this app sets none of its own). */
+const AGENT_SCOPE = 'agent';
+
+/** How the document is built, for the served `GET /api/openapi.json` and for the committed
+    `openapi.json` (server/contract.test.ts), so the two cannot differ in how they are made. */
+export function openApiBuild(services: Services) {
+  const { urls } = services.agentAccess;
+  return {
+    title: 'Base app API',
+    security: {
+      sessionCookie: SESSION_COOKIE,
+      agentOAuth: { authorize: urls.authorize, token: urls.token, scope: AGENT_SCOPE },
+    },
+  };
+}
 
 /* The route table: method, path, who may call it, handler. Two kinds of entry:
 
@@ -41,7 +58,7 @@ export function createRoutes(
 ): Route[] {
   const auth = authRoutes(services, opts);
 
-  return [
+  const table: Route[] = [
     { method: 'GET', path: '/api/health', auth: 'public', handler: health },
     auth.loginRoute,
     {
@@ -95,6 +112,19 @@ export function createRoutes(
     { method: 'GET', path: '/api/db/ping', auth: 'admin', handler: dbPing(services) },
     ...platformRoutes(services),
     ...eventsRoutes(services),
+  ];
+
+  /* The description of this API (docs/CONTRACT.md 2b), rebuilt for each caller from the actions
+     they may run and the routes they may call, so a viewer's copy says nothing of admin
+     operations. It describes the table, so it is added after it. */
+  return [
+    ...table,
+    openApiRoute({
+      build: openApiBuild(services),
+      registry: services.actions,
+      routes: table,
+      authorize: (principal, route) => route.auth !== 'admin' || principal.role === 'admin',
+    }),
   ];
 }
 

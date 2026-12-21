@@ -1,5 +1,51 @@
+import { dateTime } from '@apps/server/schema';
 import type { NotificationsService } from '../notifications.ts';
 import { type Action, defineAction } from './define.ts';
+
+/* What each action returns, as the schema the OpenAPI document, the typed client and the MCP
+   `outputSchema` are written from (docs/CONTRACT.md). `shared/api.ts` keeps the page's own
+   names for the same shapes until the pages move to the generated types. */
+const NOTIFICATION = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    kind: { type: 'string', enum: ['account', 'security', 'team', 'system'] },
+    title: { type: 'string' },
+    body: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    link: {
+      anyOf: [{ type: 'string' }, { type: 'null' }],
+      description: 'an in-app path such as /admin/users',
+    },
+    createdAt: dateTime(),
+    readAt: { anyOf: [dateTime(), { type: 'null' }], description: 'null while unread' },
+  },
+  required: ['id', 'kind', 'title', 'body', 'link', 'createdAt', 'readAt'],
+  additionalProperties: false,
+} as const;
+
+const PREFERENCES = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['account', 'security', 'team', 'system'] },
+      label: { type: 'string' },
+      description: { type: 'string' },
+      inApp: { type: 'boolean' },
+      email: { type: 'boolean' },
+      inAppLocked: { type: 'boolean', description: 'true when in-app cannot be turned off' },
+    },
+    required: ['kind', 'label', 'description', 'inApp', 'email', 'inAppLocked'],
+    additionalProperties: false,
+  },
+} as const;
+
+const PREFERENCES_OUTPUT = {
+  type: 'object',
+  properties: { preferences: PREFERENCES },
+  required: ['preferences'],
+  additionalProperties: false,
+} as const;
 
 /* The notification inbox, its preferences and the admin test and broadcast: the page's routes
    (routes/notifications used to hold them) as actions. Each acts on the caller only; there is no
@@ -24,6 +70,15 @@ export function notificationActions(deps: { notifications: NotificationsService 
         },
         additionalProperties: false,
       },
+      output: {
+        type: 'object',
+        properties: {
+          notifications: { type: 'array', items: NOTIFICATION },
+          nextCursor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        },
+        required: ['notifications', 'nextCursor'],
+        additionalProperties: false,
+      },
       run: (ctx, i) =>
         n.list(ctx.user.id, {
           ...(i.cursor ? { cursor: i.cursor } : {}),
@@ -40,6 +95,12 @@ export function notificationActions(deps: { notifications: NotificationsService 
       role: 'viewer',
       http: { method: 'GET', path: '/api/notifications/unread-count' },
       input: { type: 'object', properties: {}, additionalProperties: false },
+      output: {
+        type: 'object',
+        properties: { unreadCount: { type: 'integer' } },
+        required: ['unreadCount'],
+        additionalProperties: false,
+      },
       run: async (ctx) => ({ unreadCount: await n.unreadCount(ctx.user.id) }),
       summary: (r) => `${r.unreadCount} unread`,
     }),
@@ -52,6 +113,15 @@ export function notificationActions(deps: { notifications: NotificationsService 
       idempotent: true,
       http: { method: 'POST', path: '/api/notifications/read-all' },
       input: { type: 'object', properties: {}, additionalProperties: false },
+      output: {
+        type: 'object',
+        properties: {
+          marked: { type: 'integer', description: 'how many were unread' },
+          unreadCount: { type: 'integer' },
+        },
+        required: ['marked', 'unreadCount'],
+        additionalProperties: false,
+      },
       run: (ctx) => n.markAllRead(ctx.user.id),
       summary: (r) => `${r.marked} marked read`,
     }),
@@ -69,6 +139,12 @@ export function notificationActions(deps: { notifications: NotificationsService 
         required: ['id'],
         additionalProperties: false,
       },
+      output: {
+        type: 'object',
+        properties: { unreadCount: { type: 'integer' } },
+        required: ['unreadCount'],
+        additionalProperties: false,
+      },
       run: (ctx, i) => n.markRead(ctx.user.id, i.id),
       summary: () => 'Marked read',
     }),
@@ -80,6 +156,7 @@ export function notificationActions(deps: { notifications: NotificationsService 
       role: 'viewer',
       http: { method: 'GET', path: '/api/notifications/preferences' },
       input: { type: 'object', properties: {}, additionalProperties: false },
+      output: PREFERENCES_OUTPUT,
       run: async (ctx) => ({ preferences: await n.preferences(ctx.user.id) }),
     }),
     defineAction({
@@ -104,6 +181,7 @@ export function notificationActions(deps: { notifications: NotificationsService 
         required: ['preferences'],
         additionalProperties: false,
       },
+      output: PREFERENCES_OUTPUT,
       run: async (ctx, i) => ({
         preferences: await n.updatePreferences(ctx.user.id, i.preferences),
       }),
@@ -116,6 +194,7 @@ export function notificationActions(deps: { notifications: NotificationsService 
       role: 'admin',
       http: { method: 'POST', path: '/api/admin/notifications/test' },
       input: { type: 'object', properties: {}, additionalProperties: false },
+      output: { type: 'object', properties: {}, additionalProperties: false },
       run: async (ctx) => {
         await n.sendTest(ctx.user);
         return {};
@@ -138,6 +217,12 @@ export function notificationActions(deps: { notifications: NotificationsService 
           body: { type: 'string', maxLength: 5000 },
         },
         required: ['title'],
+        additionalProperties: false,
+      },
+      output: {
+        type: 'object',
+        properties: { recipients: { type: 'integer' } },
+        required: ['recipients'],
         additionalProperties: false,
       },
       run: async (ctx, i) => ({
