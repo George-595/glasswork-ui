@@ -399,6 +399,12 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
     kind: 'mechanism',
     reason: 'an operator’s database probe; nothing a person acts on',
   },
+  {
+    method: 'POST',
+    path: '/api/dev/throw',
+    kind: 'mechanism',
+    reason: 'local proof of error capture; absent in production',
+  },
 ];
 
 /** Paths the Vercel function (api/index.ts) answers itself, before the route table. They are

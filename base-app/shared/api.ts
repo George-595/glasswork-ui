@@ -310,6 +310,10 @@ export type SettingsValues = {
   'maintenance.message': string;
   /** Admin only. Whether agents (Claude Code, any MCP client) may connect to this app. Off by default. */
   'agents.enabled': boolean;
+  /** Admin only. When outward error alerts are held and digested: "HH:MM-HH:MM", or "" for none. */
+  'errors.quiet_hours': string;
+  /** Admin only. The time zone of the quiet hours (an IANA name). */
+  'errors.quiet_zone': string;
 };
 export type SettingKey = keyof SettingsValues;
 /** GET /api/settings (user). The public settings; an admin also gets the admin-only ones.

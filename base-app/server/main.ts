@@ -1,4 +1,5 @@
-import { errorFields } from '@apps/server/log';
+import { watchProcess } from '@apps/server/errors';
+import { createLogger, errorFields } from '@apps/server/log';
 import { createApp } from './app.ts';
 import { EnvError, readServerEnv, type ServerEnv } from './config/env.ts';
 
@@ -16,6 +17,9 @@ async function main(): Promise<void> {
     }
     throw err;
   }
+  // A crash the database cannot record (the process is going down) leaves one JSON line: origin,
+  // error type and fingerprint, never the message. It observes only; Node's exit is unchanged.
+  watchProcess(createLogger({ level: env.logLevel }), { release: env.release });
   // 'migrate': the long-lived process applies pending migrations at boot, under the migrator's lock
   const { log, db, services, server, dev } = await createApp(env, {
     schema: 'migrate',
@@ -57,9 +61,14 @@ async function main(): Promise<void> {
       log.error('shutdown did not finish in time: exiting');
       process.exit(1);
     }, env.jobs.shutdownGraceMs + 10_000).unref();
-    const stopped = services.jobs.stop(env.jobs.shutdownGraceMs).then(({ abandoned }) => {
-      if (abandoned > 0) log.warn('jobs still running at shutdown', { abandoned });
-    });
+    // then, bounded and never throwing: queued error captures and buffered spans, before the
+    // database closes (a capture is written to it)
+    const stopped = services.jobs
+      .stop(env.jobs.shutdownGraceMs)
+      .then(({ abandoned }) => {
+        if (abandoned > 0) log.warn('jobs still running at shutdown', { abandoned });
+      })
+      .then(() => services.flushObservability(2000));
     // open event streams would keep server.close() waiting forever
     services.realtime.close();
     // Vite's hot-reload sockets would keep server.close() waiting too

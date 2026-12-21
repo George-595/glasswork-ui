@@ -67,6 +67,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   'maintenance.enabled': false,
   'maintenance.message': 'We are making some improvements and will be back soon.',
   'agents.enabled': false,
+  'errors.quiet_hours': '',
+  'errors.quiet_zone': 'UTC',
 };
 
 const ok = (body: Record<string, unknown>): MockReply => ({ body: { ok: true, ...body } });
@@ -269,9 +271,22 @@ function defaults(user: SessionUser | null, settings: SettingsValues): Record<st
     // a stateful store: a PUT is what the next GET returns, as on the server; and like the server,
     // the admin-only setting is sent to admins alone
     'GET /api/settings': signedIn(() => {
-      const { 'agents.enabled': agents, ...everyone } = settings;
+      const {
+        'agents.enabled': agents,
+        'errors.quiet_hours': quietHours,
+        'errors.quiet_zone': quietZone,
+        ...everyone
+      } = settings;
       return ok({
-        settings: user?.role === 'admin' ? { ...everyone, 'agents.enabled': agents } : everyone,
+        settings:
+          user?.role === 'admin'
+            ? {
+                ...everyone,
+                'agents.enabled': agents,
+                'errors.quiet_hours': quietHours,
+                'errors.quiet_zone': quietZone,
+              }
+            : everyone,
       });
     }),
     'PUT /api/settings': (req) => {

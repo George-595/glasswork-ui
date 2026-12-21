@@ -166,6 +166,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   });
   app.server.emit('request', req, res);
   await finished;
+  // An unexpected failure is captured as the response ends, and a queue writes it to the database a
+  // moment later: wait for it (at most 2 s, never throws) under waitUntil, or the instance may be
+  // frozen with the capture still in memory. Only a 500 or above pays for this; a read, a refusal
+  // and anonymous noise register nothing. (A failure inside a stream that already answered 200 is
+  // captured too, and written at the next flush or shutdown.)
+  if (res.statusCode >= 500) await afterResponse(app.services.flushObservability(2000));
   // The response is out. Registered with waitUntil, so the platform keeps this instance alive
   // until the work settles; the idle grace lets the pool close its idle connections first.
   if (shouldDrain(req, path, res.statusCode)) {

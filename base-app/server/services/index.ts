@@ -1,6 +1,7 @@
 import { hashPassword, verifyPassword } from '@apps/server/auth';
 import type { DbClient } from '@apps/server/db';
-import { withAfterCommit } from '@apps/server/db';
+import { tracedDb, withAfterCommit } from '@apps/server/db';
+import type { CapturedError } from '@apps/server/errors';
 import { registerHousekeeping } from '@apps/server/jobs';
 import { databaseRateStore, type RateStore } from '@apps/server/limits';
 import { createLlmService } from '@apps/server/llm';
@@ -8,6 +9,7 @@ import { type Logger, silentLogger } from '@apps/server/log';
 import type { MailTransport } from '@apps/server/mail';
 import { createLogTransport } from '@apps/server/mail';
 import type { FileStorage } from '@apps/server/storage';
+import type { Tracer } from '@apps/server/trace';
 import type { LlmClient, LlmProvider } from '../infra/llm/types.ts';
 import { createAccountService } from './account.ts';
 import { accountActions } from './actions/account.ts';
@@ -16,6 +18,7 @@ import { createActions } from './actions/catalog.ts';
 import { conversationActions } from './actions/conversations.ts';
 import { dataActions } from './actions/data.ts';
 import { assistantRegistry, createActionRegistry, ROLE_RANK } from './actions/define.ts';
+import { errorActions } from './actions/errors.ts';
 import { fileActions } from './actions/files.ts';
 import { notificationActions } from './actions/notifications.ts';
 import { platformActions } from './actions/platform.ts';
@@ -25,6 +28,12 @@ import { type AgentAccessOptions, createAgentAccess } from './agent-access.ts';
 import { createAuthService } from './auth.ts';
 import { type CredentialsDeps, createCredentialsService } from './credentials.ts';
 import { createDataService } from './data.ts';
+import {
+  createErrorAlerts,
+  createTracing,
+  type ErrorAlerts,
+  type ObserveOptions,
+} from './error-alerts.ts';
 import { createEventsService, createRealtimeHub, type EventBus } from './events.ts';
 import { createFilesService } from './files.ts';
 import { createJobsService, type JobsOptions } from './jobs.ts';
@@ -57,7 +66,11 @@ export { hashPassword, verifyPassword };
 export function createServices(deps: {
   db: DbClient;
   sessionTtlHours: number;
-  llm: { defaultProvider: LlmProvider; getClient: (provider: LlmProvider) => LlmClient };
+  llm: {
+    defaultProvider: LlmProvider;
+    /** `tracer` is given when the app traces: pass it on, so each call makes a `chat` span. */
+    getClient: (provider: LlmProvider, opts?: { tracer?: Tracer }) => LlmClient;
+  };
   /** Where uploaded bytes go (the local disk in main.ts). */
   storage: FileStorage;
   /** Email: the transport, the From header and the base URL links are built on. Without it
@@ -103,12 +116,18 @@ export function createServices(deps: {
       in tests, 'log' in development, 'off' (the default) in production. The MCP door always
       checks. */
   outputCheck?: 'off' | 'log' | 'throw';
+  /** Tracing and error alerts (services/error-alerts.ts). Absent (every test that does not ask):
+      no span, no capture, nothing extra on any path. The app (app.ts) always passes it. */
+  observe?: ObserveOptions;
   /** Tests only: the forgot-password floor and the credential rate limits. */
   credentialTuning?: Pick<CredentialsDeps, 'forgotMinMs' | 'limits' | 'sleep'>;
 }) {
   const log = deps.log ?? silentLogger;
   const onError = deps.onError ?? (() => {});
-  const db = withAfterCommit(deps.db, onError);
+  /* Spans around queries come first, hooks over them (docs: db/README.md "Tracing and after-commit
+     hooks"): the other order would run every after-commit hook before its commit. */
+  const tracing = deps.observe ? createTracing({ ...deps.observe, log }) : undefined;
+  const db = withAfterCommit(tracing ? tracedDb(deps.db, tracing.tracer) : deps.db, onError);
   const mail = deps.mail ?? {
     transport: createLogTransport(silentLogger),
     from: 'Base app <no-reply@localhost>',
@@ -128,7 +147,20 @@ export function createServices(deps: {
       target === '*' ? realtime.broadcast(event, data) : realtime.publish(target, event, data));
 
   const settings = createSettingsService(db, { publish, ...now });
-  const jobs = createJobsService(db, { log, ...deps.jobs });
+  // the error store needs the jobs service (to queue delivery) and the jobs service reports to the
+  // store, so the jobs reach it through a closure that is only called when a job fails
+  let errorAlerts: ErrorAlerts | undefined;
+  const jobs = createJobsService(db, {
+    log,
+    ...deps.jobs,
+    ...(tracing
+      ? {
+          tracer: tracing.tracer,
+          recent: tracing.recent,
+          errors: { capture: (e: CapturedError) => errorAlerts?.store.capture(e) },
+        }
+      : {}),
+  });
   const rateStore = deps.rateStore ?? databaseRateStore({ db, log, ...now });
   registerHousekeeping(jobs, db, {
     log,
@@ -161,6 +193,20 @@ export function createServices(deps: {
   const notifications = createNotificationsService(db, { publisher: realtime, outbox, appBaseUrl });
   const notifier = deps.wrap?.notifier?.(notifications) ?? notifications;
   const streams = deps.wrap?.streams?.(realtime) ?? realtime;
+  /* The error store and its tables always exist (the Errors actions read them); only what feeds
+     it (the hooks of the HTTP server, jobs, the MCP door and the assistant) waits for `observe`. */
+  const alerts = createErrorAlerts({
+    db,
+    log,
+    jobs,
+    settings,
+    notifications,
+    release: deps.observe?.release ?? null,
+    app: deps.observe?.service ?? 'base-app',
+    repeatMs: deps.observe?.repeatMs,
+    ...now,
+  });
+  errorAlerts = alerts;
 
   const tokens = createTokenService();
   const auth = createAuthService(db, {
@@ -183,7 +229,14 @@ export function createServices(deps: {
     publish: (userId, event, payload) => realtime.publish(userId, event, payload),
     ...now,
   });
-  const llm = createLlmService(deps.llm);
+  const llm = createLlmService(
+    tracing
+      ? {
+          defaultProvider: deps.llm.defaultProvider,
+          getClient: (provider) => deps.llm.getClient(provider, { tracer: tracing.tracer }),
+        }
+      : deps.llm,
+  );
   const credentials = createCredentialsService({
     db,
     tokens,
@@ -222,6 +275,7 @@ export function createServices(deps: {
       ...fileActions({ files }),
       ...conversationActions({ agent: () => agent }),
       ...agentAccessActions({ access: agentAccess }),
+      ...errorActions({ errors: alerts.store }),
     ],
     {
       ...(deps.outputCheck ? { outputCheck: deps.outputCheck } : {}),
@@ -229,7 +283,12 @@ export function createServices(deps: {
         log.warn('action result does not match its output schema', { action, error }),
     },
   );
-  agent = createAgentService({ db, llm, actions: assistantRegistry(actions) });
+  agent = createAgentService({
+    db,
+    llm,
+    actions: assistantRegistry(actions),
+    ...(tracing ? { observe: { tracer: tracing.tracer, errors: alerts.store } } : {}),
+  });
   return {
     auth,
     data,
@@ -246,6 +305,19 @@ export function createServices(deps: {
     notifications,
     realtime,
     agentAccess,
+    /** What the HTTP server, the MCP door and the LLM client hook into; undefined without
+        `observe`. `errors` is the store, `recent` the ring of spans kept beside a failed trace. */
+    observe: tracing
+      ? { tracer: tracing.tracer, recent: tracing.recent, errors: alerts.store }
+      : undefined,
+    /** The error groups (the Errors actions read them). */
+    errors: alerts.store,
+    /** Shutdown, in this order and each bounded: queued captures, then buffered spans. Never
+        throws; call it before `db.close()`. */
+    async flushObservability(timeoutMs = 2000): Promise<void> {
+      await alerts.drain(timeoutMs).catch(() => undefined);
+      await tracing?.tracer.flush(timeoutMs).catch(() => undefined);
+    },
     events: createEventsService(db, {
       hub: realtime,
       authenticate: (token) => auth.authenticate(token),

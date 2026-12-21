@@ -119,6 +119,66 @@ describe('readServerEnv', () => {
   });
 });
 
+describe('tracing, release and the dev throw route', () => {
+  const production = {
+    NODE_ENV: 'production',
+    ADMIN_PASSWORD: 'a-long-production-password',
+    ADMIN_EMAIL: 'owner@example.com',
+    DATABASE_URL: 'postgres://u:p@h/db',
+    APP_BASE_URL: 'https://app.example.org',
+    MAIL_TRANSPORT: 'log',
+  };
+
+  it('is off by default, with every trace recorded and no release', () => {
+    const env = readServerEnv({});
+    expect(env.tracing).toEqual({ mode: 'off', ratio: 1 });
+    expect(env.release).toBeNull();
+    expect(env.errorsDevThrow).toBe(false);
+  });
+
+  it('takes TRACING off or log, and refuses anything else by name (otlp included)', () => {
+    expect(readServerEnv({ TRACING: 'log' }).tracing.mode).toBe('log');
+    expect(readServerEnv({ TRACING: 'off' }).tracing.mode).toBe('off');
+    expect(thrownMessage(() => readServerEnv({ TRACING: 'otlp' }))).toMatch(/TRACING=otlp/);
+    expect(thrownMessage(() => readServerEnv({ TRACING: 'jaeger' }))).toContain('TRACING');
+  });
+
+  it('keeps TRACE_SAMPLE_RATIO between 0 and 1', () => {
+    expect(readServerEnv({ TRACE_SAMPLE_RATIO: '0' }).tracing.ratio).toBe(0);
+    expect(readServerEnv({ TRACE_SAMPLE_RATIO: '0.25' }).tracing.ratio).toBe(0.25);
+    expect(readServerEnv({ TRACE_SAMPLE_RATIO: '1' }).tracing.ratio).toBe(1);
+    for (const bad of ['1.5', '-0.1', 'half', '1e-1', 'NaN', '0.5.5']) {
+      expect([bad, thrownMessage(() => readServerEnv({ TRACE_SAMPLE_RATIO: bad }))]).toEqual([
+        bad,
+        expect.stringContaining('TRACE_SAMPLE_RATIO'),
+      ]);
+    }
+  });
+
+  it('reads the release from each variable in turn, and null when it is not a plain token', () => {
+    expect(readServerEnv({ APP_RELEASE: 'v1.2.3' }).release).toBe('v1.2.3');
+    expect(readServerEnv({ RAILWAY_GIT_COMMIT_SHA: 'abc123' }).release).toBe('abc123');
+    expect(readServerEnv({ VERCEL_GIT_COMMIT_SHA: 'def456' }).release).toBe('def456');
+    expect(readServerEnv({ APP_RELEASE: 'first', RAILWAY_GIT_COMMIT_SHA: 'second' }).release).toBe(
+      'first',
+    );
+    expect(readServerEnv({ APP_RELEASE: 'x'.repeat(60) }).release).toBe('x'.repeat(40));
+    expect(readServerEnv({ APP_RELEASE: 'has space' }).release).toBeNull();
+    expect(readServerEnv({ APP_RELEASE: 'a@b.example' }).release).toBeNull();
+  });
+
+  it('takes ERRORS_DEV_THROW as a flag and refuses it in production by name', () => {
+    expect(readServerEnv({ ERRORS_DEV_THROW: 'true' }).errorsDevThrow).toBe(true);
+    expect(thrownMessage(() => readServerEnv({ ERRORS_DEV_THROW: 'maybe' }))).toContain(
+      'ERRORS_DEV_THROW',
+    );
+    expect(
+      thrownMessage(() => readServerEnv({ ...production, ERRORS_DEV_THROW: 'true' })),
+    ).toContain('ERRORS_DEV_THROW');
+    expect(() => readServerEnv(production)).not.toThrow();
+  });
+});
+
 describe('describeEnv', () => {
   it('shows set or missing, never a secret value, and redacts the database password', () => {
     const env = readServerEnv({

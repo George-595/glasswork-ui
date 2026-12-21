@@ -1,5 +1,5 @@
 import type { RequestContext } from '@apps/server/http';
-import { HttpError, openSse, readJsonBody, sendJson } from '@apps/server/http';
+import { HttpError, openSse, readJsonBody, recordUnexpected, sendJson } from '@apps/server/http';
 import { errorFields } from '@apps/server/log';
 import type {
   LlmCompleteResponse,
@@ -124,6 +124,11 @@ export function llmStreamHandler(services: Services) {
         const safe = toStreamError(err, requestId);
         const level = err instanceof LlmError ? 'warn' : 'error';
         log[level]('stream failed', { errorId: requestId, code: safe.code, ...errorFields(err) });
+        // a provider's own refusal (LlmError) is expected; anything else is a fault of ours and is
+        // recorded with the request's span (captured once the response ends; nothing without observe)
+        if (!(err instanceof LlmError)) {
+          recordUnexpected(res, 'stream', 'POST /api/llm/stream', err, requestId);
+        }
         await sse.send({ event: 'error', data: safe });
       }
     } finally {

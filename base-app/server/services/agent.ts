@@ -7,8 +7,10 @@ import {
   toLlmHistory,
 } from '@apps/server/assistant';
 import type { DbClient } from '@apps/server/db';
+import type { ErrorStore } from '@apps/server/errors';
 import type { Principal, RequestGate } from '@apps/server/http';
 import type { LlmService } from '@apps/server/llm';
+import type { Tracer } from '@apps/server/trace';
 import type {
   AgentContext,
   AgentConversation,
@@ -74,6 +76,8 @@ export function createAgentService(deps: {
   llm: LlmService;
   actions: ActionRegistry;
   now?: () => Date;
+  /** Spans and error capture for the assistant's tool calls (services/error-alerts.ts). */
+  observe?: { tracer: Tracer; errors: Pick<ErrorStore, 'capture'> };
 }) {
   const assistant = createAssistant({
     registry: deps.actions,
@@ -84,6 +88,7 @@ export function createAgentService(deps: {
     messageOf: (err) => (err instanceof ServiceError ? err.message : undefined),
     createError: (kind, code, message, field) => new ServiceError(kind, code, message, field),
     ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.observe ? { tracer: deps.observe.tracer, errors: deps.observe.errors } : {}),
   });
   return {
     list: (user: SessionUser): Promise<AgentConversation[]> => assistant.conversations(user),

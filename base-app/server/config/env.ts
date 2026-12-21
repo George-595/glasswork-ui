@@ -31,6 +31,22 @@ export interface ServerEnv {
   /** AGENT_DEV_CLIENT=true: pre-register the MCP proof client (development only). Refused at start
       when the app runs in production. */
   agentDevClient: boolean;
+  tracing: {
+    /** TRACING: off (default) | log (every span as a debug line, for a local run). Any other value
+        is refused at start by name; an OTLP mode arrives later, after the owner asks for a trace
+        view. With `off` the tracer still exists: spans feed only the in-memory ring that keeps a
+        failed request's spans beside its error. Nothing is written or sent. */
+    mode: 'off' | 'log';
+    /** TRACE_SAMPLE_RATIO, 0..1, default 1: the share of traces recorded. */
+    ratio: number;
+  };
+  /** APP_RELEASE, else RAILWAY_GIT_COMMIT_SHA, else VERCEL_GIT_COMMIT_SHA (the first one set);
+      cut to 40 characters; null when absent or not /^[A-Za-z0-9._-]+$/. Shown on every error
+      group, never anything else. */
+  release: string | null;
+  /** ERRORS_DEV_THROW=true: adds POST /api/dev/throw (admin) so error capture can be proven on a
+      local run. Refused at start in production, like AGENT_DEV_CLIENT. */
+  errorsDevThrow: boolean;
   /** Extra Host header names answered (only with ALLOW_NON_LOOPBACK=true). */
   publicHosts: readonly string[];
   auth: {
@@ -186,6 +202,10 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
   if (agentDevClient && production) {
     throw new EnvError('AGENT_DEV_CLIENT is for development only and is refused in production');
   }
+  const errorsDevThrow = flag('ERRORS_DEV_THROW', read('ERRORS_DEV_THROW'), false);
+  if (errorsDevThrow && production) {
+    throw new EnvError('ERRORS_DEV_THROW is for development only and is refused in production');
+  }
   const apiPort = wholeNumber('API_PORT', read('API_PORT'), DEFAULT_PORT, 1, 65_535);
 
   const webPort = wholeNumber('WEB_PORT', read('WEB_PORT'), 5173, 1, 65_535);
@@ -210,6 +230,9 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
     agentRedirectHosts: hostList('AGENT_REDIRECT_HOSTS', read('AGENT_REDIRECT_HOSTS')),
     agentClientHosts: hostList('AGENT_CLIENT_HOSTS', read('AGENT_CLIENT_HOSTS')),
     agentDevClient,
+    tracing: tracingConfig(read('TRACING'), read('TRACE_SAMPLE_RATIO')),
+    release: releaseName(read),
+    errorsDevThrow,
     trustProxy: flag('TRUST_PROXY', read('TRUST_PROXY'), vercel),
     originKey: read('ORIGIN_KEY')?.trim() || undefined,
     auth: {
@@ -329,10 +352,46 @@ export function describeEnv(env: ServerEnv): Record<string, string> {
     ANTHROPIC_FALLBACKS: setOrMissing(true),
     GEMINI_API_KEY: setOrMissing(env.llm.gemini.apiKey !== undefined),
     GEMINI_MODEL: setOrMissing(true),
+    TRACING: env.tracing.mode,
+    APP_RELEASE: env.release ?? 'missing',
     MAIL_TRANSPORT: env.mail.transport,
     MAIL_FROM: setOrMissing(true),
     RESEND_API_KEY: setOrMissing(env.mail.resendApiKey !== undefined),
   };
+}
+
+/* TRACING and TRACE_SAMPLE_RATIO. `otlp` is refused by name, not as an unknown word: the exporter
+   is deliberately not built yet, and a silent fall-back to `off` would look like tracing was on. */
+function tracingConfig(
+  rawMode: string | undefined,
+  rawRatio: string | undefined,
+): ServerEnv['tracing'] {
+  const mode = rawMode ?? 'off';
+  if (mode === 'otlp') {
+    throw new EnvError(
+      'TRACING=otlp is not available: spans are not exported yet. Use TRACING=off or TRACING=log',
+    );
+  }
+  if (mode !== 'off' && mode !== 'log') throw new EnvError('TRACING must be "off" or "log"');
+  let ratio = 1;
+  if (rawRatio !== undefined) {
+    ratio = /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(rawRatio) ? Number(rawRatio) : Number.NaN;
+    if (!(ratio >= 0 && ratio <= 1)) {
+      throw new EnvError('TRACE_SAMPLE_RATIO must be a number from 0 to 1');
+    }
+  }
+  return { mode, ratio };
+}
+
+/* The release the running code belongs to, from the first variable set. It is shown beside every
+   error group, so it must be a plain token: anything else is treated as unknown rather than
+   stored. */
+function releaseName(read: (key: string) => string | undefined): string | null {
+  const raw =
+    read('APP_RELEASE') ?? read('RAILWAY_GIT_COMMIT_SHA') ?? read('VERCEL_GIT_COMMIT_SHA');
+  if (raw === undefined) return null;
+  const cut = raw.slice(0, 40);
+  return /^[A-Za-z0-9._-]+$/.test(cut) ? cut : null;
 }
 
 const DEV_MAIL_FROM = 'Base app <no-reply@localhost>';

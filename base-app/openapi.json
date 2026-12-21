@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Base app API",
-    "version": "fe63bb725c28",
+    "version": "8a39781bd37a",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -3651,6 +3651,680 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "default": {
+            "description": "Any other failure, in the ApiError body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/errors": {
+      "get": {
+        "operationId": "list_errors",
+        "summary": "List errors",
+        "description": "The error groups, newest first, without their sample spans. status: open, resolved or muted. Pass the last group’s lastSeenAt as before for the next page. limit is 1 to 100.",
+        "tags": [
+          "admin"
+        ],
+        "x-effect": "read",
+        "x-role": "admin",
+        "x-sensitive": false,
+        "x-agent": true,
+        "x-confirm": false,
+        "x-destructive": false,
+        "x-idempotent": false,
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "resolved",
+                "muted"
+              ]
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fingerprint": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$",
+                            "description": "32 hex"
+                          },
+                          "fingerprintVersion": {
+                            "type": "integer"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "http",
+                              "job",
+                              "action",
+                              "ssr",
+                              "stream",
+                              "process"
+                            ]
+                          },
+                          "location": {
+                            "type": "string",
+                            "description": "a route template, job kind or action name"
+                          },
+                          "errorType": {
+                            "type": "string",
+                            "description": "a class name or code, never a message"
+                          },
+                          "frames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "in-app frames, no line"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "resolved",
+                              "muted"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "firstSeenAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "lastSeenAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "firstRelease": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastRelease": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastTraceId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastSpanId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastRequestId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastAlertAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "fingerprint",
+                          "fingerprintVersion",
+                          "source",
+                          "location",
+                          "errorType",
+                          "frames",
+                          "status",
+                          "count",
+                          "firstSeenAt",
+                          "lastSeenAt",
+                          "firstRelease",
+                          "lastRelease",
+                          "lastTraceId",
+                          "lastSpanId",
+                          "lastRequestId",
+                          "lastAlertAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "groups",
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "default": {
+            "description": "Any other failure, in the ApiError body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/errors/{fingerprint}": {
+      "get": {
+        "operationId": "get_error",
+        "summary": "Open an error",
+        "description": "One error group with the spans of its latest failed request or job and its last 20 alerts.",
+        "tags": [
+          "admin"
+        ],
+        "x-effect": "read",
+        "x-role": "admin",
+        "x-sensitive": false,
+        "x-agent": true,
+        "x-confirm": false,
+        "x-destructive": false,
+        "x-idempotent": false,
+        "parameters": [
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "32 hex"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{32}$",
+                      "description": "32 hex"
+                    },
+                    "fingerprintVersion": {
+                      "type": "integer"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "http",
+                        "job",
+                        "action",
+                        "ssr",
+                        "stream",
+                        "process"
+                      ]
+                    },
+                    "location": {
+                      "type": "string",
+                      "description": "a route template, job kind or action name"
+                    },
+                    "errorType": {
+                      "type": "string",
+                      "description": "a class name or code, never a message"
+                    },
+                    "frames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "in-app frames, no line"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "resolved",
+                        "muted"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "firstSeenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                    },
+                    "lastSeenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                    },
+                    "firstRelease": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastRelease": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastTraceId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastSpanId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastRequestId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastAlertAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sample": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "traceId": {
+                            "type": "string"
+                          },
+                          "spanId": {
+                            "type": "string"
+                          },
+                          "parentSpanId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "a route template, job kind or query summary"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "startTime": {
+                            "type": "number",
+                            "description": "milliseconds on the process clock"
+                          },
+                          "endTime": {
+                            "type": "number"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "attributes": {
+                            "type": "object",
+                            "description": "allow-listed keys only; never a value of ours"
+                          }
+                        },
+                        "required": [
+                          "traceId",
+                          "spanId",
+                          "parentSpanId",
+                          "name",
+                          "kind",
+                          "startTime",
+                          "endTime",
+                          "status",
+                          "attributes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "regressed",
+                              "rising"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "sending",
+                              "sent",
+                              "failed",
+                              "in_app"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "dueAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "finishedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "release": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "status",
+                          "createdAt",
+                          "dueAt",
+                          "finishedAt",
+                          "release"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "fingerprint",
+                    "fingerprintVersion",
+                    "source",
+                    "location",
+                    "errorType",
+                    "frames",
+                    "status",
+                    "count",
+                    "firstSeenAt",
+                    "lastSeenAt",
+                    "firstRelease",
+                    "lastRelease",
+                    "lastTraceId",
+                    "lastSpanId",
+                    "lastRequestId",
+                    "lastAlertAt",
+                    "sample",
+                    "alerts",
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "default": {
+            "description": "Any other failure, in the ApiError body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/errors/{fingerprint}/status": {
+      "post": {
+        "operationId": "set_error_status",
+        "summary": "Change an error’s status",
+        "description": "Mark an error group open, resolved or muted. `from` is the status you saw: if someone changed it first, nothing changes and `changed` is false. A resolved group that is seen again alerts again; a muted one never does.",
+        "tags": [
+          "admin"
+        ],
+        "x-effect": "write",
+        "x-role": "admin",
+        "x-sensitive": false,
+        "x-agent": true,
+        "x-confirm": false,
+        "x-destructive": false,
+        "x-idempotent": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "resolved",
+                      "muted"
+                    ]
+                  },
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "resolved",
+                      "muted"
+                    ]
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "32 hex"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "changed": {
+                      "type": "boolean",
+                      "description": "false: someone changed it first, nothing was done (named `changed`: an object output may not have an `ok`, the reply has its own)"
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "changed",
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "default": {
             "description": "Any other failure, in the ApiError body.",
@@ -8396,6 +9070,14 @@
                         "agents.enabled": {
                           "type": "boolean",
                           "description": "admins only"
+                        },
+                        "errors.quiet_hours": {
+                          "type": "string",
+                          "description": "admins only; \"HH:MM-HH:MM\" or empty for none"
+                        },
+                        "errors.quiet_zone": {
+                          "type": "string",
+                          "description": "admins only; an IANA time zone name"
                         }
                       },
                       "additionalProperties": false
@@ -8482,6 +9164,14 @@
                         "agents.enabled": {
                           "type": "boolean",
                           "description": "admins only"
+                        },
+                        "errors.quiet_hours": {
+                          "type": "string",
+                          "description": "admins only; \"HH:MM-HH:MM\" or empty for none"
+                        },
+                        "errors.quiet_zone": {
+                          "type": "string",
+                          "description": "admins only; an IANA time zone name"
                         }
                       },
                       "additionalProperties": false

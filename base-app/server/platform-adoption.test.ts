@@ -2,6 +2,7 @@ import { SERVER_MIGRATIONS } from '@apps/server/agents';
 import type { DbClient, MigrationSet, TableInfo } from '@apps/server/db';
 import { checksum, introspect, migrate, SchemaBehindError, verifySchema } from '@apps/server/db';
 import { openTestDb, TEST_TARGETS } from '@apps/server/db/testing';
+import { ERROR_MIGRATIONS } from '@apps/server/errors';
 import { checkPlatformSchema, PLATFORM_MIGRATIONS } from '@apps/server/platform';
 import { describe, expect, it } from 'vitest';
 import { MIGRATION_SETS, MIGRATIONS } from './infra/db/migrations/index.ts';
@@ -17,6 +18,8 @@ import { MIGRATION_SETS, MIGRATIONS } from './infra/db/migrations/index.ts';
 const BEFORE: readonly MigrationSet[] = [
   { namespace: 'app', migrations: MIGRATIONS },
   { namespace: 'server', migrations: SERVER_MIGRATIONS },
+  // the error tables are not part of what this test is about: they are already there
+  { namespace: 'errors', migrations: ERROR_MIGRATIONS },
 ];
 
 const WHEN = new Date('2026-11-01T09:30:00.000Z');
@@ -127,7 +130,12 @@ for (const target of TEST_TARGETS) {
     `the template adopts the platform tables (${target.driver})`,
     () => {
       it('lists the platform set between the app and the server', () => {
-        expect(MIGRATION_SETS.map((s) => s.namespace)).toEqual(['app', 'platform', 'server']);
+        expect(MIGRATION_SETS.map((s) => s.namespace)).toEqual([
+          'app',
+          'platform',
+          'server',
+          'errors',
+        ]);
       });
 
       it('an existing database migrates forward: ledger rows only, no table and no row changes', async () => {

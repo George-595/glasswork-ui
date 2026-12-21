@@ -10,6 +10,7 @@ import { agentRoutes } from './agent.ts';
 import { agentAccessRoutes } from './agent-access.ts';
 import { authRoutes, clientIp, SESSION_COOKIE, sessionToken } from './auth.ts';
 import { createAuthFlowRoutes } from './auth-flows.ts';
+import { devThrowRoute } from './dev-throw.ts';
 import { toHttp } from './errors.ts';
 import { eventsRoutes } from './events.ts';
 import { LLM_INPUT, llmCompleteHandler, llmStreamHandler } from './llm.ts';
@@ -54,6 +55,8 @@ export function createRoutes(
         (maintenance, demo). */
     gate?: RequestGate;
     log?: Logger;
+    /** ERRORS_DEV_THROW: adds POST /api/dev/throw (routes/dev-throw.ts). Never in production. */
+    devThrow?: boolean;
   },
 ): Route[] {
   const auth = authRoutes(services, opts);
@@ -105,11 +108,15 @@ export function createRoutes(
     }),
     ...actionRoutes(services.actions, {
       ip: clientIp,
+      ...(services.observe
+        ? { tracer: services.observe.tracer, errors: services.observe.errors }
+        : {}),
       mapError: toHttp,
       sessionToken: (ctx) => sessionToken(ctx.req.headers.cookie),
       auth: (action) => (action.role === 'admin' ? 'admin' : 'user'),
     }),
     { method: 'GET', path: '/api/db/ping', auth: 'admin', handler: dbPing(services) },
+    ...(opts.devThrow ? [devThrowRoute] : []),
     ...platformRoutes(services),
     ...eventsRoutes(services),
   ];

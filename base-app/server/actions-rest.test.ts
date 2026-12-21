@@ -103,14 +103,16 @@ describe('action-backed routes', () => {
     // the full table, with the optional parts on: the app's own routes, the sign-in flows, the
     // agent door's OAuth and MCP routes, and every action's REST binding
     expect(() =>
-      assertRouteInputs(createRoutes(app.services, { cookieSecure: false, demo: true })),
+      assertRouteInputs(
+        createRoutes(app.services, { cookieSecure: false, demo: true, devThrow: true }),
+      ),
     ).not.toThrow();
   });
 
   it('is agent-complete: every route is an action or exempt with a reason, none grandfathered', () => {
-    // no route is behind an option today; if one ever is, build this table with every option on
+    // the one route behind an option (the dev throw) is in the table, with every option on
     const routes = [
-      ...createRoutes(app.services, { cookieSecure: false, demo: true }),
+      ...createRoutes(app.services, { cookieSecure: false, demo: true, devThrow: true }),
       ...VERCEL_FRONT_ROUTES,
     ];
     expect(() =>

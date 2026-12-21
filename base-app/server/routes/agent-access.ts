@@ -39,6 +39,9 @@ export function agentAccessRoutes(
     onError: (err, where) =>
       opts.log?.error('agent call failed', { ...where, ...errorFields(err) }),
     ip: clientIp,
+    ...(services.observe
+      ? { tracer: services.observe.tracer, errors: services.observe.errors }
+      : {}),
     serverInfo: SERVER_INFO,
     resourceMetadataUrl: agentAccess.oauth.urls.protectedResourceMetadata,
   });

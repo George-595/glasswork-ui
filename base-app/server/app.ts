@@ -117,7 +117,7 @@ export async function createApp(
     storage: createLocalFileStorage(env.uploadsDir),
     llm: {
       defaultProvider: env.llm.defaultProvider,
-      getClient: (provider) => createLlmClient(provider, env.llm),
+      getClient: (provider, o) => createLlmClient(provider, env.llm, o),
     },
     mail: {
       transport: createMailTransport(env.mail, { log }),
@@ -143,6 +143,17 @@ export async function createApp(
       devClient: env.agentDevClient,
     },
     log,
+    // tracing and error alerts: the tracer exists whatever TRACING says (it feeds only an
+    // in-memory ring); TRACING=log also writes each span as a debug line (services/error-alerts.ts)
+    observe: {
+      service: 'base-app',
+      release: env.release,
+      mode: env.tracing.mode,
+      ratio: env.tracing.ratio,
+      // the local proof (ERRORS_DEV_THROW, never in production) must see every kind of alert
+      // within a minute, so the 4 hour repeat is a millisecond there
+      ...(env.errorsDevThrow ? { repeatMs: 1 } : {}),
+    },
     // after-commit hooks and the realtime hub report here; neither ever fails a request
     onError: (err) => log.warn('after-commit or realtime hook failed', errorFields(err)),
   });
@@ -171,6 +182,7 @@ export async function createApp(
     demo: env.demo,
     gate,
     log,
+    devThrow: env.errorsDevThrow,
     ...(devSignIn ? { devSignIn } : {}),
   });
   const authenticate = async (cookie: string | undefined) => {
@@ -204,6 +216,11 @@ export async function createApp(
     gate,
     authenticate,
     log,
+    // one server span per request and the capture of an unexpected failure; an incoming
+    // `traceparent` header is ignored (an outside caller must not choose our trace id)
+    ...(services.observe
+      ? { observe: { ...services.observe, incomingTraceparent: 'ignore' as const } }
+      : {}),
     // the sign-in endpoints and metadata documents are not under /api: the routes answer them,
     // never the static files or the app shell
     routedPrefixes: services.agentAccess.oauth.routedPrefixes,
