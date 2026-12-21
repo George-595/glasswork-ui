@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { type Action, needsGrant } from '../actions/define.ts';
+import { type Action, isFileOutput, needsGrant, outputFormOf } from '../actions/define.ts';
 import { dispatch } from '../actions/dispatch.ts';
 import { actionBodyLimit } from '../actions/http.ts';
-import { ActionError, type ActionRegistry } from '../actions/registry.ts';
+import { ActionError, type ActionRegistry, outputProblem } from '../actions/registry.ts';
 import { sniffFileType } from '../files.ts';
 import { HttpError } from '../http/errors.ts';
 import { type FileResult, INLINE_IMAGE_TYPES, isFileResult } from '../http/file.ts';
@@ -86,7 +86,10 @@ export interface McpDoorOptions {
   bodyLimitBytes?: number;
   /** An error the agent is not shown: an action's own failure, or an audit row that could not
       be finished. Log it. */
-  onError?(err: unknown, where: { stage: 'action' | 'audit_finish'; action: string }): void;
+  onError?(
+    err: unknown,
+    where: { stage: 'action' | 'audit_finish' | 'output'; action: string },
+  ): void;
   /** The caller's address for the action's context; default the socket's. */
   ip?(ctx: RequestContext): string;
   now?(): Date;
@@ -192,8 +195,19 @@ export function agentVisible(registry: ActionRegistry, user: Principal, a: Actio
   return a.agent && !a.sensitive && !a.confirm && registry.mayRun(user, a);
 }
 
+/** The tool's `outputSchema` for an action's declared output, by the form of
+    docs/CONTRACT.md 1b: an object form as it is, a value form wrapped as `{ result }`, none for
+    a file or when nothing is declared. */
+export function outputSchemaOf(a: Pick<Action, 'output'>): object | undefined {
+  if (a.output === undefined || isFileOutput(a.output)) return undefined;
+  return outputFormOf(a.output) === 'object'
+    ? a.output
+    : { type: 'object', properties: { result: a.output }, required: ['result'] };
+}
+
 export function toolOf(a: Action, granted: boolean): McpToolDef {
   const write = a.effect === 'write';
+  const outputSchema = outputSchemaOf(a);
   return {
     name: a.name,
     title: a.title,
@@ -202,6 +216,7 @@ export function toolOf(a: Action, granted: boolean): McpToolDef {
         ? `${a.description} (Not allowed yet: the person can allow "${a.title}" for this connection in Agent access.)`
         : a.description,
     inputSchema: a.input,
+    ...(outputSchema ? { outputSchema } : {}),
     annotations: {
       readOnlyHint: !write,
       destructiveHint: a.destructive,
@@ -216,11 +231,17 @@ function capped(registry: ActionRegistry, user: Principal, cap: AppRole | undefi
   return { ...user, role: cap };
 }
 
+/* No output declared: an object as it is, nothing as `{}` (the web's `{ ok: true }`), anything
+   else as `{ result }`. */
 function asStructured(result: unknown): Record<string, unknown> {
+  if (result === undefined) return {};
   return typeof result === 'object' && result !== null && !Array.isArray(result)
     ? (result as Record<string, unknown>)
-    : { result: result ?? null };
+    : { result };
 }
+
+const OUTPUT_MISMATCH =
+  'It ran, but its reply could not be shown; do not run it again. The person can check the result in the app.';
 
 export function createMcpRoutes(options: McpDoorOptions): Route[] {
   const path = options.path ?? '/api/mcp';
@@ -293,6 +314,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           return refuse('The request is too large for this tool.', 'body_too_large');
         }
         let result: McpToolOutcome;
+        let code: string | undefined;
         try {
           const outcome = await dispatch({
             registry,
@@ -306,10 +328,30 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
             raw: args,
             gate: options.gate,
           });
-          if (isFileResult(outcome.result)) {
+          /* A declared output is checked on every call (the MCP spec: a server that offers an
+             `outputSchema` MUST send results that conform). The check runs after `run`, so a
+             write has already happened: the agent is told so, never "failed". The stripped copy
+             `validate` makes is what is sent, so a field the action did not declare never
+             reaches an agent. */
+          const checked = outputProblem(action, outcome.result);
+          if (!checked.ok) {
+            code = 'output_mismatch';
+            result = { text: OUTPUT_MISMATCH, isError: true };
+            try {
+              options.onError?.(new Error(checked.error), { stage: 'output', action: name });
+            } catch {
+              // a logger that throws must not turn "it ran" into "failed": the agent would retry
+            }
+          } else if (isFileResult(outcome.result)) {
             result = await fileOutcome(outcome.result);
           } else {
-            const structured = asStructured(outcome.result);
+            const declared = action.output !== undefined;
+            const value = checked.value;
+            const structured = !declared
+              ? asStructured(value)
+              : outputFormOf(action.output) === 'object'
+                ? (value as Record<string, unknown>)
+                : { result: value };
             result = {
               text: outcome.forModel ?? JSON.stringify(structured),
               isError: false,
@@ -332,7 +374,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           options.onError?.(err, { stage: 'action', action: name });
           throw err;
         }
-        await finish('ok');
+        await finish('ok', code);
         return result;
       },
     };

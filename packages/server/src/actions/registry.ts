@@ -1,7 +1,8 @@
+import { isFileResult } from '../http/file.ts';
 import type { Principal } from '../http/types.ts';
 import type { AppRole } from '../register.ts';
 import { validate } from '../schema.ts';
-import type { Action, ActionContext, ActionOutcome } from './define.ts';
+import { type Action, type ActionContext, type ActionOutcome, isFileOutput } from './define.ts';
 
 /* The one path every caller takes: find the action (404 when unknown or above the caller's
    role, the same answer, so nobody learns which higher actions exist), check the input against
@@ -22,6 +23,32 @@ export class ActionError extends Error {
 export interface RegistryOptions {
   /** Each role's rank; a higher rank may run everything a lower one may. */
   roleRank: Readonly<Record<AppRole, number>>;
+  /** Check each web result against the action's `output`: 'throw' in tests, 'log' in
+      development, 'off' (default) in production. It uses `validate` for its verdict only: the
+      web reply is the result unchanged, never the stripped copy. The MCP door checks always. */
+  outputCheck?: 'off' | 'log' | 'throw';
+  /** Told of each mismatch under 'log'. The message names a path and a rule, never a value. */
+  onOutputMismatch?(action: string, error: string): void;
+}
+
+/** Why `result` is not what `action.output` says, or undefined when it is (or nothing is
+    declared). The message names a path and a rule, never a value. For a schema output the
+    stripped copy `validate` made is `value`. */
+export function outputProblem(
+  action: Pick<Action, 'output'>,
+  result: unknown,
+): { ok: true; value: unknown } | { ok: false; error: string } {
+  const { output } = action;
+  if (output === undefined) return { ok: true, value: result };
+  if (isFileOutput(output)) {
+    if (!isFileResult(result)) return { ok: false, error: 'result: must be a file' };
+    if (output.types && !output.types.includes(result.type)) {
+      return { ok: false, error: 'result: is not one of the declared file types' };
+    }
+    return { ok: true, value: result };
+  }
+  const r = validate(output, result);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, error: r.error };
 }
 
 export interface ActionRegistry {
@@ -34,6 +61,9 @@ export interface ActionRegistry {
   rankOf(role: AppRole): number;
   find(user: Principal, name: string): Action;
   check(action: Action, raw: unknown): unknown;
+  /** Compares a web result with the action's `output` as `outputCheck` says: throws under
+      'throw', calls `onOutputMismatch` under 'log', does nothing under 'off'. */
+  checkOutput(action: Action, result: unknown): void;
   run(ctx: ActionContext, name: string, raw: unknown): Promise<ActionOutcome>;
 }
 
@@ -75,6 +105,19 @@ export function createActionRegistry(
     return r.value;
   }
 
+  const mode = options.outputCheck ?? 'off';
+  function checkOutput(action: Action, result: unknown): void {
+    if (mode === 'off' || action.output === undefined) return;
+    const r = outputProblem(action, result);
+    if (r.ok) return;
+    if (mode === 'throw') {
+      throw new Error(
+        `Action "${action.name}" returned a result that does not match its output: ${r.error}`,
+      );
+    }
+    options.onOutputMismatch?.(action.name, r.error);
+  }
+
   return {
     all: actions,
     list: (user) => actions.filter((a) => mayRun(user, a)),
@@ -82,6 +125,7 @@ export function createActionRegistry(
     rankOf: rank,
     find,
     check,
+    checkOutput,
     async run(ctx, name, raw) {
       const action = find(ctx.user, name);
       return action.execute(ctx, check(action, raw));

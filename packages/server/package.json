@@ -1,13 +1,15 @@
 {
   "name": "@apps/server",
   "private": true,
-  "version": "1.0.59",
+  "version": "1.0.60",
   "type": "module",
   "description": "The shared server core of every app built on the base app: HTTP (router, envelope, security headers, shield, SSE, static, SSR), databases (sqlite, Postgres, MySQL, namespaced migrations), log, mail, storage, ids, schema.",
   "exports": {
     "./http": "./src/http/index.ts",
     "./actions": "./src/actions/index.ts",
     "./mcp": "./src/mcp/index.ts",
+    "./contract": "./src/contract/index.ts",
+    "./client": "./src/client/index.ts",
     "./agents": "./src/agents/index.ts",
     "./assistant": "./src/assistant/index.ts",
     "./oauth": "./src/oauth/index.ts",

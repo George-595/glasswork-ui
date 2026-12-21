@@ -3,6 +3,26 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.60
+
+- **Added** one contract from the actions (docs/CONTRACT.md). `defineAction` takes an optional
+  `output` (a schema or `fileOutput()`) that types `run`; the web reply and MCP `structuredContent`
+  follow its form (object form `{ ...result, ok: true }`, value form `{ ok: true, result }`), MCP
+  lists `outputSchema` and sends the checked copy. The registry's `outputCheck` (`off`, `log`,
+  `throw`) checks web results. `@apps/server/contract` adds `buildOpenApi` (OpenAPI 3.1, `x-maxBytes`,
+  hashed `info.version`), `openApiRoute` (rebuilt per caller, so a viewer never sees an action
+  above its role), `assertContractAgrees` (document vs real MCP `tools/list`, assistant tools and
+  the client route table), `assertResponseMatches`, `contractChanges` and the TypeScript emitter.
+  `@apps/server/client` adds `createActionClient`, typed from the emitted contract, and `fillPath`,
+  the one path fill the client and the gate share (a `.`, `..` or empty part is refused). The schema gains
+  `null`, `anyOf`, boolean `const`, object `oneOf` and `dateTime()` (Z only).
+- **Changed** without a declared output, a web result that has its own `ok` now gets `ok: true` last,
+  and an MCP call whose action returns nothing sends `{}`.
+- **Breaking** `defineAction` throws at start-up for a GET or DELETE query field that is an object,
+  `anyOf` or `null` (or a list of those), a `date-time` string without the `dateTime()` pattern, a
+  mixed `anyOf` output, or an object output with an `ok` property. **Fix:** move such input to a POST
+  body, and build date-time fields with `dateTime()`.
+
 ## 1.0.59
 
 - **Fixed** a timed-out job no longer runs beside its own retry. On timeout the handler's signal is

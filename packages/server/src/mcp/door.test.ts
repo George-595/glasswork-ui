@@ -1,9 +1,10 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { defineAction } from '../actions/define.ts';
+import { type Action, defineAction, fileOutput } from '../actions/define.ts';
 import { createActionRegistry } from '../actions/registry.ts';
 import { HttpError } from '../http/errors.ts';
+import { fileResult } from '../http/file.ts';
 import { createApiServer } from '../http/server.ts';
 import type { Principal } from '../http/types.ts';
 import { silentLogger } from '../log/logger.ts';
@@ -107,7 +108,8 @@ async function start(
     limit?: () => Promise<boolean>;
     maintenance?: boolean;
     audit?: ReturnType<typeof memoryAudit>;
-    onError?: (err: unknown) => void;
+    onError?: (err: unknown, where: { stage: string; action: string }) => void;
+    actions?: Action[];
     gateSeen?: { method: string; path: string }[];
   } = {},
 ) {
@@ -116,7 +118,7 @@ async function start(
   const sessions = new Map<string, AgentSession>([
     ['tok-admin', { principal: admin, connection: { id: 'c1', clientName: 'Test client' } }],
   ]);
-  const registry = createActionRegistry(actions, { roleRank });
+  const registry = createActionRegistry(extra.actions ?? actions, { roleRank });
   const made = createApiServer({
     routes: createMcpRoutes({
       registry,
@@ -319,5 +321,221 @@ describe('MCP door', () => {
       ['grant_access', 'refused', 'unknown_tool'],
       ['set_roles', 'refused', 'unknown_tool'],
     ]);
+  });
+});
+
+/* Declared outputs (docs/CONTRACT.md 1b, 1c, 2d). */
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const SECRET = 'sk-live-PLANTED-4f9c2d';
+const head = { effect: 'read', role: 'viewer', input: { type: 'object' } } as const;
+const objectOut = {
+  type: 'object',
+  properties: { count: { type: 'integer' } },
+  required: ['count'],
+} as const;
+
+const outputActions = [
+  defineAction({
+    ...head,
+    name: 'obj_out',
+    title: 'Object out',
+    description:
+      'An object output; the result also holds a field it did not declare, and ok: false.',
+    output: objectOut,
+    run: async () => ({ count: 2, undeclared: SECRET, ok: false }) as { count: number },
+  }),
+  defineAction({
+    ...head,
+    name: 'union_out',
+    title: 'Union out',
+    description: 'An anyOf of objects.',
+    output: {
+      anyOf: [
+        {
+          type: 'object',
+          properties: { items: { type: 'array', items: { type: 'string' } } },
+          required: ['items'],
+        },
+        { type: 'object', properties: { total: { type: 'integer' } }, required: ['total'] },
+      ],
+    },
+    run: async () => ({ total: 3 }),
+  }),
+  defineAction({
+    ...head,
+    name: 'value_out',
+    title: 'Value out',
+    description: 'An array.',
+    output: { type: 'array', items: { type: 'string' } },
+    run: async () => ['a'],
+  }),
+  defineAction({
+    ...head,
+    name: 'null_out',
+    title: 'Null out',
+    description: 'A nullable string.',
+    output: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    run: async () => null,
+  }),
+  defineAction({
+    ...head,
+    name: 'file_out',
+    title: 'File out',
+    description: 'A file.',
+    output: fileOutput(['image/png']),
+    run: async () =>
+      fileResult({
+        open: async () =>
+          (async function* () {
+            yield PNG;
+          })(),
+        name: 'a.png',
+        type: 'image/png',
+        size: PNG.length,
+        sha256: '0'.repeat(64),
+      }),
+  }),
+  defineAction({
+    ...head,
+    name: 'none_out',
+    title: 'No output',
+    description: 'No output declared; returns nothing.',
+    run: async () => undefined,
+  }),
+  defineAction({
+    ...head,
+    name: 'none_ok',
+    title: 'No output with ok',
+    description: 'No output declared; the result is an object with ok: false.',
+    run: async () => ({ ok: false, x: 1 }),
+  }),
+  defineAction({
+    ...head,
+    name: 'declared_undefined',
+    title: 'Declared, nothing returned',
+    description: 'Declares an output and returns nothing.',
+    output: objectOut,
+    run: async () => undefined as unknown as { count: number },
+  }),
+  defineAction({
+    ...head,
+    name: 'bad_write',
+    title: 'Bad write',
+    description: 'A write that ran but whose reply has the wrong shape.',
+    effect: 'write',
+    output: objectOut,
+    run: async () => {
+      writes.push('ran');
+      return { count: SECRET } as unknown as { count: number };
+    },
+  }),
+];
+const writes: string[] = [];
+
+describe('MCP door: declared outputs', () => {
+  type Tool = { name: string; outputSchema?: unknown };
+  it('lists outputSchema by form: object as is, value wrapped, none for a file or no output', async () => {
+    const { rpc } = await start({ actions: outputActions });
+    const tools = (await rpc('tools/list')).json.result.tools as Tool[];
+    const by = (n: string) => tools.find((t) => t.name === n);
+    expect(by('obj_out')?.outputSchema).toEqual(objectOut);
+    expect(by('union_out')?.outputSchema).toEqual(outputActions[1]?.output);
+    expect(by('value_out')?.outputSchema).toEqual({
+      type: 'object',
+      properties: { result: { type: 'array', items: { type: 'string' } } },
+      required: ['result'],
+    });
+    expect(by('null_out')?.outputSchema).toEqual({
+      type: 'object',
+      properties: { result: { anyOf: [{ type: 'string' }, { type: 'null' }] } },
+      required: ['result'],
+    });
+    expect(by('file_out')).toBeDefined();
+    expect(by('file_out')).not.toHaveProperty('outputSchema');
+    expect(by('none_out')).not.toHaveProperty('outputSchema');
+  });
+
+  it('sends the stripped copy: a field the action did not declare never reaches the agent', async () => {
+    const { call } = await start({ actions: outputActions });
+    const r = (await call('obj_out')).result;
+    expect(r.isError).toBe(false);
+    expect(r.structuredContent).toEqual({ count: 2 });
+    expect(JSON.stringify(r)).not.toContain(SECRET);
+    expect((await call('union_out')).result.structuredContent).toEqual({ total: 3 });
+  });
+
+  it('wraps a value form as { result } and sends a missing result as {}', async () => {
+    const { call } = await start({ actions: outputActions });
+    expect((await call('value_out')).result.structuredContent).toEqual({ result: ['a'] });
+    expect((await call('null_out')).result.structuredContent).toEqual({ result: null });
+    expect((await call('none_out')).result.structuredContent).toEqual({});
+    // no output declared: the result as it is, ok: false included (nothing to strip it against)
+    expect((await call('none_ok')).result.structuredContent).toEqual({ ok: false, x: 1 });
+  });
+
+  it('a file output is image content with no structured schema check', async () => {
+    const { call } = await start({ actions: outputActions });
+    const r = (await call('file_out')).result;
+    expect(r.isError).toBe(false);
+    expect(r.content.map((c: { type: string }) => c.type)).toEqual(['text', 'image']);
+  });
+
+  it('a declared output with an undefined result is a mismatch, and it is reported once', async () => {
+    const seen: [unknown, { stage: string; action: string }][] = [];
+    const { call, audit } = await start({
+      actions: outputActions,
+      onError: (e, w) => seen.push([e, w]),
+    });
+    const r = (await call('declared_undefined')).result;
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent).toBeUndefined();
+    expect(audit.rows.at(-1)).toMatchObject({ outcome: 'ok', code: 'output_mismatch' });
+    expect(seen).toHaveLength(1);
+  });
+
+  it('an onError that throws on a mismatch still tells the agent it ran', async () => {
+    writes.length = 0;
+    const { call, audit, grants } = await start({
+      actions: outputActions,
+      onError: () => {
+        throw new Error('logger down');
+      },
+    });
+    grants.grant('c1', 'bad_write');
+    const r = (await call('bad_write')).result;
+    expect(writes).toEqual(['ran']);
+    expect(r.content[0].text).toMatch(/do not run it again/);
+    expect(audit.rows.at(-1)).toMatchObject({ outcome: 'ok', code: 'output_mismatch' });
+  });
+
+  it('a result that fails its schema after a write: told not to run it again, audited as run, no value leaked', async () => {
+    writes.length = 0;
+    const seen: [unknown, { stage: string; action: string }][] = [];
+    const { call, audit, grants } = await start({
+      actions: outputActions,
+      onError: (e, w) => seen.push([e, w]),
+    });
+    grants.grant('c1', 'bad_write');
+    const r = (await call('bad_write')).result;
+    expect(writes).toEqual(['ran']);
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent).toBeUndefined();
+    expect(r.content[0].text).toMatch(
+      /It ran, but its reply could not be shown; do not run it again/,
+    );
+    expect(r.content[0].text).not.toMatch(/fail/i);
+    expect(audit.rows.at(-1)).toMatchObject({
+      action: 'bad_write',
+      outcome: 'ok',
+      code: 'output_mismatch',
+    });
+    expect(seen).toHaveLength(1);
+    const [err, where] = seen[0] ?? [];
+    expect(where).toEqual({ stage: 'output', action: 'bad_write' });
+    expect((err as Error).message).toBe('count: must be a number');
+    // the planted secret is in the result and nowhere the agent, the log or the audit can see
+    for (const place of [JSON.stringify(r), (err as Error).message, JSON.stringify(audit.rows)]) {
+      expect(place).not.toContain(SECRET);
+    }
   });
 });

@@ -8,7 +8,10 @@
       "!**/node_modules",
       "!portfolio",
       "!base-app",
-      "!packages/colors/css"
+      "!packages/colors/css",
+      "!packages/server/tests/fixtures/openapi.fixture.json",
+      "!packages/server/tests/fixtures/contract.fixture.gen.ts",
+      "!packages/server/tests/fixtures/routes.fixture.gen.ts"
     ]
   },
   "formatter": {

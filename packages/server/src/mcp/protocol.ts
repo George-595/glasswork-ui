@@ -29,6 +29,8 @@ export interface McpToolDef {
   title?: string;
   description: string;
   inputSchema: object;
+  /** The shape of `structuredContent`, set when the action declares an output schema. */
+  outputSchema?: object;
   annotations?: {
     readOnlyHint: boolean;
     destructiveHint: boolean;

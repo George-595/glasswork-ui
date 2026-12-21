@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from '../log/logger.ts';
 import type { AppAuthLevel, AppRole } from '../register.ts';
-import type { ObjectSchema } from '../schema.ts';
+import type { ObjectSchema, Schema } from '../schema.ts';
 import type { LogQueryRule } from './log-path.ts';
 
 /* The HTTP framework's types. The framework knows routes, auth levels and the
@@ -77,6 +77,11 @@ export interface Route {
   anyOrigin?: boolean;
   /** What the route does with the body. Required on a mutating method; a GET needs none. */
   input?: RouteInput;
+  /** The success body, for the generated document only. App tests check real replies with
+      `assertResponseMatches` (docs/CONTRACT.md 2f). */
+  output?: Schema;
+  /** One line for the generated document. */
+  summary?: string;
   handler: (ctx: RequestContext) => Promise<void>;
 }
 
