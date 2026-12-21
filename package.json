@@ -33,6 +33,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
+    "@opentelemetry/api": "1.10.0",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
     "@tailwindcss/vite": "4.3.5",

@@ -203,7 +203,7 @@ One `primary` per view, and `FormActions` / `SaveBar` put it last.
 | `Card` and its parts | `CardTitle as="h2…h6"` fits the title into the page outline. |
 | `Notice` | An inline message with a tone (`danger`, `warning`, `info`, `success`): boundary in the tone's role, an icon and the words. `danger`/`warning` are `role="alert"`, the others `status`. Takes a ref and `tabIndex={-1}` to move focus to it after a failed submit. Not for a failed load (that is `ErrorState`). |
 | `PasswordInput` | An `Input` with a Show / Hide toggle (`aria-pressed`, the name changes, focus and value are kept). Works inside a `FormField`. |
-| `Badge` | `variant` is a status tone: success, warning, danger, info, brand, neutral, up, down; `appearance` is soft, outline or solid. Aliases: default, accent, warn, solid. |
+| `Badge` | `variant` is a status tone: success, warning, danger, info, brand, neutral, up, down; `appearance` is soft, outline or solid. Aliases: default, accent, warn, solid. `icon` puts a small decorative icon before the text. |
 | `Input`, `Label` | Every input needs a visible `Label`, and `htmlFor` is required. |
 | `NativeSelect` | Uses the native listbox; prefer it for forms. |
 | `Checkbox` | A native input. `label` renders the label row, and `indeterminate` gives the mixed state. |

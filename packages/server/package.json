@@ -1,7 +1,7 @@
 {
   "name": "@apps/server",
   "private": true,
-  "version": "1.0.63",
+  "version": "1.0.64",
   "type": "module",
   "description": "The shared server core of every app built on the base app: HTTP (router, envelope, security headers, shield, SSE, static, SSR), databases (sqlite, Postgres, MySQL, namespaced migrations), log, mail, storage, ids, schema.",
   "exports": {
@@ -22,6 +22,8 @@
     "./limits": "./src/limits/index.ts",
     "./auth": "./src/auth/index.ts",
     "./llm": "./src/llm/index.ts",
+    "./trace": "./src/trace/index.ts",
+    "./errors": "./src/errors/index.ts",
     "./db": "./src/db/index.ts",
     "./db/testing": "./src/db/test-databases.ts",
     "./log": "./src/log/logger.ts",
@@ -32,7 +34,8 @@
     "./register": "./src/register.ts"
   },
   "bin": {
-    "glasswork-mcp-proof": "./scripts/mcp-oauth-proof.mjs"
+    "glasswork-mcp-proof": "./scripts/mcp-oauth-proof.mjs",
+    "glasswork-trace-proof": "./scripts/trace-proof.mjs"
   },
   "sideEffects": false,
   "scripts": {

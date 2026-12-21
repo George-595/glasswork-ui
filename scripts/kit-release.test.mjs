@@ -1,7 +1,8 @@
 // kit-release: the manifest an app installs is installable, script-free and points at its releases.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { nodeExports, releaseManifest, url } from './kit-release.mjs';
+import { nodeExports, RUNTIME, releaseManifest, url } from './kit-release.mjs';
 
 test('release manifest', () => {
   const out = releaseManifest(
@@ -36,4 +37,15 @@ test('every src entry also gets a plain-JS Node condition; other exports are lef
     },
     './x.css': './css/x.css',
   });
+});
+
+test('both proof bins of the server package are shipped, and their tests are not', () => {
+  const ships = (rel) => RUNTIME.some((re) => re.test(rel));
+  assert.equal(ships('scripts/mcp-oauth-proof.mjs'), true);
+  assert.equal(ships('scripts/trace-proof.mjs'), true);
+  assert.equal(ships('scripts/trace-proof.test.mjs'), false);
+  assert.equal(ships('scripts/mcp-oauth-proof.test.mjs'), false);
+  const bin = JSON.parse(readFileSync('packages/server/package.json', 'utf8')).bin;
+  assert.equal(bin['glasswork-trace-proof'], './scripts/trace-proof.mjs');
+  for (const file of Object.values(bin)) assert.equal(ships(file.replace(/^\.\//, '')), true, file);
 });

@@ -1,4 +1,5 @@
 import type { DbClient, DbExecutor } from '../db/types.ts';
+import type { ErrorStore } from '../errors/index.ts';
 import { newId } from '../ids.ts';
 import { type Logger, silentLogger } from '../log/logger.ts';
 import {
@@ -6,6 +7,7 @@ import {
   type JobRecord,
   type JobStatus,
 } from '../platform/index.ts';
+import { errorTypeOf, type FinishedSpan, type Span, type Tracer } from '../trace/index.ts';
 
 /* The job queue: durable background work in the application's own database.
 
@@ -101,6 +103,9 @@ export interface JobContext {
   /** Aborted when the handler's timeout passes. */
   signal: AbortSignal;
   now: () => Date;
+  /** The job span's ids when the service has a tracer: put them on the handler's own log lines. */
+  traceId?: string;
+  spanId?: string;
 }
 
 export interface JobDefinition<P> {
@@ -161,6 +166,13 @@ export interface JobsOptions {
       Default: a `JobsServiceError`. */
   createError?: (kind: JobsErrorKind, code: string, message: string, field?: string) => Error;
   log?: Logger;
+  /** One `consumer` span per run (`job <kind>`, always a new trace); its ids reach the job's log
+      lines. Absent: no spans, as before. */
+  tracer?: Tracer;
+  /** Where a job that ends `failed` or `dead` is recorded (never kind `errors.deliver`). */
+  errors?: Pick<ErrorStore, 'capture'>;
+  /** The tracer's recent-span ring: the spans of a failed job's trace are kept beside its error. */
+  recent?: { take(traceId: string): FinishedSpan[] };
 }
 
 export type JobsErrorKind = 'invalid' | 'not_found' | 'conflict';
@@ -253,6 +265,8 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
   const wakeDelayMs = opts.wakeDelayMs ?? DEFAULT_WAKE_DELAY_MS;
   const log = opts.log ?? silentLogger;
   const idleAfterMs = opts.idleAfterMs;
+  const { tracer, errors, recent } = opts;
+  const traceFields = (): Record<string, string> => tracer?.logFields() ?? {};
   const fail = (kind: JobsErrorKind, code: string, text: string, field?: string): Error =>
     opts.createError
       ? opts.createError(kind, code, text, field)
@@ -343,24 +357,56 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     }
   }
 
-  async function finish(job: JobRecord, error: unknown, permanent: boolean): Promise<void> {
+  /** What one run records about itself: its span (when traced) and the error to capture once the
+      span has ended, so the span is in the ring when the capture reads it. */
+  interface RunRecord {
+    span?: Span;
+    /** The kind as the app registered it, or `unknown`. */
+    kind: string;
+    capture?: { error: unknown; location: string };
+  }
+
+  const settle = (rec: RunRecord, outcome: string, error?: unknown): void => {
+    if (!rec.span) return;
+    rec.span.setAttribute('app.job.outcome', outcome);
+    if (outcome !== 'ok') rec.span.setStatus({ code: 'error', errorType: errorTypeOf(error) });
+  };
+
+  async function finish(
+    job: JobRecord,
+    error: unknown,
+    permanent: boolean,
+    rec: RunRecord,
+    timedOut = false,
+  ): Promise<void> {
     const at = now();
     const text = message(error);
     const lease = { workerId, attempt: job.attempts };
     if (permanent) {
+      settle(rec, timedOut ? 'timeout' : 'failed', error);
       if (!(await repos.jobs.fail(job.id, lease, text, 'failed', at))) return lostLease(job);
-      log.warn('job failed permanently', { jobId: job.id, kind: job.kind, error: text });
+      log.warn('job failed permanently', {
+        jobId: job.id,
+        kind: job.kind,
+        error: text,
+        ...traceFields(),
+      });
+      rec.capture = { error, location: rec.kind };
       await gaveUp(job, text);
     } else if (job.attempts >= job.maxAttempts) {
+      settle(rec, timedOut ? 'timeout' : 'dead', error);
       if (!(await repos.jobs.fail(job.id, lease, text, 'dead', at))) return lostLease(job);
       log.error('job is dead', {
         jobId: job.id,
         kind: job.kind,
         attempts: job.attempts,
         error: text,
+        ...traceFields(),
       });
+      rec.capture = { error, location: rec.kind };
       await gaveUp(job, text);
     } else {
+      settle(rec, timedOut ? 'timeout' : 'retry', error);
       const delay = backoffMs(job.attempts, random);
       if (!(await repos.jobs.requeue(job.id, lease, text, new Date(at.getTime() + delay), at)))
         return lostLease(job);
@@ -370,6 +416,7 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
         attempt: job.attempts,
         retryInMs: delay,
         error: text,
+        ...traceFields(),
       });
     }
   }
@@ -378,20 +425,60 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     const job = await repos.jobs.byId(id);
     if (!job) return;
     const def = handlerFor(job.kind);
+    // a kind nobody registered is never put on a span or a group by name
+    const rec: RunRecord = { kind: def ? job.kind : 'unknown' };
+    let ids: { traceId: string; spanId: string } | undefined;
+    if (!tracer) {
+      await runJob(job, def, rec);
+    } else {
+      await tracer.startActiveSpan(
+        `job ${rec.kind}`,
+        {
+          kind: 'consumer',
+          parent: null,
+          attributes: { 'app.job.kind': rec.kind, 'app.job.attempt': job.attempts },
+        },
+        async (span) => {
+          rec.span = span;
+          const c = span.spanContext();
+          ids = { traceId: c.traceId, spanId: c.spanId };
+          await runJob(job, def, rec, ids);
+        },
+      );
+    }
+    // the span has ended and is in the ring now: the capture reads it
+    if (rec.capture && errors && rec.kind !== 'errors.deliver') {
+      errors.capture({
+        source: 'job',
+        location: rec.capture.location,
+        error: rec.capture.error,
+        traceId: ids?.traceId ?? null,
+        spanId: ids?.spanId ?? null,
+        ...(recent && ids ? { spans: recent.take(ids.traceId) } : {}),
+      });
+    }
+  }
+
+  async function runJob(
+    job: JobRecord,
+    def: JobDefinition<unknown> | undefined,
+    rec: RunRecord,
+    ids?: { traceId: string; spanId: string },
+  ): Promise<void> {
     if (!def) {
-      await finish(job, new Error(`No handler is registered for "${job.kind}".`), true);
+      await finish(job, new Error(`No handler is registered for "${job.kind}".`), true, rec);
       return;
     }
     // A lease that expired is counted as an attempt; a job that keeps killing its worker stops.
     if (job.attempts > job.maxAttempts) {
-      await finish(job, new Error('Gave up: the worker running it kept dying.'), false);
+      await finish(job, new Error('Gave up: the worker running it kept dying.'), false, rec);
       return;
     }
     let payload: unknown;
     try {
       payload = def.parse(JSON.parse(job.payload));
     } catch (err) {
-      await finish(job, new Error(`Invalid payload: ${message(err)}`), true);
+      await finish(job, new Error(`Invalid payload: ${message(err)}`), true, rec);
       return;
     }
     const timeoutMs = def.timeoutMs ?? defaultTimeoutMs;
@@ -409,6 +496,7 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
           maxAttempts: job.maxAttempts,
           signal: controller.signal,
           now,
+          ...ids,
         }),
       )
       .then(
@@ -417,7 +505,9 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
       );
     try {
       let outcome = await Promise.race([settled, sleep(timeoutMs)]);
+      let timedOut = false;
       if (outcome === 'timer') {
+        timedOut = true;
         const timeout = new Error(`Timed out after ${Math.round(timeoutMs / 1000)}s.`);
         controller.abort(timeout);
         // The handler may ignore the signal and keep running. Until it settles the row stays
@@ -434,10 +524,11 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
         outcome = late !== 'timer' && late.error === undefined ? {} : { error: timeout };
       }
       if (outcome.error === undefined) {
+        settle(rec, 'ok');
         if (!(await repos.jobs.complete(job.id, { workerId, attempt: job.attempts }, now())))
           lostLease(job);
       } else {
-        await finish(job, outcome.error, outcome.error instanceof PermanentJobError);
+        await finish(job, outcome.error, outcome.error instanceof PermanentJobError, rec, timedOut);
       }
     } finally {
       for (const t of timers) clearTimeout(t);

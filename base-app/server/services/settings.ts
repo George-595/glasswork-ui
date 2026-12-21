@@ -51,7 +51,36 @@ export const SETTINGS: SettingsRegistry = {
     visibility: 'admin',
     parse: booleanParser('Agent access'),
   },
+  // Error alerts. The template has no outward sink, so these matter only to an app that adds one;
+  // they are here so the same keys exist in every app built from it.
+  'errors.quiet_hours': { default: '', visibility: 'admin', parse: quietHoursParser },
+  'errors.quiet_zone': { default: 'UTC', visibility: 'admin', parse: ianaZoneParser },
 } as SettingsRegistry;
+
+/** '' (no quiet hours) or "HH:MM-HH:MM", 24-hour, in the zone below. */
+export function quietHoursParser(raw: unknown): string {
+  if (typeof raw !== 'string') throw new SettingError('Quiet hours must be text.');
+  const value = raw.trim();
+  if (value === '') return '';
+  const m = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  if (!m) throw new SettingError('Quiet hours are two times like 22:00-07:00, or empty for none.');
+  return value;
+}
+
+/** An IANA zone name the runtime knows ("Europe/London"). */
+export function ianaZoneParser(raw: unknown): string {
+  if (typeof raw !== 'string') throw new SettingError('The quiet-hours zone must be text.');
+  const value = raw.trim();
+  if (value.length === 0 || value.length > 64 || !/^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(value)) {
+    throw new SettingError('The quiet-hours zone must be a time zone name like Europe/London.');
+  }
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: value });
+  } catch {
+    throw new SettingError('The quiet-hours zone must be a time zone name like Europe/London.');
+  }
+  return value;
+}
 
 /** Sends an event to one user, or to every signed-in user with target '*'. The realtime hub
     (services/events.ts) satisfies it; main.ts wires it, tests pass a fake. */

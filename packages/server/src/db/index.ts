@@ -76,3 +76,4 @@ export {
   type SqliteOptions,
   UnsafeDatabasePath,
 } from './sqlite.ts';
+export { querySummary, tracedDb } from './traced.ts';

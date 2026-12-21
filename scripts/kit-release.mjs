@@ -44,10 +44,10 @@ const PACKAGES = { colors: 'packages/colors', ui: 'packages/ui', server: 'packag
 const NODE_BUILT = new Set(['colors', 'server']);
 /** Files under src/ that never ship: tests and their helpers stay in the repo. */
 const TEST_ONLY = /\.test\.tsx?$/;
-const RUNTIME = [
+export const RUNTIME = [
   /^src\//,
   /^scripts\/checks\/(?!.*\.test\.mjs$)/,
-  /^scripts\/mcp-oauth-proof\.mjs$/, // the server package's `glasswork-mcp-proof` (its test stays)
+  /^scripts\/[a-z-]+-proof\.mjs$/, // the server package's `glasswork-*-proof` bins (their tests stay)
   /^css\//,
   /^package\.json$/,
   /^README\.md$/,
@@ -184,20 +184,23 @@ function importsUnderNode(file) {
         );
       }
     }
-    // the proof script the server package ships runs from the unpacked tarball, as an app would run it
-    try {
-      execFileSync(process.execPath, [join(at, 'scripts', 'mcp-oauth-proof.mjs'), '--help'], {
-        cwd: dir,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-    } catch (err) {
-      failed.push(
-        `scripts/mcp-oauth-proof.mjs --help: ${String(err.stderr ?? err.message)
-          .trim()
-          .split('\n')
-          .slice(0, 3)
-          .join(' ')}`,
-      );
+    // every bin the server package ships runs `--help` from the unpacked tarball, as an app would run it
+    for (const bin of Object.values(pkg.bin ?? {})) {
+      const script = String(bin).replace(/^\.\/scripts\//, '');
+      try {
+        execFileSync(process.execPath, [join(at, 'scripts', script), '--help'], {
+          cwd: dir,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      } catch (err) {
+        failed.push(
+          `scripts/${script} --help: ${String(err.stderr ?? err.message)
+            .trim()
+            .split('\n')
+            .slice(0, 3)
+            .join(' ')}`,
+        );
+      }
     }
     return failed;
   } finally {

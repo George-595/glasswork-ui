@@ -1,5 +1,14 @@
+import { errorTypeOf } from '../trace/tracer.ts';
+import type { Span, Tracer } from '../trace/types.ts';
 import { parseSse, type SseEvent } from './sse.ts';
-import { LlmError, type LlmUsage, type LlmUsageRecord } from './types.ts';
+import {
+  type LlmClient,
+  type LlmCompleteRequest,
+  LlmError,
+  type LlmStreamEvent,
+  type LlmUsage,
+  type LlmUsageRecord,
+} from './types.ts';
 
 /* Shared plumbing for the raw-fetch provider clients: one JSON POST with a
    timeout, error mapping, and key redaction. Not exported from index.ts. */
@@ -205,4 +214,77 @@ export function reportUsage<P extends string>(
 /* True when any token count was seen (a usage object worth keeping). */
 export function hasUsage(u: LlmUsage): boolean {
   return Object.values(u).some((v) => v !== undefined);
+}
+
+/* Model-call spans. One `client` span `chat <model>` per call; the model id is the configured one
+   (SPAN_NAME cleans it), and the span carries token counts and nothing the caller sent or the
+   model wrote. A call made with no tracer is returned untouched. */
+function startChatSpan(tracer: Tracer, provider: string, model: string): Span {
+  return tracer.startSpan(`chat ${model}`, {
+    kind: 'client',
+    attributes: {
+      'gen_ai.operation.name': 'chat',
+      'gen_ai.provider.name': provider,
+      'gen_ai.request.model': model,
+    },
+  });
+}
+
+function finishChatSpan(
+  span: Span,
+  responseModel: string | undefined,
+  usage: LlmUsage | undefined,
+): void {
+  if (responseModel) span.setAttribute('gen_ai.response.model', responseModel);
+  if (usage?.inputTokens !== undefined)
+    span.setAttribute('gen_ai.usage.input_tokens', usage.inputTokens);
+  if (usage?.outputTokens !== undefined)
+    span.setAttribute('gen_ai.usage.output_tokens', usage.outputTokens);
+  span.end();
+}
+
+export function traceClient<P extends string>(
+  client: LlmClient<P>,
+  tracer: Tracer | undefined,
+  defaultModel: string,
+): LlmClient<P> {
+  if (!tracer) return client;
+  const modelOf = (req: LlmCompleteRequest): string => req.model ?? defaultModel;
+  return {
+    provider: client.provider,
+    model: client.model,
+    async complete(req, opts) {
+      const span = startChatSpan(tracer, client.provider, modelOf(req));
+      try {
+        const result = await client.complete(req, opts);
+        finishChatSpan(span, result.model, result.usage);
+        return result;
+      } catch (err) {
+        span.setStatus({ code: 'error', errorType: errorTypeOf(err) });
+        finishChatSpan(span, undefined, err instanceof LlmError ? err.usage : undefined);
+        throw err;
+      }
+    },
+    async *stream(req, opts) {
+      const span = startChatSpan(tracer, client.provider, modelOf(req));
+      let responseModel: string | undefined;
+      let usage: LlmUsage | undefined;
+      try {
+        for await (const event of client.stream(req, opts) as AsyncIterable<LlmStreamEvent>) {
+          if (event.type === 'done') {
+            responseModel = event.model;
+            usage = event.usage;
+          }
+          yield event;
+        }
+      } catch (err) {
+        span.setStatus({ code: 'error', errorType: errorTypeOf(err) });
+        if (err instanceof LlmError && err.usage) usage = err.usage;
+        throw err;
+      } finally {
+        // Also runs when the consumer stops reading early.
+        finishChatSpan(span, responseModel, usage);
+      }
+    },
+  };
 }

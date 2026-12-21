@@ -1,6 +1,11 @@
 import type { ServerResponse } from 'node:http';
+import { wasCaptured } from '../errors/captured.ts';
+import { fingerprintOf } from '../errors/fingerprint.ts';
+import type { CapturedError } from '../errors/types.ts';
 import { errorFields } from '../log/logger.ts';
 import { validate } from '../schema.ts';
+import { errorTypeOf } from '../trace/tracer.ts';
+import type { Span } from '../trace/types.ts';
 import { standardPolicy } from './authorize.ts';
 import { HttpError } from './errors.ts';
 import { readJsonBody, sendError } from './json.ts';
@@ -14,6 +19,46 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
    the acting role, set by `dispatch` once the session is known, read by the request log line so
    what a viewing-as admin does is logged under their own id. Absent for everyone else. */
 export const actingAs = new WeakMap<ServerResponse, { userId: string; actingRole: string }>();
+
+/* The request's span, set by `createApiServer` when it has `observe`. Keyed by the response, like
+   `actingAs`, so the SSR handler (which sees only req and res) finds it too. Absent otherwise. */
+export const observed = new WeakMap<ServerResponse, Span>();
+
+/* The unexpected error of a response (never an HttpError), kept until the span has ended: the
+   server captures it after `finish`, outside any transaction. */
+export const unexpected = new WeakMap<ServerResponse, CapturedError>();
+
+/* Set by the server once a response is over (finished, or the client went away): an error
+   recorded after that point is captured at once, since no later event will do it. */
+export const afterEnd = new WeakMap<ServerResponse, () => void>();
+
+/** Notes an unexpected error on the response's span and for capture. Does nothing without
+    `observe`. `location` is a route template or a fixed word, never a path. */
+export function recordUnexpected(
+  res: ServerResponse,
+  source: CapturedError['source'],
+  location: string,
+  error: unknown,
+  requestId: string,
+): void {
+  const span = observed.get(res);
+  if (!span) return;
+  const { traceId, spanId } = span.spanContext();
+  span.setStatus({ code: 'error', errorType: errorTypeOf(error) });
+  // an action (or tool call) already captured this error under its own source: a second capture
+  // here would make a second group and a second alert for one crash
+  if (wasCaptured(error)) return;
+  try {
+    span.setAttribute(
+      'app.error.fingerprint',
+      fingerprintOf({ source, location, error }).fingerprint,
+    );
+  } catch {
+    // grouping is best effort; the capture computes its own
+  }
+  unexpected.set(res, { source, location, error, traceId, spanId, requestId });
+  afterEnd.get(res)?.();
+}
 
 /* A route path is literal segments, or `:name` segments that capture one
    non-empty segment each ('/api/transactions/:id'), optionally ending in one `*name` segment that
@@ -76,6 +121,11 @@ export async function dispatch(
   }
   const hit = matched.find((m) => m.route.method === method);
   const route: Route | undefined = hit?.route;
+  const span = observed.get(res);
+  if (span && route) {
+    span.updateName(`${route.method} ${route.path}`);
+    span.setAttribute('http.route', route.path);
+  }
   if (!hit || !route) {
     const allow = [...new Set(matches.map((candidate) => candidate.method))].join(', ');
     sendError(res, 405, 'method_not_allowed', `Use ${allow} for this route`, { allow });
@@ -123,6 +173,7 @@ export async function dispatch(
       return;
     }
     const errorId = ctx.requestId;
+    recordUnexpected(res, 'http', `${method} ${route.path}`, err, errorId);
     log.error('unhandled error', {
       errorId,
       method,

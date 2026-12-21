@@ -1,6 +1,7 @@
 /* @apps/server/llm: raw-fetch clients for the Anthropic Messages API and Gemini generateContent,
    the client factory and the text-completion service. No SDKs. Keys are the app's: they come in as
    options, are never logged or stored here, and are redacted from provider error text. */
+import type { Tracer } from '../trace/types.ts';
 import { type AnthropicFallbacks, createAnthropicClient } from './anthropic.ts';
 import { createGeminiClient } from './gemini.ts';
 import type {
@@ -48,6 +49,8 @@ export interface CreateLlmClientOptions {
   fetchImpl?: typeof fetch | undefined;
   /** Called with the usage of every call, including a stream that failed part-way. */
   onUsage?: ((record: LlmUsageRecord<LlmProvider>) => void) | undefined;
+  /** Each call makes one `chat <model>` span (never its prompt, messages or output). */
+  tracer?: Tracer | undefined;
 }
 
 /* Throws LlmError('config') when the chosen provider has no API key. */
@@ -64,6 +67,7 @@ export function createLlmClient(
       timeoutMs: cfg.timeoutMs,
       ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
       ...(opts.onUsage ? { onUsage: opts.onUsage } : {}),
+      ...(opts.tracer ? { tracer: opts.tracer } : {}),
     });
   }
   return createGeminiClient({
@@ -72,6 +76,7 @@ export function createLlmClient(
     timeoutMs: cfg.timeoutMs,
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.onUsage ? { onUsage: opts.onUsage } : {}),
+    ...(opts.tracer ? { tracer: opts.tracer } : {}),
   });
 }
 

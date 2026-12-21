@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SERVER_MIGRATIONS } from '@apps/server/agents';
 import { createDbClient, migrate } from '@apps/server/db';
+import { ERROR_MIGRATIONS } from '@apps/server/errors';
 import { PLATFORM_MIGRATIONS } from '@apps/server/platform';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATION_SETS, MIGRATIONS } from '../infra/db/migrations/index.ts';
@@ -40,18 +41,20 @@ async function applied(): Promise<string[]> {
 }
 
 /* What schema_migrations holds once everything is applied: the app's ids bare, the package's
-   platform tables (made by the app's own baseline, so only their rows are written) and agent-access
-   tables under their namespace. */
+   platform tables (made by the app's own baseline, so only their rows are written), agent-access
+   tables and error tables under their namespaces. */
 const LEDGER = [
   ...MIGRATIONS.map((m) => m.id),
   ...PLATFORM_MIGRATIONS.map((m) => `platform:${m.id}`),
   ...SERVER_MIGRATIONS.map((m) => `server:${m.id}`),
+  ...ERROR_MIGRATIONS.map((m) => `errors:${m.id}`),
 ].sort();
 /** The app's set up to its last migration but one, and the package's agent tables: one app migration
     behind, and the platform set (which that last migration provided) not yet listed. */
 const BEHIND = [
   { namespace: 'app', migrations: MIGRATIONS.slice(0, -1) },
   { namespace: 'server', migrations: SERVER_MIGRATIONS },
+  { namespace: 'errors', migrations: ERROR_MIGRATIONS },
 ];
 
 const PROD = {

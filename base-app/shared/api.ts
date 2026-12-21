@@ -13,7 +13,7 @@
               POST /api/account/sessions/revoke-others, PUT/DELETE /api/account/avatar),
               GET /api/files/:id
      admin  — role 'admin' only: users (+ PATCH /:id, POST /:id/resend-invite), audit-log, db/ping,
-              PUT /api/settings, admin/emails (+ /:id), admin/jobs (+ POST /:id/retry),
+              PUT /api/settings, admin/emails (+ /:id), admin/jobs (+ POST /:id/retry), admin/errors (+ /:fingerprint, POST /:fingerprint/status),
               admin/notifications/test, admin/notifications/broadcast
    401 { code: 'unauthenticated' } when no valid session; 403 { code: 'forbidden' } when the
    role is too low. A 500 carries an errorId that matches the server's log line. */
@@ -310,6 +310,10 @@ export type SettingsValues = {
   'maintenance.message': string;
   /** Admin only. Whether agents (Claude Code, any MCP client) may connect to this app. Off by default. */
   'agents.enabled': boolean;
+  /** Admin only. When outward error alerts are held and digested: "HH:MM-HH:MM", or "" for none. */
+  'errors.quiet_hours': string;
+  /** Admin only. The time zone of the quiet hours (an IANA name). */
+  'errors.quiet_zone': string;
 };
 export type SettingKey = keyof SettingsValues;
 /** GET /api/settings (user). The public settings; an admin also gets the admin-only ones.
@@ -372,6 +376,20 @@ export type JobsResponse = ActionOutput<'list_jobs'>;
 /** POST /api/admin/jobs/:id/retry (admin). Only a failed or dead job (409 `job_not_retryable`);
     404 `job_not_found`. Audited as `job.retry`. */
 export type RetryJobResponse = ActionOutput<'retry_job'>;
+/** GET /api/admin/errors?status=open&limit=50 (admin). The error groups, newest first, without
+    their sample spans: no message, input or person is ever in one. */
+export type ErrorsResponse = ActionOutput<'list_errors'>;
+export type ErrorGroup = ErrorsResponse['groups'][number];
+export type ErrorStatus = ErrorGroup['status'];
+/** GET /api/admin/errors/:fingerprint (admin). One group, the spans of its latest failed request
+    or job and its last 20 alerts. 404 `error_not_found`. */
+export type ErrorDetailResponse = ActionOutput<'get_error'>;
+export type ErrorDetail = Omit<ErrorDetailResponse, 'ok'>;
+export type ErrorAlert = ErrorDetail['alerts'][number];
+export type ErrorSpan = ErrorDetail['sample'][number];
+/** POST /api/admin/errors/:fingerprint/status (admin). `changed` is false when `from` was no
+    longer the status. */
+export type SetErrorStatusResponse = ActionOutput<'set_error_status'>;
 
 // ---- llm ----
 export type WireLlmProvider = 'anthropic' | 'gemini';

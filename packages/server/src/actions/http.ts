@@ -1,3 +1,4 @@
+import { type ErrorStore, markCaptured, wasCaptured } from '../errors/index.ts';
 import { HttpError } from '../http/errors.ts';
 import { isFileResult, sendFile } from '../http/file.ts';
 import { readJsonBody, sendJson } from '../http/json.ts';
@@ -11,7 +12,9 @@ import {
   type Schema,
   schemaType,
 } from '../schema.ts';
+import type { FinishedSpan, Tracer } from '../trace/index.ts';
 import { type Action, outputFormOf } from './define.ts';
+import { traceAction } from './dispatch.ts';
 import { ActionError, type ActionRegistry } from './registry.ts';
 
 /* Each action with an `http` binding becomes a route, so a page keeps its REST URL and the
@@ -33,6 +36,13 @@ export interface ActionRoutesOptions {
   /** The caller's session token (the cookie value), handed to the action as
       `ctx.sessionToken` for the few that act on "this session". */
   sessionToken?(ctx: RequestContext): string | undefined;
+  /** An `internal` span `action <name>` around each run (never its input or result). */
+  tracer?: Tracer;
+  /** Where an action's unexpected failure (one that would answer 500) is recorded, as
+      `{ source: 'action', location: <name> }`. */
+  errors?: Pick<ErrorStore, 'capture'>;
+  /** Recent spans (`recentTraces`), so a failed action is stored with the spans of its trace. */
+  recent?: { take(traceId: string): FinishedSpan[] };
 }
 
 /** The largest JSON body this action takes: `fallback` for an ordinary action, and for one with a
@@ -142,24 +152,49 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
             input = inputOf(action, ctx, body);
           }
           const sessionToken = options.sessionToken?.(ctx);
+          const refused = (err: unknown): boolean => {
+            const mapped = toHttpError(err, options.mapError);
+            return mapped instanceof HttpError;
+          };
           try {
-            const outcome = await registry.run(
-              {
-                user: ctx.principal,
-                ip: options.ip(ctx),
-                now: new Date(),
-                actor: { kind: 'person' },
-                ...(sessionToken ? { sessionToken } : {}),
-              },
-              action.name,
-              input,
-            );
+            const runCtx = {
+              user: ctx.principal,
+              ip: options.ip(ctx),
+              now: new Date(),
+              actor: { kind: 'person' as const },
+              ...(sessionToken ? { sessionToken } : {}),
+            };
+            const execute = () => registry.run(runCtx, action.name, input);
+            const outcome = options.tracer
+              ? await traceAction(options.tracer, action, runCtx, 'person', execute, refused)
+              : await execute();
             const r = outcome.result;
             registry.checkOutput(action, r);
             if (isFileResult(r)) return await sendFile(ctx.req, ctx.res, r);
             sendJson(ctx.res, http.status ?? 200, replyOf(action, r));
           } catch (err) {
-            throw toHttpError(err, options.mapError);
+            if (options.errors && !refused(err)) {
+              // the router sees this error next: it must not capture it again as 'http'
+              markCaptured(err);
+              // the request's span is active here (the server runs the route inside it); the
+              // action's own span has ended, so its spans are in `recent` with the trace's
+              const active = options.tracer?.activeContext() ?? null;
+              options.errors.capture({
+                source: 'action',
+                location: action.name,
+                error: err,
+                ...(active
+                  ? {
+                      traceId: active.traceId,
+                      spanId: active.spanId,
+                      ...(options.recent ? { spans: options.recent.take(active.traceId) } : {}),
+                    }
+                  : {}),
+              });
+            }
+            const thrown = toHttpError(err, options.mapError);
+            if (options.errors && wasCaptured(err)) markCaptured(thrown);
+            throw thrown;
           }
         },
       } satisfies Route;

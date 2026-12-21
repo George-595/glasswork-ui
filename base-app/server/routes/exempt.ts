@@ -386,6 +386,30 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
       'the person says yes or no to an agent’s request: an agent must never approve itself, so not offered to agents',
   },
 
+  // `agent: false`: the Errors page is the person's own (kit 1.0.64 review, S1): a model must not
+  // read every group, nor mute an alert
+  {
+    method: 'GET',
+    path: '/api/admin/errors',
+    kind: 'human-only',
+    decision: 'kit 1.0.64 review, S1: the admin reads the Errors page; no model is offered it',
+    reason: 'the list of error groups: the person’s own page, so not offered to agents',
+  },
+  {
+    method: 'GET',
+    path: '/api/admin/errors/:fingerprint',
+    kind: 'human-only',
+    decision: 'kit 1.0.64 review, S1: the admin reads the Errors page; no model is offered it',
+    reason: 'one error group with its spans: the person’s own page, so not offered to agents',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/errors/:fingerprint/status',
+    kind: 'human-only',
+    decision: 'kit 1.0.64 review, S1: only the admin resolves or mutes an error; no model does',
+    reason: 'resolving or muting an error group changes what alerts: not offered to agents',
+  },
+
   {
     method: 'GET',
     path: '/api/openapi.json',
@@ -398,6 +422,12 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
     path: '/api/db/ping',
     kind: 'mechanism',
     reason: 'an operator’s database probe; nothing a person acts on',
+  },
+  {
+    method: 'POST',
+    path: '/api/dev/throw',
+    kind: 'mechanism',
+    reason: 'local proof of error capture; absent in production',
   },
 ];
 

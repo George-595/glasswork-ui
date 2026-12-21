@@ -59,6 +59,8 @@ describe('reading', () => {
     ]);
     expect(Object.keys(await s.forViewer('admin')).toSorted()).toEqual([
       'agents.enabled',
+      'errors.quiet_hours',
+      'errors.quiet_zone',
       'maintenance.enabled',
       'maintenance.message',
       'workspace.name',
@@ -75,6 +77,32 @@ describe('reading', () => {
     });
     await s.update({ 'agents.enabled': true }, ADMIN, 'ip');
     expect(await s.get('agents.enabled')).toBe(true);
+  });
+
+  it('keeps the error-alert quiet hours and zone for admins, and checks both', async () => {
+    const s = createSettingsService(db, { now });
+    expect(await s.get('errors.quiet_hours')).toBe('');
+    expect(await s.get('errors.quiet_zone')).toBe('UTC');
+    expect(await s.forViewer('editor')).not.toHaveProperty('errors.quiet_hours');
+    await s.update(
+      { 'errors.quiet_hours': '22:00-07:00', 'errors.quiet_zone': 'Europe/London' },
+      ADMIN,
+      'ip',
+    );
+    expect(await s.get('errors.quiet_hours')).toBe('22:00-07:00');
+    expect(await s.get('errors.quiet_zone')).toBe('Europe/London');
+    await s.update({ 'errors.quiet_hours': '' }, ADMIN, 'ip');
+    expect(await s.get('errors.quiet_hours')).toBe('');
+    for (const bad of ['22:00', '25:00-07:00', '22:60-07:00', 'night', 7]) {
+      await expect(s.update({ 'errors.quiet_hours': bad }, ADMIN, 'ip')).rejects.toMatchObject({
+        code: 'invalid_setting',
+      });
+    }
+    for (const bad of ['Mars/Olympus', '', 'a b', 5]) {
+      await expect(s.update({ 'errors.quiet_zone': bad }, ADMIN, 'ip')).rejects.toMatchObject({
+        code: 'invalid_setting',
+      });
+    }
   });
 
   it('treats a stored value that no longer validates as the default', async () => {

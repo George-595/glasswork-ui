@@ -4,6 +4,7 @@ import {
   type LlmClient,
   type LlmProvider,
 } from '@apps/server/llm';
+import type { Tracer } from '@apps/server/trace';
 
 export type {
   LlmClient,
@@ -30,7 +31,7 @@ export interface LlmProviderSettings {
 export function createLlmClient(
   provider: LlmProvider,
   cfg: LlmProviderSettings,
-  fetchImpl?: typeof fetch,
+  opts: { fetchImpl?: typeof fetch; tracer?: Tracer } = {},
 ): LlmClient {
-  return createPackageLlmClient(provider, cfg, { fetchImpl });
+  return createPackageLlmClient(provider, cfg, opts);
 }

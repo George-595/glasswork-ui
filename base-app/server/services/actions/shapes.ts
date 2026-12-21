@@ -78,6 +78,11 @@ export const SETTINGS = {
     'maintenance.enabled': { type: 'boolean' },
     'maintenance.message': { type: 'string' },
     'agents.enabled': { type: 'boolean', description: 'admins only' },
+    'errors.quiet_hours': {
+      type: 'string',
+      description: 'admins only; "HH:MM-HH:MM" or empty for none',
+    },
+    'errors.quiet_zone': { type: 'string', description: 'admins only; an IANA time zone name' },
   },
   additionalProperties: false,
 } as const;
