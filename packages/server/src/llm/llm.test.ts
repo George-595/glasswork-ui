@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  acceptsForcedTool,
   createAnthropicClient,
   createGeminiClient,
   createLlmClient,
@@ -115,11 +116,228 @@ describe('anthropic request fields', () => {
     expect(r.calls[1]?.body.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
   });
 
-  it('forceTool sets tool_choice', async () => {
+  const PICK = { name: 'pick', description: 'd', inputSchema: { type: 'object' } };
+  const PICKED = {
+    ...MESSAGE,
+    stop_reason: 'tool_use',
+    content: [{ type: 'tool_use', id: 't1', name: 'pick', input: { a: 1 } }],
+  };
+
+  it('forceTool sets tool_choice on a model that accepts a forced tool', async () => {
+    for (const model of ['claude-haiku-5-5', 'claude-opus-5', 'claude-sonnet-4-6']) {
+      const r = recorder([json(PICKED)]);
+      await anthropic(r.fetchImpl, { model }).complete({
+        ...ask,
+        tools: [PICK],
+        forceTool: 'pick',
+      });
+      expect(r.calls[0]?.body.tool_choice).toEqual({ type: 'tool', name: 'pick' });
+      expect(r.calls[0]?.body.messages).toEqual([{ role: 'user', content: 'q' }]);
+    }
+  });
+
+  it('forceTool asks by name on the 5.5 and 5.6 models, which 400 on a forced tool', async () => {
+    for (const model of [
+      'claude-sonnet-5-5',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+      'claude-fable-5-2',
+    ]) {
+      const r = recorder([json(PICKED)]);
+      const out = await anthropic(r.fetchImpl, { model }).complete({
+        ...ask,
+        tools: [PICK],
+        forceTool: 'pick',
+      });
+      expect(r.calls[0]?.body.tool_choice).toEqual({
+        type: 'auto',
+        disable_parallel_tool_use: true,
+      });
+      expect(r.calls[0]?.body.messages).toEqual([
+        { role: 'user', content: 'q' },
+        { role: 'system', content: 'Reply by calling the pick tool, once, and nothing else.' },
+      ]);
+      expect(out.toolCalls?.[0]?.name).toBe('pick');
+    }
+  });
+
+  it('acceptsForcedTool knows the ids, dated and [1m] forms included', () => {
+    for (const id of [
+      'claude-opus-5',
+      'claude-opus-5-20260101',
+      'claude-haiku-5-5',
+      'claude-fable-5',
+      'claude-sonnet-4-6',
+    ])
+      expect(acceptsForcedTool(id)).toBe(true);
+    for (const id of [
+      'claude-opus-5-5',
+      'claude-opus-5-5[1m]',
+      'claude-sonnet-5-5-20260101',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+      'claude-fable-5-1',
+      'claude-fable-5-2',
+      'claude-opus-6',
+      'claude-sonnet-6-1',
+    ])
+      expect(acceptsForcedTool(id)).toBe(false);
+  });
+
+  it('a reply that calls another tool besides the forced one is a bad_response', async () => {
+    const both = {
+      ...PICKED,
+      content: [
+        { type: 'tool_use', id: 't0', name: 'other', input: {} },
+        { type: 'tool_use', id: 't1', name: 'pick', input: {} },
+      ],
+    };
+    const r = recorder([json(both)]);
+    const client = anthropic(r.fetchImpl, { model: 'claude-sonnet-5-6' });
+    await expect(
+      client.complete({ ...ask, tools: [PICK], forceTool: 'pick' }),
+    ).rejects.toMatchObject({
+      code: 'bad_response',
+    });
+    expect(r.calls[0]?.body.tool_choice).toEqual({ type: 'auto', disable_parallel_tool_use: true });
+  });
+
+  it('stream() with forceTool fails when the forced call never comes, and keeps the usage', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([
+      sse([
+        { data: { type: 'message_start', message: { model: 'm', usage: { input_tokens: 9 } } } },
+        {
+          data: {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'text_delta', text: 'no' },
+          },
+        },
+        {
+          data: {
+            type: 'message_delta',
+            delta: { stop_reason: 'end_turn' },
+            usage: { output_tokens: 2 },
+          },
+        },
+        { data: { type: 'message_stop' } },
+      ]),
+    ]);
+    const client = anthropic(r.fetchImpl, {
+      model: 'claude-opus-5-6',
+      onUsage: (u: LlmUsageRecord) => seen.push(u),
+    });
+    await expect(
+      collect(client.stream({ ...ask, tools: [PICK], forceTool: 'pick' })),
+    ).rejects.toMatchObject({
+      code: 'bad_response',
+    });
+    expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 9 } });
+  });
+
+  it('dated and [1m] ids of a fallback model get fallbacks too', async () => {
+    for (const model of ['claude-sonnet-5-5-20260101', 'claude-opus-5-6[1m]', 'claude-fable-5-2']) {
+      const r = recorder([json(MESSAGE)]);
+      await anthropic(r.fetchImpl, { model }).complete(ask);
+      expect(r.calls[0]?.body.fallbacks).toBe('default');
+    }
+  });
+
+  it('a reply with tool calls but not the forced one is a bad_response that keeps its usage', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const other = {
+      ...PICKED,
+      content: [{ type: 'tool_use', id: 't0', name: 'other', input: {} }],
+    };
+    const r = recorder([json(other)]);
+    const client = anthropic(r.fetchImpl, {
+      model: 'claude-opus-5-6',
+      onUsage: (u: LlmUsageRecord) => seen.push(u),
+    });
+    await expect(
+      client.complete({ ...ask, tools: [PICK], forceTool: 'pick' }),
+    ).rejects.toMatchObject({
+      code: 'bad_response',
+    });
+    expect(seen[0]).toMatchObject({
+      ok: false,
+      model: 'claude-sonnet-5-5',
+      usage: { inputTokens: 10 },
+    });
+  });
+
+  it('a reply without the forced tool call is a bad_response that keeps its usage', async () => {
+    const seen: LlmUsageRecord[] = [];
     const r = recorder([json(MESSAGE)]);
-    const tool = { name: 'pick', description: 'd', inputSchema: { type: 'object' } };
-    await anthropic(r.fetchImpl).complete({ ...ask, tools: [tool], forceTool: 'pick' });
-    expect(r.calls[0]?.body.tool_choice).toEqual({ type: 'tool', name: 'pick' });
+    const client = anthropic(r.fetchImpl, {
+      model: 'claude-opus-5-6',
+      onUsage: (u: LlmUsageRecord) => seen.push(u),
+    });
+    await expect(
+      client.complete({ ...ask, tools: [PICK], forceTool: 'pick' }),
+    ).rejects.toMatchObject({
+      code: 'bad_response',
+    });
+    expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 10 } });
+  });
+
+  it('the 5.6 models get server-side fallbacks', async () => {
+    for (const model of ['claude-opus-5-6', 'claude-sonnet-5-6']) {
+      const r = recorder([json(MESSAGE)]);
+      await anthropic(r.fetchImpl, { model }).complete(ask);
+      expect(r.calls[0]?.body.fallbacks).toBe('default');
+    }
+  });
+
+  it('schema_enforcement_failed is a bad_response: no text or tool calls are used', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const failed = { ...PICKED, stop_reason: 'schema_enforcement_failed' };
+    const r = recorder([json(failed)]);
+    const client = anthropic(r.fetchImpl, {
+      model: 'claude-sonnet-5-6',
+      onUsage: (u: LlmUsageRecord) => seen.push(u),
+    });
+    await expect(client.complete({ ...ask, jsonSchema: { type: 'object' } })).rejects.toMatchObject(
+      {
+        code: 'bad_response',
+        message: 'The reply did not match the schema',
+      },
+    );
+    expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 10 } });
+  });
+
+  it('schema_enforcement_failed ends a stream with a bad_response', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const r = recorder([
+      sse([
+        { data: { type: 'message_start', message: { model: 'm', usage: { input_tokens: 7 } } } },
+        {
+          data: {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'text_delta', text: '{"a":' },
+          },
+        },
+        {
+          data: {
+            type: 'message_delta',
+            delta: { stop_reason: 'schema_enforcement_failed' },
+            usage: { output_tokens: 3 },
+          },
+        },
+        { data: { type: 'message_stop' } },
+      ]),
+    ]);
+    await expect(
+      collect(
+        anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) }).stream({
+          ...ask,
+          jsonSchema: { type: 'object' },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'bad_response' });
+    expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 7 } });
   });
 
   it('images become base64 image blocks', async () => {

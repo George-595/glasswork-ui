@@ -16,6 +16,7 @@ import type {
 export {
   type AnthropicClientOptions,
   type AnthropicFallbacks,
+  acceptsForcedTool,
   createAnthropicClient,
 } from './anthropic.ts';
 export { createGeminiClient } from './gemini.ts';

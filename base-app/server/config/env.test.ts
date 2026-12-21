@@ -17,7 +17,7 @@ describe('readServerEnv', () => {
     expect(env.llm.timeoutMs).toBe(120_000);
     expect(env.llm.anthropic).toEqual({
       apiKey: undefined,
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       fallbacks: 'default',
     });
     expect(env.llm.gemini).toEqual({ apiKey: undefined, model: 'gemini-flash-latest' });
