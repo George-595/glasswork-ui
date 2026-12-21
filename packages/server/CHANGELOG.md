@@ -13,7 +13,8 @@ A change in behaviour is a minor version and a line here; a change an app must a
   hashed `info.version`), `openApiRoute` (rebuilt per caller, so a viewer never sees an action
   above its role), `assertContractAgrees` (document vs real MCP `tools/list`, assistant tools and
   the client route table), `assertResponseMatches`, `contractChanges` and the TypeScript emitter.
-  `@apps/server/client` adds `createActionClient`, typed from the emitted contract. The schema gains
+  `@apps/server/client` adds `createActionClient`, typed from the emitted contract, and `fillPath`,
+  the one path fill the client and the gate share (a `.`, `..` or empty part is refused). The schema gains
   `null`, `anyOf`, boolean `const`, object `oneOf` and `dateTime()` (Z only).
 - **Changed** without a declared output, a web result that has its own `ok` now gets `ok: true` last,
   and an MCP call whose action returns nothing sends `{}`.

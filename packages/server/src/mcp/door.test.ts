@@ -493,6 +493,21 @@ describe('MCP door: declared outputs', () => {
     expect(seen).toHaveLength(1);
   });
 
+  it('an onError that throws on a mismatch still tells the agent it ran', async () => {
+    writes.length = 0;
+    const { call, audit, grants } = await start({
+      actions: outputActions,
+      onError: () => {
+        throw new Error('logger down');
+      },
+    });
+    grants.grant('c1', 'bad_write');
+    const r = (await call('bad_write')).result;
+    expect(writes).toEqual(['ran']);
+    expect(r.content[0].text).toMatch(/do not run it again/);
+    expect(audit.rows.at(-1)).toMatchObject({ outcome: 'ok', code: 'output_mismatch' });
+  });
+
   it('a result that fails its schema after a write: told not to run it again, audited as run, no value leaked', async () => {
     writes.length = 0;
     const seen: [unknown, { stage: string; action: string }][] = [];

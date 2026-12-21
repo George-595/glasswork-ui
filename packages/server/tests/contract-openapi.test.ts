@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { defineAction } from '../src/actions/define.ts';
+import { actionRoutes as serverActionRoutes } from '../src/actions/http.ts';
 import {
   assertContractAgrees,
   assertResponseMatches,
@@ -284,9 +285,9 @@ describe('openApiRoute', () => {
     routes,
     authorize: (p, r) => r.auth !== 'admin' || p.role === 'admin',
   });
-  async function fetchAs(p: Principal): Promise<string> {
+  async function fetchAs(p: Principal, served = route): Promise<string> {
     const server: Server = createApiServer({
-      routes: [route],
+      routes: [served],
       settings: { allowedOrigins: [], publicHosts: [] },
       authenticate: async () => p,
       log: silentLogger,
@@ -306,6 +307,20 @@ describe('openApiRoute', () => {
       await new Promise<void>((r) => server.close(() => r()));
     }
   }
+  it("an app's real action routes in `routes` do not show a viewer an admin action's path", async () => {
+    // actionRoutes emits a route per bound action, admin ones too, each at auth 'user'
+    const withActionRoutes = openApiRoute({
+      build: { title: 'Fixture', security },
+      registry,
+      routes: [...routes, ...serverActionRoutes(registry, { ip: () => '127.0.0.1' })],
+      authorize: (p, r) => r.auth !== 'admin' || p.role === 'admin',
+    });
+    const v = await fetchAs(viewer, withActionRoutes);
+    expect(v).not.toContain('/api/vault');
+    expect(v).not.toContain('delete_api_vault');
+    expect(await fetchAs(admin, withActionRoutes)).toContain('/api/vault');
+  });
+
   it('is rebuilt per caller: a viewer learns nothing an admin alone may do', async () => {
     const [v, a] = [await fetchAs(viewer), await fetchAs(admin)];
     for (const secret of [

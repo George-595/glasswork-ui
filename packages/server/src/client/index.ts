@@ -23,7 +23,38 @@ export interface SendRequest {
   file?: Blob;
 }
 
-const SEGMENT = /([:*])([A-Za-z0-9_]+)/g;
+const SEGMENT = /(?<=\/)([:*])([A-Za-z0-9_]+)/g;
+
+/** A segment a browser or proxy would rewrite (`/a/../b` is `/b`), so the call would land on
+    another route than the one its gate was asked about. */
+const MOVES = new Set(['', '.', '..']);
+
+/** Fills a route pattern's `:name` segments (a string or number) and its last `*name` (a string,
+    split on `/`) from an input, each part URI-encoded. The one fill both the client and the
+    server's gate use (`gateRequestFor`), so a page calls exactly the path its gate checks.
+    Strict (the client): a missing or unusable value throws. Lenient (the gate, before the input
+    check): the segment is left as the pattern wrote it, and the input check refuses the call. */
+export function fillPath(
+  pattern: string,
+  input: Readonly<Record<string, unknown>> | undefined,
+  strict: boolean,
+  filled?: Set<string>,
+): string {
+  return pattern.replace(SEGMENT, (whole, kind: string, field: string) => {
+    const v = input?.[field];
+    const usable =
+      kind === ':' ? typeof v === 'string' || typeof v === 'number' : typeof v === 'string';
+    const parts = usable ? (kind === '*' ? String(v).split('/') : [String(v)]) : [];
+    if (!usable || parts.some((p) => MOVES.has(p))) {
+      if (!strict) return whole;
+      throw new Error(
+        `"${field}" is needed for the path, as ${kind === ':' ? 'a string or number' : 'a string'} with no empty, "." or ".." part.`,
+      );
+    }
+    filled?.add(field);
+    return parts.map(encodeURIComponent).join('/');
+  });
+}
 
 function queryOf(input: Record<string, unknown>, skip: ReadonlySet<string>): string {
   const parts: string[] = [];
@@ -52,16 +83,12 @@ export function createActionClient<C extends Record<string, { input: unknown; ou
     if (!route) throw new Error(`There is no action "${name}" in the route table.`);
     const input = (raw ?? {}) as Record<string, unknown>;
     const filled = new Set<string>();
-    const path = route.path.replace(SEGMENT, (_w, kind: string, field: string) => {
-      const v = input[field];
-      if (v === undefined || v === null)
-        throw new Error(`${name}: "${field}" is needed for the path.`);
-      filled.add(field);
-      const text = String(v);
-      return kind === '*'
-        ? text.split('/').map(encodeURIComponent).join('/')
-        : encodeURIComponent(text);
-    });
+    let path: string;
+    try {
+      path = fillPath(route.path, input, true, filled);
+    } catch (err) {
+      throw new Error(`${name}: ${(err as Error).message}`, { cause: err });
+    }
     const req: SendRequest = { method: route.method, path };
     const rest = Object.fromEntries(Object.entries(input).filter(([k]) => !filled.has(k)));
     if (route.body === 'query') {

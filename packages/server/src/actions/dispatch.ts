@@ -1,3 +1,4 @@
+import { fillPath } from '../client/index.ts';
 import type { RequestGate } from '../http/types.ts';
 import type { Action, ActionContext, ActionOutcome } from './define.ts';
 import type { ActionRegistry } from './registry.ts';
@@ -8,19 +9,14 @@ import type { ActionRegistry } from './registry.ts';
    keeps those answers, so `dispatch` can never widen what a door allows. */
 
 /** What a gate is asked about a call to `action`: the method and path of the action's own
-    route with its `:name` segments filled from the input (`/api/files/f_123`, not the
+    route with its `:name` and `*name` segments filled from the input (`fillPath`, the client's own) (`/api/files/f_123`, not the
     pattern), or `/api/actions/<name>` for an action with no route. */
 export function gateRequestFor(action: Action, raw: unknown): { method: string; path: string } {
   const method = action.http?.method ?? (action.effect === 'write' ? 'POST' : 'GET');
   if (!action.http) return { method, path: `/api/actions/${action.name}` };
   const input =
     typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : undefined;
-  const path = action.http.path.replace(/:([A-Za-z0-9_]+)/g, (whole, key: string) => {
-    const value = input?.[key];
-    return typeof value === 'string' || typeof value === 'number'
-      ? encodeURIComponent(String(value))
-      : whole;
-  });
+  const path = fillPath(action.http.path, input, false);
   return { method, path };
 }
 

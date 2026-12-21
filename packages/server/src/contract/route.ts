@@ -1,11 +1,12 @@
 import type { ActionRegistry } from '../actions/registry.ts';
+import { HttpError } from '../http/errors.ts';
 import { sendJson } from '../http/json.ts';
 import type { Principal, Route } from '../http/types.ts';
 import { buildOpenApi, type OpenApiOptions } from './openapi.ts';
 
 export interface OpenApiRouteOptions {
   build: Omit<OpenApiOptions, 'actions' | 'routes'>;
-  registry: Pick<ActionRegistry, 'list'>;
+  registry: Pick<ActionRegistry, 'list' | 'all'>;
   routes: readonly Route[];
   /** Whether this person may call the route (their level, by the app's policy). */
   authorize(principal: Principal, route: Route): boolean;
@@ -26,10 +27,11 @@ export function openApiRoute(options: OpenApiRouteOptions): Route {
     summary: 'This API, as an OpenAPI 3.1 document, for what the caller may use',
     handler: async (ctx) => {
       const principal = ctx.principal;
-      if (!principal) return; // 'user' routes never get here without one
+      if (!principal) throw new HttpError(401, 'unauthenticated', 'Sign in first.');
       const document = buildOpenApi({
         ...options.build,
         actions: options.registry.list(principal),
+        allActions: options.registry.all,
         routes: options.routes.filter((r) => options.authorize(principal, r)),
       });
       sendJson(ctx.res, 200, document, { 'cache-control': 'private, no-store' });

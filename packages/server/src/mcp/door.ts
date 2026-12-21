@@ -336,8 +336,12 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           const checked = outputProblem(action, outcome.result);
           if (!checked.ok) {
             code = 'output_mismatch';
-            options.onError?.(new Error(checked.error), { stage: 'output', action: name });
             result = { text: OUTPUT_MISMATCH, isError: true };
+            try {
+              options.onError?.(new Error(checked.error), { stage: 'output', action: name });
+            } catch {
+              // a logger that throws must not turn "it ran" into "failed": the agent would retry
+            }
           } else if (isFileResult(outcome.result)) {
             result = await fileOutcome(outcome.result);
           } else {

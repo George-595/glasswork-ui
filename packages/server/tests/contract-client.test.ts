@@ -74,6 +74,25 @@ describe('createActionClient', () => {
     );
   });
 
+  it('refuses a path part a browser would rewrite, and fills like the gate for each kind', () => {
+    const { client } = make({
+      ...actionRoutes,
+      docs: { method: 'GET', path: '/api/docs/*rest', body: 'query' },
+    });
+    for (const id of ['..', '.', '']) {
+      expect(() => client.path('get_note', { id })).toThrow(/"id" is needed for the path/);
+    }
+    expect(() => client.path('docs', { rest: '../../admin/x' })).toThrow(/"rest"/);
+    expect(() => client.path('docs', { rest: 'a//b' })).toThrow(/"rest"/);
+    expect(() => client.path('get_note', { id: true })).toThrow(/"id"/);
+    const note = actions.find((a) => a.name === 'get_note');
+    if (!note) throw new Error('fixture lacks get_note');
+    expect(client.path('get_note', { id: 7 })).toBe(gateRequestFor(note, { id: 7 }).path);
+    // the gate, before the input check, leaves a bad segment as the pattern wrote it
+    expect(gateRequestFor(note, { id: '..' }).path).toBe(note.http?.path);
+    expect(gateRequestFor(note, { id: true }).path).toBe(note.http?.path);
+  });
+
   it('is browser-safe: the file has no import at all', () => {
     const source = readFileSync(new URL('../src/client/index.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/^\s*import\s/m);

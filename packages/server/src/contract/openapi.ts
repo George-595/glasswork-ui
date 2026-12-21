@@ -83,6 +83,9 @@ export interface OpenApiOptions {
   actions: readonly ContractAction[];
   /** The non-action routes to describe (action-backed routes are found and skipped). */
   routes?: readonly Route[];
+  /** Every action the app has, when `actions` is one caller's share: a route bound to any of
+      them is skipped too, so an action above the caller's role never shows as a plain route. */
+  allActions?: readonly ContractAction[];
   /** The generic door for actions with no `http` binding. Default: the template's
       `POST /api/actions/:name`. `false`: an unbound action is `POST /api/actions/<name>` with the
       input as the body and the reply of its output form. */
@@ -502,6 +505,8 @@ export function buildOpenApi(options: OpenApiOptions): OpenApiDocument {
     if (a.http) bound.add(keyOf(a.http.method, a.http.path));
     built.push(actionOperation(a, door, used));
   }
+  for (const a of options.allActions ?? [])
+    if (a.http) bound.add(keyOf(a.http.method, a.http.path));
   const { agentOAuth } = options.security;
   const mcpPath = options.security.mcpPath ?? '/api/mcp';
   for (const route of options.routes ?? []) {
