@@ -1,3 +1,4 @@
+export { markCaptured, wasCaptured } from './captured.ts';
 export { DEFAULT_DELIVERY_RULES, type DeliveryOptions, errorDelivery } from './delivery.ts';
 export { fingerprintOf, normaliseMessage } from './fingerprint.ts';
 export { ERROR_MIGRATIONS } from './migrations.ts';

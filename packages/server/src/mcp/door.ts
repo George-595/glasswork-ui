@@ -3,7 +3,7 @@ import { type Action, isFileOutput, needsGrant, outputFormOf } from '../actions/
 import { dispatch, gateRequestFor } from '../actions/dispatch.ts';
 import { actionBodyLimit } from '../actions/http.ts';
 import { ActionError, type ActionRegistry, outputProblem } from '../actions/registry.ts';
-import type { ErrorStore } from '../errors/index.ts';
+import { type ErrorStore, markCaptured } from '../errors/index.ts';
 import { sniffFileType } from '../files.ts';
 import { HttpError } from '../http/errors.ts';
 import { type FileResult, INLINE_IMAGE_TYPES, isFileResult } from '../http/file.ts';
@@ -608,6 +608,7 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           await finish('error', message === undefined ? 'failed' : 'service');
           if (message !== undefined) return { text: message, isError: true };
           options.onError?.(err, { stage: 'action', action: name });
+          if (options.errors) markCaptured(err);
           options.errors?.capture({
             source: 'action',
             location: action.name,

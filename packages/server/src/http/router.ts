@@ -1,4 +1,5 @@
 import type { ServerResponse } from 'node:http';
+import { wasCaptured } from '../errors/captured.ts';
 import { fingerprintOf } from '../errors/fingerprint.ts';
 import type { CapturedError } from '../errors/types.ts';
 import { errorFields } from '../log/logger.ts';
@@ -40,6 +41,9 @@ export function recordUnexpected(
   if (!span) return;
   const { traceId, spanId } = span.spanContext();
   span.setStatus({ code: 'error', errorType: errorTypeOf(error) });
+  // an action (or tool call) already captured this error under its own source: a second capture
+  // here would make a second group and a second alert for one crash
+  if (wasCaptured(error)) return;
   try {
     span.setAttribute(
       'app.error.fingerprint',

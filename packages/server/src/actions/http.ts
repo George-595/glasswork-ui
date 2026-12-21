@@ -1,4 +1,4 @@
-import type { ErrorStore } from '../errors/index.ts';
+import { type ErrorStore, markCaptured, wasCaptured } from '../errors/index.ts';
 import { HttpError } from '../http/errors.ts';
 import { isFileResult, sendFile } from '../http/file.ts';
 import { readJsonBody, sendJson } from '../http/json.ts';
@@ -172,6 +172,8 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
             sendJson(ctx.res, http.status ?? 200, replyOf(action, r));
           } catch (err) {
             if (options.errors && !refused(err)) {
+              // the router sees this error next: it must not capture it again as 'http'
+              markCaptured(err);
               options.errors.capture({
                 source: 'action',
                 location: action.name,
@@ -184,7 +186,9 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
                   : {}),
               });
             }
-            throw toHttpError(err, options.mapError);
+            const thrown = toHttpError(err, options.mapError);
+            if (options.errors && wasCaptured(err)) markCaptured(thrown);
+            throw thrown;
           }
         },
       } satisfies Route;

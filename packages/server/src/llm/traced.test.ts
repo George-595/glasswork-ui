@@ -4,6 +4,7 @@ import { createTracer } from '../trace/tracer.ts';
 import {
   createAnthropicClient,
   createGeminiClient,
+  createLlmClient,
   type LlmClient,
   type LlmStreamEvent,
 } from './index.ts';
@@ -31,6 +32,40 @@ const anthropic = (reply: () => Response, tracer: ReturnType<typeof make>['trace
     fetchImpl: fetchOf(reply),
     ...(tracer ? { tracer } : {}),
   });
+
+describe('createLlmClient passes the tracer through', () => {
+  const cfg = {
+    timeoutMs: 1000,
+    anthropic: { apiKey: 'k', model: 'claude-sonnet-5-5', fallbacks: 'off' as const },
+    gemini: { apiKey: 'k', model: 'gemini-flash-latest' },
+  };
+  const reply = () =>
+    json({
+      model: 'claude-sonnet-5-5',
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: 'x' }],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+  it('anthropic: a span per call when a tracer is given, none otherwise', async () => {
+    const { sink, tracer } = make();
+    await createLlmClient('anthropic', cfg, { fetchImpl: fetchOf(reply), tracer }).complete(ask);
+    expect(sink.spans.map((s) => s.name)).toEqual(['chat claude-sonnet-5-5']);
+    const quiet = make();
+    await createLlmClient('anthropic', cfg, { fetchImpl: fetchOf(reply) }).complete(ask);
+    expect(quiet.sink.spans).toHaveLength(0);
+  });
+  it('gemini: a span per call when a tracer is given', async () => {
+    const { sink, tracer } = make();
+    const gem = () =>
+      json({
+        candidates: [{ content: { parts: [{ text: 'x' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+      });
+    await createLlmClient('gemini', cfg, { fetchImpl: fetchOf(gem), tracer }).complete(ask);
+    expect(sink.spans).toHaveLength(1);
+    expect(sink.spans[0]?.attributes['gen_ai.provider.name']).toBe('gemini');
+  });
+});
 
 describe('model-call spans', () => {
   it('complete: one client span with model and token counts, and no prompt anywhere', async () => {

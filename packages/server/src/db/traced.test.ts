@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { memorySink } from '../trace/sinks.ts';
 import { createTracer } from '../trace/tracer.ts';
+import { afterCommit, withAfterCommit } from './after-commit.ts';
 import { openTestDb, TEST_TARGETS } from './test-databases.ts';
 import { querySummary, tracedDb } from './traced.ts';
 
@@ -183,6 +184,45 @@ describe('tracedDb (SQLite)', () => {
       expect(db.driver).toBe('sqlite');
       expect(typeof db.snapshotTo).toBe(t.db.snapshotTo ? 'function' : 'undefined');
       await expect(db.ping()).resolves.toHaveProperty('latencyMs');
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('withAfterCommit over tracedDb: a hook waits for the commit, traced or not', async () => {
+    const t = await openTestDb(sqlite);
+    try {
+      const { tracer } = make();
+      const db = withAfterCommit(tracedDb(t.db, tracer));
+      await db.execute('CREATE TABLE h (id INT)');
+      for (const traced of [false, true]) {
+        const order: string[] = [];
+        const run = () =>
+          db.transaction(async (tx) => {
+            await tx.execute('INSERT INTO h (id) VALUES (1)');
+            afterCommit(tx, () => {
+              order.push('hook');
+            });
+            await Promise.resolve();
+            order.push('body done');
+          });
+        await (traced ? tracer.startActiveSpan('job z', {}, run) : run());
+        expect(order).toEqual(['body done', 'hook']);
+      }
+      // a rolled-back transaction drops its hook
+      let ran = false;
+      await tracer.startActiveSpan('job z', {}, async () => {
+        await expect(
+          db.transaction(async (tx) => {
+            afterCommit(tx, () => {
+              ran = true;
+            });
+            throw new Error('no');
+          }),
+        ).rejects.toThrow('no');
+      });
+      await Promise.resolve();
+      expect(ran).toBe(false);
     } finally {
       await t.close();
     }
