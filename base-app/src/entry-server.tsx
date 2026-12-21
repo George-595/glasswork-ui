@@ -7,6 +7,7 @@ import { type ThemePrefs, themeFromCookie, themeOf } from '~/core/ui';
 import { Providers } from './app/Providers';
 import { loadInitialRoute } from './app/prefetch';
 import { NOT_FOUND_ROUTE, REDIRECTS, resolvePublicRoute, resolveRoute } from './app/routes';
+import { SERVER_PREFETCH } from './app/server-prefetch';
 import type { InitialState } from './initial-state';
 
 /* The server half of the app: what server/infra/http/ssr.ts loads (from dist/server in
@@ -27,7 +28,7 @@ export interface Viewer {
 
 /** The API calls (paths relative to the API base) the page for `url` makes on its first render,
     for this viewer. None for a signed-out viewer (they see the sign-in page), a public page, a
-    page they may not open, or a route that declares no `prefetch`. */
+    page they may not open, or a route with no entry in `SERVER_PREFETCH`. */
 export function prefetchPaths(url: string, viewer: Viewer | null): string[] {
   if (!viewer) return [];
   const address = new URL(url, 'http://app.invalid');
@@ -35,7 +36,7 @@ export function prefetchPaths(url: string, viewer: Viewer | null): string[] {
   if (resolvePublicRoute(path)) return [];
   const route = resolveRoute(path);
   if (route.requires === 'admin' && viewer.role !== 'admin') return [];
-  return [...(route.prefetch?.(address) ?? [])];
+  return [...(SERVER_PREFETCH[route.id]?.(address) ?? [])];
 }
 
 /** The HTTP status the page for `url` is sent with. A signed-out viewer always gets the sign-in

@@ -46,7 +46,8 @@ function pageReply(q: URLSearchParams) {
     (skip === 'status' || statuses.length === 0 || statuses.includes(t.status)) &&
     (skip === 'category' || categories.length === 0 || categories.includes(t.category));
   const rows = ALL.filter((t) => matches(t));
-  const sort = (q.get('sort') ?? '-date').split(',');
+  const sort = listParam(q, 'sort');
+  if (sort.length === 0) sort.push('-date');
   rows.sort((a, b) => {
     for (const s of sort) {
       const desc = s.startsWith('-');
@@ -339,9 +340,9 @@ describe('TablePage, server mode', () => {
 
     const q = lastPage(fake);
     expect(q.get('q')).toBe('a');
-    expect(q.get('status')).toBe('paid,failed');
+    expect(q.getAll('status')).toEqual(['paid', 'failed']);
     expect(q.get('category')).toBe('Travel');
-    expect(q.get('sort')).toBe('-amount,customer');
+    expect(q.getAll('sort')).toEqual(['-amount', 'customer']);
     expect(q.get('page')).toBe('2');
     expect(q.get('pageSize')).toBe('10');
 

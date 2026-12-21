@@ -1,9 +1,7 @@
 import type { ComponentType } from 'react';
-import { apiPaths } from '~/core/api';
 import { appFeatures } from '~/core/config';
 import { normalizePath } from '~/core/router';
 import type { IconName } from '~/core/ui';
-import { tablePrefetch } from '../pages/table/query';
 
 /* `main` and `admin` fill the sidebar; `account` routes are reached from the user menu and the
    command palette, not the sidebar. */
@@ -26,14 +24,6 @@ export interface RouteDef {
   /** The role a signed-in user needs. Absent = any signed-in user. */
   requires?: 'admin';
   load: () => Promise<PageModule>;
-  /** The GET API calls this page makes on its first render, as paths relative to the API base
-      (`apiPaths`), worked out from the request's address. A server render answers them ahead of
-      the browser, in process and as the signed-in person, and embeds the answers; the page reads
-      them with `useApiQuery(load, key, fromServer(path))` and so draws with data on its first
-      paint. Leave it out and the page renders its loading state and fetches in the browser.
-      Pure and cheap: it runs on every request for this route, and it must not import the page
-      (see src/app/README.md "Server rendering"). */
-  prefetch?: (url: URL) => readonly string[];
 }
 
 const ALL_ROUTES: readonly RouteDef[] = [
@@ -44,13 +34,6 @@ const ALL_ROUTES: readonly RouteDef[] = [
     icon: 'home',
     group: 'main',
     load: () => import('../pages/home'),
-    prefetch: () => [
-      apiPaths.kpis(30),
-      apiPaths.revenue(30, true),
-      apiPaths.categories,
-      apiPaths.transactions,
-      apiPaths.activity,
-    ],
   },
   {
     id: 'table',
@@ -59,7 +42,6 @@ const ALL_ROUTES: readonly RouteDef[] = [
     icon: 'table',
     group: 'main',
     load: () => import('../pages/table'),
-    prefetch: tablePrefetch,
   },
   {
     id: 'tool-1',

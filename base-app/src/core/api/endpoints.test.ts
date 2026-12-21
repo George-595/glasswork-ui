@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, transactionsQueryString } from './endpoints';
+import { api, apiPaths } from './endpoints';
+import { ACTION_ROUTES } from './routes.gen';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -13,36 +14,65 @@ function stubFetch() {
   return spy;
 }
 
-describe('transactionsQueryString', () => {
-  it('always names page, which is what switches the server to table mode', () => {
-    expect(transactionsQueryString({})).toBe('?page=1');
+describe('apiPaths (built from the action route table)', () => {
+  it('names page, which is what switches the server to table mode', () => {
+    expect(apiPaths.transactionsPage({})).toBe('/transactions?page=1');
   });
 
-  it('writes sort, search and facets in the wire form', () => {
-    const qs = transactionsQueryString({
-      page: 3,
-      pageSize: 50,
-      sort: ['-date', 'customer'],
-      q: 'acme & co',
-      status: ['paid', 'failed'],
-      category: ['Travel'],
-      from: '2026-10-01T00:00:00.000Z',
-      before: '2026-10-08T00:00:00.000Z',
-    });
-    expect(Object.fromEntries(new URLSearchParams(qs))).toEqual({
-      page: '3',
-      pageSize: '50',
-      sort: '-date,customer',
-      q: 'acme & co',
-      status: 'paid,failed',
-      category: 'Travel',
-      from: '2026-10-01T00:00:00.000Z',
-      before: '2026-10-08T00:00:00.000Z',
-    });
+  it('writes sort, search and facets as repeated keys', () => {
+    const url = new URL(
+      apiPaths.transactionsPage({
+        page: 3,
+        pageSize: 50,
+        sort: ['-date', 'customer'],
+        q: 'acme & co',
+        status: ['paid', 'failed'],
+        category: ['Travel'],
+        from: '2026-10-01T00:00:00.000Z',
+        before: '2026-10-08T00:00:00.000Z',
+      }),
+      'http://x.test',
+    );
+    expect(url.pathname).toBe('/transactions');
+    expect([...url.searchParams]).toEqual([
+      ['page', '3'],
+      ['pageSize', '50'],
+      ['sort', '-date'],
+      ['sort', 'customer'],
+      ['q', 'acme & co'],
+      ['status', 'paid'],
+      ['status', 'failed'],
+      ['category', 'Travel'],
+      ['from', '2026-10-01T00:00:00.000Z'],
+      ['before', '2026-10-08T00:00:00.000Z'],
+    ]);
   });
 
   it('leaves empty filters out', () => {
-    expect(transactionsQueryString({ q: '', status: [], category: [], sort: [] })).toBe('?page=1');
+    expect(apiPaths.transactionsPage({ q: '', status: [], category: [], sort: [] })).toBe(
+      '/transactions?page=1',
+    );
+  });
+
+  it('is the action routes with /api taken off, one for each GET', () => {
+    expect(apiPaths.settings).toBe('/settings');
+    expect(apiPaths.transactions).toBe('/transactions');
+    expect(apiPaths.activity).toBe('/activity');
+    expect(apiPaths.categories).toBe('/metrics/categories');
+    expect(apiPaths.kpis()).toBe('/metrics/kpis');
+    expect(apiPaths.kpis(30)).toBe('/metrics/kpis?days=30');
+    expect(apiPaths.revenue()).toBe('/metrics/revenue?days=90');
+    expect(apiPaths.revenue(30, true)).toBe('/metrics/revenue?days=30&compare=true');
+    for (const name of [
+      'get_settings',
+      'list_transactions',
+      'get_activity',
+      'get_category_totals',
+      'get_kpis',
+      'get_revenue',
+    ] as const) {
+      expect(ACTION_ROUTES[name].method).toBe('GET');
+    }
   });
 });
 
@@ -125,5 +155,82 @@ describe('platform endpoints', () => {
       '/api/admin/jobs/job%201/retry',
     ]);
     expect(spy.mock.calls[2]?.[1]?.method).toBe('POST');
+  });
+});
+
+describe('every action call goes out on its route', () => {
+  function spyFetch() {
+    const spy = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () => new Response('{"ok":true}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', spy);
+    return spy;
+  }
+
+  it('sends the method, path and body the old hand-written calls did', async () => {
+    const spy = spyFetch();
+    await api.account();
+    await api.updateAccount({ name: 'Ada' });
+    await api.changePassword({ currentPassword: 'a', newPassword: 'b' });
+    await api.revokeSession('s 1');
+    await api.revokeOtherSessions();
+    await api.removeAvatar();
+    await api.kpis(7);
+    await api.notifications({ cursor: 'c1', unreadOnly: true, limit: 5 });
+    await api.markNotificationRead('n/1');
+    await api.markAllNotificationsRead();
+    await api.saveNotificationPreferences({
+      preferences: [{ kind: 'team', inApp: true, email: false }],
+    });
+    await api.inviteUser({ name: 'A', email: 'a@b.test', role: 'viewer', sendWelcome: false });
+    await api.approveAgentRequest('r1', { label: 'Mine' });
+    await api.denyAgentRequest('r1');
+    await api.revokeAgentConnection('c 1');
+    await api.grantAgentWrite('c1', 'save_view');
+    await api.revokeAgentWrite('c1', 'save_view');
+    await api.renameConversation('k1', 'New');
+    await api.deleteConversation('k1');
+    const calls = spy.mock.calls.map(([url, init]) => [init?.method ?? 'GET', url, init?.body]);
+    expect(calls).toEqual([
+      ['GET', '/api/account', undefined],
+      ['PATCH', '/api/account', '{"name":"Ada"}'],
+      ['POST', '/api/account/password', '{"currentPassword":"a","newPassword":"b"}'],
+      ['DELETE', '/api/account/sessions/s%201', undefined],
+      ['POST', '/api/account/sessions/revoke-others', '{}'],
+      ['DELETE', '/api/account/avatar', undefined],
+      ['GET', '/api/metrics/kpis?days=7', undefined],
+      ['GET', '/api/notifications?cursor=c1&unread=true&limit=5', undefined],
+      ['POST', '/api/notifications/n%2F1/read', '{}'],
+      ['POST', '/api/notifications/read-all', '{}'],
+      [
+        'PUT',
+        '/api/notifications/preferences',
+        '{"preferences":[{"kind":"team","inApp":true,"email":false}]}',
+      ],
+      ['POST', '/api/users', '{"name":"A","email":"a@b.test","role":"viewer","sendWelcome":false}'],
+      ['POST', '/api/agent-access/requests/r1/approve', '{"label":"Mine"}'],
+      ['POST', '/api/agent-access/requests/r1/deny', '{}'],
+      ['DELETE', '/api/agent-access/connections/c%201', undefined],
+      ['PUT', '/api/agent-access/connections/c1/grants/save_view', '{}'],
+      ['DELETE', '/api/agent-access/connections/c1/grants/save_view', undefined],
+      ['PATCH', '/api/agent/conversations/k1', '{"title":"New"}'],
+      ['DELETE', '/api/agent/conversations/k1', undefined],
+    ]);
+  });
+
+  it('uploadAvatar PUTs the file itself as the body', async () => {
+    const spy = spyFetch();
+    const file = new File(['png'], 'a.png', { type: 'image/png' });
+    await api.uploadAvatar(file);
+    expect(spy.mock.calls[0]?.[0]).toBe('/api/account/avatar');
+    expect(spy.mock.calls[0]?.[1]?.method).toBe('PUT');
+    expect(spy.mock.calls[0]?.[1]?.body).toBe(file);
+  });
+
+  it('the generic door and the non-action calls keep their own paths', async () => {
+    const spy = spyFetch();
+    await api.me();
+    await api.runAction('save view', { a: 1 });
+    expect(spy.mock.calls.map((c) => c[0])).toEqual(['/api/auth/me', '/api/actions/save%20view']);
   });
 });

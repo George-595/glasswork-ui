@@ -215,8 +215,8 @@
           {
             "patterns": [
               {
-                "group": ["*", "./*", "../*", "**"],
-                "message": "shared/ is type-only and imports nothing."
+                "group": ["*", "./*", "../*", "**", "!./contract.gen.ts"],
+                "message": "shared/ is type-only and imports nothing but types from ./contract.gen.ts."
               }
             ]
           }
