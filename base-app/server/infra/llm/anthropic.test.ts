@@ -70,7 +70,7 @@ describe('createAnthropicClient request shape', () => {
     const captured: Captured[] = [];
     const client = createAnthropicClient({
       apiKey: KEY,
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       fetchImpl: recordingFetch(() => json(200, OK_MESSAGE), captured),
     });
     await client.complete({ messages: [{ role: 'user', content: 'hi' }], maxTokens: 50 });

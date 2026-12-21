@@ -140,7 +140,7 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 export const isLoopbackHost = (host: string): boolean => LOOPBACK_HOSTS.has(host);
 const DEFAULT_PROVIDER: LlmProvider = 'anthropic';
 const DEFAULT_TIMEOUT_MS = 120_000;
-const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
+const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-6';
 const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
 
 export function readServerEnv(source: Record<string, string | undefined> = process.env): ServerEnv {

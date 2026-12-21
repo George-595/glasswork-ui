@@ -42,13 +42,24 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
    no fallback; older models predate the scalar form) would get a 400. */
 const FALLBACK_MODELS = new Set([
   'claude-fable-5-1',
+  'claude-opus-5-6',
   'claude-opus-5-5',
   'claude-opus-5',
+  'claude-sonnet-5-6',
   'claude-sonnet-5-5',
 ]);
 
+/* Models that return a 400 for a forced `tool_choice` (`any` or `tool`): Fable and Mythos 5.1
+   and later, Opus and Sonnet 5.5 and later. For them `forceTool` becomes `auto` plus a
+   mid-conversation system message naming the tool, and a reply without that call is an error. */
+const NO_FORCED_TOOL =
+  /^claude-(?:(?:fable|mythos)-5-(?:[1-9]|\d\d)|(?:opus|sonnet)-5-(?:[5-9]|\d\d))(?:$|[-@[])/;
+export function acceptsForcedTool(model: string): boolean {
+  return !NO_FORCED_TOOL.test(model);
+}
+
 /* Raw fetch against the Messages API. Never sends temperature or thinking:
-   the 5.5 models reject both with a 400. */
+   the 5.5 and 5.6 models reject both with a 400 (thinking is always on). */
 export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'anthropic'> {
   if (o.apiKey === '') {
     throw new LlmError('config', PROVIDER, 'ANTHROPIC_API_KEY is not set');
@@ -85,7 +96,15 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
         input_schema: t.inputSchema,
       }));
     }
-    if (req.forceTool) body.tool_choice = { type: 'tool', name: req.forceTool };
+    if (req.forceTool && acceptsForcedTool(model)) {
+      body.tool_choice = { type: 'tool', name: req.forceTool };
+    } else if (req.forceTool) {
+      body.tool_choice = { type: 'auto' };
+      (body.messages as unknown[]).push({
+        role: 'system',
+        content: `Reply by calling the ${req.forceTool} tool, once, and nothing else.`,
+      });
+    }
     if (req.effort || req.jsonSchema) {
       body.output_config = {
         ...(req.effort ? { effort: req.effort } : {}),
@@ -118,6 +137,16 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
       });
       try {
         const result = parseMessage(raw, model);
+        if (req.forceTool && !(result.toolCalls ?? []).some((c) => c.name === req.forceTool)) {
+          const missed = new LlmError(
+            'bad_response',
+            PROVIDER,
+            `The model did not call the ${req.forceTool} tool`,
+            200,
+          );
+          if (result.usage && hasUsage(result.usage)) missed.usage = result.usage;
+          throw missed;
+        }
         reportUsage(o.onUsage, {
           provider: PROVIDER,
           model: result.model,
@@ -261,6 +290,7 @@ async function* readMessageStream(
           const delta = isRecord(payload.delta) ? payload.delta : undefined;
           if (typeof delta?.stop_reason === 'string') stopReason = delta.stop_reason;
           usage = usageOf(payload.usage, usage);
+          if (stopReason === SCHEMA_FAILED) throw schemaFailed();
           if (stopReason === 'refusal') {
             const details = isRecord(delta?.stop_details) ? delta.stop_details : undefined;
             const why = details?.explanation;
@@ -320,12 +350,24 @@ async function* readMessageStream(
   }
 }
 
+/* Opus and Sonnet 5.6: with a JSON schema or a strict tool the output can end without matching it
+   (HTTP 200). The reply is discarded, tool calls included, and the caller may ask again. */
+const SCHEMA_FAILED = 'schema_enforcement_failed';
+function schemaFailed(): LlmError {
+  return new LlmError('bad_response', PROVIDER, 'The reply did not match the schema', 200);
+}
+
 function parseMessage(raw: unknown, requestedModel: string): LlmCompleteResult<'anthropic'> {
   if (!isRecord(raw) || !Array.isArray(raw.content)) {
     throw new LlmError('bad_response', PROVIDER, 'Unexpected Anthropic response shape');
   }
 
   const usage = usageOf(raw.usage);
+  if (raw.stop_reason === SCHEMA_FAILED) {
+    const failed = schemaFailed();
+    if (hasUsage(usage)) failed.usage = usage;
+    throw failed;
+  }
   if (raw.stop_reason === 'refusal') {
     const explanation = isRecord(raw.stop_details) ? raw.stop_details.explanation : undefined;
     const refusal = new LlmError(
