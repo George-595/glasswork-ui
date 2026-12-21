@@ -29,6 +29,7 @@ describe('server prefetch (server rendering)', () => {
   });
 
   it('every entry names a route', () => {
-    for (const id of Object.keys(SERVER_PREFETCH)) expect(ROUTES.some((r) => r.id === id)).toBe(true);
+    for (const id of Object.keys(SERVER_PREFETCH))
+      expect(ROUTES.some((r) => r.id === id)).toBe(true);
   });
 });

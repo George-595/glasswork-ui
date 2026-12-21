@@ -207,11 +207,7 @@ describe('every action call goes out on its route', () => {
         '/api/notifications/preferences',
         '{"preferences":[{"kind":"team","inApp":true,"email":false}]}',
       ],
-      [
-        'POST',
-        '/api/users',
-        '{"name":"A","email":"a@b.test","role":"viewer","sendWelcome":false}',
-      ],
+      ['POST', '/api/users', '{"name":"A","email":"a@b.test","role":"viewer","sendWelcome":false}'],
       ['POST', '/api/agent-access/requests/r1/approve', '{"label":"Mine"}'],
       ['POST', '/api/agent-access/requests/r1/deny', '{}'],
       ['DELETE', '/api/agent-access/connections/c%201', undefined],

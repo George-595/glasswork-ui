@@ -6,8 +6,8 @@ import { normalizePath } from '~/core/router';
 import { type ThemePrefs, themeFromCookie, themeOf } from '~/core/ui';
 import { Providers } from './app/Providers';
 import { loadInitialRoute } from './app/prefetch';
-import { SERVER_PREFETCH } from './app/server-prefetch';
 import { NOT_FOUND_ROUTE, REDIRECTS, resolvePublicRoute, resolveRoute } from './app/routes';
+import { SERVER_PREFETCH } from './app/server-prefetch';
 import type { InitialState } from './initial-state';
 
 /* The server half of the app: what server/infra/http/ssr.ts loads (from dist/server in

@@ -259,7 +259,10 @@ export type TransactionFacets = {
   category: Record<Category, number>;
 };
 /** GET /api/transactions in table mode. `total` counts every row matching all filters. */
-export type TransactionsPageResponse = Extract<ActionOutput<'list_transactions'>, { total: number }>;
+export type TransactionsPageResponse = Extract<
+  ActionOutput<'list_transactions'>,
+  { total: number }
+>;
 /** GET /api/transactions/:id (user). 404 `transaction_not_found`. `related` is the same
     customer's other transactions, newest first (at most 5); `relatedCount` is all of them. */
 export type TransactionDetailResponse = ActionOutput<'get_transaction_detail'>;

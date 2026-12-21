@@ -1,4 +1,3 @@
-import { parseSse } from '~/core/utils';
 import type {
   AcceptInviteBody,
   AcceptInviteResponse,
@@ -7,21 +6,17 @@ import type {
   ActionRunResponse,
   ActionsResponse,
   ActivityResponse,
-  AgentApprovalPart,
   AgentAuditResponse,
   AgentAvailabilityResponse,
   AgentConnectionsResponse,
-  AgentConversation,
   AgentConversationResponse,
   AgentConversationsResponse,
-  AgentEventConversation,
   AgentEventDone,
   AgentGrantChangeResponse,
   AgentGrantsResponse,
   AgentRedirectResponse,
   AgentRequestResponse,
   AgentRunBody,
-  AgentToolPart,
   ApproveAgentRequestBody,
   AuditLogResponse,
   AvatarResponse,
@@ -44,9 +39,7 @@ import type {
   KpisResponse,
   LlmCompleteBody,
   LlmCompleteResponse,
-  LlmStreamDelta,
   LlmStreamDone,
-  LlmStreamError,
   LoginBody,
   LoginResponse,
   LogoutResponse,
@@ -90,7 +83,7 @@ import type { AgentStreamHandlers, LlmStreamHandlers } from './stream';
 
 export type { AgentStreamHandlers, LlmStreamHandlers };
 
-import { ApiError, apiGet, apiPost, apiPostStream } from './client';
+import { ApiError, apiGet, apiPost } from './client';
 
 /** The streaming calls, loaded on first use (reading SSE is not needed to draw the first page). */
 async function loadStream(signal?: AbortSignal): Promise<typeof import('./stream')> {
