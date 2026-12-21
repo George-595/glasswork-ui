@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Base app API",
-    "version": "b1e11b1d4776",
+    "version": "f8abaf03eccc",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -785,6 +785,18 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -793,7 +805,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -875,6 +888,129 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "transaction": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "the UTC day, YYYY-MM-DD"
+                            },
+                            "customer": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            },
+                            "category": {
+                              "type": "string",
+                              "enum": [
+                                "Software",
+                                "Hardware",
+                                "Services",
+                                "Travel",
+                                "Office"
+                              ]
+                            },
+                            "amount": {
+                              "type": "number",
+                              "description": "pounds, not pence"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "paid",
+                                "pending",
+                                "failed",
+                                "refunded"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "date",
+                            "customer",
+                            "description",
+                            "category",
+                            "amount",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "relatedCount": {
+                          "type": "integer",
+                          "description": "all of the customer’s other transactions"
+                        },
+                        "related": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "date": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "the UTC day, YYYY-MM-DD"
+                              },
+                              "customer": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": [
+                                  "Software",
+                                  "Hardware",
+                                  "Services",
+                                  "Travel",
+                                  "Office"
+                                ]
+                              },
+                              "amount": {
+                                "type": "number",
+                                "description": "pounds, not pence"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "paid",
+                                  "pending",
+                                  "failed",
+                                  "refunded"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "date",
+                              "customer",
+                              "description",
+                              "category",
+                              "amount",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "at most 5, newest first"
+                        }
+                      },
+                      "required": [
+                        "transaction",
+                        "relatedCount",
+                        "related"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -883,7 +1019,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -1024,6 +1161,23 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "an in-app path, with its filters when the page is the table"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -1032,7 +1186,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -1219,6 +1374,63 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "series": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "points": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "string"
+                                    },
+                                    "y": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "points"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "format": {
+                          "type": "string",
+                          "enum": [
+                            "gbp",
+                            "number",
+                            "percent"
+                          ]
+                        },
+                        "rows": {
+                          "type": "integer",
+                          "description": "transactions the numbers were made from"
+                        }
+                      },
+                      "required": [
+                        "series",
+                        "format"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -1227,7 +1439,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -1324,6 +1537,343 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "tool": {
+                          "type": "string",
+                          "enum": [
+                            "show_chart",
+                            "show_kpis",
+                            "show_table",
+                            "show_diagram"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "visual": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chart"
+                                  ]
+                                },
+                                "chart": {
+                                  "type": "string",
+                                  "enum": [
+                                    "line",
+                                    "area",
+                                    "bar",
+                                    "donut"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "format": {
+                                  "type": "string",
+                                  "enum": [
+                                    "gbp",
+                                    "number",
+                                    "percent"
+                                  ]
+                                },
+                                "series": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "points": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "x": {
+                                              "type": "string"
+                                            },
+                                            "y": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "x",
+                                            "y"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "points"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "chart",
+                                "title",
+                                "format",
+                                "series"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "kpis"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "tiles": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "value": {
+                                        "type": "number"
+                                      },
+                                      "format": {
+                                        "type": "string",
+                                        "enum": [
+                                          "gbp",
+                                          "number",
+                                          "percent"
+                                        ]
+                                      },
+                                      "change": {
+                                        "type": "number",
+                                        "description": "a ratio: 0.12 is up 12%"
+                                      },
+                                      "hint": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "label",
+                                      "value",
+                                      "format"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "tiles"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "table"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "format": {
+                                        "type": "string",
+                                        "enum": [
+                                          "gbp",
+                                          "number",
+                                          "percent",
+                                          "text",
+                                          "date"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "label"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "rows": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "description": "keyed by the column keys; text, numbers or null"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "title",
+                                "columns",
+                                "rows"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "diagram"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "direction": {
+                                  "type": "string",
+                                  "enum": [
+                                    "right",
+                                    "down"
+                                  ]
+                                },
+                                "nodes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "detail": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "label"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "edges": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "type": "string"
+                                      },
+                                      "to": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "from",
+                                      "to"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "title",
+                                "direction",
+                                "nodes",
+                                "edges"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "link"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "label",
+                                "path"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "error": {
+                          "type": "string",
+                          "description": "why the view could not be drawn, when `visual` is null"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "tool",
+                        "createdAt",
+                        "visual"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -1332,7 +1882,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -1466,6 +2017,75 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "description": "transactions matching every filter"
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "date": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "the UTC day, YYYY-MM-DD"
+                              },
+                              "customer": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": [
+                                  "Software",
+                                  "Hardware",
+                                  "Services",
+                                  "Travel",
+                                  "Office"
+                                ]
+                              },
+                              "amount": {
+                                "type": "number",
+                                "description": "pounds, not pence"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "paid",
+                                  "pending",
+                                  "failed",
+                                  "refunded"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "date",
+                              "customer",
+                              "description",
+                              "category",
+                              "amount",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "rows"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -1474,7 +2094,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -1731,6 +2352,83 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "chart"
+                          ]
+                        },
+                        "chart": {
+                          "type": "string",
+                          "enum": [
+                            "line",
+                            "area",
+                            "bar",
+                            "donut"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "format": {
+                          "type": "string",
+                          "enum": [
+                            "gbp",
+                            "number",
+                            "percent"
+                          ]
+                        },
+                        "series": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "points": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "string"
+                                    },
+                                    "y": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "points"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "chart",
+                        "title",
+                        "format",
+                        "series"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -1739,7 +2437,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -1891,6 +2590,82 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "diagram"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "right",
+                            "down"
+                          ]
+                        },
+                        "nodes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "edges": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "title",
+                        "direction",
+                        "nodes",
+                        "edges"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -1899,7 +2674,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -2026,6 +2802,60 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "kpis"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "tiles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "number"
+                              },
+                              "format": {
+                                "type": "string",
+                                "enum": [
+                                  "gbp",
+                                  "number",
+                                  "percent"
+                                ]
+                              },
+                              "change": {
+                                "type": "number",
+                                "description": "a ratio: 0.12 is up 12%"
+                              },
+                              "hint": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "value",
+                              "format"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "tiles"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -2034,7 +2864,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -2272,6 +3103,66 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "table"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "columns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "format": {
+                                "type": "string",
+                                "enum": [
+                                  "gbp",
+                                  "number",
+                                  "percent",
+                                  "text",
+                                  "date"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "keyed by the column keys; text, numbers or null"
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "title",
+                        "columns",
+                        "rows"
+                      ],
+                      "additionalProperties": false
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -2280,7 +3171,8 @@
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "result"
                   ]
                 }
               }
@@ -2330,13 +3222,54 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "activity": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "actor": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "payment",
+                              "signup",
+                              "ticket",
+                              "deploy"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "actor",
+                          "summary",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "activity",
                     "ok"
                   ]
                 }
@@ -4193,13 +5126,83 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "actor": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "login",
+                              "logout",
+                              "user.invite",
+                              "user.resend_invite",
+                              "user.accept_invite",
+                              "user.role",
+                              "user.suspend",
+                              "user.reactivate",
+                              "job.retry",
+                              "settings.update",
+                              "notification.broadcast",
+                              "password.forgot",
+                              "password.reset",
+                              "password.change",
+                              "session.revoke",
+                              "profile.update",
+                              "file.upload",
+                              "file.delete",
+                              "export",
+                              "view_as.start",
+                              "view_as.end"
+                            ]
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "ip": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "success",
+                              "failure"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "actor",
+                          "action",
+                          "target",
+                          "ip",
+                          "outcome"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "events",
                     "ok"
                   ]
                 }
@@ -4907,13 +5910,34 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "categories",
                     "ok"
                   ]
                 }
@@ -4979,13 +6003,65 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "kpis": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "revenue",
+                              "active-users",
+                              "conversion",
+                              "open-tickets"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "previous": {
+                            "type": "number"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "money",
+                              "count",
+                              "percent"
+                            ]
+                          },
+                          "trend": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "description": "12 points"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "value",
+                          "previous",
+                          "unit",
+                          "trend"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "kpis",
                     "ok"
                   ]
                 }
@@ -5060,13 +6136,82 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "revenue": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "YYYY-MM-DD"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "pence per day, oldest first"
+                    },
+                    "costs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "YYYY-MM-DD"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "pence per day, oldest first"
+                    },
+                    "previousRevenue": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "YYYY-MM-DD"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "with compare: the same number of days just before"
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "revenue",
+                    "costs",
                     "ok"
                   ]
                 }
@@ -5117,13 +6262,35 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "signups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "12 months"
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "signups",
                     "ok"
                   ]
                 }
@@ -5174,13 +6341,57 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "breakdown": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "paid",
+                              "pending",
+                              "failed",
+                              "refunded"
+                            ]
+                          },
+                          "data": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "value"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "one per category"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "data"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "breakdown",
                     "ok"
                   ]
                 }
@@ -6355,13 +7566,143 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "transaction": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "customer": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "Software",
+                            "Hardware",
+                            "Services",
+                            "Travel",
+                            "Office"
+                          ]
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "description": "pence"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "GBP"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "paid",
+                            "pending",
+                            "failed",
+                            "refunded"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "date",
+                        "customer",
+                        "description",
+                        "category",
+                        "amountMinor",
+                        "currency",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "relatedCount": {
+                      "type": "integer",
+                      "description": "all of the customer’s other transactions"
+                    },
+                    "related": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "customer": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "Software",
+                              "Hardware",
+                              "Services",
+                              "Travel",
+                              "Office"
+                            ]
+                          },
+                          "amountMinor": {
+                            "type": "integer",
+                            "description": "pence"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "GBP"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "paid",
+                              "pending",
+                              "failed",
+                              "refunded"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "date",
+                          "customer",
+                          "description",
+                          "category",
+                          "amountMinor",
+                          "currency",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "at most 5, newest first"
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "transaction",
+                    "relatedCount",
+                    "related",
                     "ok"
                   ]
                 }
@@ -6412,13 +7753,83 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "users": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "admin",
+                              "editor",
+                              "viewer"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "invited",
+                              "suspended"
+                            ]
+                          },
+                          "team": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "lastActiveAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "avatarUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "`/api/files/<id>` while the user has a picture, null without one"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "email",
+                          "role",
+                          "status",
+                          "team",
+                          "createdAt",
+                          "lastActiveAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "users",
                     "ok"
                   ]
                 }
@@ -6507,13 +7918,80 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "editor",
+                            "viewer"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "invited",
+                            "suspended"
+                          ]
+                        },
+                        "team": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "lastActiveAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "`/api/files/<id>` while the user has a picture, null without one"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email",
+                        "role",
+                        "status",
+                        "team",
+                        "createdAt",
+                        "lastActiveAt"
+                      ],
+                      "additionalProperties": false
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "user",
                     "ok"
                   ]
                 }
@@ -6603,13 +8081,80 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "editor",
+                            "viewer"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "invited",
+                            "suspended"
+                          ]
+                        },
+                        "team": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "lastActiveAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "`/api/files/<id>` while the user has a picture, null without one"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email",
+                        "role",
+                        "status",
+                        "team",
+                        "createdAt",
+                        "lastActiveAt"
+                      ],
+                      "additionalProperties": false
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "user",
                     "ok"
                   ]
                 }
@@ -6807,13 +8352,355 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": false,
                   "properties": {
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "tool": {
+                            "type": "string",
+                            "enum": [
+                              "show_chart",
+                              "show_kpis",
+                              "show_table",
+                              "show_diagram"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "visual": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "chart"
+                                    ]
+                                  },
+                                  "chart": {
+                                    "type": "string",
+                                    "enum": [
+                                      "line",
+                                      "area",
+                                      "bar",
+                                      "donut"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "format": {
+                                    "type": "string",
+                                    "enum": [
+                                      "gbp",
+                                      "number",
+                                      "percent"
+                                    ]
+                                  },
+                                  "series": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "string"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "name",
+                                        "points"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "chart",
+                                  "title",
+                                  "format",
+                                  "series"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "kpis"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "tiles": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": "number"
+                                        },
+                                        "format": {
+                                          "type": "string",
+                                          "enum": [
+                                            "gbp",
+                                            "number",
+                                            "percent"
+                                          ]
+                                        },
+                                        "change": {
+                                          "type": "number",
+                                          "description": "a ratio: 0.12 is up 12%"
+                                        },
+                                        "hint": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "label",
+                                        "value",
+                                        "format"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "tiles"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "table"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "columns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "key": {
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "format": {
+                                          "type": "string",
+                                          "enum": [
+                                            "gbp",
+                                            "number",
+                                            "percent",
+                                            "text",
+                                            "date"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "key",
+                                        "label"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "rows": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "description": "keyed by the column keys; text, numbers or null"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "title",
+                                  "columns",
+                                  "rows"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "diagram"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "direction": {
+                                    "type": "string",
+                                    "enum": [
+                                      "right",
+                                      "down"
+                                    ]
+                                  },
+                                  "nodes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "label"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "edges": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {
+                                          "type": "string"
+                                        },
+                                        "to": {
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "from",
+                                        "to"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "title",
+                                  "direction",
+                                  "nodes",
+                                  "edges"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "link"
+                                    ]
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "label",
+                                  "path"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "error": {
+                            "type": "string",
+                            "description": "why the view could not be drawn, when `visual` is null"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "tool",
+                          "createdAt",
+                          "visual"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "ok": {
                       "type": "boolean",
                       "const": true
                     }
                   },
                   "required": [
+                    "views",
                     "ok"
                   ]
                 }

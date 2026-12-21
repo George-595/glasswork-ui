@@ -161,6 +161,157 @@ export const SHOW_DIAGRAM = {
   additionalProperties: false,
 } as const;
 
+/* What each visual is once drawn (an `AgentVisual`), as the output of the show_* actions and as
+   the `visual` of a saved view or a chat's tool chip. `kind` names the branch; every branch
+   refuses unknown fields so the first matching one is the only one. */
+export const SERIES_OUT = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      points: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { x: { type: 'string' }, y: { type: 'number' } },
+          required: ['x', 'y'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['name', 'points'],
+    additionalProperties: false,
+  },
+} as const;
+const VALUE_FORMAT = { type: 'string', enum: ['gbp', 'number', 'percent'] } as const;
+
+export const VISUAL_CHART = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['chart'] },
+    chart: { type: 'string', enum: ['line', 'area', 'bar', 'donut'] },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    format: VALUE_FORMAT,
+    series: SERIES_OUT,
+  },
+  required: ['kind', 'chart', 'title', 'format', 'series'],
+  additionalProperties: false,
+} as const;
+
+export const VISUAL_KPIS = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['kpis'] },
+    title: { type: 'string' },
+    tiles: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          value: { type: 'number' },
+          format: VALUE_FORMAT,
+          change: { type: 'number', description: 'a ratio: 0.12 is up 12%' },
+          hint: { type: 'string' },
+        },
+        required: ['label', 'value', 'format'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['kind', 'tiles'],
+  additionalProperties: false,
+} as const;
+
+export const VISUAL_TABLE = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['table'] },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    columns: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          label: { type: 'string' },
+          format: { type: 'string', enum: ['gbp', 'number', 'percent', 'text', 'date'] },
+        },
+        required: ['key', 'label'],
+        additionalProperties: false,
+      },
+    },
+    rows: {
+      type: 'array',
+      items: { type: 'object', description: 'keyed by the column keys; text, numbers or null' },
+    },
+  },
+  required: ['kind', 'title', 'columns', 'rows'],
+  additionalProperties: false,
+} as const;
+
+export const VISUAL_DIAGRAM = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['diagram'] },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    direction: { type: 'string', enum: ['right', 'down'] },
+    nodes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          label: { type: 'string' },
+          detail: { type: 'string' },
+        },
+        required: ['id', 'label'],
+        additionalProperties: false,
+      },
+    },
+    edges: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          from: { type: 'string' },
+          to: { type: 'string' },
+          label: { type: 'string' },
+        },
+        required: ['from', 'to'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['kind', 'title', 'direction', 'nodes', 'edges'],
+  additionalProperties: false,
+} as const;
+
+export const VISUAL_LINK = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['link'] },
+    label: { type: 'string' },
+    path: { type: 'string' },
+    description: { type: 'string' },
+  },
+  required: ['kind', 'label', 'path'],
+  additionalProperties: false,
+} as const;
+
+/** Any drawn visual: an `anyOf` of objects, told apart by `kind`. */
+export const AGENT_VISUAL = {
+  anyOf: [VISUAL_CHART, VISUAL_KPIS, VISUAL_TABLE, VISUAL_DIAGRAM, VISUAL_LINK],
+} as const;
+/** A visual that could not be drawn is null (a saved view lists it with its error). */
+export const AGENT_VISUAL_OR_NULL = {
+  anyOf: [VISUAL_CHART, VISUAL_KPIS, VISUAL_TABLE, VISUAL_DIAGRAM, VISUAL_LINK, { type: 'null' }],
+} as const;
+
 export const VISUAL_SCHEMAS: Record<VisualTool, ObjectSchema> = {
   show_chart: SHOW_CHART,
   show_kpis: SHOW_KPIS,

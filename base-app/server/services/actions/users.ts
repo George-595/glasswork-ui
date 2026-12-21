@@ -1,28 +1,9 @@
-import { dateTime } from '@apps/server/schema';
 import type { DataService } from '../data.ts';
 import { type Action, defineAction } from './define.ts';
+import { USER } from './shapes.ts';
 
 /* The rest of user management; list, invite and change are in catalog.ts, where the assistant
    uses them too. Invites carry a sign-in link, so an agent never resends one. */
-const USER = {
-  type: 'object',
-  properties: {
-    id: { type: 'string' },
-    name: { type: 'string' },
-    email: { type: 'string' },
-    role: { type: 'string', enum: ['admin', 'editor', 'viewer'] },
-    status: { type: 'string', enum: ['active', 'invited', 'suspended'] },
-    team: { type: 'string' },
-    createdAt: dateTime(),
-    lastActiveAt: dateTime(),
-    avatarUrl: {
-      anyOf: [{ type: 'string' }, { type: 'null' }],
-      description: '`/api/files/<id>` while the user has a picture, null without one',
-    },
-  },
-  required: ['id', 'name', 'email', 'role', 'status', 'team', 'createdAt', 'lastActiveAt'],
-  additionalProperties: false,
-} as const;
 
 export function userActions(deps: { data: DataService }): Action[] {
   const { data } = deps;
