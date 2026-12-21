@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { actionRoutes, actions } from '../../tests/fixtures/contract-actions.ts';
-import { gateRequestFor } from '../actions/dispatch.ts';
-import { type ActionRoutes, createActionClient, type SendRequest } from './index.ts';
+import { gateRequestFor } from '../src/actions/dispatch.ts';
+import { type ActionRoutes, createActionClient, type SendRequest } from '../src/client/index.ts';
+import { actionRoutes, actions } from './fixtures/contract-actions.ts';
 
 type C = Record<string, { input: unknown; output: unknown }>;
 
@@ -63,22 +63,19 @@ describe('createActionClient', () => {
 
   it('path() equals the path the server hands its gate for the same input', () => {
     const { client } = make();
+    const action = actions.find((a) => a.name === 'get_note');
+    const put = actions.find((a) => a.name === 'rename_note');
+    if (!action || !put) throw new Error('fixture lacks get_note or rename_note');
     for (const input of [{ id: 'n1' }, { id: 'a b/c?d' }]) {
-      const action = actions.find((a) => a.name === 'get_note');
-      expect(action).toBeDefined();
-      if (!action) return;
       expect(client.path('get_note', input)).toBe(gateRequestFor(action, input).path);
     }
-    const put = actions.find((a) => a.name === 'rename_note');
-    if (put) {
-      expect(client.path('rename_note', { id: 'x y', title: 't' })).toBe(
-        gateRequestFor(put, { id: 'x y', title: 't' }).path,
-      );
-    }
+    expect(client.path('rename_note', { id: 'x y', title: 't' })).toBe(
+      gateRequestFor(put, { id: 'x y', title: 't' }).path,
+    );
   });
 
   it('is browser-safe: the file has no import at all', () => {
-    const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../src/client/index.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/^\s*import\s/m);
     expect(source).not.toMatch(/\brequire\(|from\s+['"]node:/);
   });

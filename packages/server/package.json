@@ -1,7 +1,7 @@
 {
   "name": "@apps/server",
   "private": true,
-  "version": "1.0.59",
+  "version": "1.0.60",
   "type": "module",
   "description": "The shared server core of every app built on the base app: HTTP (router, envelope, security headers, shield, SSE, static, SSR), databases (sqlite, Postgres, MySQL, namespaced migrations), log, mail, storage, ids, schema.",
   "exports": {
