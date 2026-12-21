@@ -208,6 +208,56 @@ function importsUnderNode(file) {
   }
 }
 
+/** Unpacks the ui tarball and imports the module checker's entries with plain Node (no type stripping), the
+    way an app runs them from node_modules, then runs its bin with no arguments (it must say what is missing).
+    Returns what failed. */
+function uiChecksUnderNode(file) {
+  const dir = mkdtempSync(join(tmpdir(), 'glasswork-ui-'));
+  try {
+    const at = join(dir, 'node_modules', '@apps', 'ui');
+    mkdirSync(at, { recursive: true });
+    execFileSync('tar', ['-xzf', file, '-C', at, '--strip-components=1']);
+    const failed = [];
+    for (const spec of ['import-graph', 'rule-guard', 'check-modules', 'types']) {
+      try {
+        execFileSync(
+          process.execPath,
+          [
+            '--no-experimental-strip-types',
+            '--input-type=module',
+            '-e',
+            `await import(${JSON.stringify(`@apps/ui/checks/${spec}`)});`,
+          ],
+          { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] },
+        );
+      } catch (err) {
+        failed.push(
+          `@apps/ui/checks/${spec}: ${String(err.stderr ?? err.message)
+            .trim()
+            .split('\n')
+            .slice(0, 3)
+            .join(' ')}`,
+        );
+      }
+    }
+    try {
+      execFileSync(process.execPath, [join(at, 'scripts/checks/check-modules.mjs')], {
+        cwd: dir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      failed.push('check-modules.mjs with no --config exited 0');
+    } catch (err) {
+      if (err.status !== 2) failed.push(`check-modules.mjs with no --config exited ${err.status}`);
+    }
+    for (const rel of ['module-manifest.schema.json', 'types.d.mts'])
+      if (!existsSync(join(at, 'scripts/checks', rel)))
+        failed.push(`scripts/checks/${rel} is not in the tarball`);
+    return failed;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** A digest of what a tarball holds (paths and bytes), so a different gzip never counts as a change. */
 function contents(file) {
   const dir = mkdtempSync(join(tmpdir(), 'glasswork-x-'));
@@ -254,6 +304,8 @@ function main() {
           );
         if (name === 'server')
           for (const f of importsUnderNode(file)) problems.push(`${tarball(name, version)}: ${f}`);
+        if (name === 'ui')
+          for (const f of uiChecksUnderNode(file)) problems.push(`${tarball(name, version)}: ${f}`);
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }

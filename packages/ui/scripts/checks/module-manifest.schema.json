@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Module manifest (glasswork-check-modules)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "summary",
+    "specs",
+    "dependsOn",
+    "paths",
+    "ai",
+    "tables",
+    "routes",
+    "settings",
+    "ui"
+  ],
+  "$defs": {
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "reasons": { "type": "object", "additionalProperties": { "type": "string" } }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "description": "kebab-case; equals the folder name"
+    },
+    "summary": { "type": "string" },
+    "specs": { "$ref": "#/$defs/strings" },
+    "dependsOn": { "$ref": "#/$defs/strings" },
+    "lateDependsOn": { "$ref": "#/$defs/reasons" },
+    "paths": { "$ref": "#/$defs/strings" },
+    "moves": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
+      }
+    },
+    "infra": { "$ref": "#/$defs/strings" },
+    "entries": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "hub": { "const": true }, "testing": { "const": true } }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["safe", "model"],
+      "properties": {
+        "safe": { "$ref": "#/$defs/strings" },
+        "model": { "$ref": "#/$defs/strings" }
+      }
+    },
+    "tables": { "$ref": "#/$defs/strings" },
+    "reads": { "$ref": "#/$defs/reasons" },
+    "replicates": { "$ref": "#/$defs/strings" },
+    "dynamicTables": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tables", "reason"],
+        "properties": { "tables": { "$ref": "#/$defs/strings" }, "reason": { "type": "string" } }
+      }
+    },
+    "packageTables": { "$ref": "#/$defs/strings" },
+    "routes": { "$ref": "#/$defs/strings" },
+    "settings": { "$ref": "#/$defs/strings" },
+    "ui": { "$ref": "#/$defs/strings" },
+    "lib": { "$ref": "#/$defs/strings" }
+  }
+}

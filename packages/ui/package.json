@@ -1,20 +1,26 @@
 {
   "name": "@apps/ui",
   "private": true,
-  "version": "1.0.64",
+  "version": "1.0.65",
   "type": "module",
   "description": "Glasswork UI: React components on its own design tokens, two skins (enterprise, glass), light and dark, WCAG 2.2 AA.",
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles/index.css",
     "./tokens.css": "./src/styles/tokens.css",
+    "./checks/types": {
+      "types": "./scripts/checks/types.d.mts",
+      "default": "./scripts/checks/types.mjs"
+    },
+    "./checks/module-manifest.schema.json": "./scripts/checks/module-manifest.schema.json",
     "./checks/*": "./scripts/checks/*.mjs"
   },
   "bin": {
     "glasswork-check-colours": "./scripts/checks/check-colours.mjs",
     "glasswork-check-pages": "./scripts/checks/check-pages.mjs",
     "glasswork-check-craft": "./scripts/checks/check-craft.mjs",
-    "glasswork-browsers": "./scripts/checks/browsers.mjs"
+    "glasswork-browsers": "./scripts/checks/browsers.mjs",
+    "glasswork-check-modules": "./scripts/checks/check-modules.mjs"
   },
   "sideEffects": [
     "*.css"
@@ -30,7 +36,7 @@
     "react-dom": "19.3.1"
   },
   "dependencies": {
-    "@apps/colors": "1.0.64",
+    "@apps/colors": "1.0.65",
     "@tanstack/charts": "1.5.0",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",

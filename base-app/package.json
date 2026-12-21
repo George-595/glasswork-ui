@@ -50,9 +50,9 @@
     "db:platform-check": "node --env-file-if-exists=.env server/cli/platform-check.ts"
   },
   "dependencies": {
-    "@apps/colors": "1.0.64",
-    "@apps/server": "1.0.64",
-    "@apps/ui": "1.0.64",
+    "@apps/colors": "1.0.65",
+    "@apps/server": "1.0.65",
+    "@apps/ui": "1.0.65",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
     "react": "19.3.1",

@@ -3,6 +3,25 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.65
+
+Non-breaking. The changes are in `@apps/ui`'s checks (the three packages share the version).
+
+- **Added** `glasswork-check-modules` (`@apps/ui/checks/check-modules`): fenced modules for a repo. A
+  `module.json` per module and one config; rules R1 to R28 (deep imports, declared default-deny acyclic
+  dependencies with run-time `lateDependsOn`, owned infra, table ownership read from the migrations,
+  declared dynamic table names, the hosted app never reaching hub-only entries, the AI boundary lists,
+  rule reach on every glob, coverage), each message saying how to fix it. A baseline for today's breaks
+  that only shrinks (`--shrink`, `--init-baseline`), a generated map (`--write-map`), `--touched`,
+  `--json`, `--ai-lists` and `--entry-names`. Zero dependencies. See `packages/ui/scripts/checks/README.md`.
+- **Added** `@apps/ui/checks/import-graph`: the static import walker (`scanSource`, `resolveImport`,
+  `buildGraph`) with type-only, dynamic and re-export flags and the imported names.
+- **Added** `@apps/ui/checks/types` (`ModuleManifest`, `ModulesConfig`) and
+  `@apps/ui/checks/module-manifest.schema.json`, as explicit export entries.
+- **Changed** `@apps/ui/checks/rule-guard`: the baseline path is a parameter (default unchanged), and
+  `grownSinceHead` follows renamed files (`git diff -M50%`) so a moved file keeps its baseline count.
+  `kit-release --check` now also imports the checker's entries under plain Node.
+
 ## 1.0.64
 
 Non-breaking and opt-in for the package: an app that passes no `tracer` and no `errors` behaves

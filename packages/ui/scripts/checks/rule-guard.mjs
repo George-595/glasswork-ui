@@ -34,8 +34,8 @@ export function* walk(root, dir) {
 
 const BASELINE = 'scripts/check-rules.baseline.json';
 
-export function readBaseline(root) {
-  const path = join(root, BASELINE);
+export function readBaseline(root, file = BASELINE) {
+  const path = join(root, file);
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
 }
 
@@ -81,14 +81,14 @@ export function shrunk(found, baseline) {
   return out;
 }
 
-export function writeBaseline(root, baseline) {
+export function writeBaseline(root, baseline, file = BASELINE) {
   const sorted = {};
   for (const rule of Object.keys(baseline).sort()) {
     sorted[rule] = {};
     for (const file of Object.keys(baseline[rule]).sort())
       sorted[rule][file] = baseline[rule][file];
   }
-  writeFileSync(join(root, BASELINE), `${JSON.stringify(sorted, null, 2)}\n`);
+  writeFileSync(join(root, file), `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
 /**
@@ -114,16 +114,38 @@ export function baselineRefs(root) {
   return ['HEAD'];
 }
 
+/** Old path of every file renamed since `ref` (new path to old path), from `git diff -M50%` of the
+ *  working tree against `ref`, so a staged `git mv` counts before it is committed. Empty when git fails. */
+export function renamesSince(root, ref) {
+  const map = new Map();
+  try {
+    const out = execFileSync('git', ['diff', '--name-status', '-M50%', ref], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    for (const line of out.split('\n')) {
+      const [status, from, to] = line.split('\t');
+      if (status?.startsWith('R') && from && to) map.set(to, from);
+    }
+  } catch {
+    // no git: no renames known
+  }
+  return map;
+}
+
 /** Entries the baseline allows above a committed copy (see baselineRefs). A ref without the
- *  file is skipped. */
-export function grownSinceHead(root, baseline, refs = baselineRefs(root)) {
+ *  file is skipped. A key the copy lacks is looked up under the path its file had before a rename
+ *  (`git diff -M50%`), so moving a file keeps its count; moving it and raising the count still fails.
+ *  `file` is the baseline's path in the repo. */
+export function grownSinceHead(root, baseline, refs = baselineRefs(root), file = BASELINE) {
   const grown = [];
   const seen = new Set();
   for (const ref of refs) {
     let before;
     try {
       before = JSON.parse(
-        execFileSync('git', ['show', `${ref}:${BASELINE}`], {
+        execFileSync('git', ['show', `${ref}:${file}`], {
           cwd: root,
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
@@ -132,13 +154,19 @@ export function grownSinceHead(root, baseline, refs = baselineRefs(root)) {
     } catch {
       continue;
     }
+    const renames = renamesSince(root, ref);
     for (const [rule, files] of Object.entries(baseline)) {
-      for (const [file, allowed] of Object.entries(files)) {
-        const was = before[rule]?.[file] ?? 0;
-        const key = `${rule}\0${file}`;
+      for (const [path, allowed] of Object.entries(files)) {
+        let was = before[rule]?.[path];
+        if (was === undefined) {
+          let old = renames.get(path);
+          while (old !== undefined && before[rule]?.[old] === undefined) old = renames.get(old);
+          was = old === undefined ? 0 : before[rule][old];
+        }
+        const key = `${rule}\0${path}`;
         if (allowed > was && !seen.has(key)) {
           seen.add(key);
-          grown.push({ rule, file, was, allowed });
+          grown.push({ rule, file: path, was, allowed });
         }
       }
     }
@@ -211,38 +239,47 @@ export function runCli({
   eligible,
   oxlintConfigs = [],
   argv = process.argv.slice(2),
+  baselinePath = BASELINE,
 }) {
-  const { code, out } = guard({ root, rules, found, eligible, oxlintConfigs, argv });
+  const { code, out } = guard({ root, rules, found, eligible, oxlintConfigs, argv, baselinePath });
   (code ? console.error : console.log)(out.join('\n'));
   if (code) process.exit(code);
 }
 
 /** runCli without the console and the exit, so tests can drive it: { code, out }. */
-export function guard({ root, rules, found, eligible, oxlintConfigs = [], argv = [] }) {
-  const baseline = readBaseline(root);
+export function guard({
+  root,
+  rules,
+  found,
+  eligible,
+  oxlintConfigs = [],
+  argv = [],
+  baselinePath = BASELINE,
+}) {
+  const baseline = readBaseline(root, baselinePath);
   if (argv.includes('--shrink')) {
-    writeBaseline(root, shrunk(found, baseline));
+    writeBaseline(root, shrunk(found, baseline), baselinePath);
     const { fresh } = applyBaseline(found, baseline);
     if (fresh.length)
       return {
         code: 1,
         out: [
           ...fresh.map((f) => `${f.file}:${f.line} ${f.rule}: ${f.why}`),
-          `check-rules: ${BASELINE} shrunk, but ${fresh.length} new finding(s) are not in it and never will be: fix them`,
+          `check-rules: ${baselinePath} shrunk, but ${fresh.length} new finding(s) are not in it and never will be: fix them`,
         ],
       };
-    return { code: 0, out: [`check-rules: ${BASELINE} shrunk to what is left`] };
+    return { code: 0, out: [`check-rules: ${baselinePath} shrunk to what is left`] };
   }
   const problems = [];
   const { fresh, stale } = applyBaseline(found, baseline);
   for (const f of fresh) problems.push(`${f.file}:${f.line} ${f.rule}: ${f.why}`);
   for (const s of stale)
     problems.push(
-      `${BASELINE}: ${s.rule} allows ${s.allowed} in ${s.file}, ${s.now} left. Good: run \`node scripts/check-rules.mjs --shrink\` to lock it in.`,
+      `${baselinePath}: ${s.rule} allows ${s.allowed} in ${s.file}, ${s.now} left. Good: run \`node scripts/check-rules.mjs --shrink\` to lock it in.`,
     );
-  for (const g of grownSinceHead(root, baseline))
+  for (const g of grownSinceHead(root, baseline, undefined, baselinePath))
     problems.push(
-      `${BASELINE}: ${g.rule} in ${g.file} grew from ${g.was} to ${g.allowed}. The baseline only shrinks: fix the new break instead of listing it.`,
+      `${baselinePath}: ${g.rule} in ${g.file} grew from ${g.was} to ${g.allowed}. The baseline only shrinks: fix the new break instead of listing it.`,
     );
   for (const id of unreachedRules(root, rules, eligible))
     problems.push(
