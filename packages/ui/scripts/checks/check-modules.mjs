@@ -34,6 +34,7 @@ import {
 } from './import-graph.mjs';
 import {
   applyBaseline,
+  baselineCommitted,
   baselineRefs,
   grownSinceHead,
   readBaseline,
@@ -428,7 +429,9 @@ export function sqlTables(source, known) {
         continue;
       const rest = lit.text.slice(m.index + m[0].length);
       const line = lit.line + (lit.text.slice(0, m.index).match(/\n/g)?.length ?? 0);
-      if (rest.startsWith('${')) {
+      // `${t}`, `"${t}"`, a backtick- or bracket-quoted one (the backtick escaped in a template: `\`${t}\``) and
+      // `main.${t}` all name the table at run time
+      if (/^\\?["`[]?(?:[A-Za-z_]\w*\\?["`\]]?\.\\?["`[]?)?\$\{/.test(rest)) {
         out.push({ dynamic: true, line });
         continue;
       }
@@ -604,7 +607,7 @@ export function runRules(model) {
     findings.push({ id, rule: RULES[id].slug, file, line: line ?? 1, why });
   const { cfg, modules, graph } = model;
   for (const p of model.problems) add('R0', p.file, p.line, p.why);
-  const mods = [...modules.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const mods = [...modules.values()].sort((a, b) => cmp(a.name, b.name));
   const cls = (f) => classify(model, f);
   const entryOf = (name) => `${modules.get(name).folder}/${cfg.entries.public[0]}`;
   const isEntry = (f) => model.entryFiles.has(f);
@@ -1130,9 +1133,7 @@ export function runRules(model) {
 
   findings.sort(
     (a, b) =>
-      a.file.localeCompare(b.file) ||
-      a.line - b.line ||
-      a.id.localeCompare(b.id, 'en', { numeric: true }),
+      cmp(a.file, b.file) || a.line - b.line || Number(a.id.slice(1)) - Number(b.id.slice(1)),
   );
   const crossLate = mods.reduce((n, m) => n + Object.keys(m.m.lateDependsOn ?? {}).length, 0);
   return {
@@ -1178,7 +1179,7 @@ export function exportedNames(source) {
 
 /** The map as Markdown. Deterministic: sorted, no dates. */
 export function renderMap(model, result, baseline) {
-  const mods = [...model.modules.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const mods = [...model.modules.values()].sort((a, b) => cmp(a.name, b.name));
   const { graph: mg } = result.stats;
   const out = [];
   const list = (xs) => (xs && xs.length ? xs.map((x) => `\`${x}\``).join(', ') : 'none');
@@ -1197,7 +1198,7 @@ export function renderMap(model, result, baseline) {
   out.push('## Ranked graph', '');
   const rows = mods
     .map((m) => ({ m, r: mg.ranks.get(m.name) ?? -1 }))
-    .sort((a, b) => a.r - b.r || a.m.name.localeCompare(b.m.name));
+    .sort((a, b) => a.r - b.r || cmp(a.m.name, b.m.name));
   out.push('| Rank | Module | dependsOn | lateDependsOn |', '|---|---|---|---|');
   for (const { m, r } of rows)
     out.push(
@@ -1263,7 +1264,7 @@ export function renderMap(model, result, baseline) {
       raw = {};
     }
     const rows = Array.isArray(raw) ? raw.map((x) => [x.from, x.to]) : Object.entries(raw);
-    rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    rows.sort((a, b) => cmp(String(a[0]), String(b[0])));
     if (rows.length) {
       out.push('| Old path | New path |', '|---|---|');
       for (const [a, b] of rows) out.push(`| \`${a}\` | \`${b}\` |`);
@@ -1291,22 +1292,23 @@ export function entryNames(model, name) {
     per.set(e.to, rec);
     for (const n of e.names.length ? e.names : ['(side effect)']) {
       const was = rec.get(n);
-      rec.set(n, was === undefined ? e.typeOnly : was && e.typeOnly);
+      const asType = e.typeOnly || e.inlineTypeOnly;
+      rec.set(n, was === undefined ? asType : was && asType);
     }
   }
   return [...per]
-    .sort((a, b) => a[0].localeCompare(b[0]))
+    .sort((a, b) => cmp(a[0], b[0]))
     .map(([file, rec]) => ({
       file,
-      names: [...rec]
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([n, t]) => (t ? `type ${n}` : n)),
+      names: [...rec].sort((a, b) => cmp(a[0], b[0])).map(([n, t]) => (t ? `type ${n}` : n)),
     }));
 }
 
 // ---------------------------------------------------------------------------------------------
 // The command line
 
+/** Plain code-unit order: the same on every machine and locale (`localeCompare` is not). */
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const fmt = (n) => n.toLocaleString('en-US');
 
 const flagValue = (argv, flag) => {
@@ -1347,10 +1349,14 @@ export function run(argv, { cwd = process.cwd() } = {}) {
     const ref = flagValue(argv, '--touched');
     let changed = [];
     try {
-      changed = execFileSync('git', ['diff', '--name-only', ref], {
-        cwd: repo,
-        encoding: 'utf8',
-      })
+      changed = execFileSync(
+        'git',
+        ['diff', '--no-renames', '--name-only', '--end-of-options', ref, '--'],
+        {
+          cwd: repo,
+          encoding: 'utf8',
+        },
+      )
         .split('\n')
         .filter(Boolean);
     } catch (e) {
@@ -1404,10 +1410,7 @@ export function run(argv, { cwd = process.cwd() } = {}) {
             ]),
           ),
           graph: stats.graph.edges.sort(
-            (a, b) =>
-              a.from.localeCompare(b.from) ||
-              a.to.localeCompare(b.to) ||
-              Number(a.late) - Number(b.late),
+            (a, b) => cmp(a.from, b.from) || cmp(a.to, b.to) || Number(a.late) - Number(b.late),
           ),
           findings: result.findings.length,
         },
@@ -1419,7 +1422,7 @@ export function run(argv, { cwd = process.cwd() } = {}) {
   }
 
   if (argv.includes('--init-baseline')) {
-    if (baselineExists)
+    if (baselineExists || baselineCommitted(repo, baselineRefs(repo), baselineFile))
       return {
         code: 1,
         out,

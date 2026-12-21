@@ -35,7 +35,6 @@ function tree(files) {
 test('type-only imports and re-exports are edges marked typeOnly, and importsOf drops them', () => {
   for (const line of [
     `import type { ask } from '${TARGET}';`,
-    `import { type ask } from '${TARGET}';`,
     `export type { ask } from '${TARGET}';`,
     `import type Ask from '${TARGET}';`,
     `import type * as ns from '${TARGET}';`,
@@ -45,6 +44,18 @@ test('type-only imports and re-exports are edges marked typeOnly, and importsOf 
     assert.equal(e.typeOnly, true, line);
     assert.equal(loads(line), false, line);
   }
+  // `import { type A }` is not erased by Node's type stripping: the module still loads
+  for (const line of [
+    `import { type ask } from '${TARGET}';`,
+    `export { type ask } from '${TARGET}';`,
+    `import { type a, type b } from '${TARGET}';`,
+  ]) {
+    const [e] = scanSource(line);
+    assert.equal(e.typeOnly, false, line);
+    assert.equal(e.inlineTypeOnly, true, line);
+    assert.equal(loads(line), true, line);
+  }
+  assert.equal(scanSource(`import { ask, type B } from '${TARGET}';`)[0].inlineTypeOnly, false);
   assert.equal(scanSource(`import { ask } from '${TARGET}';`)[0].typeOnly, false);
   assert.equal(scanSource(`import { ask, type B } from '${TARGET}';`)[0].typeOnly, false);
   assert.equal(scanSource(`import Def, { type B } from '${TARGET}';`)[0].typeOnly, false);
@@ -266,4 +277,32 @@ test('buildGraph: files, edges between them, externals, unresolved and opaque ca
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a regex after => or an operator is a regex, so it cannot hide an import', () => {
+  for (const [lead, re] of [
+    ['() =>', '/\\/\\//'],
+    ['x =>', '/`/'],
+    ['1 +', '/\\/\\//'],
+    ['1 -', '/\\/\\//'],
+    ['1 *', '/\\/\\//'],
+    ['1 %', '/\\/\\//'],
+    ['1 <', '/\\/\\//'],
+    ['~', '/\\/\\//'],
+    ['1 ^', '/\\/\\//'],
+    ['a &&', '/\\/\\//'],
+    ['a ||', '/\\/\\//'],
+    ['a ??', '/\\/\\//'],
+  ]) {
+    const body = `const f = ${lead} ${re}.test(s); import '${TARGET}';\n`;
+    assert.equal(loads(body), true, body);
+  }
+  // postfix ++ and -- divide
+  assert.equal(loads(`let i = 0; const q = i++ / 2; // x\nimport '${TARGET}';`), true);
+});
+
+test('a regex literal holding an import is text, not an edge', () => {
+  assert.equal(loads(`const r = /import '${TARGET}'/;`), false);
+  assert.equal(scanSource(`const r = /import x from '${TARGET}'/;`).length, 0);
+  assert.equal(loads(`const r = () => /import '${TARGET}'/;`), false);
 });

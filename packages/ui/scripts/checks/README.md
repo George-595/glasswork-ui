@@ -21,11 +21,13 @@ tokenizer (comments, strings, template literals and regex literals never produce
 compiler and no dependency.
 
 ```
-glasswork-check-modules --config hub/modules.config.json            # check (the default)
+glasswork-check-modules --config modules.config.json            # check (the default)
   --shrink            lower the baseline to what is left (never raises, never adds)
-  --init-baseline     write the first baseline from today's findings (only when none exists)
+  --init-baseline     write the first baseline from today's findings (only when none exists, in the working tree or in
+                      the committed copy the branch started from)
   --write-map         write the generated map; the default run fails when it is stale
-  --touched <ref>     the modules `git diff <ref>` touches and the modules that depend on them
+  --touched <ref>     the modules `git diff --no-renames <ref>` touches (both sides of a rename) and the modules that
+                      depend on them
   --json              file classes, the module graph (late edges marked) and the summary
   --ai-lists          the expanded `ai` file lists
   --entry-names <m>   the names files outside module <m> import, per file (`type ` marks type-only)
@@ -46,8 +48,11 @@ A module is **moved** when its manifest has no `moves`; before that its files si
 Paths in a manifest are repo-relative; paths in the config are relative to its `root`, except `baseline` and
 `map` (repo-relative).
 
-Test and testing files are exempt from R1, R3, R23 and R25 (they may build the whole app) and are never
-importable by production code (R7). Every import edge counts, type-only ones included.
+Test and testing files are exempt from R1, R3, R23 and R25 (they may build the whole app: this is intended) and
+are never importable by production code (R7). Every import edge counts for R1 and R3, type-only ones included.
+Only R12 (what a hosted root loads at run time) ignores type-only edges, and only `import type` and
+`export type`: `import { type A } from './hub.ts'` is not erased by Node's type stripping, so it still loads
+the module and counts.
 
 ### The rules
 
@@ -94,23 +99,26 @@ The final table set is read from the migrations in file order: `CREATE TABLE`, `
 string and template literals in module-owned data-layer files (the config's `dataLayer` regex on the
 repo-relative path) that look like a statement; `FROM` and `JOIN` read, `INSERT … INTO`, `UPDATE`,
 `DELETE FROM`, `TRUNCATE` and DDL write, and `ON DUPLICATE KEY UPDATE`, `DO UPDATE` and `FOR UPDATE` are not
-tables. A table name built by string concatenation outside a literal is not seen; a name in `${…}` is R24.
+tables. A name in `${…}` is R24, bare or quoted (`"${t}"`, a backtick or bracket) or schema-qualified (`main.${t}`).
+Limits: a table name built by string concatenation outside a literal is not seen; the second table of a comma
+join (`FROM a, b`) is not read; a statement split over several literals is read one literal at a time, so a
+keyword and its table in different literals are missed.
 
 ### Baselines
 
-`{ "<rule slug>": { "<file>": <count> } }`, like `check-rules.baseline.json`. A new break fails; a fixed break
+`{ "<rule slug>": { "<file>": <count> } }` (the keys are the slugs in the table above, not `R1`), like `check-rules.baseline.json`. A new break fails; a fixed break
 fails until `--shrink` records it; a count raised against `git merge-base origin/main HEAD` fails. **A renamed
-file keeps its count**: for a key the base lacks, the checker follows `git diff -M50%` (working tree against the
+file keeps its count**: for a key the base lacks, the checker follows `git diff -M50% -l0` (no rename limit, so a large move still counts; working tree against the
 base, so a staged `git mv` counts) to the old path and compares with that count. A move that also raises the
 count still fails. `rule-guard`'s `grownSinceHead` does this for every baseline that uses it, and takes the
 baseline's path (`readBaseline`, `writeBaseline`, `guard`, `runCli` too).
 
 ### Speed
 
-On a 2,656-file application checkout (21 MB of source, 17 draft manifests): about 1.5 s wall including the git
-calls, 0.08 s of it the rules. A synthetic 1,800-file fixture checks in about 0.15 s. The tokenizer appends runs of
+Measured on a synthetic 1,800-file fixture: about 0.15 s. The rules themselves are a small part of a real run;
+most of it is reading files and the git calls. The tokenizer appends runs of
 plain characters, keeps a 64-character tail for the regex-or-division decision and reads literal text from the
-source, so large files stay linear.
+source, so large files stay linear. Output is sorted by plain code-unit order (`<`), the same on every machine.
 
 ### Probe: Biome `noPrivateImports` through an `index.ts` re-export (21 Dec 2026, Biome 2.6.7)
 

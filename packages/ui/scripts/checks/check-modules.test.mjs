@@ -2,7 +2,15 @@
 // gadgets; an owned adapter folder infra/thing). Nothing here is from any real repo.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -381,6 +389,13 @@ test('R12: the hosted roots reaching a hub entry, directly or through other file
       "import type { h } from './modules/alpha/hub.ts';\nexport type X = typeof h;\n",
   });
   assert.equal(go(typeOnly).code, 0);
+  // `import { type h }` is not erased by Node's type stripping: the hub entry still loads
+  const inline = repo({
+    ...hubMod,
+    'app/server/cloud.ts':
+      "import { type h } from './modules/alpha/hub.ts';\nexport type X = typeof h;\n",
+  });
+  assert.deepEqual(ids(inline), ['R12']);
 });
 
 test('R23: a module importing a composition file', () => {
@@ -732,6 +747,30 @@ test('sqlTables reads only literals that look like statements, and names with sc
   assert.deepEqual(sqlTables('// SELECT * FROM widgets\nconst a = 1;', known), []);
 });
 
+test('sqlTables: a quoted or schema-qualified dynamic table name is dynamic (R24 fails closed)', () => {
+  const known = new Set(['widgets']);
+  for (const body of [
+    'const a = `SELECT * FROM ${t}`;',
+    'const a = `SELECT * FROM "${t}"`;',
+    'const a = `SELECT * FROM \\`${t}\\``;',
+    'const a = `SELECT * FROM [${t}]`;',
+    'const a = `SELECT * FROM main.${t}`;',
+    'const a = `DELETE FROM "main"."${t}"`;',
+    'const a = `UPDATE main.${t} SET x = 1`;',
+    'const a = `INSERT INTO "${t}" VALUES (1)`;',
+  ])
+    assert.deepEqual(
+      sqlTables(body, known).map((h) => h.dynamic),
+      [true],
+      body,
+    );
+  // a literal name next to an interpolated value is still a table, not dynamic
+  assert.deepEqual(
+    sqlTables('const a = `SELECT * FROM widgets WHERE id = ${id}`;', known).map((h) => h.table),
+    ['widgets'],
+  );
+});
+
 // 8
 test('ai: --ai-lists expands module-relative globs through moves before the move and the folder after; infra globs match owned infra; R28', () => {
   const mk = (alpha, extraFiles = {}) => ({
@@ -990,7 +1029,7 @@ test('--entry-names prints exactly the names outside files import, per file, wit
   });
   const r = go(root, ['--entry-names', 'alpha']);
   assert.equal(r.code, 0);
-  assert.deepEqual(r.out, ['app/server/modules/alpha/index.ts: a, m, type T']);
+  assert.deepEqual(r.out, ['app/server/modules/alpha/index.ts: type T, a, m']);
   // a type-only importer alone
   const t = repo({
     'app/server/modules/beta/index.ts':
@@ -1175,6 +1214,48 @@ test('--touched lists the modules a diff touches and the modules that depend on 
   writeFileSync(join(root, 'app/server/modules/alpha/private.ts'), 'export const a = 2;\n');
   const r = go(root, ['--touched', 'HEAD']);
   assert.deepEqual(JSON.parse(r.out[0]), { touched: ['alpha'], dependents: ['beta', 'gamma'] });
+});
+
+test('--init-baseline refuses when the branch started from a committed baseline, even if the file was deleted', () => {
+  const root = repo(
+    {
+      'check-modules.baseline.json': '{}',
+      'app/server/modules/gamma/bad.ts': "import { a } from '../alpha/private.ts';\n",
+    },
+    { git: true },
+  );
+  git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  rmSync(join(root, 'check-modules.baseline.json'));
+  const r = go(root, ['--init-baseline']);
+  assert.equal(r.code, 1);
+  assert.match(text(r), /exists: it only shrinks/);
+  assert.equal(existsSync(join(root, 'check-modules.baseline.json')), false);
+});
+
+test('output is sorted in plain code-unit order, not by locale', () => {
+  const root = repo({
+    'app/server/modules/alpha/Zed.ts': 'export const z = 1;\n',
+    'app/server/modules/alpha/aaa.ts': 'export const a = 1;\n',
+    'app/server/compose.ts':
+      "import { z } from './modules/alpha/Zed.ts';\nimport { a } from './modules/alpha/aaa.ts';\nexport const c = [z, a];\n",
+  });
+  const files = go(root, ['--entry-names', 'alpha']).out.map((l) => l.split(':')[0]);
+  assert.deepEqual(files, [...files].sort());
+  assert.ok(
+    files.indexOf('app/server/modules/alpha/Zed.ts') <
+      files.indexOf('app/server/modules/alpha/aaa.ts'),
+  );
+});
+
+test('--touched counts both sides of a rename, and a ref is never read as an option', () => {
+  const root = repo({}, { git: true });
+  git(root, 'mv', 'app/server/modules/alpha/private.ts', 'app/server/modules/gamma/private.ts');
+  const r = go(root, ['--touched', 'HEAD']);
+  assert.equal(r.code, 0, text(r));
+  assert.deepEqual(JSON.parse(r.out[0]).touched, ['alpha', 'gamma']);
+  const bad = go(root, ['--touched', '--output=pwned.txt']);
+  assert.equal(bad.code, 2);
+  assert.equal(existsSync(join(root, 'pwned.txt')), false);
 });
 
 test('--json gives each file its class and the module graph', () => {

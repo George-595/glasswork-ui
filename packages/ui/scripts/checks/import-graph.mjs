@@ -8,7 +8,9 @@
 //
 // What counts as an edge: `import 'x'`, `import … from 'x'`, `export … from 'x'`, `import('x')`,
 // `require('x')` and the calls of a `createRequire(…)` function. Type-only imports and re-exports
-// are edges too, marked `typeOnly` (a module fence counts them; a run-time check filters them out).
+// are edges too, marked `typeOnly` (a module fence counts them; a run-time check filters them out). Only
+// `import type` and `export type` are erased by Node's type stripping; `import { type A }` still loads the module,
+// so it is `inlineTypeOnly` and a run-time filter keeps it.
 // Comments, strings, template literals and regular expression literals never produce edges.
 //
 // Not followed, on purpose: `import.meta.glob(...)` (Vite only), `module.require(...)`,
@@ -34,7 +36,7 @@ const allTypes = (list) => {
 };
 
 /** Whether a `/` after `out` (the code so far) starts a regular expression and not a division: after one of
-    `( , = : [ ! & | ? { } ;`, at the start of a line, or after a keyword that takes an expression (`return`, `typeof`, `else`, `do`, `void`, `case`, `yield`, `await`, `in`, `of`, `new`, `delete`). A minimal rule, not a
+    `( , = : [ ! & | ? { } ;` or an operator (`=>`, `+ - * % < ~ ^`), at the start of a line, or after a keyword that takes an expression (`return`, `typeof`, `else`, `do`, `void`, `case`, `yield`, `await`, `in`, `of`, `new`, `delete`). A minimal rule, not a
     parser: after the `)` that closes an `if`, `while`, `for` or `with` head (`if (x) /re/.test(y)`), and after a `)` whose
     `(` cannot be found. Any other `)` is a division (`(a + b) / c`). */
 function regexAllowed(out, tail) {
@@ -43,6 +45,12 @@ function regexAllowed(out, tail) {
   while (i >= 0 && (tail[i] === ' ' || tail[i] === '\t' || tail[i] === '\r')) i--;
   if (i < 0 || tail[i] === '\n') return true;
   if ('(,=:[!&|?{};'.includes(tail[i])) return true;
+  // `=>`, and the operators that take an operand on their right (`+ - * % < ~ ^`). A `++` or `--` before the
+  // slash is a postfix operator, so it divides; a `<` right against the slash is a JSX closing tag.
+  if (tail[i] === '>') return tail[i - 1] === '=';
+  if (tail[i] === '+' || tail[i] === '-') return tail[i - 1] !== tail[i];
+  if ('*%~^'.includes(tail[i])) return true;
+  if (tail[i] === '<') return i !== tail.length - 1;
   if (tail[i] === ')') {
     // walk back to the matching `(` and read the word before it
     const at = out.length - (tail.length - i);
@@ -73,7 +81,7 @@ function regexAllowed(out, tail) {
 export function tokenize(src) {
   let out = '';
   const literals = [];
-  const ranges = []; // [start, end) in `out` of string text, template text outside `${}` (where no import can be)
+  const ranges = []; // [start, end) in `out` of string text, regex literals, template text outside `${}` (where no import can be)
   const n = src.length;
   let lines = 0; // newlines in `out` so far
   let tail = '';
@@ -115,7 +123,9 @@ export function tokenize(src) {
         if (src[j] === '/') {
           j++;
           while (j < n && /[a-z]/i.test(src[j])) j++;
+          const startOut = out.length;
           add(src.slice(i, j));
+          ranges.push([startOut, out.length]);
           i = j;
         } else {
           // not a regular expression after all (an unterminated line): read it as the division it is
@@ -238,7 +248,7 @@ const lineIndex = (code) => {
 
 /**
  * What one source file loads, as written. Returns `{ edges, opaque }`:
- *   edges   `{ spec, typeOnly, dynamic, reexport, names, line }`, in source order. `dynamic` is true for
+ *   edges   `{ spec, typeOnly, inlineTypeOnly, dynamic, reexport, names, line }`, in source order. `dynamic` is true for
  *           `import()`, `require()` and `createRequire` calls; `reexport` for `export … from`; `names` are the
  *           imported or re-exported names (`default`, `*`, or the names written).
  *   opaque  calls whose argument is not a literal (or an interpolation-free template), which the walk cannot follow:
@@ -269,6 +279,7 @@ export function scanFile(source) {
       edges.push({
         spec: r.spec,
         typeOnly: false,
+        inlineTypeOnly: false,
         dynamic: true,
         reexport: false,
         names: ['*'],
@@ -282,6 +293,7 @@ export function scanFile(source) {
     edges.push({
       spec: m[2],
       typeOnly: false,
+      inlineTypeOnly: false,
       dynamic: false,
       reexport: false,
       names: [],
@@ -301,19 +313,22 @@ export function scanFile(source) {
       kw = false;
       clause = 'type';
     }
-    let typeOnly = kw;
-    if (!typeOnly) {
-      if (m[1] === 'export') typeOnly = clause.startsWith('{') && allTypes(clause);
+    // `import type` / `export type` is erased. `import { type A }` is not: Node's type stripping keeps the
+    // statement, so the module still loads (`inlineTypeOnly`: every specifier is `type`).
+    let inlineTypeOnly = false;
+    if (!kw) {
+      if (m[1] === 'export') inlineTypeOnly = clause.startsWith('{') && allTypes(clause);
       else {
         const brace = /^[^{]*(\{[^}]*\})$/.exec(clause);
-        typeOnly =
+        inlineTypeOnly =
           (clause.startsWith('{') && allTypes(clause)) ||
           Boolean(brace && !/^[\w$]+\s*,/.test(clause) && allTypes(brace[1]));
       }
     }
     edges.push({
       spec: m[5],
-      typeOnly,
+      typeOnly: kw,
+      inlineTypeOnly,
       dynamic: false,
       reexport: m[1] === 'export',
       names: namesOf(clause),
@@ -342,7 +357,8 @@ export function scanFile(source) {
 /** Every edge of a source text: `{ spec, typeOnly, dynamic, reexport, names, line }[]` (see `scanFile`). */
 export const scanSource = (source) => scanFile(source).edges;
 
-/** The specifiers only, type-only edges left out (what the file loads at run time). */
+/** The specifiers only, `import type` / `export type` edges left out (what the file loads at run time:
+    `import { type A }` still loads its module). */
 export const importsOf = (source) =>
   scanSource(source)
     .filter((e) => !e.typeOnly)

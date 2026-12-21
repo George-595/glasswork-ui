@@ -114,12 +114,12 @@ export function baselineRefs(root) {
   return ['HEAD'];
 }
 
-/** Old path of every file renamed since `ref` (new path to old path), from `git diff -M50%` of the
+/** Old path of every file renamed since `ref` (new path to old path), from `git diff -M50% -l0` of the
  *  working tree against `ref`, so a staged `git mv` counts before it is committed. Empty when git fails. */
 export function renamesSince(root, ref) {
   const map = new Map();
   try {
-    const out = execFileSync('git', ['diff', '--name-status', '-M50%', ref], {
+    const out = execFileSync('git', ['diff', '--name-status', '-M50%', '-l0', ref, '--'], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -132,6 +132,22 @@ export function renamesSince(root, ref) {
     // no git: no renames known
   }
   return map;
+}
+
+/** Whether any of the committed copies (see baselineRefs) holds the baseline file, even when the working
+ *  copy was deleted: a first baseline may not be written over one the branch started from. */
+export function baselineCommitted(root, refs = baselineRefs(root), file = BASELINE) {
+  return refs.some((ref) => {
+    try {
+      execFileSync('git', ['cat-file', '-e', `${ref}:${file}`], {
+        cwd: root,
+        stdio: ['ignore', 'ignore', 'ignore'],
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** Entries the baseline allows above a committed copy (see baselineRefs). A ref without the
@@ -159,9 +175,8 @@ export function grownSinceHead(root, baseline, refs = baselineRefs(root), file =
       for (const [path, allowed] of Object.entries(files)) {
         let was = before[rule]?.[path];
         if (was === undefined) {
-          let old = renames.get(path);
-          while (old !== undefined && before[rule]?.[old] === undefined) old = renames.get(old);
-          was = old === undefined ? 0 : before[rule][old];
+          const old = renames.get(path);
+          was = (old === undefined ? undefined : before[rule]?.[old]) ?? 0;
         }
         const key = `${rule}\0${path}`;
         if (allowed > was && !seen.has(key)) {
