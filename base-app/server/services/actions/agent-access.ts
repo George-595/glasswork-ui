@@ -56,10 +56,10 @@ const AUDIT_ENTRY = {
     id: { type: 'string' },
     connectionId: { type: 'string' },
     action: { type: 'string' },
-    effect: { type: 'string', enum: ['read', 'visual', 'write'] },
+    effect: { type: 'string', description: 'read, visual or write' },
     outcome: {
-      anyOf: [{ type: 'string', enum: ['ok', 'invalid', 'refused', 'error'] }, { type: 'null' }],
-      description: 'null while the call is still running',
+      anyOf: [{ type: 'string' }, { type: 'null' }],
+      description: 'ok, invalid, refused or error; null while the call is still running',
     },
     code: { anyOf: [{ type: 'string' }, { type: 'null' }] },
     at: dateTime(),

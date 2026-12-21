@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Base app API",
-    "version": "200a47eed371",
+    "version": "b1e11b1d4776",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -2913,28 +2913,18 @@
                           },
                           "effect": {
                             "type": "string",
-                            "enum": [
-                              "read",
-                              "visual",
-                              "write"
-                            ]
+                            "description": "read, visual or write"
                           },
                           "outcome": {
                             "anyOf": [
                               {
-                                "type": "string",
-                                "enum": [
-                                  "ok",
-                                  "invalid",
-                                  "refused",
-                                  "error"
-                                ]
+                                "type": "string"
                               },
                               {
                                 "type": "null"
                               }
                             ],
-                            "description": "null while the call is still running"
+                            "description": "ok, invalid, refused or error; null while the call is still running"
                           },
                           "code": {
                             "anyOf": [
