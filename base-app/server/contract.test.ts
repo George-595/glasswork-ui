@@ -39,23 +39,11 @@ import {
 // biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
 type Json = any; // oxlint-disable-line typescript/no-explicit-any
 
-/* The ratchet: every action that still declares no `output`. It may only shrink. A new action
-   must declare its output; an action that gains one is deleted from this list (the second test
-   below fails until it is). */
-const CONTRACT_OUTPUT_TODO: readonly string[] = [
-  'delete_conversation',
-  'get_conversation',
-  'get_email',
-  'get_file',
-  'get_settings',
-  'list_conversations',
-  'list_emails',
-  'list_jobs',
-  'rename_conversation',
-  'retry_job',
-  'set_avatar',
-  'update_settings',
-];
+/* The ratchet: every action that still declares no `output`. It may only shrink, and it is empty
+   since T2c: a new action must declare its output (the second test below fails until it does).
+   The reply of an action with no output (an open object) is proved in the package, where no
+   action of this app is left to show it. */
+const CONTRACT_OUTPUT_TODO: readonly string[] = [];
 
 const here = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 
@@ -392,16 +380,9 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
     expect(validate(tool.outputSchema as Schema, viaMcp.structuredContent).ok).toBe(true);
   });
 
-  it('no output declared: an action still on the ratchet is documented as an open object and sends its result unchanged', async () => {
-    const name = 'get_settings';
-    expect(CONTRACT_OUTPUT_TODO).toContain(name);
-    expect(found(name).outputSchema).toBeUndefined();
-    const webReply = await web(name, {});
-    expect(webReply.ok).toBe(true);
-    const viaMcp = await callTool(name, {});
-    expect(viaMcp.isError).toBe(false);
-    // the agent runs as an editor, so the admin-only setting is not in what it reads
-    const { 'agents.enabled': _adminOnly, ...visible } = webReply.settings;
-    expect(viaMcp.structuredContent).toEqual({ settings: visible });
+  it('fileOutput: get_file is a file in the document and has no MCP output schema', () => {
+    expect(found('get_file').outputSchema).toBeUndefined();
+    const ok = (document.paths['/api/files/{id}'] as Json).get.responses['200'];
+    expect(Object.keys(ok.content)).toEqual(['application/octet-stream']);
   });
 });

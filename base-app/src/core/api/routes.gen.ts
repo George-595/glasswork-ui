@@ -14,7 +14,7 @@ export const ACTION_ROUTES = {
   get_category_totals: { method: "GET", path: "/api/metrics/categories", body: "query" },
   get_conversation: { method: "GET", path: "/api/agent/conversations/:id", body: "query" },
   get_email: { method: "GET", path: "/api/admin/emails/:id", body: "query" },
-  get_file: { method: "GET", path: "/api/files/:id", body: "query" },
+  get_file: { method: "GET", path: "/api/files/:id", body: "query", returns: "file" },
   get_kpis: { method: "GET", path: "/api/metrics/kpis", body: "query" },
   get_notification_preferences: { method: "GET", path: "/api/notifications/preferences", body: "query" },
   get_revenue: { method: "GET", path: "/api/metrics/revenue", body: "query" },
