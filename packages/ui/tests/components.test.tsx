@@ -272,6 +272,13 @@ describe('Badge', () => {
     expect(badges[2]?.className).toContain('bg-primary');
     expect(badges[2]?.className).toContain('text-on-primary');
   });
+
+  it('draws an icon before the text, hidden from assistive technology', () => {
+    const el = render(<Badge icon="check">Resolved</Badge>);
+    const badge = el.querySelector('.ui-badge') as HTMLElement;
+    expect(badge.textContent).toBe('Resolved');
+    expect(badge.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
 });
 
 describe('Card', () => {

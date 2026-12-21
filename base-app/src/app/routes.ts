@@ -161,6 +161,15 @@ const ALL_ROUTES: readonly RouteDef[] = [
     load: () => import('../pages/admin/jobs'),
   },
   {
+    id: 'admin-errors',
+    path: '/admin/errors',
+    title: 'Errors',
+    icon: 'alert',
+    group: 'admin',
+    requires: 'admin',
+    load: () => import('../pages/admin/errors'),
+  },
+  {
     id: 'admin-audit-log',
     path: '/admin/audit-log',
     title: 'Audit log',

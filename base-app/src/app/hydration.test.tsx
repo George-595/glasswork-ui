@@ -34,6 +34,7 @@ const ROUTES = [
   '/admin/settings',
   '/admin/mail',
   '/admin/jobs',
+  '/admin/errors',
   '/admin/audit-log',
   '/no/such/page',
 ];

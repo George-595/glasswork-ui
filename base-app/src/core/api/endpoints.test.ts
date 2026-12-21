@@ -156,6 +156,26 @@ describe('platform endpoints', () => {
     ]);
     expect(spy.mock.calls[2]?.[1]?.method).toBe('POST');
   });
+
+  it('errors, errorGroup and setErrorStatus use the error routes', async () => {
+    const spy = spyFetch();
+    const fp = 'a'.repeat(32);
+    await api.errors();
+    await api.errors({ status: 'resolved', limit: 100 });
+    await api.errorGroup(fp);
+    await api.setErrorStatus(fp, 'open', 'resolved');
+    expect(spy.mock.calls.map((c) => c[0])).toEqual([
+      '/api/admin/errors',
+      '/api/admin/errors?status=resolved&limit=100',
+      `/api/admin/errors/${fp}`,
+      `/api/admin/errors/${fp}/status`,
+    ]);
+    expect(spy.mock.calls[3]?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(spy.mock.calls[3]?.[1]?.body))).toEqual({
+      from: 'open',
+      to: 'resolved',
+    });
+  });
 });
 
 describe('every action call goes out on its route', () => {

@@ -31,6 +31,9 @@ import type {
   DecideAgentApprovalResponse,
   EmailResponse,
   EmailsResponse,
+  ErrorDetailResponse,
+  ErrorStatus,
+  ErrorsResponse,
   ForgotPasswordBody,
   ForgotPasswordResponse,
   HealthResponse,
@@ -60,6 +63,7 @@ import type {
   RevokeOtherSessionsResponse,
   RevokeSessionResponse,
   Role,
+  SetErrorStatusResponse,
   SettingsResponse,
   SignupsResponse,
   SpendByStatusResponse,
@@ -227,6 +231,18 @@ export const api = {
       pageSize: params.pageSize ?? 25,
     }),
   retryJob: (id: string): Promise<RetryJobResponse> => call('retry_job', { id }),
+  /** Admin: the error groups, newest first, one status at a time. */
+  errors: (params: { status?: ErrorStatus; limit?: number } = {}): Promise<ErrorsResponse> =>
+    call('list_errors', { status: params.status, limit: params.limit }),
+  /** Admin: one group with its sample spans and alerts. `fingerprint` is the full 32 hex. */
+  errorGroup: (fingerprint: string): Promise<ErrorDetailResponse> =>
+    call('get_error', { fingerprint }),
+  /** Admin: change a group's status; `changed` is false when `from` is no longer its status. */
+  setErrorStatus: (
+    fingerprint: string,
+    from: ErrorStatus,
+    to: ErrorStatus,
+  ): Promise<SetErrorStatusResponse> => call('set_error_status', { fingerprint, from, to }),
   /** The caller's notifications, newest first. `cursor` is the previous page's `nextCursor`. */
   notifications: (
     query: { cursor?: string | null; unreadOnly?: boolean; limit?: number } = {},

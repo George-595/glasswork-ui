@@ -40,6 +40,7 @@ const ROUTES = [
   '/admin/audit-log',
   '/admin/mail',
   '/admin/jobs',
+  '/admin/errors',
   '/account',
   '/notifications',
   '/notifications?tab=preferences',

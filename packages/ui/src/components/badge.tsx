@@ -1,5 +1,6 @@
 import { cva } from 'class-variance-authority';
 import type { HTMLAttributes } from 'react';
+import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
 
 /* Badge — the small uppercase pill for kinds and statuses. The text carries the
@@ -28,6 +29,8 @@ export type BadgeAppearance = 'soft' | 'outline' | 'solid';
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
   appearance?: BadgeAppearance;
+  /** A small decorative icon before the text; the text still says it (a status is never an icon alone). */
+  icon?: IconName;
 }
 
 const LEGACY: Record<LegacyBadgeVariant, { tone: BadgeTone; appearance?: BadgeAppearance }> = {
@@ -51,7 +54,7 @@ export function resolveBadge(
 export const badgeVariants = cva(
   [
     'ui-badge inline-flex shrink-0 items-center rounded-pill border border-solid px-[7px] py-[1.5px]',
-    'font-sans text-[13px] leading-[1.4] font-semibold ',
+    'gap-1 font-sans text-[13px] leading-[1.4] font-semibold ',
   ],
   {
     variants: {
@@ -106,7 +109,14 @@ export const badgeVariants = cva(
   },
 );
 
-export function Badge({ className, variant = 'neutral', appearance, ...props }: BadgeProps) {
+export function Badge({
+  className,
+  variant = 'neutral',
+  appearance,
+  icon,
+  children,
+  ...props
+}: BadgeProps) {
   const r = resolveBadge(variant, appearance);
   return (
     <span
@@ -115,6 +125,9 @@ export function Badge({ className, variant = 'neutral', appearance, ...props }: 
       data-tone={r.tone}
       data-appearance={r.appearance}
       {...props}
-    />
+    >
+      {icon && <Icon name={icon} size={12} />}
+      {children}
+    </span>
   );
 }
