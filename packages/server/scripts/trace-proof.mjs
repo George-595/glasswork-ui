@@ -118,10 +118,14 @@ export async function runProof(
   };
   const listNotes = async () => {
     const res = await request('POST', '/api/actions/list_notifications', {
-      input: { limit: 100 },
+      input: { limit: 50 },
     });
-    if (res.status === 200) seen.push(res.text);
-    return { status: res.status, notes: res.json?.result?.notifications ?? [] };
+    /* only the Errors page's own notifications: a dev database also holds seeded ones */
+    const notes = (res.json?.result?.notifications ?? []).filter((n) =>
+      String(n.link ?? '').startsWith('/admin/errors'),
+    );
+    if (res.status === 200) seen.push(JSON.stringify(notes));
+    return { status: res.status, notes };
   };
   const fingerprintOfLink = (link) => /#([0-9a-f]{32})$/.exec(link ?? '')?.[1] ?? null;
   const about = (notes, fingerprint, title) =>
@@ -178,7 +182,7 @@ export async function runProof(
         about(afterNew.notes, fp, 'New error').length === 1 &&
         afterNew.notes.length === 1,
       afterNew.status,
-      'list_notifications: 1 notification, "New error", its link holds the group fingerprint',
+      'list_notifications: 1 Errors notification, "New error", its link holds the group fingerprint',
     );
 
     // 5. a second throw adds to the count and not to the notifications
@@ -208,7 +212,7 @@ export async function runProof(
       (r) => about(r.notes, fp, 'Error is back').length >= 1,
     );
     step(
-      resolved.result?.ok === true &&
+      resolved.result?.changed === true &&
         back.status === 500 &&
         about(afterBack.notes, fp, 'Error is back').length === 1,
       afterBack.status,

@@ -94,12 +94,17 @@ function fakeApp({ leak = false, noRising = false, lateCapture = 0, wrongLink = 
     const out = (result) => json(200, { ok: true, result });
     if (name === 'list_errors')
       return out({ groups: [...groups.values()].map(({ alerts, risen, ...g }) => g) });
-    if (name === 'list_notifications') return out({ notifications: notes, nextCursor: null });
+    if (name === 'list_notifications') {
+      if (!(i.limit >= 1 && i.limit <= 50)) return json(400, {});
+      /* a dev database also holds seeded notifications, one naming the loopback address */
+      const seeded = { title: 'New sign-in', body: 'from 127.0.0.1', link: '/settings/sessions' };
+      return out({ notifications: [...notes, seeded], nextCursor: null });
+    }
     if (name === 'set_error_status') {
       const g = groups.get(i.fingerprint);
       const ok = g?.status === i.from;
       if (ok) g.status = i.to;
-      return out({ ok });
+      return out({ changed: ok });
     }
     if (name === 'get_error') {
       const g = groups.get(i.fingerprint);
