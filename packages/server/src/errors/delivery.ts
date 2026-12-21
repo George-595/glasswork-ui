@@ -368,10 +368,12 @@ export function errorDelivery(o: DeliveryOptions): {
           // that came very late) is picked up here at the latest, not at the next alert
           const at = clock ? clock() : new Date();
           if (await outbox.anyDue(db, at)) {
-            const day = new Date(Math.floor(at.getTime() / 86_400_000) * 86_400_000);
+            // keyed by the minute, not the day: a finished job's key blocks repeats until it is
+            // pruned, so a day key would make every later sweep that day a silent no-op
+            const minute = new Date(Math.floor(at.getTime() / 60_000) * 60_000);
             await db.transaction((tx) =>
               o.enqueue(tx, DELIVER, undefined, {
-                dedupeKey: `${DELIVER}:s:${day.toISOString()}`,
+                dedupeKey: `${DELIVER}:s:${minute.toISOString()}`,
                 runAt: at,
               }),
             );

@@ -215,6 +215,13 @@ for (const target of TEST_TARGETS) {
           mk(target.driver === 'sqlite' ? t.db : second).job.run(undefined, ctx),
         ]);
         expect(sent.length).toBeLessThanOrEqual(1);
+        // if both saw each other and backed off, their retry sends it: never zero for good
+        for (let i = 0; i < 5 && sent.length === 0; i++) {
+          clock = new Date(clock.getTime() + 10_000);
+          await mk(t.db).job.run(undefined, ctx);
+        }
+        expect(sent).toHaveLength(1);
+        expect(await statuses()).toEqual({ sent: 1, pending: 1 });
       } finally {
         await second.close();
       }

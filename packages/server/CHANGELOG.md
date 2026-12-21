@@ -42,6 +42,11 @@ exactly as in 1.0.63. The template, which passes both, has the parts listed unde
   is refused by name. `ERRORS_DEV_THROW=true` adds `POST /api/dev/throw` and a 1 ms alert repeat
   window for a local proof, and is refused in production, on Railway (any `RAILWAY_*` variable),
   with `ALLOW_NON_LOOPBACK` and with a public host.
+- **Limits, stated:** a process that dies between claiming an alert and sending it leaves that
+  alert `failed` (it counts toward the sink pause); an all-caps `err.code` such as `ADA_SMITH`
+  passes the code shape check, so codes must not carry data; resolved and muted groups are kept
+  until the 30-day sweep. A dev database built from a pre-release copy of this branch must be
+  recreated (the `errors` migration was split into `001` and `002` before release).
 
 ## 1.0.63
 

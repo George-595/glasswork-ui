@@ -405,6 +405,27 @@ describe('error delivery', () => {
     expect(h.state.sent).toHaveLength(1);
   });
 
+  it('S2: a second sweep the same day queues again for a row stranded after the first ran', async () => {
+    build();
+    await alertAt(T0, 'GET /a');
+    h.state.queue.length = 0; // its jobs were lost
+    h.state.keys.clear();
+    h.state.clock = new Date(T0.getTime() + 2 * DAY);
+    await delivery.sweep(store).job.run(undefined, ctx());
+    await runUntil(new Date(T0.getTime() + 2 * DAY));
+    expect(h.state.sent).toHaveLength(1);
+    // a later alert whose jobs are lost too; the first sweep's key is still held
+    await alertAt(new Date(T0.getTime() + 2 * DAY + 60 * 60_000), 'GET /b');
+    h.state.queue = h.state.queue.filter((q) => q.ran);
+    h.state.clock = new Date(T0.getTime() + 2 * DAY + 2 * 60 * 60_000);
+    await delivery.sweep(store).job.run(undefined, ctx());
+    expect(h.state.queue.filter((q) => !q.ran).map((q) => q.key)).toEqual([
+      expect.stringMatching(/^errors\.deliver:s:/),
+    ]);
+    await runUntil(h.state.clock);
+    expect(h.state.sent).toHaveLength(2);
+  });
+
   it('S3: a failed read-back after the claim gives the rows back instead of leaving them sending', async () => {
     build();
     let fail = true;
