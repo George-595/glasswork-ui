@@ -344,5 +344,13 @@
       }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "**/.a11y/**", "vendor/**", "openapi.json", "shared/contract.gen.ts", "src/core/api/routes.gen.ts"]
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/.a11y/**",
+    "vendor/**",
+    "openapi.json",
+    "shared/contract.gen.ts",
+    "src/core/api/routes.gen.ts"
+  ]
 }
