@@ -39,45 +39,11 @@ import {
 // biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
 type Json = any; // oxlint-disable-line typescript/no-explicit-any
 
-/* The ratchet: every action that still declares no `output`. It may only shrink. A new action
-   must declare its output; an action that gains one is deleted from this list (the second test
-   below fails until it is). */
-const CONTRACT_OUTPUT_TODO: readonly string[] = [
-  'delete_conversation',
-  'delete_view',
-  'get_activity',
-  'get_audit_log',
-  'get_category_totals',
-  'get_conversation',
-  'get_email',
-  'get_file',
-  'get_kpis',
-  'get_revenue',
-  'get_settings',
-  'get_signups',
-  'get_spend_by_status',
-  'get_transaction',
-  'get_transaction_detail',
-  'invite_user',
-  'list_conversations',
-  'list_emails',
-  'list_jobs',
-  'list_users',
-  'list_views',
-  'open_page',
-  'query_data',
-  'rename_conversation',
-  'retry_job',
-  'save_view',
-  'search_transactions',
-  'set_avatar',
-  'show_chart',
-  'show_diagram',
-  'show_kpis',
-  'show_table',
-  'update_settings',
-  'update_user',
-];
+/* The ratchet: every action that still declares no `output`. It may only shrink, and it is empty
+   since T2c: a new action must declare its output (the second test below fails until it does).
+   The reply of an action with no output (an open object) is proved in the package, where no
+   action of this app is left to show it. */
+const CONTRACT_OUTPUT_TODO: readonly string[] = [];
 
 const here = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 
@@ -400,16 +366,23 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
     expect(validate(tool.outputSchema as Schema, pagedMcp.structuredContent).ok).toBe(true);
   });
 
-  it('no output declared: an action still on the ratchet is documented as an open object and sends its result unchanged', async () => {
-    const name = 'get_kpis';
-    expect(CONTRACT_OUTPUT_TODO).toContain(name);
-    expect(found(name).outputSchema).toBeUndefined();
-    const webReply = await web(name, {});
-    expect(webReply.ok).toBe(true);
-    const viaMcp = await callTool(name, {});
+  it('anyOf of objects told apart by kind: show_chart answers one visual branch on the web and over MCP', async () => {
+    const tool = found('show_chart');
+    expect(tool.outputSchema).toBeDefined();
+    const input = { title: 'Spend', chart: 'bar', query: { dataset: 'transactions' } };
+    const webReply = await pageJson('POST', '/api/actions/show_chart', admin, { input });
+    expect(webReply.status).toBe(200);
+    assertResponseMatches(document, 'POST', '/api/actions/show_chart', 200, webReply.body);
+    expect(webReply.body.result.kind).toBe('chart');
+    const viaMcp = await callTool('show_chart', input);
     expect(viaMcp.isError).toBe(false);
-    expect(viaMcp.structuredContent).toEqual(
-      Object.fromEntries(Object.entries(webReply).filter(([k]) => k !== 'ok')),
-    );
+    expect(viaMcp.structuredContent.kind).toBe('chart');
+    expect(validate(tool.outputSchema as Schema, viaMcp.structuredContent).ok).toBe(true);
+  });
+
+  it('fileOutput: get_file is a file in the document and has no MCP output schema', () => {
+    expect(found('get_file').outputSchema).toBeUndefined();
+    const ok = (document.paths['/api/files/{id}'] as Json).get.responses['200'];
+    expect(Object.keys(ok.content)).toEqual(['application/octet-stream']);
   });
 });

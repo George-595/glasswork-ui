@@ -1,3 +1,4 @@
+import { dateTime, type Infer } from '@apps/server/schema';
 import { formatMoney } from '../../../lib/format.ts';
 import { TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from '../../../lib/transactions.ts';
 import type { AgentVisual, Role, Transaction, VisualTool } from '../../../shared/api.ts';
@@ -5,13 +6,19 @@ import type { DataService } from '../data.ts';
 import type { ViewsService } from '../views.ts';
 import { type Action, defineAction } from './define.ts';
 import { DATA_QUERY, describeSeries, resolveQuery } from './queries.ts';
+import { CATEGORY, SAVED_VIEW, TRANSACTION_STATUS, USER } from './shapes.ts';
 import {
   describeVisual,
   renderVisual,
+  SERIES_OUT,
   SHOW_CHART,
   SHOW_DIAGRAM,
   SHOW_KPIS,
   SHOW_TABLE,
+  VISUAL_CHART,
+  VISUAL_DIAGRAM,
+  VISUAL_KPIS,
+  VISUAL_TABLE,
   VISUAL_TOOLS,
 } from './visuals.ts';
 
@@ -56,6 +63,179 @@ const txRow = (t: Transaction) => ({
   status: t.status,
 });
 
+/* What each action returns (docs/CONTRACT.md): the OpenAPI document, the typed client and the
+   MCP `outputSchema` are written from these. `shared/api.ts` keeps the page's own names for the
+   same shapes until the pages move to the generated types. */
+const TX_ROW = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    date: { type: 'string', format: 'date', description: 'the UTC day, YYYY-MM-DD' },
+    customer: { type: 'string' },
+    description: { type: 'string' },
+    category: CATEGORY,
+    amount: { type: 'number', description: 'pounds, not pence' },
+    status: TRANSACTION_STATUS,
+  },
+  required: ['id', 'date', 'customer', 'description', 'category', 'amount', 'status'],
+  additionalProperties: false,
+} as const;
+
+const SEARCH_OUTPUT = {
+  type: 'object',
+  properties: {
+    total: { type: 'integer', description: 'transactions matching every filter' },
+    rows: { type: 'array', items: TX_ROW },
+  },
+  required: ['total', 'rows'],
+  additionalProperties: false,
+} as const;
+
+const TRANSACTION_OUTPUT = {
+  type: 'object',
+  properties: {
+    transaction: TX_ROW,
+    relatedCount: { type: 'integer', description: 'all of the customer’s other transactions' },
+    related: { type: 'array', items: TX_ROW, description: 'at most 5, newest first' },
+  },
+  required: ['transaction', 'relatedCount', 'related'],
+  additionalProperties: false,
+} as const;
+
+const QUERY_OUTPUT = {
+  type: 'object',
+  properties: {
+    series: SERIES_OUT,
+    format: { type: 'string', enum: ['gbp', 'number', 'percent'] },
+    rows: { type: 'integer', description: 'transactions the numbers were made from' },
+  },
+  required: ['series', 'format'],
+  additionalProperties: false,
+} as const;
+
+const KPIS_OUTPUT = {
+  type: 'object',
+  properties: {
+    kpis: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', enum: ['revenue', 'active-users', 'conversion', 'open-tickets'] },
+          label: { type: 'string' },
+          value: { type: 'number' },
+          previous: { type: 'number' },
+          unit: { type: 'string', enum: ['money', 'count', 'percent'] },
+          trend: { type: 'array', items: { type: 'number' }, description: '12 points' },
+        },
+        required: ['id', 'label', 'value', 'previous', 'unit', 'trend'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['kpis'],
+  additionalProperties: false,
+} as const;
+
+const ACTIVITY_OUTPUT = {
+  type: 'object',
+  properties: {
+    activity: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          at: dateTime(),
+          actor: { type: 'string' },
+          summary: { type: 'string' },
+          kind: { type: 'string', enum: ['payment', 'signup', 'ticket', 'deploy'] },
+        },
+        required: ['id', 'at', 'actor', 'summary', 'kind'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['activity'],
+  additionalProperties: false,
+} as const;
+
+const AUDIT_OUTPUT = {
+  type: 'object',
+  properties: {
+    events: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          at: dateTime(),
+          actor: { type: 'string' },
+          action: {
+            type: 'string',
+            enum: [
+              'login',
+              'logout',
+              'user.invite',
+              'user.resend_invite',
+              'user.accept_invite',
+              'user.role',
+              'user.suspend',
+              'user.reactivate',
+              'job.retry',
+              'settings.update',
+              'notification.broadcast',
+              'password.forgot',
+              'password.reset',
+              'password.change',
+              'session.revoke',
+              'profile.update',
+              'file.upload',
+              'file.delete',
+              'export',
+              'view_as.start',
+              'view_as.end',
+            ],
+          },
+          target: { type: 'string' },
+          ip: { type: 'string' },
+          outcome: { type: 'string', enum: ['success', 'failure'] },
+        },
+        required: ['id', 'at', 'actor', 'action', 'target', 'ip', 'outcome'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['events'],
+  additionalProperties: false,
+} as const;
+
+const OPEN_PAGE_OUTPUT = {
+  type: 'object',
+  properties: {
+    path: {
+      type: 'string',
+      description: 'an in-app path, with its filters when the page is the table',
+    },
+    label: { type: 'string' },
+  },
+  required: ['path', 'label'],
+  additionalProperties: false,
+} as const;
+
+const USER_OUTPUT = {
+  type: 'object',
+  properties: { user: USER },
+  required: ['user'],
+  additionalProperties: false,
+} as const;
+
+type VisualOutput =
+  | typeof VISUAL_CHART
+  | typeof VISUAL_KPIS
+  | typeof VISUAL_TABLE
+  | typeof VISUAL_DIAGRAM;
+
 export function createActions(deps: { data: DataService; views: ViewsService }): Action[] {
   const { data, views } = deps;
 
@@ -66,6 +246,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
     title: string,
     description: string,
     input: S,
+    output: VisualOutput,
   ) =>
     defineAction({
       name,
@@ -74,10 +255,13 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       effect: 'visual',
       role: 'viewer',
       input,
-      run: (_ctx, i) => renderVisual(data, name, i),
-      visual: (v: AgentVisual) => v,
-      summary: (v: AgentVisual) => ('title' in v && v.title ? v.title : title),
-      forModel: (v: AgentVisual) => describeVisual(v),
+      output,
+      // the visual's `kind` is the tool's own, so the output of this call is the matching branch
+      run: async (_ctx, i) => (await renderVisual(data, name, i)) as Infer<VisualOutput>,
+      // the table's rows are text, numbers or null: the schema says only "an object"
+      visual: (v) => v as AgentVisual,
+      summary: (v) => ('title' in v && v.title ? v.title : title),
+      forModel: (v) => describeVisual(v as AgentVisual),
     });
 
   return [
@@ -99,6 +283,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         },
         additionalProperties: false,
       },
+      output: SEARCH_OUTPUT,
       async run(_ctx, i) {
         const page = await data.transactionsPage({
           page: 1,
@@ -144,6 +329,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['id'],
         additionalProperties: false,
       },
+      output: TRANSACTION_OUTPUT,
       run: async (_ctx, i) => {
         const d = await data.transaction(i.id);
         return {
@@ -170,6 +356,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['query'],
         additionalProperties: false,
       },
+      output: QUERY_OUTPUT,
       run: (_ctx, i) => resolveQuery(data, i.query),
       summary: (r) =>
         r.rows !== undefined ? `${r.rows} rows read` : `${r.series[0]?.points.length ?? 0} points`,
@@ -192,7 +379,14 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         properties: { days: { type: 'integer', enum: [7, 30, 90] } },
         additionalProperties: false,
       },
-      run: async (_ctx, i) => ({ kpis: await data.kpis(i.days as 7 | 30 | 90 | undefined) }),
+      output: KPIS_OUTPUT,
+      run: async (_ctx, i) => ({
+        // the stored trend is read-only; the reply's is a plain array
+        kpis: (await data.kpis(i.days as 7 | 30 | 90 | undefined)).map((k) => ({
+          ...k,
+          trend: [...k.trend],
+        })),
+      }),
       summary: (r) => `${r.kpis.length} KPIs`,
       forModel: (r) => json(r.kpis.map(({ trend: _trend, ...k }) => k)),
     }),
@@ -205,6 +399,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       role: 'viewer',
       http: { method: 'GET', path: '/api/activity' },
       input: { type: 'object', properties: {}, additionalProperties: false },
+      output: ACTIVITY_OUTPUT,
       run: async () => ({ activity: await data.activity() }),
       summary: (r) => `${r.activity.length} events`,
       forModel: (r) => json(r.activity),
@@ -218,6 +413,12 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       role: 'admin',
       http: { method: 'GET', path: '/api/users' },
       input: { type: 'object', properties: {}, additionalProperties: false },
+      output: {
+        type: 'object',
+        properties: { users: { type: 'array', items: USER } },
+        required: ['users'],
+        additionalProperties: false,
+      },
       run: async () => ({ users: await data.users() }),
       summary: (r) => `${r.users.length} users`,
       forModel: (r) =>
@@ -252,6 +453,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         },
         additionalProperties: false,
       },
+      output: AUDIT_OUTPUT,
       run: async (_ctx, i) => {
         const events = await data.auditLog();
         return { events: i.limit ? events.slice(0, i.limit) : events };
@@ -267,24 +469,28 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       'Draw a chart',
       'Show the person a chart. Give a query (the server reads the numbers from the database: always prefer this) or series you worked out yourself. line/area for time, bar to compare, donut for shares.',
       SHOW_CHART,
+      VISUAL_CHART,
     ),
     visualAction(
       'show_kpis',
       'Show KPI tiles',
       'Show big-number tiles: the app’s headline KPIs (give days, or nothing for the stored ones) or figures you worked out from tool results (tiles).',
       SHOW_KPIS,
+      VISUAL_KPIS,
     ),
     visualAction(
       'show_table',
       'Show a table',
       'Show a table: a query’s numbers by group (from the database), or columns and rows you put together from tool results.',
       SHOW_TABLE,
+      VISUAL_TABLE,
     ),
     visualAction(
       'show_diagram',
       'Draw a diagram',
       'Draw a flow diagram (boxes and arrows) to explain a process, a sequence or how things connect. Short labels; a detail line per box is optional.',
       SHOW_DIAGRAM,
+      VISUAL_DIAGRAM,
     ),
     defineAction({
       name: 'open_page',
@@ -307,6 +513,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['page', 'label'],
         additionalProperties: false,
       },
+      output: OPEN_PAGE_OUTPUT,
       async run(ctx, i) {
         const page = PAGES[i.page];
         const rank = { viewer: 0, editor: 1, admin: 2 };
@@ -347,6 +554,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['title', 'tool', 'spec'],
         additionalProperties: false,
       },
+      output: SAVED_VIEW,
       run: (ctx, i) => views.save(ctx.user, i.title, i.tool, i.spec),
       summary: (v) => `Saved “${v.title}”`,
       forModel: (v) => `Saved the view "${v.title}" (id ${v.id}). It is on the Views page.`,
@@ -362,6 +570,12 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
       input: {
         type: 'object',
         properties: { id: { type: 'string', minLength: 1, maxLength: 64 } },
+        required: ['id'],
+        additionalProperties: false,
+      },
+      output: {
+        type: 'object',
+        properties: { id: { type: 'string' } },
         required: ['id'],
         additionalProperties: false,
       },
@@ -395,6 +609,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['name', 'email', 'role'],
         additionalProperties: false,
       },
+      output: USER_OUTPUT,
       run: async (ctx, i) => ({
         user: await data.inviteUser(
           { name: i.name, email: i.email, role: i.role, sendWelcome: i.sendWelcome ?? true },
@@ -435,6 +650,7 @@ export function createActions(deps: { data: DataService; views: ViewsService }):
         required: ['userId'],
         additionalProperties: false,
       },
+      output: USER_OUTPUT,
       run: async (ctx, i) => ({
         user: await data.updateUser(
           i.userId,

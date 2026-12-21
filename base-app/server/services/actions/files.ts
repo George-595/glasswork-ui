@@ -1,3 +1,4 @@
+import { fileOutput } from '@apps/server/actions';
 import { fileResult } from '@apps/server/http';
 import { fileInput } from '@apps/server/schema';
 import type { FilesService } from '../files.ts';
@@ -31,6 +32,17 @@ export function fileActions(deps: { files: FilesService }): Action[] {
         required: ['file'],
         additionalProperties: false,
       },
+      output: {
+        type: 'object',
+        properties: {
+          avatarUrl: {
+            anyOf: [{ type: 'string' }, { type: 'null' }],
+            description: '`/api/files/<id>`',
+          },
+        },
+        required: ['avatarUrl'],
+        additionalProperties: false,
+      },
       run: async (ctx, i) => {
         const avatarUrl = await files.uploadAvatar(
           ctx.user,
@@ -62,6 +74,8 @@ export function fileActions(deps: { files: FilesService }): Action[] {
         required: ['id'],
         additionalProperties: false,
       },
+      // the stored file as it was uploaded, whatever its type
+      output: fileOutput(),
       run: async (ctx, i) => {
         const { file, open } = await files.open(ctx.user, i.id);
         return fileResult({

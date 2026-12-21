@@ -1,8 +1,8 @@
-import { dateTime } from '@apps/server/schema';
 import type { Category, TransactionStatus, TransactionsQuery } from '../../../shared/api.ts';
 import type { DataService } from '../data.ts';
 import type { ViewsService } from '../views.ts';
 import { type Action, defineAction } from './define.ts';
+import { LABEL_VALUE, SAVED_VIEW, TRANSACTION, TRANSACTION_STATUS } from './shapes.ts';
 
 /* What the dashboard, the table and the Views page read, as actions with the REST route each
    page already calls. The shapes are the routes' own (`{ transactions }`, `{ breakdown }`...),
@@ -24,31 +24,15 @@ const list = (values: readonly string[] | undefined): string[] | undefined =>
    transaction (`{ transactions }`), with any of them one page with its total and facet counts.
    Both branches refuse unknown fields, so a page is never mistaken for the plain list and a
    checker that keeps the first matching branch cannot strip the page's total. */
-const TRANSACTION = {
+const MAP_POINT = {
   type: 'object',
   properties: {
-    id: { type: 'string' },
-    date: dateTime(),
-    customer: { type: 'string' },
-    description: { type: 'string' },
-    category: { type: 'string', enum: ['Software', 'Hardware', 'Services', 'Travel', 'Office'] },
-    amountMinor: { type: 'integer', description: 'pence' },
-    currency: { type: 'string', enum: ['GBP'] },
-    status: { type: 'string', enum: ['paid', 'pending', 'failed', 'refunded'] },
+    date: { type: 'string', format: 'date', description: 'YYYY-MM-DD' },
+    value: { type: 'number' },
   },
-  required: [
-    'id',
-    'date',
-    'customer',
-    'description',
-    'category',
-    'amountMinor',
-    'currency',
-    'status',
-  ],
+  required: ['date', 'value'],
   additionalProperties: false,
 } as const;
-
 const count = { type: 'integer' } as const;
 const FACETS = {
   type: 'object',
@@ -157,6 +141,19 @@ export function dataActions(deps: { data: DataService; views: ViewsService }): A
         required: ['id'],
         additionalProperties: false,
       },
+      output: {
+        type: 'object',
+        properties: {
+          transaction: TRANSACTION,
+          relatedCount: {
+            type: 'integer',
+            description: 'all of the customer’s other transactions',
+          },
+          related: { type: 'array', items: TRANSACTION, description: 'at most 5, newest first' },
+        },
+        required: ['transaction', 'relatedCount', 'related'],
+        additionalProperties: false,
+      },
       run: (_ctx, i) => data.transaction(i.id),
     }),
     defineAction({
@@ -175,6 +172,20 @@ export function dataActions(deps: { data: DataService; views: ViewsService }): A
         },
         additionalProperties: false,
       },
+      output: {
+        type: 'object',
+        properties: {
+          revenue: { type: 'array', items: MAP_POINT, description: 'pence per day, oldest first' },
+          costs: { type: 'array', items: MAP_POINT, description: 'pence per day, oldest first' },
+          previousRevenue: {
+            type: 'array',
+            items: MAP_POINT,
+            description: 'with compare: the same number of days just before',
+          },
+        },
+        required: ['revenue', 'costs'],
+        additionalProperties: false,
+      },
       run: (_ctx, i) => data.revenue(i.days ?? 90, i.compare === true),
     }),
     defineAction({
@@ -185,6 +196,12 @@ export function dataActions(deps: { data: DataService; views: ViewsService }): A
       role: 'viewer',
       http: { method: 'GET', path: '/api/metrics/categories' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { categories: { type: 'array', items: LABEL_VALUE } },
+        required: ['categories'],
+        additionalProperties: false,
+      },
       run: async () => ({ categories: await data.categories() }),
     }),
     defineAction({
@@ -195,6 +212,12 @@ export function dataActions(deps: { data: DataService; views: ViewsService }): A
       role: 'viewer',
       http: { method: 'GET', path: '/api/metrics/signups' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { signups: { type: 'array', items: LABEL_VALUE, description: '12 months' } },
+        required: ['signups'],
+        additionalProperties: false,
+      },
       run: async () => ({ signups: await data.signups() }),
     }),
     defineAction({
@@ -205,6 +228,25 @@ export function dataActions(deps: { data: DataService; views: ViewsService }): A
       role: 'viewer',
       http: { method: 'GET', path: '/api/metrics/spend-by-status' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: {
+          breakdown: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                status: TRANSACTION_STATUS,
+                data: { type: 'array', items: LABEL_VALUE, description: 'one per category' },
+              },
+              required: ['status', 'data'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['breakdown'],
+        additionalProperties: false,
+      },
       run: async () => ({ breakdown: await data.spendByStatus() }),
     }),
     defineAction({
@@ -215,6 +257,12 @@ export function dataActions(deps: { data: DataService; views: ViewsService }): A
       role: 'viewer',
       http: { method: 'GET', path: '/api/views' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { views: { type: 'array', items: SAVED_VIEW } },
+        required: ['views'],
+        additionalProperties: false,
+      },
       run: async (ctx) => ({ views: await views.list(ctx.user) }),
       summary: (r) => `${r.views.length} views`,
     }),
