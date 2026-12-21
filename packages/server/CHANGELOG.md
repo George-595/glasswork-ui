@@ -3,6 +3,12 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.63
+
+- **Fixed** `memoryApprovals` (the in-memory approval store for tests) takes every expiry from
+  its own clock, so a test that moves that clock expires approvals on any day; a door test failed
+  on 21 Dec 2026 only.
+
 ## 1.0.62
 
 Non-breaking and opt-in: a door given no `approvals` behaves exactly as in 1.0.61 (`confirm`

@@ -771,7 +771,7 @@ export function memoryApprovals(now: () => Date = () => new Date()) {
           r.action === e.action &&
           r.digest === e.digest &&
           r.status === 'pending' &&
-          r.expiresAt > e.at.getTime(),
+          r.expiresAt > now().getTime(),
       );
       if (open) return open.id;
       const id = `ap${rows.length + 1}`;
@@ -782,7 +782,8 @@ export function memoryApprovals(now: () => Date = () => new Date()) {
         digest: e.digest,
         summary: e.summary,
         status: 'pending',
-        expiresAt: e.at.getTime() + 86_400_000,
+        /* the store's own clock, so a test that moves it moves every expiry */
+        expiresAt: now().getTime() + 86_400_000,
       });
       return id;
     },
