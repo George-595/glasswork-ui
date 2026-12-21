@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatViolations, runAxe } from '~/test/axe';
 import { changeValue, click, getByRole, getByText, press, queryByText } from '~/test/dom';
 import { type MockReply, mockApi } from '~/test/mockApi';
@@ -216,6 +216,8 @@ describe('AssistantPage', () => {
     expect(stopButton()).not.toBeNull();
     expect(field().value).toBe('');
 
+    // the streaming code is loaded on first use, so the request starts a moment after the click
+    await vi.waitFor(() => expect(lives).toHaveLength(1));
     await lives[0]?.push('Hello');
     expect(queryByText(document.body, 'Thinking')).toBeNull();
     await lives[0]?.push(', back!');

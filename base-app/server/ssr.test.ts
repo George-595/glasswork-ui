@@ -228,7 +228,7 @@ describe('the data embedded for the browser', () => {
         '/auth/me',
         '/metrics/categories',
         '/metrics/kpis?days=30',
-        '/metrics/revenue?days=30&compare=1',
+        '/metrics/revenue?days=30&compare=true',
         '/settings',
         '/transactions',
       ].sort(),

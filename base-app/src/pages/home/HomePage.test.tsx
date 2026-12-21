@@ -120,18 +120,18 @@ describe('HomePage', () => {
     expect(radios.map((r) => r.textContent)).toEqual(['7 days', '30 days', '90 days']);
     expect(getByRole(document.body, 'radio', '30 days').getAttribute('aria-checked')).toBe('true');
     expect(requested(api)).toContain('/api/metrics/kpis?days=30');
-    expect(requested(api)).toContain('/api/metrics/revenue?days=30&compare=1');
+    expect(requested(api)).toContain('/api/metrics/revenue?days=30&compare=true');
 
     await click(getByRole(document.body, 'radio', '7 days'));
     await flush();
     expect(requested(api)).toContain('/api/metrics/kpis?days=7');
-    expect(requested(api)).toContain('/api/metrics/revenue?days=7&compare=1');
+    expect(requested(api)).toContain('/api/metrics/revenue?days=7&compare=true');
     expect(view.container.textContent).toContain('vs previous 7 days');
 
     await click(getByRole(document.body, 'radio', '90 days'));
     await flush();
     expect(requested(api)).toContain('/api/metrics/kpis?days=90');
-    expect(requested(api)).toContain('/api/metrics/revenue?days=90&compare=1');
+    expect(requested(api)).toContain('/api/metrics/revenue?days=90&compare=true');
     // each range was fetched once for each panel
     expect(requested(api).filter((u) => u.startsWith('/api/metrics/kpis'))).toHaveLength(3);
     await view.unmount();

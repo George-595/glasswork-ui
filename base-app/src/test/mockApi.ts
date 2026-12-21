@@ -234,7 +234,7 @@ function defaults(user: SessionUser | null, settings: SettingsValues): Record<st
         ? fail(401, 'unauthenticated', 'Sign in first.')
         : ok({
             notifications: MOCK_NOTIFICATIONS.filter(
-              (n) => req.query.get('unread') !== '1' || n.readAt === null,
+              (n) => req.query.get('unread') !== 'true' || n.readAt === null,
             ),
             nextCursor: null,
           }),
