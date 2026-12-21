@@ -43,6 +43,9 @@ beforeAll(async () => {
   };
   routePaths = table.ROUTES.map((r) => r.path);
   publicPaths = table.PUBLIC_ROUTES.map((r) => r.path);
+  // the server's own entry (the route table no longer pulls the API client in), loaded here so the
+  // first request is not the one that pays for the whole module graph
+  await vite.ssrLoadModule('/src/entry-server.tsx');
   app = await startTestApp({ ssr: viteSource(vite, ROOT) });
   admin = await app.signIn(ADMIN_EMAIL, ADMIN_PASSWORD);
   viewer = await app.signIn(VIEWER_EMAIL, VIEWER_PASSWORD);
