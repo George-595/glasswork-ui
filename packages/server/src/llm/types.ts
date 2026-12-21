@@ -1,6 +1,7 @@
 /* The one LLM interface every provider implements. Providers are raw fetch clients (no SDKs): a
    deliberate supply-chain choice. API keys come from the app (its env), never from this package,
    and are never logged, stored or put in an error message. */
+import type { Tracer } from '../trace/types.ts';
 
 /** The providers this package ships. An app with another one (a local model) types its own. */
 export type LlmProvider = 'anthropic' | 'gemini';
@@ -149,4 +150,7 @@ export interface LlmClientOptions<P extends string = LlmProvider> {
   baseUrl?: string;
   /** Called with the usage of each call (never throws into the caller; an error is dropped). */
   onUsage?: (record: LlmUsageRecord<P>) => void;
+  /** Each call makes one `client` span `chat <model>` with the model, provider and token counts
+      (never the prompt, messages, tools or output). Without it nothing is traced. */
+  tracer?: Tracer;
 }
