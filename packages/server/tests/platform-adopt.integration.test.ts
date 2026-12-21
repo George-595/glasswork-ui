@@ -142,6 +142,7 @@ for (const target of TEST_TARGETS) {
           '003_view_as',
           'server:001_agent_access',
           'server:002_agent_role_cap',
+          'server:003_agent_approvals',
         ]);
         // before: the platform set is pending (its two provided rows and the rate table), nothing else
         await expect(verifySchema(t.db, after())).rejects.toBeInstanceOf(SchemaBehindError);

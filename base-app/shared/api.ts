@@ -686,3 +686,11 @@ export type AgentAuditEntry = {
 };
 /** GET /api/agent-access/audit (user). The caller's last 50 agent calls, newest first. */
 export type AgentAuditResponse = ActionOutput<'list_agent_audit'>;
+/** GET /api/agent-access/approvals (user). What the caller's agents wait to run: each change an
+    agent asked to make that needs the person's OK, with its input as the audit row keeps it (secret
+    fields hidden). Opt-in at the door (`approvals`); empty when nothing waits. */
+export type AgentApprovalsResponse = ActionOutput<'list_agent_approvals'>;
+export type AgentApproval = AgentApprovalsResponse['approvals'][number];
+/** POST /api/agent-access/approvals/:approvalId/decision (user). Body `{ decision: 'approve' | 'deny' }`.
+    A yes lets that exact call run once within 24 hours; 404 when it is not the caller's, already decided or lapsed. */
+export type DecideAgentApprovalResponse = ActionOutput<'decide_agent_approval'>;

@@ -6,6 +6,7 @@ import type {
   ActionRunResponse,
   ActionsResponse,
   ActivityResponse,
+  AgentApprovalsResponse,
   AgentAuditResponse,
   AgentAvailabilityResponse,
   AgentConnectionsResponse,
@@ -27,6 +28,7 @@ import type {
   ChangePasswordBody,
   ChangePasswordResponse,
   DbPingResponse,
+  DecideAgentApprovalResponse,
   EmailResponse,
   EmailsResponse,
   ForgotPasswordBody,
@@ -276,6 +278,13 @@ export const api = {
   setAgentRoleCap: (connectionId: string, roleCap: Role | null): Promise<AgentRoleCapResponse> =>
     call('set_agent_role_cap', { connectionId, roleCap }),
   agentAudit: (): Promise<AgentAuditResponse> => call('list_agent_audit', {}),
+  /** What the caller's agents wait to run, oldest first. */
+  agentApprovals: (): Promise<AgentApprovalsResponse> => call('list_agent_approvals', {}),
+  decideAgentApproval: (
+    approvalId: string,
+    decision: 'approve' | 'deny',
+  ): Promise<DecideAgentApprovalResponse> =>
+    call('decide_agent_approval', { approvalId, decision }),
 
   /** `signal` lets the caller stop a reply it no longer wants (the server then drops the paid call). */
   llmComplete: (

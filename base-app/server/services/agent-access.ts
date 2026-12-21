@@ -16,7 +16,7 @@ export { SERVER_MIGRATIONS };
    as themself, and the agent can do what that person can, read-only until they allow each write.
 
    This file holds the pieces the app wires together: the package's store (connections, grants,
-   audit, the database-backed limit) and OAuth server, the one question "is it switched on"
+   audit, approvals, the database-backed limit) and OAuth server, the one question "is it switched on"
    (`agents.enabled`, an admin setting, off by default), the writes a person may allow, and the
    daily sweep. The routes are in routes/agent-access.ts, the actions in actions/agent-access.ts. */
 
@@ -147,16 +147,23 @@ export function createAgentAccess(options: AgentAccessOptions) {
     store,
     oauth,
     urls: oauth.urls,
+    /** The title of an action, or its name when it is gone: what the approvals page shows. */
+    titles: (): Map<string, string> =>
+      new Map(options.registry().all.map((a) => [a.name, a.title])),
+    /** The page a person decides an agent's request on: the link an agent is given ends in
+        `#approval-<id>`. */
+    approvalUrl: `${origin}/account/agents`,
     /** The one switch: the MCP route, the sign-in endpoints and the metadata documents answer
         404 until an admin turns agent access on. */
     enabled: (): Promise<boolean> => options.settings.get('agents.enabled'),
     /** The writes an agent could be allowed to run for this person on a connection with this cap
         (null: the default): what they could run, capped like the agent, minus what is
-        sensitive, asks first or is never for agents. */
+        sensitive or never for agents. Actions that ask first are included: the agent asks for an
+        approval link (the door's `approvals`), and the person decides each call. */
     grantable(user: Principal, cap: Role | null = null): Action[] {
       const registry = options.registry();
       const agent = capped(user, cap);
-      return registry.all.filter((a) => needsGrant(a) && agentVisible(registry, agent, a));
+      return registry.all.filter((a) => needsGrant(a) && agentVisible(registry, agent, a, true));
     },
     /** The caps this person may choose for their own connection: their own role and below,
         lowest first. */

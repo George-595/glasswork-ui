@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  type AgentApproval,
   type AgentAuditEntry,
   type AgentConnection,
   ApiError,
@@ -12,6 +13,7 @@ import { useSettings } from '~/core/settings';
 import {
   Badge,
   Button,
+  Cluster,
   Code,
   type Column,
   ConfirmDialog,
@@ -46,6 +48,9 @@ import { formatDateTime } from '~/core/utils';
    - An agent starts read-only. Per connection, a switch per write the person could run and an
      agent may ever run (sensitive actions, ones that ask first and anything above an agent's
      role are not offered). A switch applies at once; the server checks it again on every call.
+   - Waiting for you: changes an agent asked to make that ask first (`confirm` actions), each with
+     the input as the audit row keeps it (secret fields hidden) and Approve or Deny. A yes lets that
+     exact call run once within 24 hours. The link an agent is given ends in `#approval-<id>`.
    - Recent activity: the last 50 things agents did as this person, reads included.
    - For an admin (the setting arrives only for them): the switch that turns agent access on for
      the whole workspace. Off by default.
@@ -84,6 +89,7 @@ function hostOf(clientId: string): string {
 export default function AgentAccessPage() {
   const connections = useApiQuery(() => api.agentConnections(), 'connections');
   const audit = useApiQuery(() => api.agentAudit().then((r) => r.entries), 'audit');
+  const approvals = useApiQuery(() => api.agentApprovals().then((r) => r.approvals), 'approvals');
   const enabled = connections.status === 'success' ? connections.data.enabled : null;
 
   return (
@@ -99,6 +105,37 @@ export default function AgentAccessPage() {
             end what you connected.
           </Notice>
         )}
+        <Panel>
+          <Section
+            title="Waiting for you"
+            description="Changes an agent asked to make that need your OK. Each one runs once, only as shown, and only within 24 hours."
+          >
+            <QueryView
+              query={approvals}
+              what="what your agents are waiting to do"
+              loading={<SkeletonText lines={3} />}
+              isEmpty={(a) => a.length === 0}
+              empty={
+                <EmptyState
+                  size="sm"
+                  icon="check"
+                  title="Nothing is waiting for you"
+                  description="When an agent asks to make a change that needs your OK, it shows here."
+                />
+              }
+            >
+              {(list) => (
+                <Waiting
+                  approvals={list}
+                  onDecided={() => {
+                    approvals.reload();
+                    audit.reload();
+                  }}
+                />
+              )}
+            </QueryView>
+          </Section>
+        </Panel>
         <Panel>
           <Section
             title="Connections"
@@ -180,6 +217,82 @@ function WorkspaceSwitch({ onChanged }: { onChanged: () => void }) {
         />
       </Section>
     </Panel>
+  );
+}
+
+/* What an agent asked to do, as the audit row keeps it: a JSON object of the input with secret
+   fields hidden, shown as a list. Anything else is shown as it is. */
+function inputRows(summary: string): { term: string; detail: string }[] | null {
+  try {
+    const value: unknown = JSON.parse(summary);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+    const rows = Object.entries(value).map(([term, v]) => ({
+      term,
+      detail: typeof v === 'string' ? v : JSON.stringify(v),
+    }));
+    return rows.length > 0 ? rows : null;
+  } catch {
+    return null;
+  }
+}
+
+function Waiting({ approvals, onDecided }: { approvals: AgentApproval[]; onDecided: () => void }) {
+  // an agent's link ends in #approval-<id>: bring that request into view once the list is here
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash.startsWith('#approval-')) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, []);
+  return (
+    <Stack gap={5}>
+      {approvals.map((a) => (
+        <Request key={a.id} approval={a} onDecided={onDecided} />
+      ))}
+    </Stack>
+  );
+}
+
+function Request({ approval, onDecided }: { approval: AgentApproval; onDecided: () => void }) {
+  // one phase, never several booleans
+  const [phase, setPhase] = useState<'idle' | 'approving' | 'denying'>('idle');
+  const rows = inputRows(approval.summary);
+  async function decide(decision: 'approve' | 'deny') {
+    setPhase(decision === 'approve' ? 'approving' : 'denying');
+    try {
+      await api.decideAgentApproval(approval.id, decision);
+      toast.success(decision === 'approve' ? 'Approved: it can run once' : 'Denied', {
+        description: approval.title,
+      });
+    } catch (err) {
+      toast.error('Couldn’t save your answer', {
+        description: err instanceof ApiError ? err.message : 'Try again in a moment.',
+      });
+    } finally {
+      setPhase('idle');
+      onDecided();
+    }
+  }
+  return (
+    <div id={`approval-${approval.id}`}>
+      <Stack gap={3}>
+        <Stack gap={1}>
+          <Heading level={3} size={4}>
+            {approval.title}
+          </Heading>
+          <Text size="small" tone="muted">
+            Asked by {approval.connectionLabel} · answer by {formatDateTime(approval.expiresAt)}
+          </Text>
+        </Stack>
+        {rows ? <DescriptionList columns={2} items={rows} /> : <Code>{approval.summary}</Code>}
+        <Cluster gap={2}>
+          <Button disabled={phase !== 'idle'} onClick={() => void decide('approve')}>
+            Approve
+          </Button>
+          <Button variant="outline" disabled={phase !== 'idle'} onClick={() => void decide('deny')}>
+            Deny
+          </Button>
+        </Cluster>
+      </Stack>
+    </div>
   );
 }
 

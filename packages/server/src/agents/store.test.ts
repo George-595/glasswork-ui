@@ -99,6 +99,7 @@ for (const target of TEST_TARGETS) {
         'agent_write_grants',
         'agent_audit',
         'agent_rate',
+        'agent_approvals',
         'app_things',
       ]) {
         expect(tables).toContain(name);
@@ -110,6 +111,7 @@ for (const target of TEST_TARGETS) {
       expect(ids).toContain('001_app');
       expect(ids).toContain('server:001_agent_access');
       expect(ids).toContain('server:002_agent_role_cap');
+      expect(ids).toContain('server:003_agent_approvals');
     });
 
     it("names no foreign key to the app's users table", async () => {
@@ -399,6 +401,115 @@ for (const target of TEST_TARGETS) {
       expect(await repo.tokenByHash(sha256Hex(old.token))).toBeNull();
       // a week-old audit row stays, a hundred-day-old one is gone
       expect((await s.recentAudit('u-sweep-live')).length).toBe(1);
+    });
+
+    describe('approvals', () => {
+      const ask = (s: ReturnType<typeof store>, connectionId: string, digest = 'd'.repeat(64)) =>
+        s.approvals.request({
+          connectionId,
+          action: 'delete_view',
+          digest,
+          summary: '{"id":"v1"}',
+          at: clock,
+        });
+
+      it('reuses an unexpired pending row for the same triple, and a different input is a new one', async () => {
+        const s = store();
+        const { connectionId } = await seed('u-ap1');
+        const first = await ask(s, connectionId);
+        expect(await ask(s, connectionId)).toBe(first);
+        expect(await ask(s, connectionId, 'e'.repeat(64))).not.toBe(first);
+        const waiting = await s.listApprovals('u-ap1');
+        expect(waiting.map((a) => a.summary)).toEqual(['{"id":"v1"}', '{"id":"v1"}']);
+        expect(waiting[0]?.connectionLabel).toBe('My client');
+        // a day later the pending row has lapsed: a new question, a new row
+        clock = plus(25 * 3_600_000);
+        try {
+          expect(await ask(s, connectionId)).not.toBe(first);
+        } finally {
+          clock = T0;
+        }
+      });
+
+      it('runs an approved row once: consume is the status change', async () => {
+        const s = store();
+        const { connectionId } = await seed('u-ap2');
+        const digest = 'a'.repeat(64);
+        const id = await ask(s, connectionId, digest);
+        expect(await s.approvals.consume(connectionId, 'delete_view', digest)).toBe(false);
+        expect(await s.decideApproval(id, true, { userId: 'u-ap2' })).toBe(true);
+        // deciding twice, or after the fact, changes nothing
+        expect(await s.decideApproval(id, false, { userId: 'u-ap2' })).toBe(false);
+        const results = await Promise.all([
+          s.approvals.consume(connectionId, 'delete_view', digest),
+          s.approvals.consume(connectionId, 'delete_view', digest),
+        ]);
+        expect(results.filter(Boolean)).toHaveLength(1);
+        expect(await s.approvals.consume(connectionId, 'delete_view', digest)).toBe(false);
+        // another action or another input never uses it
+        expect(await s.approvals.consume(connectionId, 'other', digest)).toBe(false);
+      });
+
+      it('lets only the connection’s own person decide, and not after it lapses or is denied', async () => {
+        const s = store();
+        const { connectionId } = await seed('u-ap3');
+        const id = await ask(s, connectionId, 'b'.repeat(64));
+        expect(await s.decideApproval(id, true, { userId: 'someone-else', isAdmin: true })).toBe(
+          false,
+        );
+        expect(await s.decideApproval(id, false, { userId: 'u-ap3' })).toBe(true);
+        expect(await s.approvals.consume(connectionId, 'delete_view', 'b'.repeat(64))).toBe(false);
+        expect(await s.listApprovals('u-ap3')).toEqual([]);
+
+        const late = await ask(s, connectionId, 'c'.repeat(64));
+        clock = plus(25 * 3_600_000);
+        try {
+          expect(await s.decideApproval(late, true, { userId: 'u-ap3' })).toBe(false);
+        } finally {
+          clock = T0;
+        }
+      });
+
+      it('stops using an approval after 24 hours, and a revoked connection loses its rows', async () => {
+        const s = store();
+        const { connectionId } = await seed('u-ap4');
+        const digest = 'f'.repeat(64);
+        const id = await ask(s, connectionId, digest);
+        await s.decideApproval(id, true, { userId: 'u-ap4' });
+        clock = plus(25 * 3_600_000);
+        try {
+          expect(await s.approvals.consume(connectionId, 'delete_view', digest)).toBe(false);
+        } finally {
+          clock = T0;
+        }
+        const other = await seed('u-ap4b');
+        await ask(s, other.connectionId, '1'.repeat(64));
+        await s.revokeConnection(other.connectionId, { userId: 'u-ap4b' });
+        expect(await s.listApprovals('u-ap4b')).toEqual([]);
+      });
+
+      it('sweeps a row seven days after it left pending, and leaves a pending one alone', async () => {
+        const s = store();
+        const { connectionId } = await seed('u-ap5');
+        const decided = await ask(s, connectionId, '2'.repeat(64));
+        await s.decideApproval(decided, false, { userId: 'u-ap5' });
+        await ask(s, connectionId, '3'.repeat(64));
+        const count = async () =>
+          Number(
+            (
+              await t.db.query<{ n: number }>(
+                'SELECT COUNT(*) AS n FROM agent_approvals WHERE connection_id = ?',
+                [connectionId],
+              )
+            )[0]?.n,
+          );
+        expect(await count()).toBe(2);
+        await s.sweep(plus(3 * DAY));
+        expect(await count()).toBe(2); // neither is seven days past leaving pending yet
+        expect(await s.listApprovals('u-ap5')).toEqual([]); // the open one lapsed after a day
+        await s.sweep(plus(9 * DAY));
+        expect(await count()).toBe(0);
+      });
     });
 
     it('forgets a deleted person: connections, grants, tokens, requests and audit', async () => {

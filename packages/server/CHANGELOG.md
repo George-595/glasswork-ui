@@ -3,6 +3,31 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.62
+
+Non-breaking and opt-in: a door given no `approvals` behaves exactly as in 1.0.61 (`confirm`
+actions are refused over MCP).
+
+- **Added** (G4) approval links for `confirm` actions. Migration `server:003_agent_approvals` adds
+  `agent_approvals` (connection, action, SHA-256 of the canonical input, the redacted input as
+  `input_summary`, status `pending | approved | denied | used | expired`, 24 h expiry). The store
+  gains `approvals` (`consume`: `UPDATE ... SET status = 'used' WHERE id = ? AND status = 'approved'`
+  acting on `rowsAffected`, so an approval runs one call; `request`: reuses an unexpired pending row
+  for the same connection, action and input), `listApprovals` and `decideApproval` (the connection's
+  own person only, `UPDATE ... WHERE id AND status = 'pending'`). `sweep` deletes rows 7 days after
+  they leave `pending` and reports `approvals`. `createMcpRoutes` takes `approvals` and `approvalUrl`
+  (both, or neither): a `confirm` action is then listed like a write (grant first), a call with no
+  approved row answers a tool error "Needs your OK in the app: `<approvalUrl>#approval-<id>`. Call
+  again after approving." and an approved one runs once. `input_summary` is the audit row's own
+  redaction (`redact` fields replaced, long strings as their length), never a secret. `sensitive`
+  and `agent: false` never change. `agentVisible` takes a fourth argument (`withApprovals`),
+  `assertContractAgrees` an `approvals` flag, and `inputDigest`, `redactedText` and
+  `memoryApprovals` are exported. The template adds `list_agent_approvals` and
+  `decide_agent_approval` (both `agent: false`) and a "Waiting for you" list on `/account/agents`.
+- An input whose redacted summary is over 4,000 characters is refused (`too_large_to_approve`)
+  instead of being shown cut short. Redaction stays top-level (`redact` names fields): keep
+  secrets out of nested input on `confirm` actions.
+
 ## 1.0.61
 
 Non-breaking: `kind` on an exemption is optional and the new completeness findings warn; pass
