@@ -97,6 +97,17 @@ import {
 
 /* The wire form of a table-mode query (see TransactionsQuery). Always names at
    least `page`, because any parameter is what switches the server to table mode. */
+
+/** The action client, loaded on first use (it would push the home route over its budget). A chunk
+    that fails to load (offline, or a deploy replaced it) is the same network error as a fetch. */
+async function loadActions(): Promise<typeof import('./actions')> {
+  try {
+    return await import('./actions');
+  } catch {
+    throw new ApiError(0, 'network', 'The API could not be reached. Check the connection.');
+  }
+}
+
 export function transactionsQueryString(params: TransactionsQuery): string {
   const sp = new URLSearchParams();
   sp.set('page', String(params.page ?? 1));
@@ -227,7 +238,7 @@ export const api = {
      covers every action, and pulling it into the first load put home 1.6 kB over its budget
      before any page needs the rest. The pages that move over (job T3) decide where it lives. */
   markNotificationRead: async (id: string): Promise<MarkReadResponse> =>
-    (await import('./actions')).actions.call('mark_notification_read', { id }),
+    (await loadActions()).actions.call('mark_notification_read', { id }),
   markAllNotificationsRead: (): Promise<MarkAllReadResponse> =>
     apiPost('/notifications/read-all', {}),
   notificationPreferences: (): Promise<NotificationPreferencesResponse> =>
