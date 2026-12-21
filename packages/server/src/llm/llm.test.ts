@@ -5,6 +5,7 @@ import {
   createGeminiClient,
   createLlmClient,
   createLlmService,
+  isCutOff,
   isLoopbackUrl,
   type LlmClient,
   LlmError,
@@ -307,6 +308,22 @@ describe('anthropic request fields', () => {
     expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 10 } });
   });
 
+  it('a schema reply cut off at max_tokens is a bad_response; plain text passes with its stopReason', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const cut = { ...PICKED, stop_reason: 'max_tokens' };
+    const r = recorder([json(cut), json({ ...MESSAGE, stop_reason: 'max_tokens' })]);
+    const client = anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+    await expect(client.complete({ ...ask, jsonSchema: { type: 'object' } })).rejects.toMatchObject(
+      { code: 'bad_response', message: 'The reply was cut off at the token limit' },
+    );
+    expect(seen[0]).toMatchObject({ ok: false });
+    const plain = await client.complete(ask);
+    expect(plain.stopReason).toBe('max_tokens');
+    expect(isCutOff(plain.stopReason)).toBe(true);
+    expect(isCutOff('end_turn')).toBe(false);
+    expect(isCutOff('MAX_TOKENS')).toBe(true);
+  });
+
   it('schema_enforcement_failed ends a stream with a bad_response', async () => {
     const seen: LlmUsageRecord[] = [];
     const r = recorder([
@@ -338,6 +355,50 @@ describe('anthropic request fields', () => {
       ),
     ).rejects.toMatchObject({ code: 'bad_response' });
     expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 7 } });
+  });
+
+  it('a tool call cut off at max_tokens is dropped; the text and done still come', async () => {
+    const half = (stop: string) =>
+      sse([
+        { data: { type: 'message_start', message: { model: 'm', usage: { input_tokens: 7 } } } },
+        {
+          data: {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'text_delta', text: 'Half' },
+          },
+        },
+        {
+          data: {
+            type: 'content_block_start',
+            index: 1,
+            content_block: { type: 'tool_use', id: 't1', name: 'pick' },
+          },
+        },
+        {
+          data: {
+            type: 'content_block_delta',
+            index: 1,
+            delta: { type: 'input_json_delta', partial_json: '{"a":"un' },
+          },
+        },
+        { data: { type: 'content_block_stop', index: 1 } },
+        {
+          data: {
+            type: 'message_delta',
+            delta: { stop_reason: stop },
+            usage: { output_tokens: 9 },
+          },
+        },
+        { data: { type: 'message_stop' } },
+      ]);
+    const events = await collect(anthropic(recorder([half('max_tokens')]).fetchImpl).stream(ask));
+    expect(events.map((e) => e.type)).toEqual(['text', 'done']);
+    expect(events.at(-1)).toMatchObject({ stopReason: 'max_tokens' });
+    // the same broken input under any other stop is still an error
+    await expect(
+      collect(anthropic(recorder([half('tool_use')]).fetchImpl).stream(ask)),
+    ).rejects.toMatchObject({ code: 'bad_response' });
   });
 
   it('images become base64 image blocks', async () => {

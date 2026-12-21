@@ -114,6 +114,13 @@ export interface LlmClient<P extends string = LlmProvider> {
      and throws LlmError('aborted'). */
   stream(req: LlmCompleteRequest, opts?: { signal?: AbortSignal }): AsyncIterable<LlmStreamEvent>;
 }
+/* True when the provider stopped because the reply reached `maxTokens` (Anthropic `max_tokens`,
+   Gemini `MAX_TOKENS`): the text is cut off mid-way, not a finished answer. Thinking counts
+   toward the limit on Opus and Sonnet 5.5 and later, so a higher effort reaches it sooner. */
+export function isCutOff(stopReason: string | undefined): boolean {
+  return stopReason === 'max_tokens' || stopReason === 'MAX_TOKENS';
+}
+
 export type LlmErrorCode = 'config' | 'http' | 'refusal' | 'timeout' | 'bad_response' | 'aborted';
 export class LlmError extends Error {
   readonly code: LlmErrorCode;

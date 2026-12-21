@@ -3,6 +3,16 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.67
+
+- **Changed** the assistant: a step that stops at `maxTokensPerStep` (`max_tokens`, or Gemini's
+  `MAX_TOKENS`) is no longer saved as a finished answer. Its text is kept with a note saying it was cut
+  off and the person can ask to carry on; any tool call in that step is dropped, not run. Thinking counts
+  toward the limit on the 5.5 and 5.6 models, so higher effort reaches it sooner.
+- **Changed** `complete()` on Anthropic throws `bad_response` ("cut off at the token limit") when a reply
+  with `jsonSchema` or a tool call stops at `max_tokens`. A plain text reply still returns, with its
+  `stopReason`. `isCutOff(stopReason)` is exported for callers that check.
+
 ## 1.0.66
 
 Ready for Claude Opus 5.6 and Claude Sonnet 5.6 (released 21 Dec 2026, same prices as the 5.5 models).
