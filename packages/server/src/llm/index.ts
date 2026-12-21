@@ -37,7 +37,7 @@ export type {
   LlmUsage,
   LlmUsageRecord,
 } from './types.ts';
-export { LlmError } from './types.ts';
+export { isCutOff, LlmError } from './types.ts';
 
 /* The subset of an app's config the clients need. */
 export interface LlmProviderSettings {

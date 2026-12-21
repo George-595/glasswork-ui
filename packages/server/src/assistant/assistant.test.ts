@@ -322,6 +322,26 @@ describe('the loop', () => {
     expect(t.seen).toHaveLength(2);
     expect(t.of('delta').at(-1)?.text).toMatch(/stopped after 2 steps/);
   });
+
+  it('marks a reply cut off at the token limit and drops its half-written calls', async () => {
+    const t = setup([
+      [
+        { type: 'text', text: 'The first half of a long ans' },
+        call('c1', 'list_notes'),
+        { type: 'done', model: 'm', stopReason: 'max_tokens' },
+      ],
+    ]);
+    await t.run({ message: 'write a lot' });
+    expect(t.seen).toHaveLength(1);
+    expect(t.ran).toEqual([]);
+    expect(t.of('delta').at(-1)?.text).toMatch(/hit its length limit/);
+    const saved = blocksOf(t.store).at(-1);
+    expect(saved?.role).toBe('assistant');
+    expect(saved?.blocks).toEqual([
+      { type: 'text', text: 'The first half of a long ans' },
+      { type: 'text', text: 'My reply hit its length limit and was cut off. Ask me to carry on.' },
+    ]);
+  });
 });
 
 describe('conversations', () => {

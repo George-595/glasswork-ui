@@ -5,6 +5,7 @@ import {
   createGeminiClient,
   createLlmClient,
   createLlmService,
+  isCutOff,
   isLoopbackUrl,
   type LlmClient,
   LlmError,
@@ -305,6 +306,22 @@ describe('anthropic request fields', () => {
       },
     );
     expect(seen[0]).toMatchObject({ ok: false, usage: { inputTokens: 10 } });
+  });
+
+  it('a schema reply cut off at max_tokens is a bad_response; plain text passes with its stopReason', async () => {
+    const seen: LlmUsageRecord[] = [];
+    const cut = { ...PICKED, stop_reason: 'max_tokens' };
+    const r = recorder([json(cut), json({ ...MESSAGE, stop_reason: 'max_tokens' })]);
+    const client = anthropic(r.fetchImpl, { onUsage: (u: LlmUsageRecord) => seen.push(u) });
+    await expect(client.complete({ ...ask, jsonSchema: { type: 'object' } })).rejects.toMatchObject(
+      { code: 'bad_response', message: 'The reply was cut off at the token limit' },
+    );
+    expect(seen[0]).toMatchObject({ ok: false });
+    const plain = await client.complete(ask);
+    expect(plain.stopReason).toBe('max_tokens');
+    expect(isCutOff(plain.stopReason)).toBe(true);
+    expect(isCutOff('end_turn')).toBe(false);
+    expect(isCutOff('MAX_TOKENS')).toBe(true);
   });
 
   it('schema_enforcement_failed ends a stream with a bad_response', async () => {

@@ -6,7 +6,7 @@ import { HttpError } from '../http/errors.ts';
 import type { Principal, RequestGate } from '../http/types.ts';
 import { newId } from '../ids.ts';
 import type { LlmCompleteRequest, LlmProvider, LlmStreamEvent } from '../llm/types.ts';
-import { LlmError, type LlmTool, type LlmToolCall } from '../llm/types.ts';
+import { isCutOff, LlmError, type LlmTool, type LlmToolCall } from '../llm/types.ts';
 import { errorFields, type Logger, silentLogger } from '../log/logger.ts';
 import type { Tracer } from '../trace/index.ts';
 import type { AssistantLimits } from './history.ts';
@@ -522,6 +522,7 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
           let text = '';
           const calls: LlmToolCall[] = [];
           let stepUsage: { inputTokens?: number; outputTokens?: number } | undefined;
+          let stopReason: string | undefined;
           try {
             for await (const e of events) {
               if (e.type === 'text') {
@@ -537,6 +538,7 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
               } else {
                 model = e.model;
                 stepUsage = e.usage;
+                if (e.stopReason) stopReason = e.stopReason;
               }
             }
           } catch (err) {
@@ -557,6 +559,9 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
           }
           usage.inputTokens += stepUsage?.inputTokens ?? 0;
           usage.outputTokens += stepUsage?.outputTokens ?? 0;
+          // Cut off at the token limit: the text is unfinished and a call may be half-written.
+          const cutOff = isCutOff(stopReason);
+          if (cutOff) calls.length = 0;
 
           const blocks: StoredBlock[] = [];
           if (text !== '') blocks.push({ type: 'text', text });
@@ -568,6 +573,8 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
               input: c.input,
               ...(c.signature ? { signature: c.signature } : {}),
             });
+          const note = 'My reply hit its length limit and was cut off. Ask me to carry on.';
+          if (cutOff) blocks.push({ type: 'text', text: note });
           if (blocks.length === 0) break; // an empty reply ends the turn
           await save(conversation.id, 'assistant', blocks, {
             ...(model ? { model } : {}),
@@ -577,6 +584,10 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
               : {}),
           });
           wroteAssistant = true;
+          if (cutOff) {
+            await sink.send('delta', { text: `\n\n${note}` });
+            break;
+          }
           if (calls.length === 0) break;
 
           const results: StoredBlock[] = [];

@@ -143,6 +143,17 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
       try {
         const result = parseMessage(raw, model);
         served = result.model;
+        // Cut off at maxTokens: JSON for a schema, or a tool call, is incomplete.
+        if (result.stopReason === 'max_tokens' && (req.jsonSchema || result.toolCalls?.length)) {
+          const cut = new LlmError(
+            'bad_response',
+            PROVIDER,
+            'The reply was cut off at the token limit',
+            200,
+          );
+          if (result.usage && hasUsage(result.usage)) cut.usage = result.usage;
+          throw cut;
+        }
         if (
           req.forceTool &&
           !onlyCalled(
