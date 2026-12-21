@@ -41,6 +41,7 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /* The models that accept `fallbacks: "default"`. Any other model (Haiku has
    no fallback; older models predate the scalar form) would get a 400. */
 const FALLBACK_MODELS = new Set([
+  'claude-fable-5-2',
   'claude-fable-5-1',
   'claude-opus-5-6',
   'claude-opus-5-5',
@@ -48,12 +49,15 @@ const FALLBACK_MODELS = new Set([
   'claude-sonnet-5-6',
   'claude-sonnet-5-5',
 ]);
+/* `claude-opus-5-5[1m]` and `claude-sonnet-5-5-20260101` are the same model for these lists. */
+const baseModel = (model: string): string =>
+  model.replace(/\[[^\]]*\]$/, '').replace(/-\d{8}$/, '');
 
 /* Models that return a 400 for a forced `tool_choice` (`any` or `tool`): Fable and Mythos 5.1
-   and later, Opus and Sonnet 5.5 and later. For them `forceTool` becomes `auto` plus a
+   and later, Opus and Sonnet 5.5 and later (later majors too). For them `forceTool` becomes `auto` plus a
    mid-conversation system message naming the tool, and a reply without that call is an error. */
 const NO_FORCED_TOOL =
-  /^claude-(?:(?:fable|mythos)-5-(?:[1-9]|\d\d)|(?:opus|sonnet)-5-(?:[5-9]|\d\d))(?:$|[-@[])/;
+  /^claude-(?:(?:fable|mythos)-(?:5-(?:[1-9]|\d\d)|(?:[6-9]|\d\d)(?:-\d+)?)|(?:opus|sonnet)-(?:5-(?:[5-9]|\d\d)|(?:[6-9]|\d\d)(?:-\d+)?))(?:$|[-@[])/;
 export function acceptsForcedTool(model: string): boolean {
   return !NO_FORCED_TOOL.test(model);
 }
@@ -71,7 +75,7 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
   /* The URL, headers and body both calls send; `stream` is the only difference. */
   function build(req: LlmCompleteRequest, stream: boolean) {
     const model = req.model ?? o.model;
-    const useFallbacks = fallbacks === 'default' && FALLBACK_MODELS.has(model);
+    const useFallbacks = fallbacks === 'default' && FALLBACK_MODELS.has(baseModel(model));
 
     const headers: Record<string, string> = {
       'x-api-key': o.apiKey,
@@ -99,7 +103,7 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
     if (req.forceTool && acceptsForcedTool(model)) {
       body.tool_choice = { type: 'tool', name: req.forceTool };
     } else if (req.forceTool) {
-      body.tool_choice = { type: 'auto' };
+      body.tool_choice = { type: 'auto', disable_parallel_tool_use: true };
       (body.messages as unknown[]).push({
         role: 'system',
         content: `Reply by calling the ${req.forceTool} tool, once, and nothing else.`,
@@ -135,15 +139,18 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
         apiKey: o.apiKey,
         signal: opts?.signal,
       });
+      let served = model;
       try {
         const result = parseMessage(raw, model);
-        if (req.forceTool && !(result.toolCalls ?? []).some((c) => c.name === req.forceTool)) {
-          const missed = new LlmError(
-            'bad_response',
-            PROVIDER,
-            `The model did not call the ${req.forceTool} tool`,
-            200,
-          );
+        served = result.model;
+        if (
+          req.forceTool &&
+          !onlyCalled(
+            req.forceTool,
+            (result.toolCalls ?? []).map((c) => c.name),
+          )
+        ) {
+          const missed = missedTool(req.forceTool);
           if (result.usage && hasUsage(result.usage)) missed.usage = result.usage;
           throw missed;
         }
@@ -161,7 +168,7 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
         if (err instanceof LlmError && err.usage) {
           reportUsage(o.onUsage, {
             provider: PROVIDER,
-            model,
+            model: served,
             usage: err.usage,
             streamed: false,
             ok: false,
@@ -182,7 +189,7 @@ export function createAnthropicClient(o: AnthropicClientOptions): LlmClient<'ant
         apiKey: o.apiKey,
         signal: opts?.signal,
       });
-      yield* readMessageStream(events, model, o.apiKey, o.onUsage);
+      yield* readMessageStream(events, model, o.apiKey, o.onUsage, req.forceTool);
     },
   };
   return traceClient(client, o.tracer, o.model);
@@ -234,7 +241,9 @@ async function* readMessageStream(
   requestedModel: string,
   apiKey: string,
   onUsage: AnthropicClientOptions['onUsage'],
+  forceTool?: string,
 ): AsyncGenerator<LlmStreamEvent> {
+  const called: string[] = [];
   let model = requestedModel;
   let stopReason: string | undefined;
   let usage: LlmUsage = {};
@@ -261,6 +270,7 @@ async function* readMessageStream(
           const tool = typeof payload.index === 'number' ? tools.get(payload.index) : undefined;
           if (tool) {
             tools.delete(payload.index as number);
+            called.push(tool.name);
             yield {
               type: 'tool_call',
               id: tool.id,
@@ -304,6 +314,7 @@ async function* readMessageStream(
           break;
         }
         case 'message_stop':
+          if (forceTool && !onlyCalled(forceTool, called)) throw missedTool(forceTool);
           finished = true;
           reportUsage(onUsage, {
             provider: PROVIDER,
@@ -349,6 +360,12 @@ async function* readMessageStream(
     }
   }
 }
+
+/* With `forceTool`, the reply must call that tool and no other. */
+const onlyCalled = (tool: string, names: readonly string[]): boolean =>
+  names.length > 0 && names.every((n) => n === tool);
+const missedTool = (tool: string): LlmError =>
+  new LlmError('bad_response', PROVIDER, `The model did not call the ${tool} tool`, 200);
 
 /* Opus and Sonnet 5.6: with a JSON schema or a strict tool the output can end without matching it
    (HTTP 200). The reply is discarded, tool calls included, and the caller may ask again. */

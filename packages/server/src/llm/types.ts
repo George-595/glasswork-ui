@@ -92,7 +92,8 @@ export interface LlmCompleteResult<P extends string = LlmProvider> {
 }
 /* One step of a streamed reply: any number of text deltas and tool calls (each call whole,
    once its input is complete), then exactly one done. A failure (including one after some
-   text) is a thrown LlmError, never an event. */
+   text) is a thrown LlmError, never an event, and it can come after tool calls (a schema failure, a
+   missed forced tool): act on the calls only after `done`. */
 export type LlmStreamEvent =
   | { type: 'text'; text: string }
   | ({ type: 'tool_call' } & LlmToolCall)

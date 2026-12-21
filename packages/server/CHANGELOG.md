@@ -7,12 +7,12 @@ A change in behaviour is a minor version and a line here; a change an app must a
 
 Ready for Claude Opus 5.6 and Claude Sonnet 5.6 (released 21 Dec 2026, same prices as the 5.5 models).
 
-- **Changed** `createAnthropicClient`: `fallbacks: 'default'` now also goes to `claude-opus-5-6` and
-  `claude-sonnet-5-6`.
+- **Changed** `createAnthropicClient`: `fallbacks: 'default'` now also goes to `claude-opus-5-6`,
+  `claude-sonnet-5-6` and `claude-fable-5-2`, and to dated and `[1m]` forms of every listed id.
 - **Changed** `forceTool` on a model that returns a 400 for a forced `tool_choice` (Opus and Sonnet 5.5
   and later, Fable and Mythos 5.1 and later): the request sends `tool_choice: auto` plus a
-  mid-conversation system message naming the tool, and `complete()` throws `bad_response` when the reply
-  has no call to that tool. Older models still get the forced `tool_choice`. Before this, `forceTool`
+  mid-conversation system message naming the tool (one call at most), and `complete()` and `stream()`
+  throw `bad_response` unless the reply calls that tool and no other. Older models still get the forced `tool_choice`. Before this, `forceTool`
   on `claude-opus-5-5` or `claude-sonnet-5-5` was a 400. `acceptsForcedTool(model)` is exported.
 - **Changed** a reply that stops with `schema_enforcement_failed` (the 5.6 models, with `jsonSchema` or a
   strict tool) throws `bad_response` on `complete()` and `stream()` instead of returning cut-off JSON.
