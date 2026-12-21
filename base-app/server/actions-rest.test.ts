@@ -114,10 +114,14 @@ describe('action-backed routes', () => {
       ...VERCEL_FRONT_ROUTES,
     ];
     expect(() =>
-      assertAgentComplete(routes, app.services.actions, [
-        ...AGENT_EXEMPT_ROUTES,
-        ...VERCEL_FRONT_ROUTES,
-      ]),
+      assertAgentComplete(
+        routes,
+        app.services.actions,
+        [...AGENT_EXEMPT_ROUTES, ...VERCEL_FRONT_ROUTES],
+        // every exemption has a kind, `covered` names offered actions, and a route bound to an
+        // action no agent is offered is exempt with a reason
+        { strict: true },
+      ),
     ).not.toThrow();
   });
 
