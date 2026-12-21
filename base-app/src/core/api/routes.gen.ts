@@ -53,6 +53,7 @@ export const ACTION_ROUTES = {
   save_view: { method: "POST", path: "/api/actions/save_view", body: "input" },
   search_transactions: { method: "POST", path: "/api/actions/search_transactions", body: "input" },
   send_test_notification: { method: "POST", path: "/api/admin/notifications/test", body: "json" },
+  set_agent_role_cap: { method: "PUT", path: "/api/agent-access/connections/:connectionId/role-cap", body: "json" },
   set_avatar: { method: "PUT", path: "/api/account/avatar", body: "raw", file: "file" },
   show_chart: { method: "POST", path: "/api/actions/show_chart", body: "input" },
   show_diagram: { method: "POST", path: "/api/actions/show_diagram", body: "input" },

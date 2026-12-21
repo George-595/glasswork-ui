@@ -1,7 +1,7 @@
 {
   "name": "@apps/server",
   "private": true,
-  "version": "1.0.60",
+  "version": "1.0.61",
   "type": "module",
   "description": "The shared server core of every app built on the base app: HTTP (router, envelope, security headers, shield, SSE, static, SSR), databases (sqlite, Postgres, MySQL, namespaced migrations), log, mail, storage, ids, schema.",
   "exports": {
@@ -31,9 +31,17 @@
     "./ids": "./src/ids.ts",
     "./register": "./src/register.ts"
   },
+  "bin": {
+    "glasswork-mcp-proof": "./scripts/mcp-oauth-proof.mjs"
+  },
   "sideEffects": false,
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run && node --test scripts/*.test.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/core": "2.5.0",
+    "@modelcontextprotocol/sdk": "1.32.2"
   }
 }

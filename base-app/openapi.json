@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Base app API",
-    "version": "0767b60961c1",
+    "version": "75741aef7bd9",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -4381,6 +4381,19 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                          },
+                          "roleCap": {
+                            "type": "string",
+                            "enum": [
+                              "viewer",
+                              "editor",
+                              "admin"
+                            ],
+                            "description": "the highest role this agent acts as: the default unless the person set one"
+                          },
+                          "capRaised": {
+                            "type": "boolean",
+                            "description": "whether the cap is above the default, so the connection ends within 14 days"
                           }
                         },
                         "required": [
@@ -4390,10 +4403,33 @@
                           "label",
                           "createdAt",
                           "lastUsedAt",
-                          "expiresAt"
+                          "expiresAt",
+                          "roleCap",
+                          "capRaised"
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "defaultRoleCap": {
+                      "type": "string",
+                      "enum": [
+                        "viewer",
+                        "editor",
+                        "admin"
+                      ],
+                      "description": "the cap a connection has until the person sets one"
+                    },
+                    "roleCapOptions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "viewer",
+                          "editor",
+                          "admin"
+                        ]
+                      },
+                      "description": "the caps this person may choose: their own role and below, lowest first"
                     },
                     "ok": {
                       "type": "boolean",
@@ -4403,6 +4439,8 @@
                   "required": [
                     "enabled",
                     "connections",
+                    "defaultRoleCap",
+                    "roleCapOptions",
                     "ok"
                   ]
                 }
@@ -4740,6 +4778,126 @@
                     }
                   },
                   "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "default": {
+            "description": "Any other failure, in the ApiError body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-access/connections/{connectionId}/role-cap": {
+      "put": {
+        "operationId": "set_agent_role_cap",
+        "summary": "Set the role an agent acts as",
+        "description": "Choose the highest role one of your connections acts as: your own role or below, or null for the default. Raising it above the default ends the connection within 14 days.",
+        "tags": [
+          "agent-access"
+        ],
+        "x-effect": "write",
+        "x-role": "viewer",
+        "x-sensitive": false,
+        "x-agent": false,
+        "x-confirm": false,
+        "x-destructive": false,
+        "x-idempotent": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roleCap": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "viewer",
+                          "editor",
+                          "admin"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "roleCap"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "roleCap": {
+                      "type": "string",
+                      "enum": [
+                        "viewer",
+                        "editor",
+                        "admin"
+                      ]
+                    },
+                    "capRaised": {
+                      "type": "boolean"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "roleCap",
+                    "capRaised",
+                    "expiresAt",
                     "ok"
                   ]
                 }

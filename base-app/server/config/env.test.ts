@@ -80,6 +80,39 @@ describe('readServerEnv', () => {
     }
   });
 
+  it('takes AGENT_CLIENT_HOSTS like AGENT_REDIRECT_HOSTS (empty: any https host) and refuses bad values by name', () => {
+    expect(readServerEnv({}).agentClientHosts).toEqual([]);
+    expect(
+      readServerEnv({ AGENT_CLIENT_HOSTS: ' Claude.ai , *.tools.example.com ' }).agentClientHosts,
+    ).toEqual(['claude.ai', '*.tools.example.com']);
+    for (const bad of ['https://claude.ai', 'claude.ai:443', 'claude.ai/x', 'localhost']) {
+      expect(thrownMessage(() => readServerEnv({ AGENT_CLIENT_HOSTS: bad }))).toContain(
+        'AGENT_CLIENT_HOSTS',
+      );
+    }
+  });
+
+  it('takes AGENT_DEV_CLIENT as a flag, off by default, and refuses it in production by name', () => {
+    expect(readServerEnv({}).agentDevClient).toBe(false);
+    expect(readServerEnv({ AGENT_DEV_CLIENT: 'true' }).agentDevClient).toBe(true);
+    expect(thrownMessage(() => readServerEnv({ AGENT_DEV_CLIENT: 'maybe' }))).toContain(
+      'AGENT_DEV_CLIENT',
+    );
+    const production = {
+      NODE_ENV: 'production',
+      AGENT_DEV_CLIENT: 'true',
+      ADMIN_PASSWORD: 'a-long-production-password',
+      ADMIN_EMAIL: 'owner@example.com',
+      DATABASE_URL: 'postgres://u:p@h/db',
+      APP_BASE_URL: 'https://app.example.org',
+      MAIL_TRANSPORT: 'log',
+    };
+    expect(thrownMessage(() => readServerEnv(production))).toContain('AGENT_DEV_CLIENT');
+    // the same production settings without the flag are fine
+    const { AGENT_DEV_CLIENT: _off, ...without } = production;
+    expect(() => readServerEnv(without)).not.toThrow();
+  });
+
   it('rejects a bad timeout and a bad fallbacks switch by name', () => {
     expect(() => readServerEnv({ LLM_TIMEOUT_MS: 'soon' })).toThrow(/LLM_TIMEOUT_MS/);
     expect(() => readServerEnv({ ANTHROPIC_FALLBACKS: 'maybe' })).toThrow(/ANTHROPIC_FALLBACKS/);

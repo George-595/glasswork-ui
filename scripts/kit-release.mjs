@@ -47,6 +47,7 @@ const TEST_ONLY = /\.test\.tsx?$/;
 const RUNTIME = [
   /^src\//,
   /^scripts\/checks\/(?!.*\.test\.mjs$)/,
+  /^scripts\/mcp-oauth-proof\.mjs$/, // the server package's `glasswork-mcp-proof` (its test stays)
   /^css\//,
   /^package\.json$/,
   /^README\.md$/,
@@ -182,6 +183,21 @@ function importsUnderNode(file) {
             .join(' ')}`,
         );
       }
+    }
+    // the proof script the server package ships runs from the unpacked tarball, as an app would run it
+    try {
+      execFileSync(process.execPath, [join(at, 'scripts', 'mcp-oauth-proof.mjs'), '--help'], {
+        cwd: dir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (err) {
+      failed.push(
+        `scripts/mcp-oauth-proof.mjs --help: ${String(err.stderr ?? err.message)
+          .trim()
+          .split('\n')
+          .slice(0, 3)
+          .join(' ')}`,
+      );
     }
     return failed;
   } finally {

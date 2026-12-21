@@ -25,6 +25,12 @@ export interface ServerEnv {
   /** AGENT_REDIRECT_HOSTS: `https:` hosts an agent (an MCP client) may send a person back to after
       they approve it. None by default: only a callback on the person's own computer is allowed. */
   agentRedirectHosts: readonly string[];
+  /** AGENT_CLIENT_HOSTS: hosts a client metadata document may come from (bare host names, "*."
+      allowed, parsed like AGENT_REDIRECT_HOSTS). Empty: any https host, the package default. */
+  agentClientHosts: readonly string[];
+  /** AGENT_DEV_CLIENT=true: pre-register the MCP proof client (development only). Refused at start
+      when the app runs in production. */
+  agentDevClient: boolean;
   /** Extra Host header names answered (only with ALLOW_NON_LOOPBACK=true). */
   publicHosts: readonly string[];
   auth: {
@@ -78,16 +84,14 @@ export class EnvError extends Error {}
 
 /** Bare host names, optionally `*.`-prefixed: no scheme, port, path or user. A malformed entry
     would never match a callback, so refuse it at start rather than fail silently. */
-function agentRedirectHosts(raw: string | undefined): string[] {
+function hostList(name: string, raw: string | undefined): string[] {
   const hosts = (raw ?? '')
     .split(',')
     .map((h) => h.trim().toLowerCase())
     .filter((h) => h !== '');
   for (const h of hosts) {
     if (!/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h)) {
-      throw new EnvError(
-        'AGENT_REDIRECT_HOSTS must be host names only (no scheme, port or path; "*." allowed)',
-      );
+      throw new EnvError(`${name} must be host names only (no scheme, port or path; "*." allowed)`);
     }
   }
   return hosts;
@@ -177,6 +181,11 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
       ...vercelHosts,
     ]),
   ];
+  // The dev client signs in without a published client document: never with a production app.
+  const agentDevClient = flag('AGENT_DEV_CLIENT', read('AGENT_DEV_CLIENT'), false);
+  if (agentDevClient && production) {
+    throw new EnvError('AGENT_DEV_CLIENT is for development only and is refused in production');
+  }
   const apiPort = wholeNumber('API_PORT', read('API_PORT'), DEFAULT_PORT, 1, 65_535);
 
   const webPort = wholeNumber('WEB_PORT', read('WEB_PORT'), 5173, 1, 65_535);
@@ -198,7 +207,9 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
       read('ALLOW_SQLITE_ON_VERCEL'),
     ),
     publicHosts,
-    agentRedirectHosts: agentRedirectHosts(read('AGENT_REDIRECT_HOSTS')),
+    agentRedirectHosts: hostList('AGENT_REDIRECT_HOSTS', read('AGENT_REDIRECT_HOSTS')),
+    agentClientHosts: hostList('AGENT_CLIENT_HOSTS', read('AGENT_CLIENT_HOSTS')),
+    agentDevClient,
     trustProxy: flag('TRUST_PROXY', read('TRUST_PROXY'), vercel),
     originKey: read('ORIGIN_KEY')?.trim() || undefined,
     auth: {

@@ -132,9 +132,16 @@ export async function createApp(
       ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.appBaseUrl).hostname),
     ...(opts.outputCheck ? { outputCheck: opts.outputCheck } : {}),
     jobs: { pollMs: env.jobs.pollMs, concurrency: env.jobs.concurrency, log },
-    // agent access: the proxy-aware address its sign-in limits count by, and the https hosts an
-    // agent may send a person back to (none by default: only the person's own computer)
-    agentAccess: { ip: clientIp, redirectHosts: env.agentRedirectHosts },
+    // agent access: the proxy-aware address its sign-in limits count by, the https hosts an
+    // agent may send a person back to (none by default: only the person's own computer), the hosts
+    // a client's metadata document may come from (empty: any https host) and the development
+    // proof client (AGENT_DEV_CLIENT, refused in production by the env)
+    agentAccess: {
+      ip: clientIp,
+      redirectHosts: env.agentRedirectHosts,
+      clientHosts: env.agentClientHosts,
+      devClient: env.agentDevClient,
+    },
     log,
     // after-commit hooks and the realtime hub report here; neither ever fails a request
     onError: (err) => log.warn('after-commit or realtime hook failed', errorFields(err)),

@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { type AgentAuditEntry, type AgentConnection, ApiError, api, useApiQuery } from '~/core/api';
+import {
+  type AgentAuditEntry,
+  type AgentConnection,
+  ApiError,
+  api,
+  type Role,
+  useApiQuery,
+} from '~/core/api';
 import { useHydrated } from '~/core/hooks';
 import { useSettings } from '~/core/settings';
 import {
@@ -11,7 +18,9 @@ import {
   DataTable,
   DescriptionList,
   EmptyState,
+  FormField,
   Heading,
+  NativeSelect,
   Notice,
   Page,
   Panel,
@@ -30,6 +39,10 @@ import { formatDateTime } from '~/core/utils';
    - A connection is one approval on the consent page (`/connect/agent`): the agent's name, its
      address, when it was made, last used and when it ends (90 days). Revoke ends it and every
      token of it at once.
+   - "Acts as": the highest role this connection's agent acts as, an editor unless the person
+     chooses (their own role at most, never above). Raising it above the default ends the
+     connection within 14 days, and an admin-capped agent can read email addresses, the audit log
+     and sent mail, so the words say so beside the choice. It never lifts what is sensitive.
    - An agent starts read-only. Per connection, a switch per write the person could run and an
      agent may ever run (sensitive actions, ones that ask first and anything above an agent's
      role are not offered). A switch applies at once; the server checks it again on every call.
@@ -57,6 +70,8 @@ const CODE_NOTE: Record<string, string> = {
   needs_approval: 'Needs your approval in the app',
   unknown_tool: 'Not available to agents',
 };
+
+const ROLE_LABEL: Record<Role, string> = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
 
 function hostOf(clientId: string): string {
   try {
@@ -102,6 +117,8 @@ export default function AgentAccessPage() {
                     <Connection
                       key={c.id}
                       connection={c}
+                      defaultCap={d.defaultRoleCap}
+                      capOptions={d.roleCapOptions}
                       onEnded={() => {
                         connections.reload();
                         audit.reload();
@@ -187,7 +204,17 @@ function NoConnections() {
   );
 }
 
-function Connection({ connection, onEnded }: { connection: AgentConnection; onEnded: () => void }) {
+function Connection({
+  connection,
+  defaultCap,
+  capOptions,
+  onEnded,
+}: {
+  connection: AgentConnection;
+  defaultCap: Role;
+  capOptions: Role[];
+  onEnded: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const host = hostOf(connection.clientId);
   return (
@@ -211,7 +238,18 @@ function Connection({ connection, onEnded }: { connection: AgentConnection; onEn
           { term: 'Ends', detail: formatDateTime(connection.expiresAt) },
         ]}
       />
-      <Writes connectionId={connection.id} name={connection.label} />
+      <ActsAs
+        connection={connection}
+        defaultCap={defaultCap}
+        options={capOptions}
+        onChanged={onEnded}
+      />
+      <Writes
+        key={connection.roleCap}
+        connectionId={connection.id}
+        name={connection.label}
+        cap={connection.roleCap}
+      />
       <div>
         <Button variant="outline" onClick={() => setConfirming(true)}>
           Disconnect {connection.label}
@@ -243,11 +281,71 @@ function Connection({ connection, onEnded }: { connection: AgentConnection; onEn
   );
 }
 
+/* The highest role this agent acts as. A native select; a change applies at once, and the page
+   reloads so the end date and the list of writes follow it. */
+function ActsAs({
+  connection,
+  defaultCap,
+  options,
+  onChanged,
+}: {
+  connection: AgentConnection;
+  defaultCap: Role;
+  options: Role[];
+  onChanged: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const cap = connection.roleCap;
+  // a cap the person's own role no longer reaches is still shown, so the select never lies
+  const choices = options.includes(cap) ? options : [...options, cap];
+  async function change(next: Role) {
+    setSaving(true);
+    try {
+      // the default is stored as "no cap of its own", so it follows the app's default later
+      await api.setAgentRoleCap(connection.id, next === defaultCap ? null : next);
+      toast.success(`${connection.label} acts as ${ROLE_LABEL[next]}`);
+    } catch (err) {
+      toast.error('Couldn’t change that', {
+        description: err instanceof ApiError ? err.message : 'Try again in a moment.',
+      });
+    } finally {
+      setSaving(false);
+      onChanged();
+    }
+  }
+  return (
+    <Stack gap={3}>
+      <FormField
+        label="Acts as"
+        description={`Sensitive actions are never available to an agent. Raising it above ${ROLE_LABEL[defaultCap]} ends this connection within 14 days.`}
+      >
+        <NativeSelect
+          value={cap}
+          disabled={saving}
+          onChange={(e) => void change(e.target.value as Role)}
+        >
+          {choices.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABEL[r]}
+              {r === defaultCap ? ' (default)' : ''}
+            </option>
+          ))}
+        </NativeSelect>
+      </FormField>
+      {cap === 'admin' && (
+        <Notice tone="warning" title="This agent acts as an admin">
+          As Admin it can read people’s email addresses, the audit log and sent mail.
+        </Notice>
+      )}
+    </Stack>
+  );
+}
+
 /* The writes this person could allow, each a switch that applies at once. */
-function Writes({ connectionId, name }: { connectionId: string; name: string }) {
+function Writes({ connectionId, name, cap }: { connectionId: string; name: string; cap: Role }) {
   const query = useApiQuery(
     () => api.agentGrants(connectionId).then((r) => r.writes),
-    connectionId,
+    `${connectionId}:${cap}`,
   );
   return (
     <Stack gap={3}>

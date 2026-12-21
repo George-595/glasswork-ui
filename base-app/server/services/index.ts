@@ -86,10 +86,18 @@ export function createServices(deps: {
   /** Streams per user and how often open streams re-check their session (tests turn these down). */
   realtime?: { maxConnectionsPerUser?: number; revalidateMs?: number };
   /** Agent access (services/agent-access.ts): the app's proxy-aware client address, the https hosts
-      a client may return to, and, in tests, plain-http client ids served locally. */
+      a client may return to, the hosts its metadata document may come from, the development proof
+      client, and, in tests, plain-http client ids served locally. */
   agentAccess?: Pick<
     AgentAccessOptions,
-    'ip' | 'redirectHosts' | 'allowHttpClientIds' | 'fetchDoc' | 'callsPerMinute' | 'now'
+    | 'ip'
+    | 'redirectHosts'
+    | 'clientHosts'
+    | 'devClient'
+    | 'allowHttpClientIds'
+    | 'fetchDoc'
+    | 'callsPerMinute'
+    | 'now'
   >;
   /** Compares each action's web result with its declared `output` (docs/CONTRACT.md 1c): 'throw'
       in tests, 'log' in development, 'off' (the default) in production. The MCP door always
