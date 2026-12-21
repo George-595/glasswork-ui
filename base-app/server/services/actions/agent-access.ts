@@ -71,6 +71,18 @@ const AUDIT_ENTRY = {
 const connectionNotFound = () =>
   new ServiceError('not_found', 'connection_not_found', 'This connection is not found.');
 
+const EFFECTS = ['read', 'visual', 'write'] as const;
+const OUTCOMES = ['ok', 'invalid', 'refused', 'error'] as const;
+/** An unknown stored effect is shown as a write (the one that asks most of a reader). */
+function effectOf(v: string): (typeof EFFECTS)[number] {
+  return (EFFECTS as readonly string[]).includes(v) ? (v as (typeof EFFECTS)[number]) : 'write';
+}
+/** An unknown stored outcome is shown as an error, never hidden. */
+function outcomeOf(v: string | null): (typeof OUTCOMES)[number] | null {
+  if (v === null) return null;
+  return (OUTCOMES as readonly string[]).includes(v) ? (v as (typeof OUTCOMES)[number]) : 'error';
+}
+
 export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
   const { access } = deps;
   const { store, oauth } = access;
@@ -371,9 +383,9 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
           id: e.id,
           connectionId: e.connectionId,
           action: e.action,
-          // the store keeps both as text; it only ever writes the values the schema lists
-          effect: e.effect as 'read' | 'visual' | 'write',
-          outcome: e.outcome as 'ok' | 'invalid' | 'refused' | 'error' | null,
+          // the store keeps both as text: a value the schema does not list reads as the safest one
+          effect: effectOf(e.effect),
+          outcome: outcomeOf(e.outcome),
           code: e.code,
           at: e.at,
         })),

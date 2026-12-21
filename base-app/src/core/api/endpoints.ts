@@ -89,8 +89,8 @@ import { ApiError, apiGet, apiPost } from './client';
 async function loadStream(signal?: AbortSignal): Promise<typeof import('./stream')> {
   try {
     return await import('./stream');
-  } catch (err) {
-    if (signal?.aborted) throw err;
+  } catch {
+    if (signal?.aborted) throw new DOMException('The request was stopped.', 'AbortError');
     throw new ApiError(0, 'network', 'The API could not be reached. Check the connection.');
   }
 }
