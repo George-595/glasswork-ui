@@ -243,7 +243,7 @@ describe.skipIf(!target)('the MCP door, driven by the official clients', () => {
           `resource_metadata="${h.origin}/.well-known/oauth-protected-resource/api/mcp"`,
         );
         // the SDK's own next call fails too (its refresh token died with the connection)
-        await expect(third.callTool('list_notes', {})).rejects.toThrow();
+        await expect(third.callTool('list_notes', {})).rejects.toThrow(/.+/);
       } finally {
         await third.close().catch(() => undefined);
       }

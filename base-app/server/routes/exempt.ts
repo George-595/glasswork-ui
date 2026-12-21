@@ -358,6 +358,13 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
       'the person withdraws a write grant: managing agent access is the person’s own call, so not offered to agents',
   },
   {
+    method: 'PUT',
+    path: '/api/agent-access/connections/:connectionId/role-cap',
+    kind: 'mechanism',
+    reason:
+      'the person sets the role one of their agent connections acts as: managing agent access is the person’s own call, so not offered to agents',
+  },
+  {
     method: 'GET',
     path: '/api/agent-access/audit',
     kind: 'mechanism',

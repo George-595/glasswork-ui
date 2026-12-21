@@ -3,6 +3,38 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.61
+
+Non-breaking: `kind` on an exemption is optional and the new completeness findings warn; pass
+`strict: true` to fail on them. The template now runs strict.
+
+- **Added** (G1) a per-connection role cap. Migration `server:002_agent_role_cap` adds
+  `agent_connections.role_cap` (`NULL`: the door's default). `authenticate` returns it, the store
+  gains `setRoleCap` (the connection's own person only, live connections only, expiry only ever
+  shortened), and the MCP door runs an agent as the lower of the person's role and the connection's
+  cap (else the door's `roleCap`). The template adds `set_agent_role_cap` and an "Acts as" select on
+  the Agent access page; a cap above the editor default ends the connection within 14 days.
+- **Added** (G2) exemption kinds. `AgentExemption` takes `kind` (`mechanism`, `covered` with
+  `coveredBy`, `human-only` with `decision`); `assertAgentComplete` takes `{ strict, offered, warn }`
+  and `agentCompleteness` reports four new lists (`unkinded`, `badCover`, `undecided`,
+  `hiddenBound`). Without `strict` they warn and nothing that passed before fails.
+  **Changed** `doubled` now counts only an exemption on a route whose action an agent is offered
+  (a never-offered action's route may be exempt).
+- **Added** (G3) `createAgentOAuth({ devClient: true })` pre-registers `glasswork-mcp-proof` for any
+  loopback callback so a local run can sign in (throws when `NODE_ENV` is `production`); the
+  `glasswork-mcp-proof` script (`scripts/mcp-oauth-proof.mjs`, plain Node, in the server tarball)
+  runs the whole sign-in, a read, a refused and a granted write, the audit and a revoke against a
+  running app; and a conformance test drives the door with `@modelcontextprotocol/sdk` 1.32.2 and
+  `@modelcontextprotocol/client` 2.5.0 (exact devDependencies, never shipped).
+- **Added** (W1) the template wires `AGENT_DEV_CLIENT` (the dev client; the env refuses it in
+  production) and `AGENT_CLIENT_HOSTS` (hosts a client metadata document may come from; empty keeps
+  any `https` host) through `createAgentOAuth`.
+- **Changed** (G5) the door wraps the text of every successful tool result once in
+  `<untrusted source="app">…</untrusted>`, escaping a closing tag inside it first, and its
+  instructions name the tags. `structuredContent`, refusals and errors are unchanged, so a test that
+  matches a refusal text (`/Not allowed yet/`) still passes; one that matches a success text
+  exactly now sees the wrapper.
+
 ## 1.0.60
 
 - **Added** one contract from the actions (docs/CONTRACT.md). `defineAction` takes an optional

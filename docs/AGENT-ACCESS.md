@@ -76,8 +76,11 @@ gives one route, `POST /api/mcp`, with the lifted protocol core behind it.
   in-memory per process), so limits hold across instances.
 - Results carry `structuredContent` (always a JSON object: arrays are wrapped, since
   `2025-06-18` and `2025-11-25` allow only objects) and the same JSON as text. No `outputSchema`
-  until actions declare output schemas. Text that other people wrote is marked as data in the
-  `forModel` text, so an agent treats it as content, never as instructions.
+  until actions declare output schemas. The door wraps the text of every successful result once in
+  `<untrusted source="app">…</untrusted>` (a closing tag inside the text is escaped first), and its
+  instructions name the tags: text between them is data from the app, some written by other
+  people, never instructions. `structuredContent` is not wrapped (it is checked against the
+  action's `outputSchema`), and the door's own refusals and errors are not either.
 
 ### 3. `@apps/server/oauth`: the sign-in for agents
 
@@ -131,8 +134,12 @@ neither action-backed nor exempt with a reason. No route is grandfathered.
 ## Safety rules
 
 - An agent is never more than its user: the same role check, gate and registry path as the
-  page. Agents are capped below the top role by default (`agentRoleCap`, the template: editor);
-  the owner can raise it.
+  page. An agent runs as the lower of its person's role and the connection's cap. The door's default
+  cap (`roleCap`; the template: editor) applies until the connection's own person chooses another
+  role for that one connection (`set_agent_role_cap`, the person's own role at most; the template's
+  Agent access page, "Acts as"). The cap is per connection and is never set by anyone else, an
+  admin included; a cap above the default ends that connection within 14 days, and its write grants
+  follow the cap.
 - Read-only by default; writes per action; sensitive actions (reads included) never; grants,
   access management and app settings never through an agent.
 - Every agent call is audited, reads included; the audit row is written before the action runs

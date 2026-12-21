@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type Harness, pkce, startHarness } from '../../tests/agent-harness.ts';
-import { TEST_TARGETS } from '../db/test-databases.ts';
-import type { DbClient } from '../db/types.ts';
-import { createAgentOAuth, DEV_PROOF_CLIENT_ID } from './index.ts';
+import { TEST_TARGETS } from '../src/db/test-databases.ts';
+import type { DbClient } from '../src/db/types.ts';
+import { createAgentOAuth, DEV_PROOF_CLIENT_ID } from '../src/oauth/index.ts';
+import { type Harness, pkce, startHarness } from './agent-harness.ts';
 
 /* `devClient`: a pre-registered client for a local run, never for production. */
 
