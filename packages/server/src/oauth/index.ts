@@ -38,6 +38,9 @@ import { createToken } from './token.ts';
      - the MCP door takes `resourceMetadataUrl: oauth.urls.protectedResourceMetadata`, and the
        same `store` (`authenticate`, `grants`, `audit`, `limit`). */
 
+/** The client id `devClient` pre-registers. */
+export const DEV_PROOF_CLIENT_ID = 'glasswork-mcp-proof';
+
 export interface AgentOAuthOptions {
   db: DbClient;
   /** The store the door also uses: it counts the token endpoint's calls too. */
@@ -79,12 +82,22 @@ export interface AgentOAuthOptions {
   /** TESTS ONLY: accept `http:` client ids with ports, for a document served from 127.0.0.1.
       Refused (it throws) when `NODE_ENV` is `production`. */
   allowHttpClientIds?: boolean;
+  /** DEVELOPMENT ONLY: pre-register `DEV_PROOF_CLIENT_ID` ("MCP proof (development)", any loopback
+      callback), so a local run can complete the sign-in without a public client metadata
+      document. An `https:` callback still needs `redirectHosts`. Refused (it throws) when
+      `NODE_ENV` is `production`. */
+  devClient?: boolean;
 }
 
 export function createAgentOAuth(options: AgentOAuthOptions) {
   if (options.allowHttpClientIds === true && process.env.NODE_ENV === 'production') {
     throw new Error(
       'createAgentOAuth: allowHttpClientIds is for tests and is refused in production',
+    );
+  }
+  if (options.devClient === true && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'createAgentOAuth: devClient is for local development and is refused in production',
     );
   }
   if (typeof options.ip !== 'function') {
@@ -95,6 +108,12 @@ export function createAgentOAuth(options: AgentOAuthOptions) {
   const scope = options.scope ?? DEFAULT_SCOPE;
   const now = options.now ?? (() => new Date());
   const prefix = options.tokenPrefix ?? 'app_';
+  const clients: Record<string, PreRegisteredClient> = {
+    ...(options.devClient === true
+      ? { [DEV_PROOF_CLIENT_ID]: { name: 'MCP proof (development)', redirectUris: null } }
+      : {}),
+    ...options.clients,
+  };
   const urls: AgentOAuthUrls = agentOAuthUrls(origin, mcpPath, options.consentPath);
   const core: OAuthCore = {
     db: options.db,
@@ -116,7 +135,7 @@ export function createAgentOAuth(options: AgentOAuthOptions) {
       fetchDoc: options.fetchDoc ?? createClientDocFetcher(),
       now,
       rules: { clientHosts: options.clientHosts, allowHttpClientIds: options.allowHttpClientIds },
-      preRegistered: options.clients,
+      preRegistered: clients,
       newId: () => newId(),
     }),
   };

@@ -14,7 +14,7 @@ write ... I can restrict those as of and when I want to ... all to be read-only 
 | Home OS `services/actions/define.ts`, `guard.ts` | actors (`agent` on behalf of a user), redaction, audit rows committed before the run, approvals | the ideas only: `guard.ts` is a port of an Apache-2.0 project and full of house rules, so the package writes its own from the contract |
 | Template `server/services/actions/define.ts` | `defineAction` (name, title, description, effect, role, confirm, input schema, run), registry, `POST /api/actions/:name` | moves into the package as the contract |
 | MCP spec 2026-07-28 | stateless requests, `_meta` version, CIMD recommended, dynamic registration optional | target version, legacy handshake kept for older clients; dynamic client registration is deprecated there, so CIMD only |
-| MCP TypeScript SDK | v2 is beta; v1 stable | not a runtime dependency (beta, adds a dependency tree to a public no-dependency package); the v1 client is a pinned devDependency for a conformance test |
+| MCP TypeScript SDK | v1 (`@modelcontextprotocol/sdk`) speaks up to 2025-11-25; v2 (`@modelcontextprotocol/client` and `core`, Apache-2.0) is the stable release line and implements 2026-07-28 | neither is a runtime dependency (each adds a dependency tree to a package that has none for this); both clients are exact-pinned devDependencies of `packages/server`, used by one test, `tests/mcp-conformance.test.ts`, so the door is driven by a client we did not write in each protocol era |
 
 What Home OS lacks and this adds: per-action write grants, read-only by default, per-connection
 consent, and a check that nothing a person can do is missing a tool.
@@ -147,7 +147,7 @@ neither action-backed nor exempt with a reason. No route is grandfathered.
 1. **M2a** `@apps/server/actions`: the contract (with `http` bindings, `sensitive`, `agent`,
    `redact`, `fileInput`) moves into the package; the template's routes become actions.
 2. **M2b** `@apps/server/mcp`: protocol core and route (bearer only), grants and audit as
-   interfaces, a database-backed limiter; conformance test with the official v1 client.
+   interfaces, a database-backed limiter; conformance test with both official clients (v1 for the handshake era, v2 for 2026-07-28; `tests/mcp-conformance.test.ts`, signed in as the `devClient`).
 3. **M2c** (merged: part 1 the package side, #99; part 2 `base-app` wired, #100, `server/agent-access.e2e.test.ts`, the consent page `/connect/agent`
    and Agent access `/account/agents`) `@apps/server/oauth` and the package-owned migrations; consent and Agent access pages
    in the template; end-to-end test: a client registers by CIMD, signs in as a test user, lists

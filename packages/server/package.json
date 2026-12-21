@@ -31,9 +31,17 @@
     "./ids": "./src/ids.ts",
     "./register": "./src/register.ts"
   },
+  "bin": {
+    "glasswork-mcp-proof": "./scripts/mcp-oauth-proof.mjs"
+  },
   "sideEffects": false,
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run && node --test scripts/*.test.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/core": "2.5.0",
+    "@modelcontextprotocol/sdk": "1.32.2"
   }
 }
