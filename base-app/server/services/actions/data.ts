@@ -1,3 +1,4 @@
+import { dateTime } from '@apps/server/schema';
 import type { Category, TransactionStatus, TransactionsQuery } from '../../../shared/api.ts';
 import type { DataService } from '../data.ts';
 import type { ViewsService } from '../views.ts';
@@ -18,6 +19,85 @@ const list = (values: readonly string[] | undefined): string[] | undefined =>
         .map((v) => v.trim())
         .filter((v) => v !== '')
     : undefined;
+
+/* One transaction, and the two replies of list_transactions: with no table parameter every
+   transaction (`{ transactions }`), with any of them one page with its total and facet counts.
+   Both branches refuse unknown fields, so a page is never mistaken for the plain list and a
+   checker that keeps the first matching branch cannot strip the page's total. */
+const TRANSACTION = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    date: dateTime(),
+    customer: { type: 'string' },
+    description: { type: 'string' },
+    category: { type: 'string', enum: ['Software', 'Hardware', 'Services', 'Travel', 'Office'] },
+    amountMinor: { type: 'integer', description: 'pence' },
+    currency: { type: 'string', enum: ['GBP'] },
+    status: { type: 'string', enum: ['paid', 'pending', 'failed', 'refunded'] },
+  },
+  required: [
+    'id',
+    'date',
+    'customer',
+    'description',
+    'category',
+    'amountMinor',
+    'currency',
+    'status',
+  ],
+  additionalProperties: false,
+} as const;
+
+const count = { type: 'integer' } as const;
+const FACETS = {
+  type: 'object',
+  properties: {
+    status: {
+      type: 'object',
+      properties: { paid: count, pending: count, failed: count, refunded: count },
+      required: ['paid', 'pending', 'failed', 'refunded'],
+      additionalProperties: false,
+    },
+    category: {
+      type: 'object',
+      properties: {
+        Software: count,
+        Hardware: count,
+        Services: count,
+        Travel: count,
+        Office: count,
+      },
+      required: ['Software', 'Hardware', 'Services', 'Travel', 'Office'],
+      additionalProperties: false,
+    },
+  },
+  required: ['status', 'category'],
+  additionalProperties: false,
+} as const;
+
+const TRANSACTIONS_OUTPUT = {
+  anyOf: [
+    {
+      type: 'object',
+      properties: { transactions: { type: 'array', items: TRANSACTION } },
+      required: ['transactions'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      properties: {
+        transactions: { type: 'array', items: TRANSACTION },
+        total: { type: 'integer', description: 'rows matching every filter' },
+        page: { type: 'integer' },
+        pageSize: { type: 'integer' },
+        facets: FACETS,
+      },
+      required: ['transactions', 'total', 'page', 'pageSize', 'facets'],
+      additionalProperties: false,
+    },
+  ],
+} as const;
 
 export function dataActions(deps: { data: DataService; views: ViewsService }): Action[] {
   const { data, views } = deps;
@@ -44,6 +124,7 @@ export function dataActions(deps: { data: DataService; views: ViewsService }): A
         },
         additionalProperties: false,
       },
+      output: TRANSACTIONS_OUTPUT,
       async run(_ctx, i) {
         // No table parameter at all: everything, as the dashboard's table has always had it.
         if (Object.keys(i).length === 0) return { transactions: await data.transactions() };

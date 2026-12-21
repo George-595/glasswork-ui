@@ -91,6 +91,10 @@ export function createServices(deps: {
     AgentAccessOptions,
     'ip' | 'redirectHosts' | 'allowHttpClientIds' | 'fetchDoc' | 'callsPerMinute' | 'now'
   >;
+  /** Compares each action's web result with its declared `output` (docs/CONTRACT.md 1c): 'throw'
+      in tests, 'log' in development, 'off' (the default) in production. The MCP door always
+      checks. */
+  outputCheck?: 'off' | 'log' | 'throw';
   /** Tests only: the forgot-password floor and the credential rate limits. */
   credentialTuning?: Pick<CredentialsDeps, 'forgotMinMs' | 'limits' | 'sleep'>;
 }) {
@@ -199,17 +203,24 @@ export function createServices(deps: {
      actions need the agent service, so they reach it through a closure that is only called
      when an action runs. */
   let agent: ReturnType<typeof createAgentService>;
-  actions = createActionRegistry([
-    ...createActions({ data, views }),
-    ...dataActions({ data, views }),
-    ...userActions({ data }),
-    ...notificationActions({ notifications }),
-    ...platformActions({ settings, outbox: realOutbox, jobs }),
-    ...accountActions({ account, files }),
-    ...fileActions({ files }),
-    ...conversationActions({ agent: () => agent }),
-    ...agentAccessActions({ access: agentAccess }),
-  ]);
+  actions = createActionRegistry(
+    [
+      ...createActions({ data, views }),
+      ...dataActions({ data, views }),
+      ...userActions({ data }),
+      ...notificationActions({ notifications }),
+      ...platformActions({ settings, outbox: realOutbox, jobs }),
+      ...accountActions({ account, files }),
+      ...fileActions({ files }),
+      ...conversationActions({ agent: () => agent }),
+      ...agentAccessActions({ access: agentAccess }),
+    ],
+    {
+      ...(deps.outputCheck ? { outputCheck: deps.outputCheck } : {}),
+      onOutputMismatch: (action, error) =>
+        log.warn('action result does not match its output schema', { action, error }),
+    },
+  );
   agent = createAgentService({ db, llm, actions: assistantRegistry(actions) });
   return {
     auth,

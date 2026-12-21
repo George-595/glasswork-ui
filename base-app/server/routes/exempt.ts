@@ -134,6 +134,12 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
 
   {
     method: 'GET',
+    path: '/api/openapi.json',
+    reason: 'the description of the API; agents read tools over MCP',
+  },
+
+  {
+    method: 'GET',
     path: '/api/db/ping',
     reason: 'an operator’s database probe; nothing a person acts on',
   },

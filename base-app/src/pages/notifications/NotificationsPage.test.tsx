@@ -121,6 +121,8 @@ describe('Inbox', () => {
     const api = mockApi({
       routes: { 'POST /api/notifications/ntf-1/read': { body: { ok: true, unreadCount: 1 } } },
     });
+    // the typed action client loads on first use; load it now so the click is not racing a module
+    await import('~/core/api/actions');
     await mount();
     await click(buttonNamed('Mark as read: New sign-in to your account'));
     await flush(3);

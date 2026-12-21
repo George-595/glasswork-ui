@@ -20,6 +20,8 @@ async function main(): Promise<void> {
   const { log, db, services, server, dev } = await createApp(env, {
     schema: 'migrate',
     ssr: env.ssr,
+    // a result that drifts from its declared output is logged in development, not in production
+    outputCheck: env.production ? 'off' : 'log',
   });
 
   // In development the one server is the app: Vite's modules, the server-rendered pages and /api,
