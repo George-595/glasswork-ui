@@ -109,7 +109,11 @@ export function createRoutes(
     ...actionRoutes(services.actions, {
       ip: clientIp,
       ...(services.observe
-        ? { tracer: services.observe.tracer, errors: services.observe.errors }
+        ? {
+            tracer: services.observe.tracer,
+            errors: services.observe.errors,
+            recent: services.observe.recent,
+          }
         : {}),
       mapError: toHttp,
       sessionToken: (ctx) => sessionToken(ctx.req.headers.cookie),

@@ -285,6 +285,26 @@ describe('fromOtelApi with a real context manager', () => {
     }
   });
 
+  it('withSpan makes the span active in OTel context without ending it', async () => {
+    api.context.setGlobalContextManager(new TestContextManager());
+    try {
+      const { api: a, recorded } = fakeApi();
+      const tracer = fromOtelApi(a, { name: 't' });
+      const root = tracer.startSpan('GET /a', { kind: 'server', parent: null });
+      await tracer.withSpan(root, async () => {
+        await new Promise((r) => setTimeout(r, 2));
+        expect(tracer.activeContext()?.spanId).toBe(root.spanContext().spanId);
+        tracer.startSpan('job x').end();
+      });
+      expect(tracer.activeContext()).toBeNull();
+      expect(recorded.map((r) => r.ended)).toEqual([0, 1]);
+      const parent = api.trace.getSpan(recorded[1]!.context as api.Context);
+      expect(parent?.spanContext().spanId).toBe(root.spanContext().spanId);
+    } finally {
+      api.context.disable();
+    }
+  });
+
   it('an explicit parent context becomes the OTel parent', () => {
     const { api: a, recorded } = fakeApi();
     const tracer = fromOtelApi(a, { name: 't' });

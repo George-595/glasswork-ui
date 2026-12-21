@@ -151,6 +151,75 @@ for (const target of TEST_TARGETS) {
       expect(sent).toHaveLength(4);
     });
 
+    it('S6: two runs on two connections never exceed the cap, even while a send is in flight', async () => {
+      await raise(2);
+      clock = new Date(T0.getTime() + MIN);
+      let release: () => void = () => {};
+      const gate = new Promise<void>((r) => {
+        release = r;
+      });
+      let started: () => void = () => {};
+      const inFlight = new Promise<void>((r) => {
+        started = r;
+      });
+      const slow: AlertSink = {
+        name: 'slow',
+        send: async (b) => {
+          sent.push(b);
+          started();
+          await gate;
+          return 'sent';
+        },
+      };
+      const make = (db: DbClient) =>
+        errorDelivery({
+          db,
+          app: 'a',
+          sinks: [slow],
+          rules: { dailyMessageCap: 1, maxBatch: 1 },
+          quietHours: async () => null,
+          link: () => null,
+          enqueue,
+          now: () => clock,
+        });
+      const second = await createDbClient(t.url);
+      try {
+        const a = make(t.db);
+        const b = make(target.driver === 'sqlite' ? t.db : second);
+        const first = a.job.run(undefined, ctx);
+        await inFlight;
+        await b.job.run(undefined, ctx); // starts while A's batch is `sending`
+        release();
+        await first;
+        expect(sent).toHaveLength(1);
+        expect(await statuses()).toEqual({ sent: 1, pending: 1 });
+        // and two runs that start together: at most one message, whoever wins
+        await t.db.execute(
+          "UPDATE error_alerts SET status = 'pending', batch_id = NULL, claimed_at = NULL, finished_at = NULL",
+        );
+        sent = [];
+        const quick: AlertSink = { name: 'q', send: async (x) => (sent.push(x), 'sent') };
+        const mk = (db: DbClient) =>
+          errorDelivery({
+            db,
+            app: 'a',
+            sinks: [quick],
+            rules: { dailyMessageCap: 1, maxBatch: 1 },
+            quietHours: async () => null,
+            link: () => null,
+            enqueue,
+            now: () => clock,
+          });
+        await Promise.all([
+          mk(t.db).job.run(undefined, ctx),
+          mk(target.driver === 'sqlite' ? t.db : second).job.run(undefined, ctx),
+        ]);
+        expect(sent.length).toBeLessThanOrEqual(1);
+      } finally {
+        await second.close();
+      }
+    });
+
     it('a stale sending row is failed on every database', async () => {
       await raise(1);
       await t.db.execute(

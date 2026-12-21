@@ -47,14 +47,32 @@ export async function recentBatches(
   return rows.map((r) => ({ failed: r.s === 'failed', at: iso(r.f) }));
 }
 
-/** Messages (distinct batches, sent or failed) finished since `start`. */
-export async function messagesSince(db: DbExecutor, start: Date): Promise<number> {
+/** Messages claimed since `start`: distinct batches `sending`, `sent` or `failed`, other than
+    `except` (the caller's own claim). A batch counts from the moment it is claimed, so two runs
+    that overlap each see the other. */
+export async function messagesSince(
+  db: DbExecutor,
+  start: Date,
+  except: string | null = null,
+): Promise<number> {
   const [row] = await db.query(
     `SELECT COUNT(DISTINCT batch_id) AS c FROM error_alerts
-     WHERE status IN ('sent', 'failed') AND batch_id IS NOT NULL AND finished_at >= ?`,
-    [start],
+     WHERE status IN ('sending', 'sent', 'failed') AND batch_id IS NOT NULL AND claimed_at >= ?
+       ${except === null ? '' : 'AND batch_id <> ?'}`,
+    except === null ? [start] : [start, except],
   );
   return Number(row?.c ?? 0);
+}
+
+/** Gives a claim back, only while it is still `sending` and nothing was sent: the rows are
+    pending again and not counted as an attempt. */
+export async function release(db: DbExecutor, batchId: string, now: Date): Promise<void> {
+  await db.execute(
+    `UPDATE error_alerts SET status = 'pending', batch_id = NULL, claimed_at = NULL,
+       attempts = attempts - 1, updated_at = ?
+     WHERE batch_id = ? AND status = 'sending'`,
+    [now, batchId],
+  );
 }
 
 export async function dueIds(db: DbExecutor, now: Date, limit: number): Promise<string[]> {

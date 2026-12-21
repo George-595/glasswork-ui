@@ -5,7 +5,7 @@ import type { DbClient } from '../db/types.ts';
 import { ERROR_MIGRATIONS } from './migrations.ts';
 import { insertIgnoreSql } from './sql.ts';
 import { createErrorStore, type ErrorStore } from './store.ts';
-import type { ErrorAlert, SampleSpan } from './types.ts';
+import { type ErrorAlert, OVERFLOW_FINGERPRINT, type SampleSpan } from './types.ts';
 
 /* The error store on every database the environment provides: SQLite always, Postgres and MySQL
    when TEST_POSTGRES_URL / TEST_MYSQL_URL are set. Connections are opened with the drivers'
@@ -281,6 +281,84 @@ for (const target of TEST_TARGETS) {
       expect((await store.list()).map((g) => g.location)).toEqual(['GET /b']);
       const [left] = await t.db.query('SELECT COUNT(*) AS c FROM error_alerts');
       expect(Number(left?.c)).toBe(0);
+    });
+
+    it('past maxOpenGroups new errors are counted into one `other` group with one alert', async () => {
+      await reset();
+      const capped = createErrorStore({
+        db: t.db,
+        now: () => clock,
+        root: '/srv/app',
+        rules: { maxOpenGroups: 3 },
+        onAlert: async (_tx, a) => {
+          alerts.push(a);
+        },
+      });
+      for (let i = 0; i < 3; i += 1) {
+        expect(
+          await capped.record({ ...input, location: `GET /r/${i}`, error: boom() }),
+        ).toMatchObject({
+          alert: 'new',
+        });
+      }
+      expect(alerts).toHaveLength(3);
+      // the 4th and every later distinct error: one overflow group, one alert in all
+      const first = await capped.record({ ...input, location: 'GET /r/3', error: boom() });
+      expect(first).toMatchObject({ fingerprint: OVERFLOW_FINGERPRINT, alert: 'new' });
+      for (let i = 4; i < 12; i += 1) {
+        clock = new Date(clock.getTime() + 1000);
+        const r = await capped.record({ ...input, location: `GET /r/${i}`, error: boom() });
+        expect(r).toEqual({ fingerprint: OVERFLOW_FINGERPRINT, alert: null });
+      }
+      expect(alerts).toHaveLength(4);
+      const groups = await capped.list();
+      expect(groups).toHaveLength(4);
+      const other = await capped.get(OVERFLOW_FINGERPRINT);
+      expect(other).toMatchObject({ location: 'other', errorType: 'Overflow', count: 9 });
+      // an error that already has a group still counts in its own group
+      await capped.record({ ...input, location: 'GET /r/0', error: boom() });
+      expect((await capped.get(OVERFLOW_FINGERPRINT))?.count).toBe(9);
+      // resolving a group frees a place
+      const resolved = groups.find((g) => g.location === 'GET /r/1');
+      await capped.setStatus(resolved?.fingerprint ?? '', 'open', 'resolved');
+      expect(
+        await capped.record({ ...input, location: 'GET /fresh', error: boom() }),
+      ).toMatchObject({ alert: 'new' });
+      expect((await capped.list()).some((g) => g.location === 'GET /fresh')).toBe(true);
+    });
+
+    it('setStatus to the status it already has changes nothing and says so', async () => {
+      await reset();
+      await store.record({ ...input, error: boom() });
+      const [g] = await store.list();
+      const at = g?.fingerprint ?? '';
+      expect(await store.setStatus(at, 'open', 'open')).toBe(false);
+      expect(await store.setStatus(at, 'open', 'resolved')).toBe(true);
+      expect(await store.setStatus(at, 'resolved', 'resolved')).toBe(false);
+    });
+
+    it('paging by lastSeenAt and fingerprint loses no group seen at the same instant', async () => {
+      await reset();
+      for (let i = 0; i < 5; i += 1) {
+        await store.record({ ...input, location: `GET /t/${i}`, error: boom() }); // same clock
+      }
+      const seen: string[] = [];
+      let page = await store.list({ limit: 2 });
+      for (;;) {
+        seen.push(...page.map((g) => g.fingerprint));
+        const last = page.at(-1);
+        if (page.length < 2 || !last) break;
+        page = await store.list({
+          limit: 2,
+          before: last.lastSeenAt,
+          beforeFingerprint: last.fingerprint,
+        });
+      }
+      expect(seen).toHaveLength(5);
+      expect(new Set(seen).size).toBe(5);
+      // the old cursor, `before` alone, skips the ties
+      const first = await store.list({ limit: 2 });
+      expect(await store.list({ limit: 2, before: first[1]?.lastSeenAt ?? '' })).toHaveLength(0);
     });
   });
 }

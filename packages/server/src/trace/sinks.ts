@@ -19,10 +19,12 @@ export function memorySink(): SpanSink & { readonly spans: FinishedSpan[]; clear
   };
 }
 
-/** One `debug` line `span` per ended span. Attributes are already cleaned. */
+/** One `debug` line `span` per ended, sampled span (so TRACE_SAMPLE_RATIO applies to it, like
+    to any exporter). Attributes are already cleaned. */
 export function logSink(log: Logger): SpanSink {
   return {
     onEnd(span) {
+      if (!span.sampled) return;
       log.debug('span', {
         name: span.name,
         kind: span.kind,

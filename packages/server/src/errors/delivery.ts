@@ -5,7 +5,14 @@ import { errorFields, type Logger, silentLogger } from '../log/logger.ts';
 import * as outbox from './delivery-store.ts';
 import { iso } from './sql.ts';
 import type { ErrorStore } from './store.ts';
-import type { AlertSink, DeliveryRules, EnqueueFn, OutwardBatch, QuietHours } from './types.ts';
+import type {
+  AlertSink,
+  DeliveryRules,
+  EnqueueFn,
+  ErrorAlert,
+  OutwardBatch,
+  QuietHours,
+} from './types.ts';
 
 /* The alert outbox: `error_alerts` rows go pending -> sending -> sent | failed | in_app. The
    job `errors.deliver` claims a batch, sends it ONCE and records the result. A send that failed or
@@ -177,10 +184,20 @@ export function errorDelivery(o: DeliveryOptions): {
   const clock = o.now;
 
   async function enqueueDelivery(tx: DbExecutor, now: Date): Promise<void> {
-    const start = Math.floor(now.getTime() / rules.bucketMs) * rules.bucketMs;
+    // The bucket of the later of the alert's clock and the wall clock, so an alert whose commit
+    // came late is not filed under a bucket whose job has already read the table.
+    const at = Math.max(now.getTime(), (clock ? clock() : new Date()).getTime());
+    const start = Math.floor(at / rules.bucketMs) * rules.bucketMs;
     await o.enqueue(tx, DELIVER, undefined, {
       dedupeKey: `${DELIVER}:b:${new Date(start).toISOString()}`,
       runAt: new Date(start + rules.bucketMs),
+    });
+    // ...and the next bucket's too: a commit that lands just after its own bucket's job read the
+    // table (the key is taken, the job has run) is picked up one bucket later, not at the next
+    // alert, which may be days away. Shared by every alert of the bucket.
+    await o.enqueue(tx, DELIVER, undefined, {
+      dedupeKey: `${DELIVER}:b:${new Date(start + rules.bucketMs).toISOString()}`,
+      runAt: new Date(start + 2 * rules.bucketMs),
     });
   }
 
@@ -241,21 +258,48 @@ export function errorDelivery(o: DeliveryOptions): {
       return;
     }
 
-    // 4. The day's cap, in messages.
+    // 4. The day's cap, in messages: every batch claimed today counts, `sending` ones too.
     const zone = validZone(quiet?.zone ?? 'UTC');
     const day = dayBounds(now.getTime(), zone);
-    const sentToday = await outbox.messagesSince(db, day.start);
-    if (sentToday >= rules.dailyMessageCap) {
+    if ((await outbox.messagesSince(db, day.start)) >= rules.dailyMessageCap) {
       await holdUntil(now, day.next, 'd');
       return;
     }
 
-    // 5. Claim: what comes back by batch id is exactly what this run owns.
+    // 5. Claim: what comes back by batch id is exactly what this run owns. The claim commits
+    // first and the cap is counted after it, so of any runs that overlap the later claims see
+    // the earlier ones and the day never holds more than `dailyMessageCap` messages. A run that
+    // sees the cap already used gives its rows back.
     const due = await outbox.dueIds(db, now, rules.maxBatch);
     if (due.length === 0) return;
     const batchId = newId();
     await outbox.claim(db, due, batchId, now);
-    const { alerts, since } = await outbox.claimed(db, batchId);
+    let alerts: ErrorAlert[];
+    let since: string;
+    let sentToday: number;
+    try {
+      sentToday = await outbox.messagesSince(db, day.start, batchId);
+      if (sentToday >= rules.dailyMessageCap) {
+        await outbox.release(db, batchId, now);
+        // at the cap: tomorrow. Short of it (two runs raced and both gave way): once more soon.
+        if ((await outbox.messagesSince(db, day.start)) >= rules.dailyMessageCap) {
+          await holdUntil(now, day.next, 'd');
+        } else {
+          await db.transaction((tx) =>
+            o.enqueue(tx, DELIVER, undefined, {
+              dedupeKey: `${DELIVER}:r:${batchId}`,
+              runAt: new Date(now.getTime() + 1000 + Math.floor(Math.random() * 4000)),
+            }),
+          );
+        }
+        return;
+      }
+      ({ alerts, since } = await outbox.claimed(db, batchId));
+    } catch (err) {
+      // nothing was sent: the rows go back to pending instead of waiting out the lease as `failed`
+      await outbox.release(db, batchId, now).catch(() => undefined);
+      throw err;
+    }
     if (alerts.length === 0) return;
 
     // 6. Send once.
@@ -294,7 +338,9 @@ export function errorDelivery(o: DeliveryOptions): {
 
     // 8. More due: the cap, quiet hours and the pause apply again on that run.
     if (await outbox.anyDue(db, now)) {
-      await db.transaction((tx) => o.enqueue(tx, DELIVER, undefined, { runAt: now }));
+      await db.transaction((tx) =>
+        o.enqueue(tx, DELIVER, undefined, { runAt: now, dedupeKey: `${DELIVER}:f:${batchId}` }),
+      );
     }
   }
 
@@ -318,6 +364,18 @@ export function errorDelivery(o: DeliveryOptions): {
         run: async () => {
           const swept = await store.sweep();
           if (swept.groups + swept.alerts > 0) log.info('errors.swept', swept);
+          // a safety net: an alert left pending past its time (a delivery job lost, a commit
+          // that came very late) is picked up here at the latest, not at the next alert
+          const at = clock ? clock() : new Date();
+          if (await outbox.anyDue(db, at)) {
+            const day = new Date(Math.floor(at.getTime() / 86_400_000) * 86_400_000);
+            await db.transaction((tx) =>
+              o.enqueue(tx, DELIVER, undefined, {
+                dedupeKey: `${DELIVER}:s:${day.toISOString()}`,
+                runAt: at,
+              }),
+            );
+          }
         },
       }),
     }),

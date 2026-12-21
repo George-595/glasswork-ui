@@ -5,22 +5,43 @@ A change in behaviour is a minor version and a line here; a change an app must a
 
 ## 1.0.64
 
-Non-breaking and opt-in: an app that passes no `tracer` and no `errors` behaves exactly as in 1.0.63.
+Non-breaking and opt-in for the package: an app that passes no `tracer` and no `errors` behaves
+exactly as in 1.0.63. The template, which passes both, has the parts listed under "Template".
 
 - **Added** `@apps/server/trace`: a zero-dependency tracer (W3C `traceparent`, head sampling, an
   allowlist of span attribute keys, span names from route templates only), log and in-memory
   sinks, and `fromOtelApi`, an adapter over `@opentelemetry/api` with a conformance test.
-- **Added** `@apps/server/errors`: error groups by fingerprint (migration namespace `errors`),
-  `capture` from requests, actions, MCP calls, jobs and streams, alert rules (new, back, rising)
-  with an outbox (`sending` lease, bucketed dedupe keys, a daily cap and quiet hours) and
-  `watchProcess` for uncaught errors. Nothing personal is stored: messages are reduced to their
-  type and location.
+  `Tracer.withSpan(span, fn)` makes an already started span active for `fn` without ending it
+  (`AsyncLocalStorage`; `context.with` in the adapter): the HTTP server runs each request inside it,
+  so the queries, actions, model calls and MCP tool calls a request makes are children of its
+  server span in one trace. `logSink` writes only spans the sampler kept. A custom `Tracer` must
+  now provide `withSpan`.
+- **Added** `@apps/server/errors`: error groups by fingerprint (migration namespace `errors`: two
+  migrations, `001_error_groups` and `002_error_alerts`), `capture` from requests, actions, MCP
+  calls, jobs and streams, alert rules (new, back, rising) with an outbox (`sending` lease,
+  bucketed dedupe keys, a daily cap counted over every claimed batch, quiet hours) and
+  `watchProcess` for uncaught errors. `maxOpenGroups` (200) counts the errors past it into one
+  `other` group with one alert. Nothing personal is stored: messages are reduced to their type and
+  location, and an `err.code` goes outward only when it is code-shaped (`/^[A-Z0-9_]{2,40}$/`).
+  `ErrorStore.list` pages by `before` and `beforeFingerprint`; `setStatus` is false when `from`
+  equals `to`.
 - **Added** spans around requests, actions, MCP calls, jobs, database queries (`tracedDb`; wrap it
   as `withAfterCommit(tracedDb(raw))`) and model calls (`createLlmClient` takes `tracer`).
-- **Added** bin `glasswork-trace-proof` (loopback `--base` only unless `--allow-remote-base`).
+  `actionRoutes` takes `recent` so a failed action is stored with its trace's spans.
+- **Added** bin `glasswork-trace-proof` (loopback `--base` only unless `--allow-remote-base`, which
+  then needs https:; give the password as `PROOF_PASSWORD`, not as an argument).
 - **ui:** `Badge` takes an `icon`.
-- **Template:** tracing and error capture off unless `TRACING` is set; admin actions
-  `list_errors`, `get_error`, `set_error_status`; the Errors page at `/admin/errors`.
+- **Template.** On by default, with no setting: the tracer (its spans feed only an in-memory ring
+  of 2,000, nothing is written or sent), spans and error capture on requests, actions, jobs, the
+  MCP door, the assistant and database queries, the error store and its tables, one in-app
+  `system` notification to the admins for a new, back or rising error, the `errors.deliver` job
+  (no outward sink, so it only marks the alert `in_app`) and the daily `errors.sweep`; admin
+  actions `list_errors`, `get_error`, `set_error_status` (page-only: `agent: false`, never offered
+  to the in-app assistant or over MCP) and the Errors page at `/admin/errors`. `TRACING=log` adds
+  one debug log line per span, for the spans kept by `TRACE_SAMPLE_RATIO` (default 1); `TRACING=otlp`
+  is refused by name. `ERRORS_DEV_THROW=true` adds `POST /api/dev/throw` and a 1 ms alert repeat
+  window for a local proof, and is refused in production, on Railway (any `RAILWAY_*` variable),
+  with `ALLOW_NON_LOOPBACK` and with a public host.
 
 ## 1.0.63
 

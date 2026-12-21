@@ -3,6 +3,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes as nodeRandomBytes } from 'node:crypto';
+import { safeCode } from '../safe-code.ts';
 import { assertExtraAttributes, cleanAttributesDetailed, cleanSpanName } from './attributes.ts';
 import type {
   Attributes,
@@ -20,7 +21,6 @@ import type {
 } from './types.ts';
 
 const NAME = /^[A-Za-z_$][A-Za-z0-9_$.:-]{0,59}$/;
-const CODE = /^[A-Za-z0-9_.-]{1,40}$/;
 const TRACE_ID = /^[0-9a-f]{32}$/;
 const SPAN_ID = /^[0-9a-f]{16}$/;
 const ZERO_TRACE = '0'.repeat(32);
@@ -35,18 +35,15 @@ const KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /** A class name or code, never a message: `err.name` only when it is identifier-shaped, plus
-    `:` and `err.code` when that is a short safe string or number. Cut at 120. */
+    `:` and `err.code` when that is code-shaped (`safeCode`). Cut at 120. */
 export function errorTypeOf(err: unknown): string {
   if (err === null || typeof err !== 'object') return 'non-Error value';
   let type = 'Error';
   try {
     const name = (err as { name?: unknown }).name;
     if (typeof name === 'string' && NAME.test(name)) type = name;
-    const code = (err as { code?: unknown }).code;
-    if (typeof code === 'string' || typeof code === 'number') {
-      const text = String(code);
-      if (CODE.test(text)) type = `${type}:${text}`;
-    }
+    const code = safeCode((err as { code?: unknown }).code);
+    if (code !== undefined) type = `${type}:${code}`;
   } catch {
     // a throwing getter: keep what we have
   }
@@ -82,6 +79,7 @@ const noopSpan: Span = {
 export const noopTracer: Tracer = {
   startSpan: () => noopSpan,
   startActiveSpan: (_name, _options, fn) => fn(noopSpan),
+  withSpan: (_span, fn) => fn(),
   activeContext: () => null,
   logFields: () => ({}),
   flush: () => Promise.resolve(),
@@ -253,6 +251,11 @@ export function createTracer(o: TracerOptions): Tracer {
   return {
     startSpan,
     startActiveSpan,
+    withSpan(span, fn) {
+      const c = span.spanContext();
+      // a span of another tracer, or the noop span, has no context to make active
+      return validContext(c) ? storage.run(c, fn) : fn();
+    },
     activeContext: () => storage.getStore() ?? null,
     logFields() {
       const c = storage.getStore();

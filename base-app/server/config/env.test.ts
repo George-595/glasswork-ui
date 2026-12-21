@@ -177,6 +177,36 @@ describe('tracing, release and the dev throw route', () => {
     ).toContain('ERRORS_DEV_THROW');
     expect(() => readServerEnv(production)).not.toThrow();
   });
+
+  it('S7: refuses ERRORS_DEV_THROW wherever the server is not a local run, even with NODE_ENV unset', () => {
+    const refused = (extra: Record<string, string>) =>
+      thrownMessage(() => readServerEnv({ ERRORS_DEV_THROW: 'true', ...extra }));
+    // Railway: NODE_ENV may be unset; any RAILWAY_* variable is enough
+    expect(refused({ RAILWAY_ENVIRONMENT: 'production' })).toContain('ERRORS_DEV_THROW');
+    expect(refused({ RAILWAY_GIT_COMMIT_SHA: 'abc1234' })).toContain('ERRORS_DEV_THROW');
+    // opened up: a published port, or a public host name
+    expect(refused({ ALLOW_NON_LOOPBACK: 'true', API_HOST: '0.0.0.0' })).toContain(
+      'ERRORS_DEV_THROW',
+    );
+    expect(
+      refused({
+        ALLOW_NON_LOOPBACK: 'true',
+        API_HOST: '127.0.0.1',
+        PUBLIC_HOSTS: 'app.example.test',
+      }),
+    ).toContain('ERRORS_DEV_THROW');
+    expect(refused({ VERCEL: '1' })).toContain('ERRORS_DEV_THROW');
+    // a blank RAILWAY_* is not "present", and a plain local run still works
+    expect(
+      readServerEnv({ ERRORS_DEV_THROW: 'true', RAILWAY_ENVIRONMENT: '  ' }).errorsDevThrow,
+    ).toBe(true);
+    expect(
+      readServerEnv({ ERRORS_DEV_THROW: 'true', API_HOST: 'localhost', NODE_ENV: 'development' })
+        .errorsDevThrow,
+    ).toBe(true);
+    // without the flag none of these matters
+    expect(() => readServerEnv({ RAILWAY_ENVIRONMENT: 'production' })).not.toThrow();
+  });
 });
 
 describe('describeEnv', () => {

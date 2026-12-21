@@ -44,6 +44,17 @@ export const migration001: Migration = {
         CONSTRAINT ck_error_groups_source CHECK (source IN ('http', 'job', 'action', 'ssr', 'stream', 'process'))
       )`,
       'CREATE INDEX ix_error_groups_last_seen_at ON error_groups (last_seen_at)',
+    ];
+  },
+};
+
+/* Its own migration: MySQL DDL cannot roll back, so each migration holds the tables of one
+   concern and a failure part way leaves a state a later one can mend. */
+export const migration002: Migration = {
+  id: '002_error_alerts',
+  up: (driver: DbDriver) => {
+    const d = dialectFor(driver);
+    return [
       `CREATE TABLE error_alerts (
         id ${d.id} NOT NULL,
         fingerprint VARCHAR(32) NOT NULL,
@@ -69,4 +80,4 @@ export const migration001: Migration = {
   },
 };
 
-export const ERROR_MIGRATIONS: readonly Migration[] = [migration001];
+export const ERROR_MIGRATIONS: readonly Migration[] = [migration001, migration002];

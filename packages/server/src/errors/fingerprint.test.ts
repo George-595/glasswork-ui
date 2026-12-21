@@ -171,6 +171,8 @@ describe('fingerprintOf', () => {
     expect(fp(coded).errorType).toBe('DatabaseError:23505');
     (coded as { code?: string }).code = 'has spaces and ada@example.test';
     expect(fp(coded).errorType).toBe('DatabaseError');
+    (coded as { code?: string }).code = 'ada.smith';
+    expect(fp(coded).errorType).toBe('DatabaseError');
   });
 });
 

@@ -14,6 +14,36 @@ afterEach(() => {
 });
 
 describe('tracer', () => {
+  it('withSpan makes a span active without ending it, across awaits, and children link to it', async () => {
+    const { sink, tracer } = make();
+    const root = tracer.startSpan('GET /a', { kind: 'server', parent: null });
+    const seen = await tracer.withSpan(root, async () => {
+      await new Promise((r) => setTimeout(r, 2));
+      const id = tracer.activeContext()?.spanId;
+      tracer.startSpan('child').end();
+      return id;
+    });
+    expect(seen).toBe(root.spanContext().spanId);
+    expect(tracer.activeContext()).toBeNull();
+    expect(sink.spans).toHaveLength(1); // the child only: withSpan does not end the root
+    expect(sink.spans[0]!.parentSpanId).toBe(root.spanContext().spanId);
+    expect(sink.spans[0]!.traceId).toBe(root.spanContext().traceId);
+    root.end();
+    expect(sink.spans).toHaveLength(2);
+  });
+
+  it('withSpan passes a throw through, and the noop tracer just runs fn', () => {
+    const { tracer } = make();
+    const root = tracer.startSpan('x', { parent: null });
+    expect(() =>
+      tracer.withSpan(root, () => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(noopTracer.withSpan(root, () => 7)).toBe(7);
+    expect(tracer.withSpan(noopTracer.startSpan('n'), () => tracer.activeContext())).toBeNull();
+  });
+
   it('a child keeps its parent trace id and parentSpanId across await, setTimeout and nesting', async () => {
     const { sink, tracer } = make();
     await tracer.startActiveSpan('GET /a', { kind: 'server' }, async (root) => {
@@ -259,6 +289,13 @@ describe('errorTypeOf', () => {
     expect(errorTypeOf(Object.assign(new Error('x'), { code: '23505' }))).toBe('Error:23505');
     expect(errorTypeOf(Object.assign(new Error('x'), { code: 42 }))).toBe('Error:42');
     expect(errorTypeOf(Object.assign(new Error('x'), { code: 'has a space' }))).toBe('Error');
+    expect(errorTypeOf(Object.assign(new Error('x'), { code: 'ECONNREFUSED' }))).toBe(
+      'Error:ECONNREFUSED',
+    );
+    // identifier-shaped but not code-shaped: a name or an address goes no further than the class
+    for (const code of ['ada.smith', 'ada', 'Ada_Smith', 'a-b', 'X'.repeat(41), 'E']) {
+      expect(errorTypeOf(Object.assign(new Error('x'), { code }))).toBe('Error');
+    }
   });
   it('handles values that are not errors', () => {
     expect(errorTypeOf('text')).toBe('non-Error value');

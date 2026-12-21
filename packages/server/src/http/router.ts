@@ -28,6 +28,10 @@ export const observed = new WeakMap<ServerResponse, Span>();
    server captures it after `finish`, outside any transaction. */
 export const unexpected = new WeakMap<ServerResponse, CapturedError>();
 
+/* Set by the server once a response is over (finished, or the client went away): an error
+   recorded after that point is captured at once, since no later event will do it. */
+export const afterEnd = new WeakMap<ServerResponse, () => void>();
+
 /** Notes an unexpected error on the response's span and for capture. Does nothing without
     `observe`. `location` is a route template or a fixed word, never a path. */
 export function recordUnexpected(
@@ -53,6 +57,7 @@ export function recordUnexpected(
     // grouping is best effort; the capture computes its own
   }
   unexpected.set(res, { source, location, error, traceId, spanId, requestId });
+  afterEnd.get(res)?.();
 }
 
 /* A route path is literal segments, or `:name` segments that capture one

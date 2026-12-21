@@ -234,6 +234,11 @@ export function fromOtelApi(
         }
       });
     },
+    withSpan(span, fn) {
+      const inner = raw.get(span);
+      if (!inner) return fn();
+      return api.context.with(api.trace.setSpan(api.context.active(), inner), fn);
+    },
     activeContext,
     logFields() {
       const c = activeContext();

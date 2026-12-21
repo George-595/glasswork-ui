@@ -7,8 +7,9 @@ import { type Action, defineAction } from './define.ts';
    too once its cap is raised to admin). None is `sensitive`: an error group holds no message,
    input or person, only a route template or job kind, a safe error type, in-app frames, counts,
    times, the release and the latest trace ids (the package README, "What is never stored").
-   None is offered to an agent by default: they are not in any agent's allowed areas, and a write
-   without a confirm is never offered to the assistant. */
+   None is for a model: `agent: false` on all three, so the in-app assistant is never offered them
+   (an admin's chat would otherwise read the groups, and an admin-capped MCP connection would
+   list them and could mute an alert). They are the person's page. */
 
 const FINGERPRINT = { type: 'string', pattern: '^[0-9a-f]{32}$', description: '32 hex' } as const;
 const nullable = <const S extends { readonly type: 'string' }>(s: S) =>
@@ -110,15 +111,17 @@ export function errorActions(deps: { errors: Pick<ErrorStore, 'list' | 'get' | '
       name: 'list_errors',
       title: 'List errors',
       description:
-        'The error groups, newest first, without their sample spans. status: open, resolved or muted. Pass the last group’s lastSeenAt as before for the next page. limit is 1 to 100.',
+        'The error groups, newest first, without their sample spans. status: open, resolved or muted. For the next page pass the last group’s lastSeenAt as before and its fingerprint as beforeFingerprint. limit is 1 to 100.',
       effect: 'read',
       role: 'admin',
+      agent: false,
       http: { method: 'GET', path: '/api/admin/errors' },
       input: {
         type: 'object',
         properties: {
           status: STATUS,
           before: { type: 'string', maxLength: 40 },
+          beforeFingerprint: FINGERPRINT,
           limit: { type: 'integer', minimum: 1, maximum: 100 },
         },
         additionalProperties: false,
@@ -134,6 +137,7 @@ export function errorActions(deps: { errors: Pick<ErrorStore, 'list' | 'get' | '
           await errors.list({
             ...(i.status ? { status: i.status } : {}),
             ...(i.before ? { before: i.before } : {}),
+            ...(i.beforeFingerprint ? { beforeFingerprint: i.beforeFingerprint } : {}),
             limit: i.limit ?? 50,
           })
         ).map(plain),
@@ -147,6 +151,7 @@ export function errorActions(deps: { errors: Pick<ErrorStore, 'list' | 'get' | '
         'One error group with the spans of its latest failed request or job and its last 20 alerts.',
       effect: 'read',
       role: 'admin',
+      agent: false,
       http: { method: 'GET', path: '/api/admin/errors/:fingerprint' },
       input: {
         type: 'object',
@@ -181,6 +186,7 @@ export function errorActions(deps: { errors: Pick<ErrorStore, 'list' | 'get' | '
         'Mark an error group open, resolved or muted. `from` is the status you saw: if someone changed it first, nothing changes and `changed` is false. A resolved group that is seen again alerts again; a muted one never does.',
       effect: 'write',
       role: 'admin',
+      agent: false,
       idempotent: true,
       http: { method: 'POST', path: '/api/admin/errors/:fingerprint/status', bodyLimitBytes: 1024 },
       input: {

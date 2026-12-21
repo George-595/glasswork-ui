@@ -93,7 +93,9 @@ function fakeApp({ leak = false, noRising = false, lateCapture = 0, wrongLink = 
     const i = body.input ?? {};
     const out = (result) => json(200, { ok: true, result });
     if (name === 'list_errors')
-      return out({ groups: [...groups.values()].map(({ alerts: _alerts, risen: _risen, ...g }) => g) });
+      return out({
+        groups: [...groups.values()].map(({ alerts: _alerts, risen: _risen, ...g }) => g),
+      });
     if (name === 'list_notifications') {
       if (!(i.limit >= 1 && i.limit <= 50)) return json(400, {});
       /* a dev database also holds seeded notifications, one naming the loopback address */
@@ -152,6 +154,21 @@ test('parses the contract: base origin, the password from the environment', () =
   assert.throws(() => parseArgs([...good, 'stray']), /unexpected argument/);
   assert.throws(() => parseArgs(['--base', 'ftp://x', ...good.slice(2)]), /http: or https:/);
   assert.throws(() => parseArgs([...good, '--email']), /--email needs a value/);
+});
+
+test('a remote --base must be https even with --allow-remote-base (N4)', () => {
+  const plain = ['--base', 'http://app.example.test', ...good.slice(2), '--allow-remote-base'];
+  assert.throws(() => parseArgs(plain), /must be https: when it is not this machine/);
+  const secure = ['--base', 'https://app.example.test', ...good.slice(2), '--allow-remote-base'];
+  assert.equal(parseArgs(secure).base, 'https://app.example.test');
+  // this machine may stay http
+  assert.equal(parseArgs(good).base, 'http://127.0.0.1:3000');
+});
+
+test('the help prefers the environment variable to --password (N4)', () => {
+  const help = spawnSync(process.execPath, [script, '--help'], { encoding: 'utf8' });
+  assert.match(help.stdout, /Prefer the PROOF_PASSWORD environment variable/);
+  assert.match(help.stdout, /visible to other users in `ps`/);
 });
 
 test('a non-loopback --base is refused unless --allow-remote-base is given', () => {

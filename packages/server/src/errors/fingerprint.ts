@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { safeCode } from '../safe-code.ts';
 import { type CapturedError, FINGERPRINT_VERSION } from './types.ts';
 
 /* The grouping recipe, version 1 (SPEC section 3.F). First match wins:
@@ -15,7 +16,6 @@ import { type CapturedError, FINGERPRINT_VERSION } from './types.ts';
 
 const EXPLICIT = /^[a-z0-9_.:-]{1,64}$/;
 const TYPE_NAME = /^[A-Za-z_$][A-Za-z0-9_$.:-]{0,59}$/;
-const CODE = /^[A-Za-z0-9_.-]{1,40}$/;
 const FN_NAME = /^[A-Za-z0-9_$.<>[\] -]{1,80}$/;
 const MAX_CAUSE_DEPTH = 5;
 const HASHED_FRAMES = 3;
@@ -38,8 +38,8 @@ export function normaliseMessage(message: string): string {
 function typeOf(err: unknown, withCode: boolean): string {
   if (!(err instanceof Error)) return 'NonError';
   const name = TYPE_NAME.test(err.name) ? err.name : 'Error';
-  const code = (err as { code?: unknown }).code;
-  return withCode && typeof code === 'string' && CODE.test(code) ? `${name}:${code}` : name;
+  const code = withCode ? safeCode((err as { code?: unknown }).code) : undefined;
+  return code !== undefined ? `${name}:${code}` : name;
 }
 
 function rootOf(err: unknown): unknown {

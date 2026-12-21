@@ -11,15 +11,24 @@ anywhere: spans go to sinks the app chooses (`memorySink`, `logSink`, `recentTra
 - **No timer** runs while nothing is happening: the only `setTimeout` is inside `flush`, and only
   while it waits.
 
+## The request's span is the active span
+
+`startSpan` makes a span without making it active. The HTTP server keeps the request's span open for
+the whole request, so it runs the request inside `tracer.withSpan(span, fn)` (an `AsyncLocalStorage`
+run; `context.with` in the adapter): every query, action, model call and tool call the request starts
+is its child, in one trace, and an error captured inside it finds the trace id. `withSpan` does not
+end the span; the caller does. `logSink` writes only spans the sampler kept, so `TRACE_SAMPLE_RATIO`
+applies to it like to any exporter (`recentTraces` keeps every span: it exists for failed requests).
+
 ## Files
 
 | File | What |
 |---|---|
 | `types.ts` | `Tracer`, `Span`, `SpanContext`, `FinishedSpan`, `SpanSink`, options |
-| `tracer.ts` | `createTracer`, `noopTracer`, `errorTypeOf`; the active span is an `AsyncLocalStorage` |
+| `tracer.ts` | `createTracer`, `noopTracer`, `errorTypeOf`; the active span is an `AsyncLocalStorage`, set by `startActiveSpan` or `withSpan` |
 | `attributes.ts` | `ATTRIBUTE_KEYS` (the only keys a span may carry), `SPAN_NAME`, `cleanAttributes`, `cleanSpanName` |
 | `traceparent.ts` | `parseTraceparent` (version `00`, always `isRemote`), `formatTraceparent` |
-| `sinks.ts` | `memorySink`, `logSink(log)`, `recentTraces()` (a bounded ring keyed by trace id; `take` removes) |
+| `sinks.ts` | `memorySink`, `logSink(log)` (sampled spans only), `recentTraces()` (a bounded ring keyed by trace id; `take` removes) |
 | `otel-adapter.ts` | `fromOtelApi(api, ...)`: a `Tracer` over the official API |
 
 ## The privacy rule is code
@@ -28,8 +37,9 @@ A span carries only keys in `ATTRIBUTE_KEYS` (plus the app's own `app.*` extras,
 `createTracer`), with `string | number | boolean` values cut at 256 characters. Anything else is
 dropped and counted in `app.dropped_attributes`. A span name must match `SPAN_NAME`; one that does
 not becomes its first word (or `span`) and is counted. Build names from route templates and
-registered names, never from a request value. `errorTypeOf` gives a class name and a short code,
-never a message. The OTel adapter runs the same cleaning, so the rule holds with either backend.
+registered names, never from a request value. `errorTypeOf` gives a class name and a short code
+(`safeCode`: upper case, digits and `_`, 2 to 40, like `23505` or `ECONNREFUSED`; any other code is
+dropped), never a message. The OTel adapter runs the same cleaning, so the rule holds with either backend.
 
 ## Mapping onto `@opentelemetry/api`
 
@@ -41,6 +51,7 @@ never a message. The OTel adapter runs the same cleaning, so the rule holds with
 | `SpanLink { context, attributes }` | `Link { context, attributes }` |
 | `setAttribute(s)`, `updateName`, `end`, `isRecording` | same names |
 | `startSpan`, `startActiveSpan` | same names (ours always takes options) |
+| `withSpan(span, fn)` | `context.with(trace.setSpan(context.active(), span), fn)` |
 | no `recordException`, no `addEvent` | deliberately unused |
 | `discard()` | none: the adapter maps it to `end()` |
 

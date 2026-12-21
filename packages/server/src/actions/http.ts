@@ -12,7 +12,7 @@ import {
   type Schema,
   schemaType,
 } from '../schema.ts';
-import type { Tracer } from '../trace/index.ts';
+import type { FinishedSpan, Tracer } from '../trace/index.ts';
 import { type Action, outputFormOf } from './define.ts';
 import { traceAction } from './dispatch.ts';
 import { ActionError, type ActionRegistry } from './registry.ts';
@@ -41,6 +41,8 @@ export interface ActionRoutesOptions {
   /** Where an action's unexpected failure (one that would answer 500) is recorded, as
       `{ source: 'action', location: <name> }`. */
   errors?: Pick<ErrorStore, 'capture'>;
+  /** Recent spans (`recentTraces`), so a failed action is stored with the spans of its trace. */
+  recent?: { take(traceId: string): FinishedSpan[] };
 }
 
 /** The largest JSON body this action takes: `fallback` for an ordinary action, and for one with a
@@ -174,14 +176,18 @@ export function actionRoutes(registry: ActionRegistry, options: ActionRoutesOpti
             if (options.errors && !refused(err)) {
               // the router sees this error next: it must not capture it again as 'http'
               markCaptured(err);
+              // the request's span is active here (the server runs the route inside it); the
+              // action's own span has ended, so its spans are in `recent` with the trace's
+              const active = options.tracer?.activeContext() ?? null;
               options.errors.capture({
                 source: 'action',
                 location: action.name,
                 error: err,
-                ...(options.tracer?.activeContext()
+                ...(active
                   ? {
-                      traceId: options.tracer.activeContext()?.traceId ?? null,
-                      spanId: options.tracer.activeContext()?.spanId ?? null,
+                      traceId: active.traceId,
+                      spanId: active.spanId,
+                      ...(options.recent ? { spans: options.recent.take(active.traceId) } : {}),
                     }
                   : {}),
               });

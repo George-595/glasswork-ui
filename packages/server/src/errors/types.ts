@@ -7,6 +7,8 @@ export type GroupStatus = 'open' | 'resolved' | 'muted';
 export type AlertReason = 'new' | 'regressed' | 'rising';
 export type AlertStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'in_app';
 export const FINGERPRINT_VERSION = 1;
+/** The one group that counts every error past `ErrorRules.maxOpenGroups`. */
+export const OVERFLOW_FINGERPRINT = 'f'.repeat(32);
 
 /** The fields of a finished span the store keeps (a tracer's `FinishedSpan` satisfies it). */
 export interface SampleSpan {
@@ -75,6 +77,10 @@ export interface ErrorRules {
   repeatMs: number; // default 14_400_000
   /** Writes per fingerprint per second; extra occurrences are counted in memory. Default 1. */
   writesPerSecond: number;
+  /** The most open groups. A new fingerprint past it is counted into one `other` group (one
+      alert for the lot), so a stream of distinct messages cannot make a group, a notification
+      and an alert each. Default 200. */
+  maxOpenGroups: number;
 }
 
 export interface DeliveryRules {

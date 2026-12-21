@@ -546,8 +546,15 @@ describe('an agent connected by a person', () => {
       'invite_user',
       'grant_agent_write',
       'set_agent_role_cap',
+      // the Errors page's actions are the person's own (agent: false)
+      'list_errors',
+      'get_error',
+      'set_error_status',
     ]) {
       expect(raisedTools).not.toContain(never);
+    }
+    for (const name of ['list_errors', 'get_error', 'set_error_status']) {
+      expect((await call(a.access, name, {})).json.error.code).toBe(-32602);
     }
     const self = await call(a.access, 'set_agent_role_cap', {
       connectionId: a.connection,
@@ -681,6 +688,9 @@ describe('the in-app assistant', () => {
       'set_agent_role_cap',
       'revoke_agent_write',
       'list_agent_audit',
+      'list_errors',
+      'get_error',
+      'set_error_status',
     ]) {
       expect(all).toContain(name);
       expect(names).not.toContain(name);

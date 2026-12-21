@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Base app API",
-    "version": "8a39781bd37a",
+    "version": "7417ae859998",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -3669,14 +3669,14 @@
       "get": {
         "operationId": "list_errors",
         "summary": "List errors",
-        "description": "The error groups, newest first, without their sample spans. status: open, resolved or muted. Pass the last group’s lastSeenAt as before for the next page. limit is 1 to 100.",
+        "description": "The error groups, newest first, without their sample spans. status: open, resolved or muted. For the next page pass the last group’s lastSeenAt as before and its fingerprint as beforeFingerprint. limit is 1 to 100.",
         "tags": [
           "admin"
         ],
         "x-effect": "read",
         "x-role": "admin",
         "x-sensitive": false,
-        "x-agent": true,
+        "x-agent": false,
         "x-confirm": false,
         "x-destructive": false,
         "x-idempotent": false,
@@ -3701,6 +3701,16 @@
             "schema": {
               "type": "string",
               "maxLength": 40
+            }
+          },
+          {
+            "name": "beforeFingerprint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "32 hex"
             }
           },
           {
@@ -3913,7 +3923,7 @@
         "x-effect": "read",
         "x-role": "admin",
         "x-sensitive": false,
-        "x-agent": true,
+        "x-agent": false,
         "x-confirm": false,
         "x-destructive": false,
         "x-idempotent": false,
@@ -4242,7 +4252,7 @@
         "x-effect": "write",
         "x-role": "admin",
         "x-sensitive": false,
-        "x-agent": true,
+        "x-agent": false,
         "x-confirm": false,
         "x-destructive": false,
         "x-idempotent": true,

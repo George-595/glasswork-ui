@@ -158,7 +158,8 @@ describe('error delivery', () => {
     expect(h.state.sent).toHaveLength(1);
     expect(h.state.sent[0]?.alerts).toHaveLength(10);
     expect(h.state.sent[0]?.since).toBe(T0.toISOString());
-    expect(h.state.queue.filter((q) => q.kind === 'errors.deliver')).toHaveLength(1);
+    // the bucket's job and the next bucket's (the late-commit net): both, each once
+    expect(h.state.queue.filter((q) => q.kind === 'errors.deliver')).toHaveLength(2);
   });
 
   it('a batch is at most maxBatch rows and the rest follow in the next message', async () => {
@@ -364,8 +365,124 @@ describe('error delivery', () => {
     expect(keys).toEqual([
       'errors.deliver:b:2026-12-21T10:00:00.000Z',
       'errors.deliver:b:2026-12-21T10:00:30.000Z',
+      'errors.deliver:b:2026-12-21T10:01:00.000Z',
     ]);
     expect(h.state.queue[0]?.runAt.toISOString()).toBe('2026-12-21T10:00:30.000Z');
+  });
+
+  it('S2: an alert that commits after its bucket job already ran is delivered one bucket later', async () => {
+    build();
+    await alertAt(T0, 'GET /a');
+    await runUntil(new Date(T0.getTime() + 31_000)); // the bucket's job ran and sent A
+    expect(h.state.sent).toHaveLength(1);
+    // B's clock was inside that bucket, but it commits only now: the key is taken, the job has run
+    h.state.clock = new Date(T0.getTime() + 29_000);
+    await store.record({ source: 'http', location: 'GET /b', error: boom() });
+    expect(await statuses()).toEqual(['sent', 'pending']);
+    await runUntil(new Date(T0.getTime() + 61_000));
+    expect(h.state.sent).toHaveLength(2);
+    expect(await statuses()).toEqual(['sent', 'sent']);
+  });
+
+  it('S2: a stale alert clock is lifted to the wall clock, so it never reuses a finished bucket', async () => {
+    build();
+    await alertAt(T0, 'GET /a');
+    await runUntil(new Date(T0.getTime() + 31_000));
+    await t.db.transaction((tx) => delivery.enqueueDelivery(tx, T0)); // an alert stamped T0
+    const keys = h.state.queue.filter((q) => !q.ran).map((q) => q.key);
+    expect(keys).toContain('errors.deliver:b:2026-12-21T10:00:30.000Z');
+  });
+
+  it('S2: the daily sweep queues a delivery for a row left pending past its time', async () => {
+    build();
+    await alertAt(T0, 'GET /a');
+    h.state.queue.length = 0; // its jobs were lost
+    h.state.keys.clear();
+    h.state.clock = new Date(T0.getTime() + 2 * DAY);
+    await delivery.sweep(store).job.run(undefined, ctx());
+    expect(h.state.queue.map((q) => q.key)).toEqual([expect.stringMatching(/^errors\.deliver:s:/)]);
+    await runUntil(new Date(T0.getTime() + 2 * DAY));
+    expect(h.state.sent).toHaveLength(1);
+  });
+
+  it('S3: a failed read-back after the claim gives the rows back instead of leaving them sending', async () => {
+    build();
+    let fail = true;
+    const flaky = {
+      ...t.db,
+      driver: t.db.driver,
+      query: (sql: string, params?: unknown[]) => {
+        if (fail && sql.includes('JOIN error_groups')) {
+          fail = false;
+          return Promise.reject(new Error('read-back failed'));
+        }
+        return t.db.query(sql, params as never);
+      },
+      execute: t.db.execute.bind(t.db),
+      transaction: t.db.transaction.bind(t.db),
+    } as typeof t.db;
+    const broken = errorDelivery({
+      db: flaky,
+      app: 'a',
+      sinks: [h.sink],
+      quietHours: async () => null,
+      link: () => null,
+      enqueue: h.enqueue,
+      now: () => h.state.clock,
+    });
+    await alertAt(T0);
+    h.state.clock = new Date(T0.getTime() + MIN);
+    await expect(broken.job.run(undefined, ctx())).rejects.toThrow('read-back failed');
+    expect(await statuses()).toEqual(['pending']); // not `sending`, so not failed by the lease
+    expect(h.state.sent).toHaveLength(0);
+    await broken.job.run(undefined, ctx()); // the job's retry
+    expect(h.state.sent).toHaveLength(1);
+    expect(await statuses()).toEqual(['sent']);
+    expect(Number((await rows())[0]?.attempts)).toBe(1);
+  });
+
+  it('S6: a run that starts while another batch is still sending counts it against the cap', async () => {
+    let open: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    let started: () => void = () => {};
+    const sending = new Promise<void>((r) => {
+      started = r;
+    });
+    const sentBatches: OutwardBatch[] = [];
+    build({
+      rules: { dailyMessageCap: 1, maxBatch: 1 },
+      sink: {
+        send: async (b) => {
+          sentBatches.push(b);
+          started();
+          await gate;
+          return 'sent';
+        },
+      },
+    });
+    await alertAt(T0, 'GET /a');
+    await alertAt(new Date(T0.getTime() + 1000), 'GET /b');
+    h.state.clock = new Date(T0.getTime() + MIN);
+    const first = delivery.job.run(undefined, ctx());
+    await sending; // batch one is claimed and its send is in flight
+    await delivery.job.run(undefined, ctx()); // an overlapping run
+    open();
+    await first;
+    expect(sentBatches).toHaveLength(1);
+    expect(await statuses()).toEqual(['sent', 'pending']);
+    expect(h.state.queue.some((q) => q.key?.startsWith('errors.deliver:d:'))).toBe(true);
+  });
+
+  it('S6: the follow-up for more due rows carries a dedupe key', async () => {
+    build({ rules: { maxBatch: 1 } });
+    await alertAt(T0, 'GET /a');
+    await alertAt(new Date(T0.getTime() + 1000), 'GET /b');
+    h.state.clock = new Date(T0.getTime() + MIN);
+    await delivery.job.run(undefined, ctx());
+    const follow = h.state.queue.filter((q) => q.key?.startsWith('errors.deliver:f:'));
+    expect(follow).toHaveLength(1);
   });
 
   it('the sweep job is a daily schedule that runs the store sweep', async () => {

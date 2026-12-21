@@ -16,7 +16,13 @@ import {
 import { createLogger, errorFields, type Logger } from '@apps/server/log';
 import { createMailTransport } from '@apps/server/mail';
 import { createLocalFileStorage } from '@apps/server/storage';
-import { DEMO_LOGIN, DEV_ADMIN_PASSWORD, describeEnv, type ServerEnv } from './config/env.ts';
+import {
+  DEMO_LOGIN,
+  DEV_ADMIN_PASSWORD,
+  describeEnv,
+  isLoopbackHost,
+  type ServerEnv,
+} from './config/env.ts';
 import { MIGRATION_SETS } from './infra/db/migrations/index.ts';
 import { createLlmClient } from './infra/llm/index.ts';
 import { clientIp, sessionToken, setTrustProxy } from './routes/auth.ts';
@@ -152,7 +158,7 @@ export async function createApp(
       ratio: env.tracing.ratio,
       // the local proof (ERRORS_DEV_THROW, never in production) must see every kind of alert
       // within a minute, so the 4 hour repeat is a millisecond there
-      ...(env.errorsDevThrow ? { repeatMs: 1 } : {}),
+      ...(env.errorsDevThrow && isLoopbackHost(env.apiHost) ? { repeatMs: 1 } : {}),
     },
     // after-commit hooks and the realtime hub report here; neither ever fails a request
     onError: (err) => log.warn('after-commit or realtime hook failed', errorFields(err)),

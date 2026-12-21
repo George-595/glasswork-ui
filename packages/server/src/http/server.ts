@@ -5,7 +5,7 @@ import { parseTraceparent } from '../trace/traceparent.ts';
 import type { Span } from '../trace/types.ts';
 import { sendError } from './json.ts';
 import { loggablePath } from './log-path.ts';
-import { actingAs, dispatch, observed, recordUnexpected, unexpected } from './router.ts';
+import { actingAs, afterEnd, dispatch, observed, recordUnexpected, unexpected } from './router.ts';
 import type { ApiDeps } from './types.ts';
 
 export type {
@@ -72,28 +72,44 @@ export function createApiServer(deps: ApiDeps): Server {
       sendError(res, 400, 'bad_request', 'Malformed request target');
       return;
     }
-    res.on('finish', () => {
-      log.info('request', {
-        method: req.method ?? '-',
-        path: loggablePath(url.pathname + url.search, deps.logQuery),
-        status: res.statusCode,
-        ms: Math.round(performance.now() - began),
-        // viewing as a lower role: the real person's id with the role they acted as
-        ...actingAs.get(res),
-      });
+    // 'finish' is a completed reply; 'close' alone is a client that went away first. Either way
+    // the span ends and an unexpected error is captured, once.
+    let done = false;
+    const complete = (finished: boolean): void => {
+      if (done) return;
+      done = true;
+      if (finished) {
+        log.info('request', {
+          method: req.method ?? '-',
+          path: loggablePath(url.pathname + url.search, deps.logQuery),
+          status: res.statusCode,
+          ms: Math.round(performance.now() - began),
+          // viewing as a lower role: the real person's id with the role they acted as
+          ...actingAs.get(res),
+        });
+      }
       if (!span) return;
       // the span ends first, so the failed request's spans are all in `recent` when it is stored
       const status = res.statusCode;
-      span.setAttribute('http.response.status_code', status);
-      if (status >= 500 && !unexpected.has(res))
-        span.setStatus({ code: 'error', errorType: String(status) });
+      if (finished) {
+        span.setAttribute('http.response.status_code', status);
+        if (status >= 500 && !unexpected.has(res))
+          span.setStatus({ code: 'error', errorType: String(status) });
+      }
       span.end();
+      captureFailed();
+      // an error recorded from here on (a handler that outlived a client that left)
+      afterEnd.set(res, captureFailed);
+    };
+    const captureFailed = (): void => {
       const failed = unexpected.get(res);
       const o = deps.observe;
-      if (failed && o?.errors) {
-        o.errors.capture({ ...failed, spans: o.recent?.take(failed.traceId ?? '') ?? [] });
-      }
-    });
+      if (!failed || !o?.errors) return;
+      unexpected.delete(res);
+      o.errors.capture({ ...failed, spans: o.recent?.take(failed.traceId ?? '') ?? [] });
+    };
+    res.on('finish', () => complete(true));
+    res.on('close', () => complete(res.writableFinished));
 
     if (deps.shield?.(req, res, url)) return;
 
@@ -136,12 +152,24 @@ export function createApiServer(deps: ApiDeps): Server {
       if (!isApi && deps.ssr && (await deps.ssr(req, res))) return;
       await dispatch({ req, res, url, requestId, log, startedAt }, deps);
     };
-    handle().catch((err: unknown) => {
-      recordUnexpected(res, 'http', `${methodWord(req.method)} (no route)`, err, requestId);
-      log.error('request failed outside a route', { errorId: requestId, ...errorFields(err) });
-      if (!res.headersSent) {
-        sendError(res, 500, 'internal_error', 'Something went wrong on the server.', {}, requestId);
-      }
-    });
+    // the span is active for everything the request does, so actions, queries, chat and tool
+    // calls become its children and a capture finds its trace
+    const run = (): Promise<void> => handle();
+    (span && deps.observe ? deps.observe.tracer.withSpan(span, run) : run()).catch(
+      (err: unknown) => {
+        recordUnexpected(res, 'http', `${methodWord(req.method)} (no route)`, err, requestId);
+        log.error('request failed outside a route', { errorId: requestId, ...errorFields(err) });
+        if (!res.headersSent) {
+          sendError(
+            res,
+            500,
+            'internal_error',
+            'Something went wrong on the server.',
+            {},
+            requestId,
+          );
+        }
+      },
+    );
   });
 }

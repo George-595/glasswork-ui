@@ -78,6 +78,10 @@ export interface Tracer {
     options: SpanOptions,
     fn: (span: Span) => Promise<T>,
   ): Promise<T>;
+  /** Runs fn with `span` active, without ending it: everything fn starts (awaited or not) is its
+      child. For a span whose life is longer than one call, such as an HTTP request's. Returns
+      what fn returns; a throw passes through. The caller still ends the span. */
+  withSpan<T>(span: Span, fn: () => T): T;
   /** The active span's context (AsyncLocalStorage), or null. */
   activeContext(): SpanContext | null;
   /** Log fields for the active span: `{ traceId, spanId }`, or `{}` when none. */

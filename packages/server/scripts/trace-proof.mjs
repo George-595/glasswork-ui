@@ -19,8 +19,10 @@ export const USAGE = `glasswork-trace-proof: prove error capture, grouping and a
 
   --base <url>           the app's origin, e.g. http://127.0.0.1:3000 (required)
   --email <email>        a test admin's email (required)
-  --password <password>  that user's password (required; or the PROOF_PASSWORD environment variable)
-  --allow-remote-base    allow a --base that is not this machine (127.0.0.1, [::1] or localhost)
+  --password <password>  that user's password. Prefer the PROOF_PASSWORD environment variable: an
+                         argument is visible to other users in \`ps\` and kept in shell history
+  --allow-remote-base    allow a --base that is not this machine (127.0.0.1, [::1] or localhost);
+                         it must then be https:, so the password never crosses a network in clear
   --help                 this text
 
 The app must run with ERRORS_DEV_THROW=true (refused in production) on a fresh database.
@@ -66,6 +68,8 @@ export function parseArgs(argv, env = {}) {
     throw new Error(
       '--base must be this machine (127.0.0.1, [::1] or localhost); pass --allow-remote-base to override',
     );
+  if (!LOOPBACK_HOSTS.includes(base.hostname) && base.protocol !== 'https:')
+    throw new Error('--base must be https: when it is not this machine');
   out.base = base.origin;
   return out;
 }

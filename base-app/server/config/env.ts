@@ -45,7 +45,8 @@ export interface ServerEnv {
       group, never anything else. */
   release: string | null;
   /** ERRORS_DEV_THROW=true: adds POST /api/dev/throw (admin) so error capture can be proven on a
-      local run. Refused at start in production, like AGENT_DEV_CLIENT. */
+      local run. Refused at start in production, on Railway (any RAILWAY_* variable) and whenever
+      the server is opened up (ALLOW_NON_LOOPBACK, a public host). */
   errorsDevThrow: boolean;
   /** Extra Host header names answered (only with ALLOW_NON_LOOPBACK=true). */
   publicHosts: readonly string[];
@@ -134,6 +135,9 @@ const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 8787;
 const DEFAULT_DATABASE_URL = 'sqlite::memory:';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
+/** Whether an `API_HOST` is a loopback address. */
+export const isLoopbackHost = (host: string): boolean => LOOPBACK_HOSTS.has(host);
 const DEFAULT_PROVIDER: LlmProvider = 'anthropic';
 const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
@@ -202,9 +206,17 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
   if (agentDevClient && production) {
     throw new EnvError('AGENT_DEV_CLIENT is for development only and is refused in production');
   }
+  /* A crash route and a one-millisecond alert repeat belong on a laptop. NODE_ENV alone is not
+     proof of that (Railway need not set it), so the flag is also refused when the server is opened
+     up (ALLOW_NON_LOOPBACK, a public host name) or any RAILWAY_* variable is present. */
   const errorsDevThrow = flag('ERRORS_DEV_THROW', read('ERRORS_DEV_THROW'), false);
-  if (errorsDevThrow && production) {
-    throw new EnvError('ERRORS_DEV_THROW is for development only and is refused in production');
+  const onRailway = Object.keys(source).some(
+    (k) => k.startsWith('RAILWAY_') && read(k) !== undefined,
+  );
+  if (errorsDevThrow && (production || allowNonLoopback || publicHosts.length > 0 || onRailway)) {
+    throw new EnvError(
+      'ERRORS_DEV_THROW is for development only and is refused in production, on Railway, and whenever the server is opened up (ALLOW_NON_LOOPBACK, PUBLIC_HOSTS)',
+    );
   }
   const apiPort = wholeNumber('API_PORT', read('API_PORT'), DEFAULT_PORT, 1, 65_535);
 

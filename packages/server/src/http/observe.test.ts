@@ -26,6 +26,14 @@ const get = (path: string, handler: Route['handler']): Route => ({
 });
 const ok: Route['handler'] = async (ctx) => sendJson(ctx.res, 200, { ok: true });
 
+let release: Promise<void> = Promise.resolve();
+let open: () => void = () => {};
+const hold = () => {
+  release = new Promise<void>((r) => {
+    open = r;
+  });
+};
+
 const routes: Route[] = [
   get('/api/things/:id', ok),
   get('/api/boom', async () => {
@@ -35,6 +43,13 @@ const routes: Route[] = [
     throw new HttpError(404, 'not_found', 'No such thing');
   }),
   get('/api/health', ok),
+  get('/api/slow', async () => {
+    await release;
+  }),
+  get('/api/slow-boom', async () => {
+    await release;
+    throw new RangeError('late');
+  }),
   get('/api/reset/:who', ok),
 ];
 
@@ -85,7 +100,9 @@ describe('http observe', () => {
     const keys = Object.keys(span.attributes);
     expect(keys).not.toContain('url.path');
     expect(keys).not.toContain('url.query');
-    expect(JSON.stringify(span)).not.toMatch(/42|abc/);
+    // ids are random hex and can hold "42" by chance: look only at what the request could leak
+    const { 'app.request_id': _id, ...rest } = span.attributes;
+    expect(JSON.stringify([span.name, rest])).not.toMatch(/42|abc/);
   });
 
   it('an unexpected error gives a 500, an error span and one capture with the spans', async () => {
@@ -169,7 +186,9 @@ describe('http observe', () => {
     await settle();
     expect(t.sink.spans.length).toBeGreaterThan(0);
     for (const span of t.sink.spans) {
-      const text = JSON.stringify(span);
+      // random hex ids can hold "abc" by chance, so read the name and the attributes
+      const { 'app.request_id': _id, ...rest } = span.attributes;
+      const text = JSON.stringify([span.name, rest]);
       expect(text).not.toMatch(/@|example|abc|someone/);
     }
   });
@@ -230,5 +249,36 @@ describe('http observe', () => {
       'errMessage',
     ]);
     expect(t.captured).toHaveLength(0);
+  });
+
+  it('a client that leaves ends the span; an error after that is still captured once', async () => {
+    const t = setup();
+    const base = await t.ready;
+    hold();
+    const gone = new AbortController();
+    const pending = fetch(`${base}/api/slow`, { signal: gone.signal }).catch(() => undefined);
+    await settle();
+    expect(t.sink.spans).toHaveLength(0);
+    gone.abort();
+    await pending;
+    await settle();
+    expect(t.sink.spans).toHaveLength(1); // ended on 'close', not left open forever
+    expect(t.sink.spans[0]!.attributes['http.response.status_code']).toBeUndefined();
+    open();
+
+    hold();
+    const gone2 = new AbortController();
+    const pending2 = fetch(`${base}/api/slow-boom`, { signal: gone2.signal }).catch(
+      () => undefined,
+    );
+    await settle();
+    gone2.abort();
+    await pending2;
+    await settle();
+    open();
+    await settle();
+    expect(t.captured).toHaveLength(1);
+    expect(t.captured[0]!.location).toBe('GET /api/slow-boom');
+    expect((t.captured[0]!.error as Error).name).toBe('RangeError');
   });
 });

@@ -43,6 +43,13 @@ describe('sinks', () => {
     });
   });
 
+  it('logSink skips a span the sampler dropped', () => {
+    const lines: string[] = [];
+    const log = createLogger({ level: 'debug', write: (l) => lines.push(l) });
+    logSink(log).onEnd({ ...span(tid('a'), 1), sampled: false });
+    expect(lines).toHaveLength(0);
+  });
+
   it('recentTraces take removes and returns a trace; unknown gives empty', () => {
     const r = recentTraces();
     r.onEnd(span(tid('a'), 1));

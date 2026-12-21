@@ -27,6 +27,7 @@ describe('error store capture queue', () => {
     store = createErrorStore({
       db: t.db,
       root: '/srv/app',
+      rules: { maxOpenGroups: 5000 }, // the ceiling has its own test; this one is the queue's
       log: createLogger({ write: (l) => lines.push(l) }),
     });
     vi.useFakeTimers();

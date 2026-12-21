@@ -3,13 +3,13 @@
    name (docs: the privacy rule, `trace/attributes.ts`). Wrap the raw client first and put
    `withAfterCommit` over the result, never the other way round: `afterCommit` finds its queue by
    the identity of the `tx` it is given, and this wrapper hands out its own `tx`. */
+import { safeCode } from '../safe-code.ts';
 import { errorTypeOf } from '../trace/tracer.ts';
 import type { Attributes, Tracer } from '../trace/types.ts';
 import type { DbClient, DbExecutor, ExecResult, Row, SqlParam } from './types.ts';
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 const KEYWORD = /^[A-Za-z]{1,30}/;
-const CODE = /^[A-Za-z0-9_.-]{1,40}$/;
 
 /** "SELECT users", "INSERT jobs", "UPDATE error_groups"; the first keyword alone when the target
     is not identifier-shaped (/^[A-Za-z_][A-Za-z0-9_]{0,63}$/ after stripping one pair of " or `
@@ -59,9 +59,7 @@ function identifier(raw: string): string | undefined {
 
 function statusCodeOf(err: unknown): string | undefined {
   try {
-    const code = (err as { code?: unknown } | null)?.code;
-    const text = typeof code === 'string' || typeof code === 'number' ? String(code) : '';
-    return CODE.test(text) ? text : undefined;
+    return safeCode((err as { code?: unknown } | null)?.code);
   } catch {
     return undefined;
   }

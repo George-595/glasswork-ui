@@ -26,6 +26,7 @@ export {
   FINGERPRINT_VERSION,
   type GroupStatus,
   type OutwardBatch,
+  OVERFLOW_FINGERPRINT,
   type QuietHours,
   type SampleSpan,
 } from './types.ts';

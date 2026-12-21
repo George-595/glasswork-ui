@@ -15,6 +15,7 @@ import {
   type ErrorSource,
   FINGERPRINT_VERSION,
   type GroupStatus,
+  OVERFLOW_FINGERPRINT,
   type SampleSpan,
 } from './types.ts';
 
@@ -29,6 +30,7 @@ export const DEFAULT_ERROR_RULES: Readonly<ErrorRules> = {
   risingWindowMs: 3_600_000,
   repeatMs: 14_400_000,
   writesPerSecond: 1,
+  maxOpenGroups: 200,
 };
 
 export interface ErrorStoreOptions {
@@ -50,9 +52,18 @@ export interface ErrorStore {
   capture(e: CapturedError): void;
   /** The awaited form (tests, and the queue itself). */
   record(e: CapturedError): Promise<{ fingerprint: string; alert: AlertReason | null }>;
-  list(q?: { status?: GroupStatus; limit?: number; before?: string }): Promise<ErrorGroup[]>;
+  /** Newest first, ties by fingerprint. The next page: the last group's `lastSeenAt` as `before`
+      and its `fingerprint` as `beforeFingerprint` (without it, groups seen at the very same
+      instant as `before` are skipped). */
+  list(q?: {
+    status?: GroupStatus;
+    limit?: number;
+    before?: string;
+    beforeFingerprint?: string;
+  }): Promise<ErrorGroup[]>;
   get(fingerprint: string): Promise<ErrorGroupDetail | null>;
-  /** UPDATE ... WHERE fingerprint = ? AND status = from, acting on rowsAffected. */
+  /** UPDATE ... WHERE fingerprint = ? AND status = from, acting on rowsAffected. False when
+      nothing changes: someone else moved it first, or `from` and `to` are the same. */
   setStatus(fingerprint: string, from: GroupStatus, to: GroupStatus): Promise<boolean>;
   /** Deletes resolved or muted groups unseen for 30 days, alert rows finished over 30 days ago. */
   sweep(): Promise<{ groups: number; alerts: number }>;
@@ -61,6 +72,7 @@ export interface ErrorStore {
 }
 
 const RELEASE = /^[A-Za-z0-9._-]{1,64}$/;
+const FINGERPRINT = /^[0-9a-f]{32}$/;
 const TRACE_ID = /^[0-9a-f]{32}$/;
 const SPAN_ID = /^[0-9a-f]{16}$/;
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -74,6 +86,31 @@ const DEADLOCK = new Set(['ER_LOCK_DEADLOCK', '40P01', '40001']);
 const GROUP_COLUMNS = `fingerprint, fingerprint_version, source, location, error_type, frames, status,
   seen_count, first_seen_at, last_seen_at, first_release, last_release, last_trace_id, last_span_id,
   last_request_id, last_alert_at`;
+
+/** What names a group in the writes: an error's own, or the overflow group's. */
+interface Identity {
+  fingerprint: string;
+  errorType: string;
+  frames: string;
+  source: ErrorSource;
+  location: string;
+}
+const OVERFLOW: Identity = {
+  fingerprint: OVERFLOW_FINGERPRINT,
+  errorType: 'Overflow',
+  frames: '[]',
+  source: 'process',
+  location: 'other',
+};
+
+/** Open groups other than the overflow group itself. */
+const openGroups = async (tx: DbExecutor): Promise<number> => {
+  const [row] = await tx.query(
+    "SELECT COUNT(*) AS c FROM error_groups WHERE status = 'open' AND fingerprint <> ?",
+    [OVERFLOW_FINGERPRINT],
+  );
+  return Number(row?.c ?? 0);
+};
 
 const cut = (s: string, n: number): string => (s.length > n ? s.slice(0, n) : s);
 const valid = (v: string | null | undefined, re: RegExp): string | null =>
@@ -156,7 +193,13 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
     const at = e.at ?? now();
     const source: ErrorSource = ERROR_SOURCES.includes(e.source) ? e.source : 'process';
     const location = cut(String(e.location), 160);
-    const frames = JSON.stringify(fp.frames);
+    const own: Identity = {
+      fingerprint: fp.fingerprint,
+      errorType: fp.errorType,
+      frames: JSON.stringify(fp.frames),
+      source,
+      location,
+    };
     const sample = sampleJson(e.spans);
     const traceId = valid(e.traceId, TRACE_ID);
     const spanId = valid(e.spanId, SPAN_ID);
@@ -164,7 +207,7 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
     const cutoff = new Date(at.getTime() - rules.risingWindowMs);
     const repeatCutoff = new Date(at.getTime() - rules.repeatMs);
 
-    const bump = (tx: DbExecutor) =>
+    const bump = (tx: DbExecutor, g: Identity) =>
       tx.execute(
         `UPDATE error_groups SET seen_count = seen_count + ?,
            window_count = CASE WHEN window_start_at < ? THEN ? ELSE window_count + ? END,
@@ -180,21 +223,27 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
           cutoff,
           at,
           at,
-          frames,
+          g.frames,
           traceId,
           spanId,
           requestId,
           release,
           sample,
           at,
-          fp.fingerprint,
+          g.fingerprint,
         ],
       );
 
     const once = () =>
       db.transaction(async (tx) => {
         let reason: AlertReason | null = null;
-        let existed = (await bump(tx)).rowsAffected > 0;
+        let g = own;
+        let existed = (await bump(tx, g)).rowsAffected > 0;
+        if (!existed && (await openGroups(tx)) >= rules.maxOpenGroups) {
+          // the ceiling: count it into the one `other` group instead of making a group of its own
+          g = OVERFLOW;
+          existed = (await bump(tx, g)).rowsAffected > 0;
+        }
         if (!existed) {
           const ins = await tx.execute(
             insertIgnoreSql(tx.driver, 'error_groups', [
@@ -221,12 +270,12 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
               'sample',
             ]),
             [
-              fp.fingerprint,
+              g.fingerprint,
               FINGERPRINT_VERSION,
-              source,
-              location,
-              fp.errorType,
-              frames,
+              g.source,
+              g.location,
+              g.errorType,
+              g.frames,
               'open',
               n,
               n,
@@ -247,10 +296,10 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
           if (ins.rowsAffected > 0) reason = 'new';
           else {
             // Another process inserted it between our UPDATE and INSERT: count against it.
-            existed = (await bump(tx)).rowsAffected > 0;
+            existed = (await bump(tx, g)).rowsAffected > 0;
             if (!existed) {
-              log.warn('errors.record_lost', { fingerprint: fp.fingerprint });
-              return { fingerprint: fp.fingerprint, alert: null };
+              log.warn('errors.record_lost', { fingerprint: g.fingerprint });
+              return { fingerprint: g.fingerprint, alert: null };
             }
           }
         }
@@ -259,16 +308,16 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
           const back = await tx.execute(
             `UPDATE error_groups SET status = 'open', status_changed_at = ?, updated_at = ?
              WHERE fingerprint = ? AND status = 'resolved'`,
-            [at, at, fp.fingerprint],
+            [at, at, g.fingerprint],
           );
           if (back.rowsAffected > 0) reason = 'regressed';
         }
 
         const [row] = await tx.query(
           `SELECT ${GROUP_COLUMNS}, window_count FROM error_groups WHERE fingerprint = ?`,
-          [fp.fingerprint],
+          [g.fingerprint],
         );
-        if (!row) return { fingerprint: fp.fingerprint, alert: null };
+        if (!row) return { fingerprint: g.fingerprint, alert: null };
 
         if (existed) {
           if (
@@ -284,17 +333,17 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
               `UPDATE error_groups SET last_alert_at = ?, updated_at = ?
                WHERE fingerprint = ? AND status = 'open'
                  AND (last_alert_at IS NULL OR last_alert_at < ?)`,
-              [at, at, fp.fingerprint, repeatCutoff],
+              [at, at, g.fingerprint, repeatCutoff],
             );
             if (kept.rowsAffected === 0) reason = null;
           }
         }
-        if (reason === null) return { fingerprint: fp.fingerprint, alert: null };
+        if (reason === null) return { fingerprint: g.fingerprint, alert: null };
 
         const alert: ErrorAlert = {
           id: newId(),
           reason,
-          fingerprint: fp.fingerprint,
+          fingerprint: g.fingerprint,
           source: String(row.source) as ErrorSource,
           location: String(row.location),
           errorType: String(row.error_type),
@@ -309,7 +358,7 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
           [alert.id, alert.fingerprint, reason, at, at, at, release],
         );
         await o.onAlert?.(tx, alert);
-        return { fingerprint: fp.fingerprint, alert: reason };
+        return { fingerprint: g.fingerprint, alert: reason };
       });
 
     /* Two writers that both found no group take a gap lock each on MySQL and deadlock on the
@@ -436,8 +485,14 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
       }
       const before = q.before ? new Date(q.before) : null;
       if (before && !Number.isNaN(before.getTime())) {
-        where.push('last_seen_at < ?');
-        params.push(before);
+        const tie = valid(q.beforeFingerprint, FINGERPRINT);
+        if (tie) {
+          where.push('(last_seen_at < ? OR (last_seen_at = ? AND fingerprint > ?))');
+          params.push(before, before, tie);
+        } else {
+          where.push('last_seen_at < ?');
+          params.push(before);
+        }
       }
       const limit = Math.min(Math.max(Math.trunc(q.limit ?? 50) || 50, 1), 200);
       const rows = await db.query(
@@ -475,7 +530,7 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
     },
 
     async setStatus(fingerprint, from, to) {
-      if (!STATUSES.includes(from) || !STATUSES.includes(to)) return false;
+      if (!STATUSES.includes(from) || !STATUSES.includes(to) || from === to) return false;
       const at = now();
       const r = await db.execute(
         `UPDATE error_groups SET status = ?, status_changed_at = ?, updated_at = ?
