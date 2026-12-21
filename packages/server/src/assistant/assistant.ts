@@ -1,12 +1,14 @@
 import type { ApprovalText } from '../actions/define.ts';
-import { dispatch } from '../actions/dispatch.ts';
+import { dispatch, isRefusal, refusedActionSpan } from '../actions/dispatch.ts';
 import { ActionError, type ActionRegistry } from '../actions/registry.ts';
+import type { ErrorStore } from '../errors/index.ts';
 import { HttpError } from '../http/errors.ts';
 import type { Principal, RequestGate } from '../http/types.ts';
 import { newId } from '../ids.ts';
 import type { LlmCompleteRequest, LlmProvider, LlmStreamEvent } from '../llm/types.ts';
 import { LlmError, type LlmTool, type LlmToolCall } from '../llm/types.ts';
 import { errorFields, type Logger, silentLogger } from '../log/logger.ts';
+import type { Tracer } from '../trace/index.ts';
 import type { AssistantLimits } from './history.ts';
 import {
   DEFAULT_LIMITS,
@@ -95,6 +97,11 @@ export interface AssistantOptions<P extends string = LlmProvider> {
   now?(): Date;
   /** Where a tool's unexpected failure is recorded; the model is only told it failed. */
   log?: Logger;
+  /** An `action <name>` span per tool call (actor `assistant`); a name the model chose that is
+      not in the registry is `action unknown`. Never the input or the result. */
+  tracer?: Tracer;
+  /** Where a tool's unexpected failure is recorded (`{ source: 'action', location: <name> }`). */
+  errors?: Pick<ErrorStore, 'capture'>;
 }
 
 export interface AssistantRunOptions {
@@ -323,9 +330,23 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
           ? { approval: { ...approval, decision: 'approved' as const } }
           : {};
         await emitTool(call, 'running');
+        let action: ReturnType<ActionRegistry['find']> | undefined;
         try {
-          const action = registry.find(user, call.name);
-          const outcome = await dispatch({ registry, action, ctx, raw: call.input, gate });
+          try {
+            action = registry.find(user, call.name);
+          } catch (err) {
+            if (options.tracer) refusedActionSpan(options.tracer, 'assistant', String(user.role));
+            throw err;
+          }
+          const outcome = await dispatch({
+            registry,
+            action,
+            ctx,
+            raw: call.input,
+            gate,
+            tracer: options.tracer,
+            actor: 'assistant',
+          });
           const display: ToolDisplay = { status: 'done', ...decided };
           if (outcome.summary) display.summary = outcome.summary;
           if (outcome.visual) display.visual = outcome.visual as ToolDisplay['visual'];
@@ -345,6 +366,20 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
           // a refusal the model can act on (bad input, a rule, a gate) goes back as an error
           // result; anything else is still the model's to explain, but its text stays here
           const why = whyOf(err);
+          if (
+            action &&
+            options.errors &&
+            options.messageOf?.(err) === undefined &&
+            !isRefusal(err)
+          ) {
+            const c = options.tracer?.activeContext();
+            options.errors.capture({
+              source: 'action',
+              location: action.name,
+              error: err,
+              ...(c ? { traceId: c.traceId, spanId: c.spanId } : {}),
+            });
+          }
           await emitTool(call, 'failed', { summary: why });
           return {
             type: 'tool_result',

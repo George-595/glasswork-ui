@@ -3,11 +3,13 @@ import { type Action, isFileOutput, needsGrant, outputFormOf } from '../actions/
 import { dispatch, gateRequestFor } from '../actions/dispatch.ts';
 import { actionBodyLimit } from '../actions/http.ts';
 import { ActionError, type ActionRegistry, outputProblem } from '../actions/registry.ts';
+import type { ErrorStore } from '../errors/index.ts';
 import { sniffFileType } from '../files.ts';
 import { HttpError } from '../http/errors.ts';
 import { type FileResult, INLINE_IMAGE_TYPES, isFileResult } from '../http/file.ts';
 import type { Principal, RequestContext, RequestGate, Route } from '../http/types.ts';
 import type { AppRole } from '../register.ts';
+import { errorTypeOf, parseTraceparent, type SpanContext, type Tracer } from '../trace/index.ts';
 import {
   handleMcpHttp,
   type McpServerSide,
@@ -124,6 +126,60 @@ export interface McpDoorOptions {
   /** The caller's address for the action's context; default the socket's. */
   ip?(ctx: RequestContext): string;
   now?(): Date;
+  /** A span `tools/call <tool>` per call (inside the request's server span); the action runs in
+      its own `action <name>` span under it. The tool name is the registered one, else `unknown`.
+      A `params._meta.traceparent` becomes a link, never the parent. Absent: no spans. */
+  tracer?: Tracer;
+  /** Where a tool that throws something other than an `ActionError` is recorded
+      (`{ source: 'action', location: <registered name> }`). */
+  errors?: Pick<ErrorStore, 'capture'>;
+}
+
+/* What the request says about itself, read from the JSON-RPC body for the span only. Each value
+   is checked against a closed list or a fixed shape; nothing the client chose goes on a span
+   as it came. */
+const KNOWN_METHODS: ReadonlySet<string> = new Set([
+  'initialize',
+  'ping',
+  'tools/list',
+  'tools/call',
+  'server/discover',
+  'notifications/initialized',
+  'notifications/cancelled',
+]);
+const PROTOCOL_VERSION = /^\d{4}-\d{2}-\d{2}$/;
+const META_PROTOCOL = 'io.modelcontextprotocol/protocolVersion';
+
+interface RpcInfo {
+  method: string;
+  protocolVersion?: string;
+  link?: SpanContext;
+}
+
+function rpcInfoOf(body: string): RpcInfo {
+  let msg: unknown;
+  try {
+    msg = JSON.parse(body);
+  } catch {
+    return { method: 'unknown' };
+  }
+  const o = (v: unknown): Record<string, unknown> | undefined =>
+    typeof v === 'object' && v !== null && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : undefined;
+  const root = o(msg);
+  const method = root?.method;
+  const params = o(root?.params);
+  const meta = o(params?._meta);
+  const version = meta?.[META_PROTOCOL];
+  const link = parseTraceparent(meta?.traceparent);
+  return {
+    method: typeof method === 'string' && KNOWN_METHODS.has(method) ? method : 'unknown',
+    ...(typeof version === 'string' && PROTOCOL_VERSION.test(version)
+      ? { protocolVersion: version }
+      : {}),
+    ...(link ? { link } : {}),
+  };
 }
 
 /** The most of a file an MCP result carries: an image, and any other file as an embedded blob. A
@@ -355,9 +411,14 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
   }
   const instructions = [options.instructions ?? '', DATA_LINE].filter((s) => s !== '').join('\n\n');
 
-  function side(session: AgentSession, ip: string, bodyBytes: number): McpServerSide {
+  function side(session: AgentSession, ip: string, bodyBytes: number, rpc: RpcInfo): McpServerSide {
     const user = capped(registry, session.principal, session.connection.roleCap ?? options.roleCap);
     const connectionId = session.connection.id;
+    /** The active span's ids (the `tools/call` span), for a capture. */
+    const ids = (): { traceId?: string; spanId?: string } => {
+      const c = options.tracer?.activeContext();
+      return c ? { traceId: c.traceId, spanId: c.spanId } : {};
+    };
     const visible = () =>
       registry.all.filter((a) => agentVisible(registry, user, a, options.approvals !== undefined));
     return {
@@ -371,7 +432,46 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         }
         return tools;
       },
-      async callTool(name, args): Promise<McpToolOutcome> {
+      async callTool(name, args, signal): Promise<McpToolOutcome> {
+        const tracer = options.tracer;
+        if (!tracer) return callUntraced(name, args);
+        // only a name in the registry (and visible to this agent) goes on a span
+        const tool = visible().some((a) => a.name === name) ? name : 'unknown';
+        void signal;
+        const done = await tracer.startActiveSpan(
+          `tools/call ${tool}`,
+          {
+            kind: 'internal',
+            attributes: {
+              'mcp.method.name': rpc.method,
+              'gen_ai.operation.name': 'execute_tool',
+              'gen_ai.tool.name': tool,
+              'app.actor': 'agent',
+              ...(rpc.protocolVersion ? { 'mcp.protocol.version': rpc.protocolVersion } : {}),
+            },
+            ...(rpc.link ? { links: [{ context: rpc.link }] } : {}),
+          },
+          async (span) => {
+            try {
+              return { ok: true as const, value: await callUntraced(name, args) };
+            } catch (err) {
+              // an unknown tool is the door's refusal, not a span error; anything else is one
+              if (!(err instanceof McpUnknownTool)) {
+                span.setStatus({ code: 'error', errorType: errorTypeOf(err) });
+              }
+              return { ok: false as const, err };
+            }
+          },
+        );
+        if (!done.ok) throw done.err;
+        return done.value;
+      },
+    };
+    async function callUntraced(
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<McpToolOutcome> {
+      {
         const found = registry.all.find((a) => a.name === name);
         const action = found?.agent && registry.mayRun(user, found) ? found : undefined;
         const started = Date.now();
@@ -461,6 +561,8 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
             },
             raw: args,
             gate: options.gate,
+            tracer: options.tracer,
+            actor: 'agent',
           });
           /* A declared output is checked on every call (the MCP spec: a server that offers an
              `outputSchema` MUST send results that conform). The check runs after `run`, so a
@@ -506,12 +608,18 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
           await finish('error', message === undefined ? 'failed' : 'service');
           if (message !== undefined) return { text: message, isError: true };
           options.onError?.(err, { stage: 'action', action: name });
+          options.errors?.capture({
+            source: 'action',
+            location: action.name,
+            error: err,
+            ...ids(),
+          });
           throw err;
         }
         await finish('ok', code);
         return result;
-      },
-    };
+      }
+    }
   }
 
   const challenge = `Bearer resource_metadata="${options.resourceMetadataUrl}"`;
@@ -563,7 +671,12 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
         }
         const reply = await handleMcpHttp(
           { method: 'POST', headers, body },
-          side(session, options.ip?.(ctx) ?? ctx.req.socket?.remoteAddress ?? '', bodyBytes),
+          side(
+            session,
+            options.ip?.(ctx) ?? ctx.req.socket?.remoteAddress ?? '',
+            bodyBytes,
+            options.tracer ? rpcInfoOf(body) : { method: 'unknown' },
+          ),
           controller.signal,
         );
         ctx.res.writeHead(reply.status, reply.headers);
