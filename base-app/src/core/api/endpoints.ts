@@ -16,6 +16,7 @@ import type {
   AgentGrantsResponse,
   AgentRedirectResponse,
   AgentRequestResponse,
+  AgentRoleCapResponse,
   AgentRunBody,
   ApproveAgentRequestBody,
   AuditLogResponse,
@@ -270,6 +271,10 @@ export const api = {
     call('grant_agent_write', { connectionId, action }),
   revokeAgentWrite: (connectionId: string, action: string): Promise<AgentGrantChangeResponse> =>
     call('revoke_agent_write', { connectionId, action }),
+  /** Sets the highest role one connection's agent acts as: the person's own role or lower, or
+      null for the default. Above the default, the connection ends within 14 days. */
+  setAgentRoleCap: (connectionId: string, roleCap: Role | null): Promise<AgentRoleCapResponse> =>
+    call('set_agent_role_cap', { connectionId, roleCap }),
   agentAudit: (): Promise<AgentAuditResponse> => call('list_agent_audit', {}),
 
   /** `signal` lets the caller stop a reply it no longer wants (the server then drops the paid call). */

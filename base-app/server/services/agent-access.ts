@@ -20,8 +20,16 @@ export { SERVER_MIGRATIONS };
    (`agents.enabled`, an admin setting, off by default), the writes a person may allow, and the
    daily sweep. The routes are in routes/agent-access.ts, the actions in actions/agent-access.ts. */
 
-/** The highest role an agent runs with, whatever its person is: an admin's agent is an editor. */
+/** The highest role an agent runs with by default, whatever its person is: an admin's agent is
+    an editor. A person may set their own connection's cap to another role (`setRoleCap`). */
 export const AGENT_ROLE_CAP: Role = 'editor';
+
+/** The roles, lowest first: what a connection's cap may be. */
+export const AGENT_ROLES: readonly Role[] = ['viewer', 'editor', 'admin'];
+
+/** A connection whose cap is raised above the default ends within this many days. */
+export const RAISED_CAP_DAYS = 14;
+const DAY_MS = 86_400_000;
 
 export interface AgentAccessOptions {
   db: DbClient;
@@ -91,10 +99,11 @@ export function createAgentAccess(options: AgentAccessOptions) {
   options.jobs.register(sweep);
   options.jobs.schedule({ name: 'sweep_agent_access', every: '1d', job: sweep });
 
-  const capped = (user: Principal): Principal =>
-    options.rankOf(user.role) <= options.rankOf(AGENT_ROLE_CAP)
-      ? user
-      : { ...user, role: AGENT_ROLE_CAP };
+  /** The person as an agent with this cap sees them: never above their own role. */
+  const capped = (user: Principal, cap: Role | null): Principal => {
+    const limit = cap ?? AGENT_ROLE_CAP;
+    return options.rankOf(user.role) <= options.rankOf(limit) ? user : { ...user, role: limit };
+  };
 
   // the backstop for a revoke that could not run right after its commit (idempotent)
   const revokeJob = defineJob<{ userId: string; reason: string }>({
@@ -133,12 +142,40 @@ export function createAgentAccess(options: AgentAccessOptions) {
     /** The one switch: the MCP route, the sign-in endpoints and the metadata documents answer
         404 until an admin turns agent access on. */
     enabled: (): Promise<boolean> => options.settings.get('agents.enabled'),
-    /** The writes an agent could be allowed to run for this person: what they could run, capped
-        like the agent, minus what is sensitive, asks first or is never for agents. */
-    grantable(user: Principal): Action[] {
+    /** The writes an agent could be allowed to run for this person on a connection with this cap
+        (null: the default): what they could run, capped like the agent, minus what is
+        sensitive, asks first or is never for agents. */
+    grantable(user: Principal, cap: Role | null = null): Action[] {
       const registry = options.registry();
-      const agent = capped(user);
+      const agent = capped(user, cap);
       return registry.all.filter((a) => needsGrant(a) && agentVisible(registry, agent, a));
+    },
+    /** The caps this person may choose for their own connection: their own role and below,
+        lowest first. */
+    capOptions(user: Principal): Role[] {
+      return AGENT_ROLES.filter((r) => options.rankOf(r) <= options.rankOf(user.role));
+    },
+    /** Sets a connection's cap for its own person. Refused (false) when the cap is above the
+        person's own role or is not a role. A cap above the default ends the connection within
+        `RAISED_CAP_DAYS` (never later than it already did). */
+    async setRoleCap(user: Principal, connectionId: string, cap: Role | null): Promise<boolean> {
+      if (cap !== null) {
+        if (!AGENT_ROLES.includes(cap)) return false;
+        if (options.rankOf(cap) > options.rankOf(user.role)) return false;
+      }
+      const raised = cap !== null && options.rankOf(cap) > options.rankOf(AGENT_ROLE_CAP);
+      return store.setRoleCap({
+        connectionId,
+        userId: user.id,
+        roleCap: cap,
+        ...(raised
+          ? {
+              expiresAt: new Date(
+                (options.now?.() ?? new Date()).getTime() + RAISED_CAP_DAYS * DAY_MS,
+              ),
+            }
+          : {}),
+      });
     },
     revoker,
   };

@@ -1,5 +1,7 @@
 import { dateTime } from '@apps/server/schema';
+import type { Role } from '../../../shared/api.ts';
 import type { AgentAccess } from '../agent-access.ts';
+import { AGENT_ROLE_CAP, AGENT_ROLES } from '../agent-access.ts';
 import { ServiceError } from '../errors.ts';
 import { type Action, defineAction } from './define.ts';
 
@@ -25,6 +27,7 @@ const REDIRECT = {
   required: ['redirectTo'],
   additionalProperties: false,
 } as const;
+const ROLE = { type: 'string', enum: ['viewer', 'editor', 'admin'] } as const;
 const CONNECTION = {
   type: 'object',
   properties: {
@@ -35,8 +38,26 @@ const CONNECTION = {
     createdAt: dateTime(),
     lastUsedAt: { anyOf: [dateTime(), { type: 'null' }], description: 'null before first use' },
     expiresAt: dateTime(),
+    roleCap: {
+      ...ROLE,
+      description: 'the highest role this agent acts as: the default unless the person set one',
+    },
+    capRaised: {
+      type: 'boolean',
+      description: 'whether the cap is above the default, so the connection ends within 14 days',
+    },
   },
-  required: ['id', 'clientId', 'clientName', 'label', 'createdAt', 'lastUsedAt', 'expiresAt'],
+  required: [
+    'id',
+    'clientId',
+    'clientName',
+    'label',
+    'createdAt',
+    'lastUsedAt',
+    'expiresAt',
+    'roleCap',
+    'capRaised',
+  ],
   additionalProperties: false,
 } as const;
 const WRITE_GRANT = {
@@ -67,6 +88,11 @@ const AUDIT_ENTRY = {
   required: ['id', 'connectionId', 'action', 'effect', 'outcome', 'code', 'at'],
   additionalProperties: false,
 } as const;
+
+/** A stored cap that is not a role this app has acts as the lowest role (the door ranks an unknown
+    role below every known one), so it is shown as that. */
+const roleOf = (stored: string | null): Role =>
+  stored === null ? AGENT_ROLE_CAP : (AGENT_ROLES.find((r) => r === stored) ?? 'viewer');
 
 const connectionNotFound = () =>
   new ServiceError('not_found', 'connection_not_found', 'This connection is not found.');
@@ -217,8 +243,17 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         properties: {
           enabled: { type: 'boolean', description: 'whether agent access is switched on' },
           connections: { type: 'array', items: CONNECTION },
+          defaultRoleCap: {
+            ...ROLE,
+            description: 'the cap a connection has until the person sets one',
+          },
+          roleCapOptions: {
+            type: 'array',
+            items: ROLE,
+            description: 'the caps this person may choose: their own role and below, lowest first',
+          },
         },
-        required: ['enabled', 'connections'],
+        required: ['enabled', 'connections', 'defaultRoleCap', 'roleCapOptions'],
         additionalProperties: false,
       },
       run: async (ctx) => {
@@ -238,7 +273,12 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
               createdAt: c.createdAt,
               lastUsedAt: c.lastUsedAt,
               expiresAt: c.expiresAt,
+              roleCap: roleOf(c.roleCap),
+              capRaised:
+                AGENT_ROLES.indexOf(roleOf(c.roleCap)) > AGENT_ROLES.indexOf(AGENT_ROLE_CAP),
             })),
+          defaultRoleCap: AGENT_ROLE_CAP,
+          roleCapOptions: access.capOptions(ctx.user),
         };
       },
     }),
@@ -288,11 +328,11 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         additionalProperties: false,
       },
       run: async (ctx, i) => {
-        await own(ctx.user.id, i.connectionId);
+        const c = await own(ctx.user.id, i.connectionId);
         const granted = new Set((await store.listGrants(i.connectionId)).map((g) => g.action));
         return {
           writes: access
-            .grantable(ctx.user)
+            .grantable(ctx.user, roleOf(c.roleCap))
             .map((a) => ({
               name: a.name,
               title: a.title,
@@ -320,10 +360,10 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
       },
       output: DONE,
       run: async (ctx, i) => {
-        await own(ctx.user.id, i.connectionId);
+        const c = await own(ctx.user.id, i.connectionId);
         // only what this person could run, and what an agent may ever run: never a sensitive
-        // action, one that asks first, one for pages only, or one above the agent's role
-        if (!access.grantable(ctx.user).some((a) => a.name === i.action)) {
+        // action, one that asks first, one for pages only, or one above this agent's role
+        if (!access.grantable(ctx.user, roleOf(c.roleCap)).some((a) => a.name === i.action)) {
           throw new ServiceError(
             'invalid',
             'not_grantable',
@@ -335,6 +375,56 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
           throw connectionNotFound();
         }
         return {};
+      },
+    }),
+    defineAction({
+      name: 'set_agent_role_cap',
+      title: 'Set the role an agent acts as',
+      description:
+        'Choose the highest role one of your connections acts as: your own role or below, or null for the default. Raising it above the default ends the connection within 14 days.',
+      effect: 'write',
+      role: 'viewer',
+      agent: false,
+      idempotent: true,
+      http: { method: 'PUT', path: '/api/agent-access/connections/:connectionId/role-cap' },
+      input: {
+        type: 'object',
+        properties: { connectionId: ID, roleCap: { anyOf: [ROLE, { type: 'null' }] } },
+        required: ['connectionId', 'roleCap'],
+        additionalProperties: false,
+      },
+      output: {
+        type: 'object',
+        properties: {
+          roleCap: ROLE,
+          capRaised: { type: 'boolean' },
+          expiresAt: dateTime(),
+        },
+        required: ['roleCap', 'capRaised', 'expiresAt'],
+        additionalProperties: false,
+      },
+      run: async (ctx, i) => {
+        const c = await own(ctx.user.id, i.connectionId);
+        if (c.state !== 'active') throw connectionNotFound();
+        // the person's own role is the ceiling: nobody sets another's cap, nor above themself
+        if (i.roleCap !== null && !access.capOptions(ctx.user).includes(i.roleCap)) {
+          throw new ServiceError(
+            'forbidden',
+            'cap_above_role',
+            'You can set an agent to your own role or lower, no higher.',
+            'roleCap',
+          );
+        }
+        if (!(await access.setRoleCap(ctx.user, i.connectionId, i.roleCap))) {
+          throw connectionNotFound();
+        }
+        const after = await own(ctx.user.id, i.connectionId);
+        const cap = roleOf(after.roleCap);
+        return {
+          roleCap: cap,
+          capRaised: AGENT_ROLES.indexOf(cap) > AGENT_ROLES.indexOf(AGENT_ROLE_CAP),
+          expiresAt: after.expiresAt,
+        };
       },
     }),
     defineAction({

@@ -2,6 +2,7 @@ import type { DbClient } from '../db/types.ts';
 import type { Principal } from '../http/types.ts';
 import { newId } from '../ids.ts';
 import type { AgentAudit, AgentGrants, AgentSession, AuditStart } from '../mcp/door.ts';
+import type { AppRole } from '../register.ts';
 import { sha256Hex } from './hash.ts';
 import { bumpRateSql, iso, isoOrNull, upsertSql } from './sql.ts';
 
@@ -47,6 +48,8 @@ export interface ConnectionSummary {
   expiresAt: string;
   revokedAt: string | null;
   revokedReason: string | null;
+  /** The highest role this connection's agent runs with; null: the app's default cap. */
+  roleCap: string | null;
   state: ConnectionState;
 }
 export interface GrantSummary {
@@ -95,6 +98,7 @@ const toConnection = (r: Row, now: Date): ConnectionSummary => {
     expiresAt,
     revokedAt,
     revokedReason: r.revoked_reason === null ? null : String(r.revoked_reason),
+    roleCap: r.role_cap === null || r.role_cap === undefined ? null : String(r.role_cap),
     state:
       revokedAt !== null
         ? 'revoked'
@@ -104,7 +108,7 @@ const toConnection = (r: Row, now: Date): ConnectionSummary => {
   };
 };
 const CONNECTION_COLUMNS =
-  'id, user_id, client_id, client_name, label, created_at, last_used_at, expires_at, revoked_at, revoked_reason';
+  'id, user_id, client_id, client_name, label, created_at, last_used_at, expires_at, revoked_at, revoked_reason, role_cap';
 
 export function createAgentStore(options: AgentStoreOptions) {
   const { db } = options;
@@ -163,7 +167,7 @@ export function createAgentStore(options: AgentStoreOptions) {
     if (accessToken === '' || accessToken.length > 512) return null;
     const at = now();
     const [row] = await db.query(
-      `SELECT t.user_id, t.resource, c.id AS connection_id, c.label
+      `SELECT t.user_id, t.resource, c.id AS connection_id, c.label, c.role_cap
          FROM agent_tokens t
          JOIN agent_connections c ON c.id = t.connection_id AND c.user_id = t.user_id
         WHERE t.token_hash = ? AND t.kind = 'access' AND t.revoked_at IS NULL AND t.expires_at > ?
@@ -180,7 +184,16 @@ export function createAgentStore(options: AgentStoreOptions) {
       'UPDATE agent_connections SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)',
       [at, connectionId, new Date(at.getTime() - 60_000)],
     );
-    return { principal, connection: { id: connectionId, clientName: String(row.label) } };
+    const roleCap =
+      row.role_cap === null || row.role_cap === undefined ? null : String(row.role_cap);
+    return {
+      principal,
+      connection: {
+        id: connectionId,
+        clientName: String(row.label),
+        roleCap: roleCap as AppRole | null,
+      },
+    };
   }
 
   async function listConnections(userId: string): Promise<ConnectionSummary[]> {
@@ -261,6 +274,51 @@ export function createAgentStore(options: AgentStoreOptions) {
         [newId(), connectionId, action.slice(0, 100), by.userId, at],
       );
       return true;
+    });
+  }
+
+  /** Sets how high one connection's agent may act: `null` is the app's default. Only the
+      connection's own person (no one sets another's cap, admins included), and only while it is
+      live. With `expiresAt` the connection's end becomes the earlier of its own and that one, so
+      raising a cap can shorten a connection and never lengthen it. True when it was set. */
+  async function setRoleCap(input: {
+    connectionId: string;
+    userId: string;
+    roleCap: string | null;
+    expiresAt?: Date;
+  }): Promise<boolean> {
+    const at = now();
+    return db.transaction(async (tx) => {
+      const [row] = await tx.query(
+        'SELECT expires_at FROM agent_connections WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?',
+        [input.connectionId, input.userId, at],
+      );
+      if (!row) return false;
+      const current = new Date(iso(row.expires_at));
+      const ends =
+        input.expiresAt !== undefined && input.expiresAt.getTime() < current.getTime()
+          ? input.expiresAt
+          : null;
+      const done =
+        ends === null
+          ? await tx.execute(
+              'UPDATE agent_connections SET role_cap = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL',
+              [
+                input.roleCap === null ? null : input.roleCap.slice(0, 40),
+                input.connectionId,
+                input.userId,
+              ],
+            )
+          : await tx.execute(
+              'UPDATE agent_connections SET role_cap = ?, expires_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL',
+              [
+                input.roleCap === null ? null : input.roleCap.slice(0, 40),
+                ends,
+                input.connectionId,
+                input.userId,
+              ],
+            );
+      return done.rowsAffected === 1;
     });
   }
 
@@ -360,6 +418,7 @@ export function createAgentStore(options: AgentStoreOptions) {
     revokeConnection,
     revokeAllForUser,
     grantWrite,
+    setRoleCap,
     revokeWrite,
     listGrants,
     recentAudit,
