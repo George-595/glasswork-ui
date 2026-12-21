@@ -1,3 +1,4 @@
+import { dateTime } from '@apps/server/schema';
 import type { AccountService } from '../account.ts';
 import type { FilesService } from '../files.ts';
 import { type Action, defineAction } from './define.ts';
@@ -7,6 +8,46 @@ import { type Action, defineAction } from './define.ts';
    sessions. Sessions and the password are sensitive: an agent never runs them, whatever it has
    been granted. The avatar upload is `set_avatar` (services/actions/files.ts). */
 const NO_INPUT = { type: 'object', properties: {}, additionalProperties: false } as const;
+
+/* What each action returns (docs/CONTRACT.md): the schema the OpenAPI document, the typed client
+   and the MCP `outputSchema` are written from. `shared/api.ts` keeps the page's own names for the
+   same shapes. */
+const PROFILE = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    name: { type: 'string' },
+    email: { type: 'string' },
+    role: { type: 'string', enum: ['admin', 'editor', 'viewer'] },
+    avatarUrl: {
+      anyOf: [{ type: 'string' }, { type: 'null' }],
+      description: '`/api/files/<id>` while there is a picture, null without one',
+    },
+  },
+  required: ['id', 'name', 'email', 'role', 'avatarUrl'],
+  additionalProperties: false,
+} as const;
+const PROFILE_OUTPUT = {
+  type: 'object',
+  properties: { account: PROFILE },
+  required: ['account'],
+  additionalProperties: false,
+} as const;
+/** For an action that has nothing to return but its success. */
+const DONE = { type: 'object', properties: {}, additionalProperties: false } as const;
+const SESSION = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    userAgent: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    ip: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    createdAt: dateTime(),
+    lastSeenAt: dateTime(),
+    current: { type: 'boolean', description: 'the session this request was made with' },
+  },
+  required: ['id', 'userAgent', 'ip', 'createdAt', 'lastSeenAt', 'current'],
+  additionalProperties: false,
+} as const;
 
 export function accountActions(deps: { account: AccountService; files: FilesService }): Action[] {
   const { account, files } = deps;
@@ -19,6 +60,7 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
       role: 'viewer',
       http: { method: 'GET', path: '/api/account' },
       input: NO_INPUT,
+      output: PROFILE_OUTPUT,
       run: async (ctx) => ({ account: await account.get(ctx.user) }),
     }),
     defineAction({
@@ -35,6 +77,7 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
         required: ['name'],
         additionalProperties: false,
       },
+      output: PROFILE_OUTPUT,
       run: async (ctx, i) => ({ account: await account.updateProfile(ctx.user, i.name, ctx.ip) }),
     }),
     defineAction({
@@ -55,6 +98,7 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
         required: ['currentPassword', 'newPassword'],
         additionalProperties: false,
       },
+      output: DONE,
       run: async (ctx, i) => {
         await account.changePassword(
           ctx.user,
@@ -74,6 +118,12 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
       sensitive: true,
       http: { method: 'GET', path: '/api/account/sessions' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { sessions: { type: 'array', items: SESSION } },
+        required: ['sessions'],
+        additionalProperties: false,
+      },
       run: async (ctx) => ({ sessions: await account.listSessions(ctx.user, ctx.sessionToken) }),
     }),
     defineAction({
@@ -87,6 +137,12 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
       sensitive: true,
       http: { method: 'POST', path: '/api/account/sessions/revoke-others' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { revoked: { type: 'integer', description: 'how many sessions were ended' } },
+        required: ['revoked'],
+        additionalProperties: false,
+      },
       run: async (ctx) => ({
         revoked: await account.revokeOthers(ctx.user, ctx.sessionToken, ctx.ip),
       }),
@@ -107,6 +163,7 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
         required: ['id'],
         additionalProperties: false,
       },
+      output: DONE,
       run: async (ctx, i) => {
         await account.revokeSession(ctx.user, i.id, ctx.ip);
         return {};
@@ -123,6 +180,12 @@ export function accountActions(deps: { account: AccountService; files: FilesServ
       idempotent: true,
       http: { method: 'DELETE', path: '/api/account/avatar' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { avatarUrl: { type: 'null' } },
+        required: ['avatarUrl'],
+        additionalProperties: false,
+      },
       run: async (ctx) => {
         await files.removeAvatar(ctx.user, ctx.ip);
         return { avatarUrl: null };

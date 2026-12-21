@@ -1,3 +1,4 @@
+import { dateTime } from '@apps/server/schema';
 import type { AgentAccess } from '../agent-access.ts';
 import { ServiceError } from '../errors.ts';
 import { type Action, defineAction } from './define.ts';
@@ -16,6 +17,56 @@ import { type Action, defineAction } from './define.ts';
    their connections. */
 const ID = { type: 'string', minLength: 1, maxLength: 64 } as const;
 const NO_INPUT = { type: 'object', properties: {}, additionalProperties: false } as const;
+
+const DONE = { type: 'object', properties: {}, additionalProperties: false } as const;
+const REDIRECT = {
+  type: 'object',
+  properties: { redirectTo: { type: 'string', description: 'where to send the browser next' } },
+  required: ['redirectTo'],
+  additionalProperties: false,
+} as const;
+const CONNECTION = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    clientId: { type: 'string' },
+    clientName: { type: 'string' },
+    label: { type: 'string' },
+    createdAt: dateTime(),
+    lastUsedAt: { anyOf: [dateTime(), { type: 'null' }], description: 'null before first use' },
+    expiresAt: dateTime(),
+  },
+  required: ['id', 'clientId', 'clientName', 'label', 'createdAt', 'lastUsedAt', 'expiresAt'],
+  additionalProperties: false,
+} as const;
+const WRITE_GRANT = {
+  type: 'object',
+  properties: {
+    name: { type: 'string' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    granted: { type: 'boolean' },
+  },
+  required: ['name', 'title', 'description', 'granted'],
+  additionalProperties: false,
+} as const;
+const AUDIT_ENTRY = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    connectionId: { type: 'string' },
+    action: { type: 'string' },
+    effect: { type: 'string', description: 'read, visual or write' },
+    outcome: {
+      anyOf: [{ type: 'string' }, { type: 'null' }],
+      description: 'ok, invalid, refused or error; null while the call is still running',
+    },
+    code: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    at: dateTime(),
+  },
+  required: ['id', 'connectionId', 'action', 'effect', 'outcome', 'code', 'at'],
+  additionalProperties: false,
+} as const;
 
 const connectionNotFound = () =>
   new ServiceError('not_found', 'connection_not_found', 'This connection is not found.');
@@ -56,6 +107,35 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         required: ['requestId'],
         additionalProperties: false,
       },
+      output: {
+        type: 'object',
+        properties: {
+          request: {
+            type: 'object',
+            properties: {
+              requestId: { type: 'string' },
+              clientName: { type: 'string' },
+              clientHost: { type: 'string' },
+              redirectHost: { type: 'string' },
+              loopback: { type: 'boolean' },
+              defaultLabel: { type: 'string' },
+              expiresAt: dateTime(),
+            },
+            required: [
+              'requestId',
+              'clientName',
+              'clientHost',
+              'redirectHost',
+              'loopback',
+              'defaultLabel',
+              'expiresAt',
+            ],
+            additionalProperties: false,
+          },
+        },
+        required: ['request'],
+        additionalProperties: false,
+      },
       run: async (ctx, i) => {
         await whenOn();
         return { request: await oauth.readRequest(i.requestId, ctx.user) };
@@ -80,6 +160,7 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         required: ['requestId'],
         additionalProperties: false,
       },
+      output: REDIRECT,
       run: async (ctx, i) => {
         await whenOn();
         const { redirectTo } = await oauth.approveRequest(
@@ -104,6 +185,7 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         required: ['requestId'],
         additionalProperties: false,
       },
+      output: REDIRECT,
       run: async (ctx, i) => {
         await whenOn();
         return oauth.denyRequest(i.requestId, ctx.user);
@@ -118,6 +200,15 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
       agent: false,
       http: { method: 'GET', path: '/api/agent-access/connections' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: {
+          enabled: { type: 'boolean', description: 'whether agent access is switched on' },
+          connections: { type: 'array', items: CONNECTION },
+        },
+        required: ['enabled', 'connections'],
+        additionalProperties: false,
+      },
       run: async (ctx) => {
         const [enabled, all] = await Promise.all([
           access.enabled(),
@@ -154,6 +245,7 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         required: ['connectionId'],
         additionalProperties: false,
       },
+      output: DONE,
       run: async (ctx, i) => {
         const done = await store.revokeConnection(i.connectionId, {
           userId: ctx.user.id,
@@ -175,6 +267,12 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         type: 'object',
         properties: { connectionId: ID },
         required: ['connectionId'],
+        additionalProperties: false,
+      },
+      output: {
+        type: 'object',
+        properties: { writes: { type: 'array', items: WRITE_GRANT } },
+        required: ['writes'],
         additionalProperties: false,
       },
       run: async (ctx, i) => {
@@ -208,6 +306,7 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         required: ['connectionId', 'action'],
         additionalProperties: false,
       },
+      output: DONE,
       run: async (ctx, i) => {
         await own(ctx.user.id, i.connectionId);
         // only what this person could run, and what an agent may ever run: never a sensitive
@@ -244,6 +343,7 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
         required: ['connectionId', 'action'],
         additionalProperties: false,
       },
+      output: DONE,
       run: async (ctx, i) => {
         await own(ctx.user.id, i.connectionId);
         await store.revokeWrite(i.connectionId, i.action, { userId: ctx.user.id });
@@ -259,6 +359,12 @@ export function agentAccessActions(deps: { access: AgentAccess }): Action[] {
       agent: false,
       http: { method: 'GET', path: '/api/agent-access/audit' },
       input: NO_INPUT,
+      output: {
+        type: 'object',
+        properties: { entries: { type: 'array', items: AUDIT_ENTRY } },
+        required: ['entries'],
+        additionalProperties: false,
+      },
       run: async (ctx) => ({
         // the stored input is left out: the page shows what was done and how it went
         entries: (await store.recentAudit(ctx.user.id, 50)).map((e) => ({
