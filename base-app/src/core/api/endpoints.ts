@@ -108,8 +108,8 @@ function apiPath<N extends ActionName>(name: N, input: ActionInput<N>): `/${stri
 
 /* A table-mode query as the action's input. Always names `page`, because any parameter is what
    switches the server to table mode; an empty filter is left out. */
+const some = (v?: readonly string[]) => (v?.length ? [...v] : undefined);
 function tableInput(params: TransactionsQuery): ActionInput<'list_transactions'> {
-  const some = (v?: readonly string[]) => (v?.length ? [...v] : undefined);
   return {
     page: params.page ?? 1,
     pageSize: params.pageSize,
