@@ -34,7 +34,8 @@
     "./register": "./src/register.ts"
   },
   "bin": {
-    "glasswork-mcp-proof": "./scripts/mcp-oauth-proof.mjs"
+    "glasswork-mcp-proof": "./scripts/mcp-oauth-proof.mjs",
+    "glasswork-trace-proof": "./scripts/trace-proof.mjs"
   },
   "sideEffects": false,
   "scripts": {
