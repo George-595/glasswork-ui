@@ -1,12 +1,13 @@
 // check-rules: each rule fires on a planted file and stays quiet on this repo.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { applyBaseline, readBaseline } from '@apps/ui/checks/rule-guard';
-import { findAll, findings, RULES, stripComments } from './check-rules.mjs';
+import { applyBaseline, guard, readBaseline, writeBaseline } from '@apps/ui/checks/rule-guard';
+import { eligible, findAll, findings, RULES, stripComments } from './check-rules.mjs';
 
 const plant = {
   'lint-disable-reason': ['packages/ui/src/a.tsx', 'x(); // oxlint-disable-line no-console\n'],
@@ -125,4 +126,36 @@ test('SQL the first rule missed is caught, and look-alike file names are not the
     [...new Set(findings(root).map((f) => f.split(':')[0]))].sort(),
     Object.keys(files).sort(),
   );
+});
+
+test('sql-in-data-layer: a listed break keeps its count when its file is renamed, and fails if raised', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rules-'));
+  const git = (...a) =>
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  const q = 'base-app/server/services/q.ts';
+  mkdirSync(join(root, dirname(q)), { recursive: true });
+  const body =
+    'export const rows = () => db.all(`SELECT id FROM users`);\nexport const n = 1;\nexport const m = 2;\n';
+  writeFileSync(join(root, q), body);
+  mkdirSync(join(root, 'scripts'), { recursive: true });
+  git('init', '-q', '-b', 'main');
+  writeBaseline(root, { 'sql-in-data-layer': { [q]: 1 } }, 'scripts/check-rules.baseline.json');
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('checkout', '-qb', 'work');
+  const q2 = 'base-app/server/services/q2.ts';
+  git('mv', q, q2);
+  const rules = RULES.filter((r) => r.id === 'sql-in-data-layer');
+  const run = () =>
+    guard({ root, rules, found: findAll(root).filter((f) => f.rule === rules[0].id), eligible });
+  writeBaseline(root, { 'sql-in-data-layer': { [q2]: 1 } }, 'scripts/check-rules.baseline.json');
+  const ok = run();
+  assert.equal(ok.code, 0, ok.out.join('\n'));
+  writeBaseline(root, { 'sql-in-data-layer': { [q2]: 2 } }, 'scripts/check-rules.baseline.json');
+  assert.match(run().out.join('\n'), /sql-in-data-layer in .*q2\.ts grew from 1 to 2/);
 });
