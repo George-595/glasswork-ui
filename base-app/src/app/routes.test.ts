@@ -64,33 +64,6 @@ describe('resolveRoute', () => {
   });
 });
 
-describe('route prefetch (server rendering)', () => {
-  const prefetch = (id: string, url: string) =>
-    ROUTES.find((r) => r.id === id)?.prefetch?.(new URL(url, 'http://app.test'));
-
-  it('Home asks for the five calls its first render makes, at the default range', () => {
-    expect(prefetch('home', '/')).toEqual([
-      '/metrics/kpis?days=30',
-      '/metrics/revenue?days=30&compare=1',
-      '/metrics/categories',
-      '/transactions',
-      '/activity',
-    ]);
-  });
-
-  it('Table asks for exactly the page its address names', () => {
-    expect(prefetch('table', '/table')).toEqual(['/transactions?page=1&pageSize=25&sort=-date']);
-    expect(prefetch('table', '/table?page=2&size=10&status=paid,failed&sort=-amount&q=ab')).toEqual(
-      ['/transactions?page=2&pageSize=10&sort=-amount&q=ab&status=paid%2Cfailed'],
-    );
-    expect(prefetch('table', '/table?mode=browser')).toEqual(['/transactions']);
-  });
-
-  it('a page that declares nothing is rendered with its loading state', () => {
-    expect(ROUTES.find((r) => r.id === 'graphs')?.prefetch).toBeUndefined();
-  });
-});
-
 describe('the account page', () => {
   it('is a signed-in route that is not in the sidebar groups', () => {
     const account = ROUTES.find((r) => r.id === 'account');

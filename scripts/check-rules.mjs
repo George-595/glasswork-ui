@@ -120,6 +120,14 @@ export const RULES = [
     test: (line) => /\bDate\.now\(|\bMath\.random\(/.test(line),
   },
   {
+    id: 'actions-through-the-typed-client',
+    why: 'every action is called through the typed client (`api.*` in src/core/api/endpoints.ts, or `actions.call`), so its path, method, input and reply come from the one contract: no apiGet/apiPost/apiPut/apiPatch/apiDelete to an action path outside src/core/api/',
+    dirs: ['base-app/src'],
+    skip: (f) => f.startsWith('base-app/src/core/api/'),
+    files: CODE,
+    test: (line) => /\bapi(Get|Post|Put|Patch|Delete|PutFile|PostStream)\b/.test(line),
+  },
+  {
     id: 'shared-is-types-only',
     why: 'base-app/shared is imported by client and server: types only, no values',
     dirs: ['base-app/shared'],

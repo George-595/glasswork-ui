@@ -2,8 +2,9 @@
 
 The shell: the route table, the frame around every page, and the choice of which page shows.
 
-- `routes.ts`: `ROUTES`, `NOT_FOUND_ROUTE`, `REDIRECTS` and `resolveRoute`. Admin routes carry `requires: 'admin'`. A route may declare
-  `prefetch: (url) => string[]`, the GET API paths its page makes first, which a server render answers ahead of the browser.
+- `routes.ts`: `ROUTES`, `NOT_FOUND_ROUTE`, `REDIRECTS` and `resolveRoute`. Admin routes carry `requires: 'admin'`. 
+  `server-prefetch.ts` (imported only by `entry-server.tsx`, so the browser never loads it) maps a route id to
+  `(url) => string[]`, the GET API paths its page makes first, which a server render answers ahead of the browser.
   The `account` group (the Account page) is a signed-in route reached from the user menu and the palette, not
   the sidebar. `PUBLIC_ROUTES` (`/accept-invite`, `/forgot-password`, `/reset-password`) are pages with no
   shell and no role: the gate renders one in place of the sign-in page whenever the address is its path,
@@ -71,7 +72,7 @@ The shell: the route table, the frame around every page, and the choice of which
   data, theme seed, auth, settings, `App`) and the one thing both the server render and the browser's `hydrateRoot` build. `App` also installs the
   click handler that turns a plain click on any in-app anchor (the kit's sidebar, menus, tab bars) into `navigate()`. `prefetch.ts`'s
   `loadInitialRoute` is awaited before hydration so the first client render finds the page ready.
-- **To add a page:** a folder under `src/pages/` with `index.ts`, then one line in `ROUTES` (and `prefetch` if it has data to show at once).
+- **To add a page:** a folder under `src/pages/` with `index.ts`, then one line in `ROUTES` (and an entry in `SERVER_PREFETCH` if it has data to show at once).
 - `REDIRECTS` sends old addresses (`/admin`) to a real page: the server with a 302, the browser by rewriting the address bar. Old `#/…` links are
   rewritten at start-up (`core/router/legacy.ts`, and a copy in `index.html`).
 - **May import:** `~/core/*`, `~/pages/*` (lazily through the route table; `login` and `not-authorised` directly) and `./`. **Imported by:** `main.tsx` only.

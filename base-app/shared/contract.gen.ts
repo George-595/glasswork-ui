@@ -24,7 +24,7 @@ export interface ActionContract {
   get_unread_count: { input: Record<string, unknown>; output: { unreadCount: number; ok: true } };
   grant_agent_write: { input: { connectionId: string; action: string }; output: { ok: true; [key: string]: unknown } };
   invite_user: { input: { name: string; email: string; role: "admin" | "editor" | "viewer"; sendWelcome?: boolean }; output: { user: { id: string; name: string; email: string; role: "admin" | "editor" | "viewer"; status: "active" | "invited" | "suspended"; team: string; createdAt: string; lastActiveAt: string; avatarUrl?: string | null }; ok: true } };
-  list_agent_audit: { input: Record<string, unknown>; output: { entries: ({ id: string; connectionId: string; action: string; effect: string; outcome: string | null; code: string | null; at: string })[]; ok: true } };
+  list_agent_audit: { input: Record<string, unknown>; output: { entries: ({ id: string; connectionId: string; action: string; effect: "read" | "visual" | "write"; outcome: "ok" | "invalid" | "refused" | "error" | null; code: string | null; at: string })[]; ok: true } };
   list_agent_connections: { input: Record<string, unknown>; output: { enabled: boolean; connections: ({ id: string; clientId: string; clientName: string; label: string; createdAt: string; lastUsedAt: string | null; expiresAt: string })[]; ok: true } };
   list_agent_grants: { input: { connectionId: string }; output: { writes: { name: string; title: string; description: string; granted: boolean }[]; ok: true } };
   list_conversations: { input: Record<string, unknown>; output: { conversations: { id: string; title: string; createdAt: string; updatedAt: string; pending: boolean }[]; ok: true } };

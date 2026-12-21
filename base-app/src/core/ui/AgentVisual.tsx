@@ -55,7 +55,7 @@ function PinButton({ onPin, pinned, pinning }: Omit<AgentVisualViewProps, 'visua
 
 type Pin = Omit<AgentVisualViewProps, 'visual'>;
 type VisualOf<K extends AgentVisual['kind']> = Extract<AgentVisual, { kind: K }>;
-type TableRow = Record<string, string | number | null> & { __key: string };
+type TableRow = Record<string, unknown> & { __key: string };
 
 function ChartVisual({ visual, pin }: { visual: VisualOf<'chart'>; pin: Pin }) {
   const fmt = formatValue(visual.format, true);
@@ -135,7 +135,10 @@ function tableColumn(c: VisualOf<'table'>['columns'][number]) {
     header: c.label,
     align: numeric ? ('end' as const) : ('start' as const),
     sortable: true,
-    sortValue: (r: TableRow) => r[c.key] ?? '',
+    sortValue: (r: TableRow) => {
+      const v = r[c.key];
+      return typeof v === 'number' ? v : v === null || v === undefined ? '' : String(v);
+    },
     cell: (r: TableRow) => {
       const v = r[c.key];
       if (v === null || v === undefined) return '—';

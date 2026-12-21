@@ -18,6 +18,8 @@
    401 { code: 'unauthenticated' } when no valid session; 403 { code: 'forbidden' } when the
    role is too low. A 500 carries an errorId that matches the server's log line. */
 
+import type { ActionOutput } from './contract.gen.ts';
+
 // ---- envelope ----
 export type ApiErrorBody = {
   ok: false;
@@ -109,15 +111,15 @@ export type AccountProfile = {
   avatarUrl: string | null;
 };
 /** GET /api/account (user). */
-export type AccountResponse = { ok: true; account: AccountProfile };
+export type AccountResponse = ActionOutput<'get_account'>;
 /** PATCH /api/account (user). Name only (1 to 200 characters). 400 `invalid_name`. */
 export type UpdateAccountBody = { name: string };
-export type UpdateAccountResponse = { ok: true; account: AccountProfile };
+export type UpdateAccountResponse = ActionOutput<'update_profile'>;
 /** POST /api/account/password (user). 400 `incorrect_password` (field `currentPassword`),
     `password_unchanged` or a password-policy code (field `newPassword`); 429 after repeated
     wrong current passwords. Signs out every OTHER session; this one stays signed in. */
 export type ChangePasswordBody = { currentPassword: string; newPassword: string };
-export type ChangePasswordResponse = { ok: true };
+export type ChangePasswordResponse = ActionOutput<'change_password'>;
 /** One sign-in. The token hash never leaves the server. */
 export type AccountSession = {
   id: string;
@@ -129,15 +131,15 @@ export type AccountSession = {
   current: boolean;
 };
 /** GET /api/account/sessions (user). Live sessions only, newest first. */
-export type AccountSessionsResponse = { ok: true; sessions: AccountSession[] };
+export type AccountSessionsResponse = ActionOutput<'list_sessions'>;
 /** DELETE /api/account/sessions/:id (user). 404 `session_not_found` unless it is the caller's own, live session. */
-export type RevokeSessionResponse = { ok: true };
+export type RevokeSessionResponse = ActionOutput<'revoke_session'>;
 /** POST /api/account/sessions/revoke-others (user). `revoked` is how many were ended. */
-export type RevokeOtherSessionsResponse = { ok: true; revoked: number };
+export type RevokeOtherSessionsResponse = ActionOutput<'revoke_other_sessions'>;
 /** PUT /api/account/avatar (user). The body is the raw image (Content-Type png, jpeg or webp;
     the bytes must really be that type); at most 2 MB. 413 `file_too_large`, 415
     `unsupported_media_type`, 400 `empty_body`. DELETE removes the picture. */
-export type AvatarResponse = { ok: true; avatarUrl: string | null };
+export type AvatarResponse = ActionOutput<'set_avatar'>;
 
 // ---- domain records ----
 export type UserStatus = 'active' | 'invited' | 'suspended';
@@ -221,7 +223,7 @@ export type LabelValue = { label: string; value: number };
 
 // ---- data routes ----
 /** GET /api/transactions (user) with no query. Everything, newest first. */
-export type TransactionsResponse = { ok: true; transactions: Transaction[] };
+export type TransactionsResponse = Exclude<ActionOutput<'list_transactions'>, { total: number }>;
 
 /** The columns GET /api/transactions can sort by (a whitelist; the SQL never sees raw input). */
 export type TransactionSortKey =
@@ -257,64 +259,44 @@ export type TransactionFacets = {
   category: Record<Category, number>;
 };
 /** GET /api/transactions in table mode. `total` counts every row matching all filters. */
-export type TransactionsPageResponse = {
-  ok: true;
-  transactions: Transaction[];
-  total: number;
-  page: number;
-  pageSize: number;
-  facets: TransactionFacets;
-};
+export type TransactionsPageResponse = Extract<ActionOutput<'list_transactions'>, { total: number }>;
 /** GET /api/transactions/:id (user). 404 `transaction_not_found`. `related` is the same
     customer's other transactions, newest first (at most 5); `relatedCount` is all of them. */
-export type TransactionDetailResponse = {
-  ok: true;
-  transaction: Transaction;
-  relatedCount: number;
-  related: Transaction[];
-};
+export type TransactionDetailResponse = ActionOutput<'get_transaction_detail'>;
 /** GET /api/activity (user). Newest first, 8 items. */
-export type ActivityResponse = { ok: true; activity: ActivityItem[] };
+export type ActivityResponse = ActionOutput<'get_activity'>;
 /** GET /api/metrics/kpis (user). With `?days=7|30|90` every figure is measured over that
     range against the same length before it (see server/services/kpi-range.ts); without it,
     the stored 30-day figures. */
-export type KpisResponse = { ok: true; kpis: Kpi[] };
+export type KpisResponse = ActionOutput<'get_kpis'>;
 /** GET /api/metrics/revenue?days=7|30|60|90 (user). Values in pence, oldest first. With
     `&compare=1`, `previousRevenue` is the revenue of the same number of days just before
     (oldest first; shorter, or empty, when the stored history does not reach back that far). */
-export type RevenueResponse = {
-  ok: true;
-  revenue: MetricPoint[];
-  costs: MetricPoint[];
-  previousRevenue?: MetricPoint[];
-};
+export type RevenueResponse = ActionOutput<'get_revenue'>;
 /** GET /api/metrics/categories (user). Sum of amountMinor per category (SQL GROUP BY). */
-export type CategoriesResponse = { ok: true; categories: LabelValue[] };
+export type CategoriesResponse = ActionOutput<'get_category_totals'>;
 /** GET /api/metrics/signups (user). 12 months, oldest first, label like "Oct 25". */
-export type SignupsResponse = { ok: true; signups: LabelValue[] };
+export type SignupsResponse = ActionOutput<'get_signups'>;
 /** GET /api/metrics/spend-by-status (user). Spend per category, split by transaction status
     (SQL GROUP BY category, status). One entry per status, each with every category in the
     order of `categories`, zero where there is none. */
-export type SpendByStatusResponse = {
-  ok: true;
-  breakdown: { status: TransactionStatus; data: LabelValue[] }[];
-};
+export type SpendByStatusResponse = ActionOutput<'get_spend_by_status'>;
 /** GET /api/users (admin). */
-export type UsersResponse = { ok: true; users: User[] };
+export type UsersResponse = ActionOutput<'list_users'>;
 /** POST /api/users (admin). Creates an invited user (no password). 409 email_taken. */
 export type InviteUserBody = { name: string; email: string; role: Role; sendWelcome: boolean };
-export type InviteUserResponse = { ok: true; user: User };
+export type InviteUserResponse = ActionOutput<'invite_user'>;
 /** PATCH /api/users/:id (admin). Send `role`, `status` or both. `status` may only be
     'suspended' (from active or invited) or 'active' (a suspended user coming back: it
     lands on 'invited' instead when the person never set a password). An admin cannot change
     their own role or suspend themself (409 cannot_modify_self) and the last active admin
     cannot be demoted or suspended (409 last_admin). 404 user_not_found, 400 invalid_*. */
 export type UpdateUserBody = { role?: Role; status?: 'active' | 'suspended' };
-export type UpdateUserResponse = { ok: true; user: User };
+export type UpdateUserResponse = ActionOutput<'update_user'>;
 /** POST /api/users/:id/resend-invite (admin). Only for status 'invited' (409 not_invited). */
-export type ResendInviteResponse = { ok: true; user: User };
+export type ResendInviteResponse = ActionOutput<'resend_invite'>;
 /** GET /api/audit-log (admin). Newest first. */
-export type AuditLogResponse = { ok: true; events: AuditEvent[] };
+export type AuditLogResponse = ActionOutput<'get_audit_log'>;
 
 // ---- settings and maintenance ----
 /** Every server-side setting and the type of its value. `visibility` (public: every signed-in
@@ -329,13 +311,13 @@ export type SettingsValues = {
 export type SettingKey = keyof SettingsValues;
 /** GET /api/settings (user). The public settings; an admin also gets the admin-only ones.
     Every key the caller may see is present (the default when never set). */
-export type SettingsResponse = { ok: true; settings: Partial<SettingsValues> };
+export type SettingsResponse = ActionOutput<'get_settings'>;
 /** PUT /api/settings (admin). Send the keys to change; others are untouched. 400
     `invalid_setting` (unknown key or a bad value; `field` is the key) . Audited as
     `settings.update`, and published to every signed-in user as the `settings` realtime event
     (its data is the same `settings` object). */
 export type UpdateSettingsBody = Partial<SettingsValues>;
-export type UpdateSettingsResponse = { ok: true; settings: Partial<SettingsValues> };
+export type UpdateSettingsResponse = ActionOutput<'update_settings'>;
 /** While `maintenance.enabled` is on, every /api request from a non-admin except /api/auth/*,
     /api/settings and /api/health answers 503 with this code. */
 export type MaintenanceErrorCode = 'maintenance';
@@ -363,15 +345,9 @@ export type EmailDetail = EmailSummary & {
   devLinkAvailable?: true;
 };
 /** GET /api/admin/emails?page=1&pageSize=25 (admin). Newest first. */
-export type EmailsResponse = {
-  ok: true;
-  emails: EmailSummary[];
-  total: number;
-  page: number;
-  pageSize: number;
-};
+export type EmailsResponse = ActionOutput<'list_emails'>;
 /** GET /api/admin/emails/:id (admin). 404 `email_not_found`. */
-export type EmailResponse = { ok: true; email: EmailDetail };
+export type EmailResponse = ActionOutput<'get_email'>;
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'dead';
 export type JobSummary = {
@@ -389,17 +365,10 @@ export type JobSummary = {
 };
 /** GET /api/admin/jobs?status=failed&page=1&pageSize=25 (admin). Newest run time first;
     `counts` is every status's total, whatever the filter. */
-export type JobsResponse = {
-  ok: true;
-  jobs: JobSummary[];
-  total: number;
-  page: number;
-  pageSize: number;
-  counts: Record<JobStatus, number>;
-};
+export type JobsResponse = ActionOutput<'list_jobs'>;
 /** POST /api/admin/jobs/:id/retry (admin). Only a failed or dead job (409 `job_not_retryable`);
     404 `job_not_found`. Audited as `job.retry`. */
-export type RetryJobResponse = { ok: true; job: JobSummary };
+export type RetryJobResponse = ActionOutput<'retry_job'>;
 
 // ---- llm ----
 export type WireLlmProvider = 'anthropic' | 'gemini';
@@ -469,7 +438,9 @@ export type AgentVisual =
       title: string;
       description?: string;
       columns: { key: string; label: string; format?: ValueFormat | 'text' | 'date' }[];
-      rows: Record<string, string | number | null>[];
+      /** The schema says only "an object" per row (the server casts what it builds); the cells are
+          text, numbers or null in practice, and the table draws anything else as text. */
+      rows: Record<string, unknown>[];
     }
   | {
       kind: 'diagram';
@@ -550,15 +521,11 @@ export type AgentEventDone = {
   /** The run stopped to wait for an approval. */
   pending: boolean;
 };
-export type AgentConversationsResponse = { ok: true; conversations: AgentConversation[] };
+export type AgentConversationsResponse = ActionOutput<'list_conversations'>;
 /** Whether the assistant can answer this caller. `enabled: false` with a `message`: switched off on
     purpose (a public demo); without one: the server has no model key. */
 export type AgentAvailabilityResponse = { ok: true; enabled: boolean; message?: string };
-export type AgentConversationResponse = {
-  ok: true;
-  conversation: AgentConversation;
-  messages: AgentMessage[];
-};
+export type AgentConversationResponse = ActionOutput<'get_conversation'>;
 export type RenameConversationBody = { title: string };
 export type AgentActionInfo = {
   name: string;
@@ -584,7 +551,7 @@ export type SavedView = {
   visual: AgentVisual | null;
   error?: string;
 };
-export type ViewsResponse = { ok: true; views: SavedView[] };
+export type ViewsResponse = ActionOutput<'list_views'>;
 
 // ---- notifications and the realtime stream ----
 /** The kinds of notification. A user chooses per kind whether it reaches them in the app and by email. */
@@ -604,18 +571,14 @@ export type Notification = {
     `?cursor=` is the previous page's `nextCursor` (keyset pagination on (created_at, id), so
     nothing is skipped or repeated when new ones arrive); `?limit=` 1..50, default 20.
     `nextCursor` is null on the last page. 400 invalid_cursor / invalid_limit. */
-export type NotificationsResponse = {
-  ok: true;
-  notifications: Notification[];
-  nextCursor: string | null;
-};
+export type NotificationsResponse = ActionOutput<'list_notifications'>;
 /** GET /api/notifications/unread-count (user). */
-export type UnreadCountResponse = { ok: true; unreadCount: number };
+export type UnreadCountResponse = ActionOutput<'get_unread_count'>;
 /** POST /api/notifications/:id/read (user). Idempotent. 404 notification_not_found for an id that
     is not the caller's (another user's id looks the same as a missing one). */
-export type MarkReadResponse = { ok: true; unreadCount: number };
+export type MarkReadResponse = ActionOutput<'mark_notification_read'>;
 /** POST /api/notifications/read-all (user). `marked` is how many were unread. */
-export type MarkAllReadResponse = { ok: true; marked: number; unreadCount: number };
+export type MarkAllReadResponse = ActionOutput<'mark_all_notifications_read'>;
 export type NotificationPreference = {
   kind: NotificationKind;
   label: string;
@@ -626,17 +589,17 @@ export type NotificationPreference = {
   inAppLocked: boolean;
 };
 /** GET /api/notifications/preferences (user): every kind, with defaults filled in. */
-export type NotificationPreferencesResponse = { ok: true; preferences: NotificationPreference[] };
+export type NotificationPreferencesResponse = ActionOutput<'get_notification_preferences'>;
 /** PUT /api/notifications/preferences (user). Any subset of kinds. 400 invalid_preferences,
     400 preference_locked (security in-app off). Answers with the full list. */
 export type UpdateNotificationPreferencesBody = {
   preferences: { kind: NotificationKind; inApp: boolean; email: boolean }[];
 };
 /** POST /api/admin/notifications/test (admin): a system notification to the caller. */
-export type TestNotificationResponse = { ok: true };
+export type TestNotificationResponse = ActionOutput<'send_test_notification'>;
 /** POST /api/admin/notifications/broadcast (admin): a system notification to every active user. Audited. */
 export type BroadcastNotificationBody = { title: string; body?: string };
-export type BroadcastNotificationResponse = { ok: true; recipients: number };
+export type BroadcastNotificationResponse = ActionOutput<'broadcast_notification'>;
 
 /** GET /api/events (user): a server-sent event stream (text/event-stream), the browser's EventSource.
     Events (each `data` is one line of JSON; `id` counts up within a server process):
@@ -667,10 +630,10 @@ export type AgentRequestView = {
   defaultLabel: string;
   expiresAt: string;
 };
-export type AgentRequestResponse = { ok: true; request: AgentRequestView };
+export type AgentRequestResponse = ActionOutput<'read_agent_request'>;
 /** POST /api/agent-access/requests/:requestId/approve (user). Send the browser to `redirectTo`. */
 export type ApproveAgentRequestBody = { label?: string };
-export type AgentRedirectResponse = { ok: true; redirectTo: string };
+export type AgentRedirectResponse = ActionOutput<'approve_agent_request'>;
 /** One connection: an approved agent on this person's account. */
 export type AgentConnection = {
   id: string;
@@ -682,15 +645,10 @@ export type AgentConnection = {
   expiresAt: string;
 };
 /** GET /api/agent-access/connections (user). The caller's live connections, newest first. */
-export type AgentConnectionsResponse = {
-  ok: true;
-  /** Whether the workspace has agent access switched on. */
-  enabled: boolean;
-  connections: AgentConnection[];
-};
+export type AgentConnectionsResponse = ActionOutput<'list_agent_connections'>;
 /** DELETE /api/agent-access/connections/:connectionId (user). Ends it and every token of it at once.
     An admin may end anyone's. 404 `connection_not_found`. */
-export type RevokeAgentConnectionResponse = { ok: true };
+export type RevokeAgentConnectionResponse = ActionOutput<'revoke_agent_connection'>;
 /** A write an agent could be allowed to run for this person, and whether it is allowed now. */
 export type AgentWriteGrant = {
   name: string;
@@ -699,11 +657,11 @@ export type AgentWriteGrant = {
   granted: boolean;
 };
 /** GET /api/agent-access/connections/:connectionId/grants (user). */
-export type AgentGrantsResponse = { ok: true; writes: AgentWriteGrant[] };
+export type AgentGrantsResponse = ActionOutput<'list_agent_grants'>;
 /** PUT and DELETE /api/agent-access/connections/:connectionId/grants/:action (user). 400
     `not_grantable` for an action the person could not run, or one that is sensitive, asks first or is
     not for agents. */
-export type AgentGrantChangeResponse = { ok: true };
+export type AgentGrantChangeResponse = ActionOutput<'grant_agent_write'>;
 export type AgentAuditOutcome = 'ok' | 'invalid' | 'refused' | 'error';
 export type AgentAuditEntry = {
   id: string;
@@ -716,4 +674,4 @@ export type AgentAuditEntry = {
   at: string;
 };
 /** GET /api/agent-access/audit (user). The caller's last 50 agent calls, newest first. */
-export type AgentAuditResponse = { ok: true; entries: AgentAuditEntry[] };
+export type AgentAuditResponse = ActionOutput<'list_agent_audit'>;

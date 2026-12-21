@@ -23,6 +23,10 @@ const plant = {
   'skin-is-css': ['base-app/src/pages/home/e.tsx', 'const skin = useDocumentSkin();\n'],
   'type-tokens-are-shorthands': ['packages/ui/src/f.css', '.x { font-size: var(--t-body); }\n'],
   'fixtures-are-seeded': ['base-app/fixtures/g.ts', 'const now = Date.now();\n'],
+  'actions-through-the-typed-client': [
+    'base-app/src/pages/home/k.ts',
+    "const r = await apiGet('/account');\n",
+  ],
   'shared-is-types-only': ['base-app/shared/h.ts', 'export const LIMIT = 5;\n'],
 };
 
@@ -51,6 +55,21 @@ test('a rule never fires on its own explanation in a comment', () => {
   writeFileSync(
     join(root, 'base-app/fixtures/c.ts'),
     '/* Never use Date.now() */\nexport const a = 1;\n',
+  );
+  assert.deepEqual(findings(root), []);
+});
+
+test('the typed-client rule leaves src/core/api/ and prose alone', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rules-'));
+  mkdirSync(join(root, 'base-app/src/core/api'), { recursive: true });
+  mkdirSync(join(root, 'base-app/src/pages/home'), { recursive: true });
+  writeFileSync(
+    join(root, 'base-app/src/core/api/client.ts'),
+    "export const x = apiGet('/health');\n",
+  );
+  writeFileSync(
+    join(root, 'base-app/src/pages/home/a.ts'),
+    '// never call apiPost here\nconst k = apiPaths.me; await api.account();\n',
   );
   assert.deepEqual(findings(root), []);
 });
