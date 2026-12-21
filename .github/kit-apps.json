@@ -8,7 +8,8 @@
     {
       "repo": "George-595/Furniture-Friends-Inventory",
       "base": "dev",
-      "note": "Targets `dev`. Merging deploys the dev site only; production waits for George's \"deploy to prod\"."
+      "merge": false,
+      "note": "Targets `dev`. Merging deploys the dev site only; production waits for George's \"deploy to prod\". Bump PRs are left open until after the 4 Jan 2027 launch, so no kit change rides into the launch build unchecked; remove `merge` after launch."
     },
     { "repo": "George-595/home-os", "base": "main" }
   ]
