@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { coneArc } from '../src/plan/cone';
+import { PlanEditor } from '../src/plan/PlanEditor';
 import { PlanMarkers } from '../src/plan/PlanMarkers';
 import { PlanView } from '../src/plan/PlanView';
 import { parkOutside } from '../src/plan/park';
@@ -87,6 +88,36 @@ describe('a marker out of view', () => {
         expect(button(host, id).className.split(' ')).toContain('opacity-0');
       }
     });
+  });
+
+  it('is parked in the editor too, and comes into view when focused', () => {
+    const floor = {
+      id: 'level',
+      label: 'Level',
+      elevation: 0,
+      height: 2600,
+      walls: [],
+      openings: [],
+      areas: [],
+    };
+    mounted(
+      <PlanEditor
+        label="Edit"
+        floor={floor}
+        areaChoices={[]}
+        onChange={() => {}}
+        markers={[marker('a'), marker('b', { x: 4000, y: 3000 })]}
+      />,
+      (host) => {
+        const zoom = host.querySelector<HTMLButtonElement>('button[aria-label*="oom in"]');
+        for (let i = 0; i < 8; i++) act(() => zoom?.click());
+        for (const id of ['a', 'b']) {
+          expect(button(host, id).className.split(' ')).toContain('opacity-0');
+          act(() => button(host, id).focus());
+          expect(button(host, id).className.split(' ')).not.toContain('opacity-0');
+        }
+      },
+    );
   });
 });
 

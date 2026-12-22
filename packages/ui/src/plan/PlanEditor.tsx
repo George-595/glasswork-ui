@@ -57,6 +57,7 @@ import { PlanDrawing, PlanLabels } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import { arrowStep, Crosshair, planHeight, planMetres } from './PlanView';
 import { PlanZoomBar } from './PlanZoomBar';
+import { parkOutside } from './park';
 import type { PlanFloor, PlanMarker, PlanPoint, PlanTraces } from './types';
 import { usePanZoom } from './usePanZoom';
 
@@ -699,7 +700,7 @@ function Editor({
           <PlanMarkers
             label={`${label}: devices`}
             markers={shownMarkers}
-            project={(m) => planToScreen(t, m)}
+            project={(m) => parkOutside(planToScreen(t, m), width, height)}
             selectedMarkerId={selection?.kind === 'marker' ? selection.id : null}
             onMarkerPress={(id) => {
               choose('select');
@@ -722,6 +723,10 @@ function Editor({
                 onPointerMove: moveDrag,
                 onPointerUp: endDrag,
                 onPointerCancel: cancelDrag,
+                // keyboard focus only: a press must not move the button out from under the pointer
+                onFocus: (e) => {
+                  if (e.currentTarget.matches(':focus-visible')) pz.reveal(planToScreen(t, m), 24);
+                },
                 onKeyDown: (e) => {
                   const step = arrowStep(e.key);
                   if (!step || !onMarkerMove) return;
