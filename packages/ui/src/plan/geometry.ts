@@ -263,7 +263,11 @@ export function spreadMarkers(points: readonly PlanPoint[], near = 40, radius = 
       const r = Math.max(radius, near / (2 * Math.sin(Math.PI / group.length)));
       group.forEach((i, k) => {
         const angle = Math.PI + (2 * Math.PI * k) / group.length;
-        out[i] = { x: centre.x + r * Math.cos(angle), y: centre.y + r * Math.sin(angle) };
+        // rounded: a server and a browser may differ in the last digits of a sine
+        out[i] = {
+          x: Math.round((centre.x + r * Math.cos(angle)) * 100) / 100,
+          y: Math.round((centre.y + r * Math.sin(angle)) * 100) / 100,
+        };
       });
     }
     groups = [...groups];
