@@ -174,7 +174,7 @@ export function PlanSection() {
       </KitBlock>
       <KitBlock
         title="Plan in 3D"
-        note="The floor chosen above. Its buttons turn, tilt and zoom."
+        note="The floor chosen above. Its buttons turn, tilt, pan and zoom."
         wide
       >
         <Scene3D model={model} floorId={floorId} selected={selected} onPress={setSelected} />
