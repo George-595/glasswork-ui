@@ -105,6 +105,13 @@ export function usePanZoom(
     pointers.current.delete(e.pointerId);
   };
 
+  /* A mouse drag that goes over something lying on the plan (a marker), or off it, carries on. */
+  const onPointerLeave = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse' && e.buttons === 1 && pointers.current.has(e.pointerId))
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    else onPointerUp(e);
+  };
+
   // wheel and two-finger touch need non-passive listeners to hold the page still
   const [node, ref] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -145,7 +152,7 @@ export function usePanZoom(
       onPointerMove,
       onPointerUp,
       onPointerCancel: onPointerUp,
-      onPointerLeave: onPointerUp,
+      onPointerLeave,
     },
     /** True after a drag or a pinch: the click that follows is not a tap. */
     dragged: () => travelled.current > 4,

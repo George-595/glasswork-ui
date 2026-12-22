@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -19,8 +20,18 @@ import { Text } from '../components/typography/Text';
 import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
 import { faceAt } from './editor/faces';
-import { emptyHistory, type History, push, rebase, redo, same, undo } from './editor/history';
-import { inReach, limitProblem, TOO_FAR } from './editor/limits';
+import {
+  amend,
+  emptyHistory,
+  type History,
+  push,
+  rebase,
+  redo,
+  type Step,
+  same,
+  undo,
+} from './editor/history';
+import { inReach, limitProblem, orphans, TOO_FAR } from './editor/limits';
 import { type PlanEdit, SidePanel } from './editor/SidePanel';
 import { END_SNAP_PX, snapPoint } from './editor/snap';
 import {
@@ -50,11 +61,16 @@ import type { PlanFloor, PlanMarker, PlanPoint, PlanTraces } from './types';
 import { usePanZoom } from './usePanZoom';
 
 export interface PlanEditorProps {
+  /** The truth. A change shows once the parent hands it back here; a parent that refuses it,
+      snaps it or fails to save it just keeps or changes this, and the editor follows. */
   floor: PlanFloor;
-  onChange: (floor: PlanFloor) => void;
+  /** Given a whole floor. Hand it back as `floor` in the same update, or return the promise of
+      the save: until that settles, further edits build on the floor sent. */
+  onChange: (floor: PlanFloor) => unknown;
   label: string;
   markers?: PlanMarker[];
-  onMarkerMove?: (id: string, p: PlanPoint) => void;
+  /** The same rule as `onChange`, with the marker's place in `markers` as the truth. */
+  onMarkerMove?: (id: string, p: PlanPoint) => unknown;
   areaChoices: { id: string; label: string }[];
   onNewArea?: () => Promise<{ id: string; label: string } | null>;
   ghost?: PlanFloor | null;
@@ -124,34 +140,41 @@ function Editor({
   const [history, setHistory] = useState<History>(emptyHistory);
   const [message, setMessage] = useState('');
   const [drag, setDrag] = useState<Drag | null>(null);
-  /* Handlers read the floor from here, not from the props they were drawn with: a parent may
-     take a while to hand a change back. `sent` holds what has not come back yet. */
+  /* Handlers read from here, not from the props they were drawn with. The props are the truth:
+     what was sent is built on only until the next render, or while the parent's promise of a
+     save is pending. */
   const latest = useRef(floor);
   const sent = useRef<PlanFloor[]>([]);
-  useEffect(() => {
-    const back = sent.current.indexOf(floor);
-    if (back >= 0) {
-      sent.current.splice(0, back + 1);
-      if (!sent.current.length) latest.current = floor;
-    } else if (floor !== latest.current) {
-      // a change from elsewhere: carry on from it
-      sent.current = [];
-      latest.current = floor;
-    }
+  const moves = useRef(new Map<string, PlanPoint[]>()); // where it was, then where asked
+  const saving = useRef(0);
+  const [, setSaved] = useState(0);
+  const fresh = useRef<Step | null>(null);
+  const typing = useRef<{ field: string; at: number; before: PlanFloor } | null>(null);
+  useLayoutEffect(() => {
+    // while a save is pending, an earlier copy of our own coming back is not news
+    if (sent.current.some((f) => same(f, floor))) return;
+    latest.current = floor;
+    sent.current = [];
   }, [floor]);
-  const moves = useRef(new Map<string, { base: PlanPoint; sent: PlanPoint[] }>());
-  useEffect(() => {
-    for (const [id, move] of moves.current) {
+  useLayoutEffect(() => {
+    for (const [id, places] of moves.current) {
       const m = all.find((p) => p.id === id);
-      const now = m && { x: m.x, y: m.y };
-      const back = now ? move.sent.findIndex((p) => same(p, now)) : -1;
-      if (back >= 0) {
-        move.base = move.sent[back] as PlanPoint;
-        move.sent.splice(0, back + 1);
-        if (!move.sent.length) moves.current.delete(id);
-      } else if (!same(now, move.base)) moves.current.delete(id);
+      if (!m || !places.some((p) => p.x === m.x && p.y === m.y)) moves.current.delete(id);
     }
-  }, [all]);
+    if (saving.current) return;
+    latest.current = floor;
+    sent.current = [];
+    moves.current.clear();
+    // what came back snapped or clamped is what undo must undo
+    const step = fresh.current;
+    fresh.current = null;
+    if (step?.kind === 'floor') {
+      if (!same(floor, step.before) && !same(floor, step.after)) step.after = floor;
+    } else if (step) {
+      const m = all.find((p) => p.id === step.id);
+      if (m && !same({ x: m.x, y: m.y }, step.from)) step.to = { x: m.x, y: m.y };
+    }
+  });
   const calls = useRef({ onChange, onMarkerMove });
   const alive = useRef(true);
   useEffect(() => {
@@ -181,13 +204,32 @@ function Editor({
     },
   };
 
-  const emit = (next: PlanFloor) => {
+  /* A parent that returns a promise is saving: wait for it, and drop the step if it fails. */
+  const track = (result: unknown, step?: Step) => {
+    if (typeof (result as PromiseLike<unknown> | null)?.then !== 'function') return;
+    saving.current++;
+    const settle = (failed: boolean) => {
+      saving.current--;
+      if (!alive.current) return;
+      if (failed) {
+        fresh.current = null;
+        setHistory((h) => ({ ...h, past: h.past.filter((s) => s !== step) }));
+        setMessage('That change was not saved.');
+      }
+      setSaved((n) => n + 1);
+    };
+    (result as PromiseLike<unknown>).then(
+      () => settle(false),
+      () => settle(true),
+    );
+  };
+  const emit = (next: PlanFloor, step?: Step) => {
     sent.current.push(next);
     latest.current = next;
-    calls.current.onChange(next);
+    track(calls.current.onChange(next), step);
   };
   /* Every change to the floor comes through here. False when nothing changed or it may not. */
-  const commit = (next: PlanFloor) => {
+  const commit = (next: PlanFloor, field?: string) => {
     const before = latest.current;
     if (same(before, next)) return false;
     const problem = limitProblem(before, next);
@@ -195,39 +237,46 @@ function Editor({
       setMessage(problem);
       return false;
     }
-    setHistory((h) => push(h, { kind: 'floor', before, after: next }));
+    // letters typed into one field, without a pause or leaving it, are one step
+    const run = typing.current;
+    const more = field && run?.field === field && Date.now() - run.at < 1000 ? run : null;
+    const step: Step = { kind: 'floor', before: more?.before ?? before, after: next };
+    typing.current = field ? { field, at: Date.now(), before: step.before } : null;
+    setHistory((h) => (more ? amend(h, step) : push(h, step)));
+    fresh.current = step;
     setMessage('');
-    emit(next);
+    emit(next, step);
     return true;
   };
-  const edit: PlanEdit = (change, note) => {
+  const edit: PlanEdit = (change, note, field) => {
     const next = change(latest.current);
-    if (!commit(next) && limitProblem(latest.current, next)) return;
+    if (!commit(next, field) && limitProblem(latest.current, next)) return;
     const said = note?.(next);
     if (said) setMessage(said);
   };
 
   const markerAt = (id: string): PlanPoint | null => {
-    const pending = moves.current.get(id)?.sent.at(-1);
+    const pending = moves.current.get(id)?.at(-1);
     const m = markers.find((p) => p.id === id);
     return pending ?? (m ? { x: m.x, y: m.y } : null);
   };
-  const sendMarker = (id: string, to: PlanPoint) => {
+  const sendMarker = (id: string, to: PlanPoint, step?: Step) => {
     const from = markerAt(id);
     if (!from) return;
-    const move = moves.current.get(id) ?? { base: from, sent: [] };
-    move.sent.push(to);
-    moves.current.set(id, move);
-    calls.current.onMarkerMove?.(id, to);
+    moves.current.set(id, [...(moves.current.get(id) ?? [from]), to]);
+    track(calls.current.onMarkerMove?.(id, to), step);
   };
   const placeMarker = (id: string, x: number, y: number) => {
     const from = markerAt(id);
     const to = { x: Math.round(x), y: Math.round(y) };
     if (!from || !onMarkerMove || same(from, to)) return;
     if (!inReach(to)) return setMessage(TOO_FAR);
-    setHistory((h) => push(h, { kind: 'marker', id, from, to }));
+    const step: Step = { kind: 'marker', id, from, to };
+    typing.current = null;
+    setHistory((h) => push(h, step));
+    fresh.current = step;
     setMessage('');
-    sendMarker(id, to);
+    sendMarker(id, to, step);
   };
 
   const travel = (go: typeof undo) => {
@@ -235,14 +284,37 @@ function Editor({
     if (!result) return;
     const { step } = result;
     const back = go === undo;
+    typing.current = null;
+    fresh.current = null;
     setHistory(result.history);
     setSelection(null);
     setChain([]);
     let done = false;
     if (step.kind === 'floor') {
       const [from, to] = back ? [step.after, step.before] : [step.before, step.after];
-      const next = rebase(latest.current, from, to);
-      done = !same(next, latest.current);
+      const now = latest.current;
+      const next = rebase(now, from, to);
+      done = !same(next, now);
+      // what comes back was allowed before, so only what differs from that too is judged
+      const known = {
+        ...now,
+        walls: [...to.walls, ...now.walls],
+        openings: [...to.openings, ...now.openings],
+        areas: [...to.areas, ...now.areas],
+      };
+      const problem =
+        orphans(next) > orphans(now)
+          ? 'The wall for that door or window has gone, so it was not put back.'
+          : limitProblem(known, next);
+      if (done && problem) {
+        // the step cannot be applied: it goes, from whichever side it was on
+        setHistory(
+          back
+            ? { past: history.past.slice(0, -1), future: history.future }
+            : { past: history.past, future: history.future.slice(1) },
+        );
+        return setMessage(problem);
+      }
       if (done) emit(next);
     } else {
       const [from, to] = back ? [step.to, step.from] : [step.from, step.to];
@@ -516,7 +588,14 @@ function Editor({
   /* oxlint-disable jsx-a11y/no-static-element-interactions -- undo and redo keys from anywhere in the editor; the buttons do the same */
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: undo and redo keys from anywhere in the editor; the buttons do the same
-    <div className="ui-plan-editor flex min-w-0 flex-col gap-3" onKeyDown={onShortcut}>
+    <div
+      className="ui-plan-editor flex min-w-0 flex-col gap-3"
+      onKeyDown={onShortcut}
+      // leaving a field ends its run of typing
+      onBlur={() => {
+        typing.current = null;
+      }}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl
           label="Tool"
@@ -603,12 +682,16 @@ function Editor({
               if (tool !== 'select' || e.button !== 0) return;
               const at = screenToPlan(t, local(e, e.currentTarget));
               const tolerance = END_SNAP_PX / t.scale;
+              const held = selection && underPoint(floor, selection, at, tolerance);
               // a finger drags only what is already selected, so elsewhere it scrolls the page
-              if (selection && underPoint(floor, selection, at, tolerance))
-                return startDrag(e, selection);
-              if (e.pointerType !== 'mouse') return;
+              if (e.pointerType !== 'mouse') {
+                if (held) startDrag(e, selection);
+                return;
+              }
+              // a mouse drags what it is on: a wall or a corner before the room around it
               const hit = hitTest(floor, at, tolerance);
-              if (hit) startDrag(e, hit);
+              const target = held && (!hit || hit.kind === 'area') ? selection : hit;
+              if (target) startDrag(e, target);
             }}
             onPointerMove={(e) => {
               if (!moveDrag(e)) pz.handlers.onPointerMove(e);
@@ -622,8 +705,11 @@ function Editor({
               cancelDrag(e);
             }}
             onPointerLeave={(e) => {
-              // a captured drag does not leave; anything else that leaves is over
-              if (dragging.current?.pointerId !== e.pointerId) release(e);
+              // a captured drag does not leave, nor does a mouse pan; anything else is over
+              if (dragging.current?.pointerId === e.pointerId) return;
+              if (e.pointerType !== 'mouse' || e.buttons !== 1)
+                pointers.current.delete(e.pointerId);
+              pz.handlers.onPointerLeave(e);
             }}
             className={cn(
               'relative rounded-md focus-visible:outline-none focus-visible:[box-shadow:inset_var(--ring)]',

@@ -14,10 +14,12 @@ import { planMetres } from '../PlanView';
 import type { PlanArea, PlanFloor, PlanMarker, PlanOpening, PlanWall } from '../types';
 import { openingName, type PlanSelection, setArea, setOpening, setWall, wallName } from './tools';
 
-/** An edit is given the floor as it is when it is applied; `note` says what was adjusted. */
+/** An edit is given the floor as it is when it is applied; `note` says what was adjusted, and
+    edits of one `field` in quick succession are one step to undo. */
 export type PlanEdit = (
   edit: (floor: PlanFloor) => PlanFloor,
   note?: (after: PlanFloor) => string | null,
+  field?: string,
 ) => void;
 
 export interface SidePanelProps {
@@ -193,7 +195,7 @@ function AreaFields({
             value={area.label}
             onChange={(e) => {
               const label = e.target.value;
-              onEdit((f) => setArea(f, area.id, { label }));
+              onEdit((f) => setArea(f, area.id, { label }), undefined, `name:${area.id}`);
             }}
           />
         </FormField>

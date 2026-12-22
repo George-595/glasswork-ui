@@ -35,39 +35,54 @@ const area = (outline: readonly PlanPoint[]) =>
     }, 0) / 2,
   );
 
+/** Doors and windows whose wall is not there. */
+export const orphans = (floor: PlanFloor) =>
+  floor.openings.filter((o) => !floor.walls.some((w) => w.id === o.wallId)).length;
+
 /** Why `after` may not replace `before`, in plain words; null when it may. */
 export function limitProblem(before: PlanFloor, after: PlanFloor): string | null {
-  const changed = <T extends { id: string }>(now: readonly T[], was: readonly T[]) => {
-    const old = new Map(was.map((i) => [i.id, i]));
-    return now.filter((i) => !same(i, old.get(i.id)));
-  };
-  const walls = changed(after.walls, before.walls);
-  for (const w of walls) {
-    if (!inReach(w.a) || !inReach(w.b)) return TOO_FAR;
-    if (!(wallLength(w) >= MIN_WALL)) return `A wall must be at least ${MIN_WALL} mm long.`;
-    if (!(w.thickness >= THICKNESS[0] && w.thickness <= THICKNESS[1]))
-      return `Thickness must be ${THICKNESS[0]} to ${THICKNESS[1]} mm.`;
-    if (w.height !== null && !(w.height >= MIN_OPENING && w.height <= after.height))
-      return `Height must be ${MIN_OPENING} to ${after.height} mm, or blank for the ceiling.`;
+  const walls = new Map(before.walls.map((w) => [w.id, w]));
+  for (const w of after.walls) {
+    const was = walls.get(w.id);
+    if (same(w, was)) continue;
+    for (const end of ['a', 'b'] as const)
+      if (!same(w[end], was?.[end]) && !inReach(w[end])) return TOO_FAR;
+    if ((!was || wallLength(w) !== wallLength(was)) && !(wallLength(w) >= MIN_WALL))
+      return `A wall must be at least ${MIN_WALL} mm long.`;
+    if (w.thickness !== was?.thickness)
+      if (!(w.thickness >= THICKNESS[0] && w.thickness <= THICKNESS[1]))
+        return `Thickness must be ${THICKNESS[0]} to ${THICKNESS[1]} mm.`;
+    if (w.height !== was?.height && w.height !== null)
+      if (!(w.height >= MIN_OPENING && w.height <= after.height))
+        return `Height must be ${MIN_OPENING} to ${after.height} mm, or blank for the ceiling.`;
   }
-  const touched = new Set(walls.map((w) => w.id));
-  const edited = new Set(changed(after.openings, before.openings).map((o) => o.id));
+  const openings = new Map(before.openings.map((o) => [o.id, o]));
   for (const o of after.openings) {
-    if (!edited.has(o.id) && !touched.has(o.wallId)) continue;
+    const was = openings.get(o.id);
     const wall = after.walls.find((w) => w.id === o.wallId);
     if (!wall) continue;
-    if (!(o.sill >= 0)) return 'A sill cannot be below the floor.';
-    if (!(o.height >= MIN_OPENING)) return `An opening must be at least ${MIN_OPENING} mm high.`;
-    if (wallLength(wall) < MIN_OPENING) return 'A door or window would no longer fit its wall.';
-    if (o.sill + o.height > (wall.height ?? after.height))
+    const held = walls.get(wall.id);
+    if (o.sill !== was?.sill && !(o.sill >= 0)) return 'A sill cannot be below the floor.';
+    if (o.height !== was?.height && !(o.height >= MIN_OPENING))
+      return `An opening must be at least ${MIN_OPENING} mm high.`;
+    if ((!was || !held || wallLength(wall) !== wallLength(held)) && wallLength(wall) < MIN_OPENING)
+      return 'A door or window would no longer fit its wall.';
+    const taller = o.sill + o.height > (wall.height ?? after.height);
+    if (
+      taller &&
+      (o.sill !== was?.sill || o.height !== was?.height || wall.height !== held?.height)
+    )
       return 'A door or window would be taller than its wall.';
   }
   const outlines = new Map(before.areas.map((a) => [a.id, a.outline]));
   for (const a of after.areas) {
-    if (same(a.outline, outlines.get(a.id))) continue;
-    if (!a.outline.every(inReach)) return TOO_FAR;
-    if (crossesItself(a.outline)) return 'That would make a room cross itself.';
-    if (area(a.outline) < MIN_WALL ** 2) return 'That would leave a room with no space in it.';
+    const was = outlines.get(a.id);
+    if (same(a.outline, was)) continue;
+    if (!a.outline.every((p, i) => same(p, was?.[i]) || inReach(p))) return TOO_FAR;
+    if (crossesItself(a.outline) && !(was && crossesItself(was)))
+      return 'That would make a room cross itself.';
+    if (area(a.outline) < MIN_WALL ** 2 && !(was && area(was) < MIN_WALL ** 2))
+      return 'That would leave a room with no space in it.';
   }
   return null;
 }

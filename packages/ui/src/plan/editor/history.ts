@@ -20,6 +20,13 @@ export function push(h: History, step: Step): History {
   return { past: [...h.past, step].slice(-HISTORY_LIMIT), future: [] };
 }
 
+/** Replace the last step, for one field typed letter by letter; a step back to the start goes. */
+export function amend(h: History, step: Step): History {
+  const past = h.past.slice(0, -1);
+  if (step.kind === 'floor' && same(step.before, step.after)) return { past, future: [] };
+  return { past: [...past, step], future: [] };
+}
+
 export function undo(h: History): { history: History; step: Step } | null {
   const step = h.past.at(-1);
   return step
