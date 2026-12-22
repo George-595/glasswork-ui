@@ -1,15 +1,15 @@
 /* PlanScene — the plan in 3D, on bare WebGL. The markers are the 2D plan's own buttons, one
    focused outside the box is brought into it, the toolbar turns, tilts, pans and zooms (so nothing
    needs a drag), and wherever 3D cannot be drawn (no WebGL, the page's one
-   context held by another stage, the context lost, a colour role that cannot be read) the
-   `fallback` shows instead: pass the 2D plan.
+   context held by another stage, the context lost, a colour role that cannot be read, nothing
+   in the model that can be drawn) the `fallback` shows instead: pass the 2D plan.
 
      <PlanScene model={model} floorId="ground" label="Ground floor in 3D"
        fallback={<PlanView model={model} floorId="ground" label="Ground floor" />} />
 
    The engine (scene/) is fetched when the scene first draws, never on the server. */
 import { cssVar } from '@apps/colors';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Toolbar, type ToolbarItem } from '../components/toolbar';
 import { computedColor, parseCssColor } from '../effects/cssColor';
 import { isLowPower, judgePower, readPowerSignals } from '../effects/lowPower';
@@ -20,6 +20,7 @@ import { COARSE_POINTER } from '../lib/touch';
 import { PlanMarkers } from './PlanMarkers';
 import type { Command } from './scene/controls';
 import type { MarkerSpot, PlanSceneEngine, Rgba } from './scene/engine';
+import { drawableModel, hasSomething } from './scene/finite';
 import type { Orbit } from './scene/math';
 import { PALETTE_ROLES } from './scene/palette';
 import type { PlanMarker, PlanModel } from './types';
@@ -40,7 +41,12 @@ export interface PlanSceneProps {
   className?: string;
 }
 
-export type PlanSceneFallback = 'no_webgl' | 'context_busy' | 'context_lost' | 'no_colours';
+export type PlanSceneFallback =
+  | 'no_webgl'
+  | 'context_busy'
+  | 'context_lost'
+  | 'no_colours'
+  | 'nothing_to_draw';
 
 type Project = (marker: PlanMarker) => MarkerSpot | null;
 
@@ -127,13 +133,15 @@ export function PlanScene({
   const description = useId();
 
   const visible = useVisible(root);
-  // a scene that can never draw gives the context back to whoever else wants it
-  const hopeless = failure === 'no_webgl' || failure === 'no_colours';
+  const drawable = useMemo(() => drawableModel(model), [model]);
+  const empty = !hasSomething(drawable, floorId, stack);
+  // a scene that cannot draw gives the context back to whoever else wants it
+  const hopeless = empty || failure === 'no_webgl' || failure === 'no_colours';
   const owned = useWebGlClaim('stage', visible && !hopeless);
   const owner = useWebGlOwner();
   // our claim goes ahead of the backdrop's, so only another stage can keep the context from us
   const busy = visible && !hopeless && !owned && owner?.kind === 'stage';
-  const why = failure ?? (busy ? 'context_busy' : null);
+  const why = empty ? 'nothing_to_draw' : (failure ?? (busy ? 'context_busy' : null));
   // once drawn, the box stays while scrolled away, so nothing on the page moves
   const shown = project !== null && why === null;
 
@@ -220,8 +228,8 @@ export function PlanScene({
 
   useEffect(() => {
     viewRef.current = `${stack} ${floorId}`;
-    engine?.setScene(model, { floorId, stack, cut });
-  }, [engine, model, floorId, stack, cut]);
+    engine?.setScene(drawable, { floorId, stack, cut });
+  }, [engine, drawable, floorId, stack, cut]);
 
   const floor = model.floors.find((f) => f.id === floorId);
   return (
@@ -251,7 +259,7 @@ export function PlanScene({
             />
             {project && (
               <PlanMarkers
-                markers={model.markers}
+                markers={drawable.markers}
                 project={project}
                 label={`${label}: markers`}
                 onMarkerPress={onMarkerPress}

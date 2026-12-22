@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { claimWebGl, resetWebGlGuard } from '../src/effects/webglGuard';
 import { PlanScene, type PlanSceneProps } from '../src/plan/PlanScene';
+import { drawableModel } from '../src/plan/scene/finite';
 import type { PlanModel } from '../src/plan/types';
 
 /* jsdom has neither WebGL nor computed custom properties, so the drawing paths run on a fake
@@ -429,4 +430,41 @@ it('caps the box on a touch screen, so there is page left to scroll by', async (
   await settle();
   const box = host.querySelector('.ui-plan-slot')?.parentElement;
   expect(box?.className).toContain('pointer-coarse:max-h-[60dvh]');
+});
+
+const floor = model.floors[0] as PlanModel['floors'][number];
+const wall = floor.walls[0] as (typeof floor.walls)[number];
+
+it('leaves out a wall, area, opening or marker that is not numbers, and draws the rest', () => {
+  const nan = Number.NaN;
+  const bad = drawableModel({
+    floors: [
+      {
+        ...floor,
+        walls: [wall, { ...wall, id: 'n', a: { x: nan, y: 0 } }, { ...wall, height: Infinity }],
+        openings: [
+          { id: 'o', wallId: 'w', kind: 'door', offset: nan, width: 900, sill: 0, height: 2100 },
+        ],
+        areas: [{ id: 's', label: 'Stairs', kind: 'stairs', outline: [] }],
+      },
+      { ...floor, id: 'lost', elevation: nan },
+    ],
+    markers: [...model.markers, { ...(model.markers[0] as PlanModel['markers'][number]), z: nan }],
+  });
+  expect(bad.floors).toEqual([{ ...floor, walls: [wall], openings: [], areas: [] }]);
+  expect(bad.markers).toEqual(model.markers);
+});
+
+it('shows the flat plan, not an empty canvas, when nothing can be drawn, until it can', async () => {
+  withWebGl();
+  const onFallback = vi.fn<(why: string) => void>();
+  const broken = { floors: [{ ...floor, walls: [{ ...wall, thickness: Number.NaN }] }] };
+  await render({ model: { ...broken, markers: [] }, onFallback });
+  await settle();
+  expect(onFallback.mock.calls).toEqual([['nothing_to_draw']]);
+  expect(host.textContent).toBe('The flat plan');
+  expect(host.querySelector('canvas')).toBeNull();
+  await render({ onFallback });
+  await settle();
+  expect(host.querySelector('canvas')).not.toBeNull();
 });
