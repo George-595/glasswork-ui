@@ -31,6 +31,8 @@ export interface PlanViewProps {
   label: string;
   onMarkerPress?: (id: string) => void;
   selectedMarkerId?: string | null;
+  /** What a count of markers counts, plural: "devices". */
+  countNoun?: string;
   /** Ask for a place on the plan: a tap, or a crosshair moved by arrow keys and Enter. */
   pick?: { prompt: string; onPick: (p: PlanPoint) => void; onCancel: () => void } | null;
   ghost?: PlanFloor | null;
@@ -71,6 +73,7 @@ export function PlanView({
   label,
   onMarkerPress,
   selectedMarkerId,
+  countNoun,
   pick,
   ghost,
   traces,
@@ -194,6 +197,7 @@ export function PlanView({
           areaOf={(m) => screenArea(m, floor.areas, (p) => planToScreen(t, p))}
           onMarkerPress={onMarkerPress}
           selectedMarkerId={selectedMarkerId}
+          countNoun={countNoun}
           className={picking ? '[&_button]:pointer-events-none' : undefined}
           buttonProps={(m) => ({
             tabIndex: picking ? -1 : undefined,

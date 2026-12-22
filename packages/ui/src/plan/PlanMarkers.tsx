@@ -30,9 +30,13 @@ export interface PlanMarkersProps {
   onMarkerPress?: (id: string) => void;
   /** Drawn where it is, on its own. */
   selectedMarkerId?: string | null;
-  /** The area a marker is in: its id, and its outline in the layer's px (null when it cannot be
-      drawn). A button never leaves it, and markers of different areas never share one. */
-  areaOf?: (marker: PlanMarker) => { id: string; outline: readonly PlanPoint[] | null } | null;
+  /** The area a marker is in: its id, its name, and its outline in the layer's px (null when it
+      cannot be drawn). A button never leaves it, and markers of different areas never share one. */
+  areaOf?: (
+    marker: PlanMarker,
+  ) => { id: string; label?: string; outline: readonly PlanPoint[] | null } | null;
+  /** What a count counts, plural: "devices". */
+  countNoun?: string;
   /** More props for one marker's button (drag and key handlers, focus). */
   buttonProps?: (marker: PlanMarker) => ButtonHTMLAttributes<HTMLButtonElement> | undefined;
   className?: string;
@@ -99,10 +103,15 @@ function watchPress(down: { pointerId: number; clientX: number; clientY: number 
 /* most urgent first */
 const URGENCY: readonly PlanTone[] = ['danger', 'warning', 'success', 'info', 'brand', 'neutral'];
 
-/** What a count is called: how many, and how many of its most urgent tone when that is worth
-    hearing. */
-function countName(members: readonly PlanMarker[], tone: PlanTone): string {
-  const many = `${members.length} devices`;
+/** What a count is called: how many of what, where, and how many of its most urgent tone when
+    that is worth hearing. */
+function countName(
+  members: readonly PlanMarker[],
+  tone: PlanTone,
+  noun: string,
+  area: string | undefined,
+): string {
+  const many = `${members.length} ${noun}${area ? ` in ${area}` : ''}`;
   if (tone !== 'warning') return many;
   const warned = members.filter((m) => m.tone === tone).length;
   return `${many}, ${warned} ${warned === 1 ? 'warning' : 'warnings'}`;
@@ -135,6 +144,7 @@ export function PlanMarkers({
   onMarkerPress,
   selectedMarkerId,
   areaOf,
+  countNoun = 'items',
   buttonProps,
   className,
 }: PlanMarkersProps) {
@@ -144,8 +154,14 @@ export function PlanMarkers({
     () => false,
   );
   const press = useRef<{ dragged: boolean } | null>(null);
+  // whether the click opening a count's list ends a drag
+  const dragClick = useRef(false);
   const layer = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<string | null>(null);
+  // the marker the keyboard is on: never counted, so its button stays
+  const [focused, setFocused] = useState<string | null>(null);
+  // where the focus is in this layer, and whose it is
+  const held = useRef<{ el: Element; ids: readonly string[] } | null>(null);
   // picked from a list: its own button takes the focus, if it now has one
   const picked = useRef<{ id: string; from: HTMLElement | null } | null>(null);
   useEffect(() => {
@@ -181,7 +197,7 @@ export function PlanMarkers({
           at,
           area: area?.id ?? '',
           outline: area?.outline ?? null,
-          solo: chosen || marker.tone === 'danger',
+          solo: chosen || marker.id === focused || marker.tone === 'danger',
           fixed: chosen,
         };
       }),
@@ -191,6 +207,29 @@ export function PlanMarkers({
   if (laid.seeds.size !== seeds.size || [...laid.seeds].some(([id, s]) => seeds.get(id) !== s))
     setSeeds(laid.seeds);
   const spots = new Map(laid.buttons.flatMap((b) => b.ids.map((id) => [id, b] as const)));
+  /* a count goes by its cluster's centre, so it stays itself as members come and go */
+  const countKey = (id: string) => laid.seeds.get(id) ?? id;
+  // a list whose count is gone is closed, not left to open again by itself
+  if (
+    open !== null &&
+    !laid.buttons.some((b) => b.ids.length > 1 && countKey(b.ids[0] as string) === open)
+  )
+    setOpen(null);
+
+  // the focused button was taken into a count, or its count made anew: follow it
+  useEffect(() => {
+    const was = held.current;
+    if (!was || was.el.isConnected) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    held.current = null;
+    const buttons = [...(layer.current?.querySelectorAll<HTMLElement>('button') ?? [])];
+    for (const id of was.ids) {
+      const next =
+        buttons.find((b) => b.dataset.marker === id) ??
+        buttons.find((b) => b.dataset.countKey === countKey(id));
+      if (next) return next.focus({ preventScroll: true });
+    }
+  });
 
   const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     press.current = watchPress(e);
@@ -204,7 +243,9 @@ export function PlanMarkers({
   };
 
   const done = new Set<string>();
+  const named = new Map<string, number>();
   return (
+    /* oxlint-disable jsx-a11y/no-noninteractive-element-interactions -- the group only notices focus leaving it */
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls; these are a layer of buttons over a drawing
     <div
       ref={layer}
@@ -214,18 +255,34 @@ export function PlanMarkers({
         'ui-plan-markers pointer-events-none absolute inset-0 overflow-clip',
         className,
       )}
+      onBlur={(e) => {
+        // the window losing focus leaves it where it was
+        if (document.activeElement === e.target) return;
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        held.current = null;
+        setFocused(null);
+      }}
     >
       {shown.map(({ marker, at }) => {
         const spot = spots.get(marker.id);
         const place = spot?.at ?? at;
         if (spot && spot.ids.length > 1) {
           // one button for them all, where the first of them comes in the order
-          const key = spot.ids.join(' ');
+          const key = countKey(marker.id);
           if (done.has(key)) return null;
           done.add(key);
           const members = sorted.filter((m) => spot.ids.includes(m.id));
           const tone = URGENCY.find((t) => members.some((m) => (m.tone ?? 'neutral') === t));
-          const name = countName(members, tone ?? 'neutral');
+          const area = areaOf?.(marker)?.label || marker.area;
+          const said = countName(members, tone ?? 'neutral', countNoun, area);
+          // two in one room can hold the same: number the later ones
+          const nth = (named.get(said) ?? 0) + 1;
+          named.set(said, nth);
+          const name = nth > 1 ? `${said}, group ${nth}` : said;
+          const hold = (el: Element, first?: string) => {
+            held.current = { el, ids: first ? [first, ...spot.ids] : spot.ids };
+            setFocused(null);
+          };
           const tabIndex = members[0] && buttonProps?.(members[0])?.tabIndex;
           return (
             <Popover
@@ -233,7 +290,7 @@ export function PlanMarkers({
               label={name}
               open={open === key}
               onOpenChange={(next) => {
-                if (!next || !wasDrag(1)) setOpen(next ? key : null);
+                if (!next || !dragClick.current) setOpen(next ? key : null);
               }}
               contentClassName="pointer-events-auto w-64 max-h-[50dvh] overflow-y-auto p-1"
               customTrigger={
@@ -241,6 +298,11 @@ export function PlanMarkers({
                   type="button"
                   aria-label={name}
                   data-count={members.length}
+                  data-count-key={key}
+                  onFocus={(e) => hold(e.currentTarget)}
+                  onClickCapture={(e) => {
+                    dragClick.current = wasDrag(e.detail);
+                  }}
                   tabIndex={tabIndex}
                   style={{ left: place.x, top: place.y }}
                   onPointerDown={onPointerDown}
@@ -264,10 +326,12 @@ export function PlanMarkers({
                     <button
                       type="button"
                       data-member={m.id}
+                      onFocus={(e) => hold(e.currentTarget, m.id)}
                       aria-current={m.id === selectedMarkerId ? 'true' : undefined}
                       onClick={(e) => {
                         const from = e.currentTarget.closest('.ui-popover')?.previousElementSibling;
                         picked.current = { id: m.id, from: from as HTMLElement | null };
+                        held.current = null;
                         setOpen(null);
                         onMarkerPress?.(m.id);
                       }}
@@ -294,6 +358,12 @@ export function PlanMarkers({
             aria-current={selected ? 'true' : undefined}
             data-marker={marker.id}
             style={{ left: place.x, top: place.y, ...extra?.style }}
+            onFocus={(e) => {
+              held.current = { el: e.currentTarget, ids: [marker.id] };
+              // not for a press: the button must not move out from under the pointer
+              setFocused(e.currentTarget.matches(':focus-visible') ? marker.id : null);
+              extra?.onFocus?.(e);
+            }}
             onPointerDown={(e) => {
               onPointerDown(e);
               extra?.onPointerDown?.(e);
@@ -332,5 +402,6 @@ export function PlanMarkers({
         );
       })}
     </div>
+    /* oxlint-enable jsx-a11y/no-noninteractive-element-interactions */
   );
 }

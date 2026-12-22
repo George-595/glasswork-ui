@@ -72,6 +72,7 @@ function Scene3D({
           stack={every ? 'all' : 'focus'}
           cut={!full}
           selectedMarkerId={selected}
+          countNoun="devices"
           onMarkerPress={onPress}
           fallback={
             <PlanView
@@ -79,6 +80,7 @@ function Scene3D({
               model={model}
               floorId={floorId}
               selectedMarkerId={selected}
+              countNoun="devices"
               onMarkerPress={onPress}
             />
           }
@@ -151,6 +153,7 @@ export function PlanSection() {
             floorId={floorId}
             ghost={ghost}
             selectedMarkerId={selected}
+            countNoun="devices"
             onMarkerPress={(id) => {
               setSelected(id);
               const m = viewed.markers.find((p) => p.id === id);
@@ -192,6 +195,7 @@ export function PlanSection() {
           floor={floor}
           onChange={change}
           markers={model.markers}
+          countNoun="devices"
           onMarkerMove={(id, p) => setModel((m) => place(m, id, p))}
           areaChoices={rooms}
           onNewArea={newRoom}

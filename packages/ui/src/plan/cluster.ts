@@ -55,11 +55,15 @@ export function screenArea(
   marker: PlanMarker,
   areas: readonly PlanArea[],
   toScreen: (p: PlanPoint) => PlanPoint | null,
-): { id: string; outline: PlanPoint[] | null } | null {
+): { id: string; label: string; outline: PlanPoint[] | null } | null {
   const area = areaOfMarker(marker, areas);
   if (!area) return null;
   const outline = area.outline.map(toScreen);
-  return { id: area.id, outline: outline.every((p) => p !== null) ? outline : null };
+  return {
+    id: area.id,
+    label: area.label,
+    outline: outline.every((p) => p !== null) ? outline : null,
+  };
 }
 
 interface Node {

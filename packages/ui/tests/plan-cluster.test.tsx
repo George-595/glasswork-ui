@@ -11,7 +11,7 @@ import {
   screenArea,
 } from '../src/plan/cluster';
 import { fitTransform, planToScreen, pointInPolygon } from '../src/plan/geometry';
-import { PlanMarkers } from '../src/plan/PlanMarkers';
+import { PlanMarkers, type PlanMarkersProps } from '../src/plan/PlanMarkers';
 import type { PlanArea, PlanMarker, PlanPoint, PlanTone } from '../src/plan/types';
 
 const room = (id: string, x0: number, y0: number, x1: number, y1: number): PlanArea => ({
@@ -251,6 +251,7 @@ describe('the count button', () => {
       <PlanMarkers
         label="Devices"
         markers={six}
+        countNoun="sensors"
         project={() => ({ x: 100, y: 100 })}
         selectedMarkerId={chosen}
         onMarkerPress={(id) => {
@@ -267,7 +268,7 @@ describe('the count button', () => {
     // the urgent one is never counted
     expect(host.querySelector('[data-marker="d5"]')).not.toBeNull();
     const count = () => host.querySelector('button[data-count]') as HTMLButtonElement;
-    expect(count().getAttribute('aria-label')).toBe('5 devices, 1 warning');
+    expect(count().getAttribute('aria-label')).toBe('5 sensors, 1 warning');
     expect(count().textContent).toBe('5');
     await act(async () => count().click());
     const members = [...host.querySelectorAll<HTMLButtonElement>('button[data-member]')];
@@ -282,6 +283,148 @@ describe('the count button', () => {
     expect(host.querySelector('button[data-member]')).toBeNull();
     // it now has its own button, and the focus
     expect(document.activeElement).toBe(host.querySelector('[data-marker="d2"]'));
+  });
+});
+
+describe('the focus among a crowd', () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  let host: HTMLElement;
+  let root: Root;
+  beforeEach(() => {
+    host = document.createElement('main');
+    document.body.append(host);
+    root = createRoot(host);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  const thing = (id: string, more: Partial<PlanMarker> = {}): PlanMarker => ({
+    id,
+    floorId: 'level',
+    x: 0,
+    y: 0,
+    z: 0,
+    label: id,
+    icon: 'home',
+    ...more,
+  });
+  const crowdOf = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, i) => thing(`n${from + i}`));
+  const here = () => ({ x: 100, y: 100 });
+  const show = (markers: PlanMarker[], project: PlanMarkersProps['project'] = here) =>
+    act(() => root.render(<PlanMarkers label="Things" markers={markers} project={project} />));
+  const count = () => host.querySelector<HTMLButtonElement>('button[data-count]');
+  const own = (id: string) => host.querySelector<HTMLButtonElement>(`[data-marker="${id}"]`);
+
+  it('keeps a parked marker its own button once focus has panned to it', () => {
+    function Panned() {
+      // out of view until focused, then in the middle of the crowd
+      const [seen, setSeen] = useState(false);
+      return (
+        <PlanMarkers
+          label="Things"
+          markers={[...crowdOf(1, 6), thing('far')]}
+          project={(m) => (m.id === 'far' && !seen ? { x: 16, y: 16, outside: true } : here())}
+          buttonProps={(m) => ({ onFocus: () => m.id === 'far' && setSeen(true) })}
+        />
+      );
+    }
+    act(() => root.render(<Panned />));
+    const far = own('far');
+    act(() => far?.focus());
+    expect(own('far')).toBe(far);
+    expect(document.activeElement).toBe(far);
+    expect(count()?.dataset.count).toBe('5');
+    // once the focus is gone from the plan it may join the others
+    act(() => far?.blur());
+    expect(own('far')).toBeNull();
+    expect(count()?.dataset.count).toBe('6');
+  });
+
+  it('keeps a count itself, its focus and its open list, as members come and go', async () => {
+    show(crowdOf(1, 6));
+    const first = count();
+    act(() => first?.focus());
+    show(crowdOf(1, 7));
+    expect(count()).toBe(first);
+    expect(document.activeElement).toBe(first);
+    await act(async () => first?.click());
+    show(crowdOf(1, 8));
+    expect(host.querySelectorAll('button[data-member]')).toHaveLength(7);
+  });
+
+  it('follows the focus to the count made in its place, and forgets the old list', async () => {
+    show(crowdOf(2, 8));
+    await act(async () => count()?.click());
+    act(() => host.querySelector<HTMLButtonElement>('[data-member="n3"]')?.focus());
+    // the centre goes: the count is made anew
+    show(crowdOf(3, 8));
+    expect(host.querySelector('button[data-member]')).toBeNull();
+    expect(document.activeElement).toBe(count());
+    // and coming back does not open anything by itself
+    show(crowdOf(2, 8));
+    expect(host.querySelector('button[data-member]')).toBeNull();
+    expect(document.activeElement).toBe(count());
+  });
+
+  it('follows a focused marker taken into a count', () => {
+    show(crowdOf(1, 3), (m) => ({ x: m.id === 'n1' ? 20 : 300, y: 100 }));
+    // focus left by a press, not the keyboard: it is not held apart
+    const two = own('n2') as HTMLButtonElement;
+    Object.defineProperty(two, 'matches', { value: () => false });
+    act(() => two.focus());
+    show(crowdOf(1, 8));
+    expect(own('n2')).toBeNull();
+    expect(document.activeElement).toBe(count());
+  });
+
+  it('opens by the keyboard after a press that was cancelled', async () => {
+    show(crowdOf(1, 6));
+    const at = (type: string, x: number) =>
+      new (window.PointerEvent ?? window.MouseEvent)(type, {
+        bubbles: true,
+        clientX: x,
+        clientY: 0,
+        pointerId: 1,
+      } as PointerEventInit);
+    act(() => {
+      count()?.dispatchEvent(at('pointerdown', 0));
+      window.dispatchEvent(at('pointermove', 40));
+      window.dispatchEvent(at('pointercancel', 40));
+    });
+    // Enter on a button is a click with no detail
+    await act(async () => count()?.click());
+    expect(host.querySelectorAll('button[data-member]')).toHaveLength(5);
+  });
+
+  it('names two counts apart, by their room', () => {
+    const rooms: Record<string, string> = { a: 'Kitchen', b: 'Hall' };
+    const markers = ['a', 'b'].flatMap((r) =>
+      Array.from({ length: 5 }, (_, i) => thing(`${r}${i}`, { area: rooms[r] })),
+    );
+    const two = markers.concat(
+      Array.from({ length: 5 }, (_, i) => thing(`c${i}`, { area: 'Hall', y: 1 })),
+    );
+    act(() =>
+      root.render(
+        <PlanMarkers
+          label="Things"
+          markers={two}
+          project={(m) => ({ x: m.y ? 300 : 100, y: m.area === 'Hall' ? 300 : 100 })}
+          areaOf={(m) => ({ id: m.area ?? '', label: m.area, outline: null })}
+        />,
+      ),
+    );
+    const names = [...host.querySelectorAll('button[data-count]')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
+    expect(names.toSorted()).toEqual([
+      '5 items in Hall',
+      '5 items in Hall, group 2',
+      '5 items in Kitchen',
+    ]);
   });
 });
 

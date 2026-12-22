@@ -78,6 +78,8 @@ export interface PlanEditorProps {
   validate?: (floor: PlanFloor) => { path: string; message: string }[];
   /** Snap grid in mm. */
   grid?: number;
+  /** What a count of markers counts, plural: "devices". */
+  countNoun?: string;
 }
 
 const TOOLS = [
@@ -130,6 +132,7 @@ function Editor({
   traces,
   validate,
   grid = 50,
+  countNoun,
 }: PlanEditorProps) {
   const markers = all.filter((m) => m.floorId === floor.id);
   const [tool, setTool] = useState<Tool>('select');
@@ -704,6 +707,7 @@ function Editor({
             project={(m) => parkOutside(planToScreen(t, m), width, height)}
             areaOf={(m) => screenArea(m, shown.areas, (p) => planToScreen(t, p))}
             selectedMarkerId={selection?.kind === 'marker' ? selection.id : null}
+            countNoun={countNoun}
             onMarkerPress={(id) => {
               choose('select');
               setSelection({ kind: 'marker', id });

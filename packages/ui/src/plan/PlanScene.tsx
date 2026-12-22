@@ -37,6 +37,8 @@ export interface PlanSceneProps {
   cut?: boolean;
   onMarkerPress?: (id: string) => void;
   selectedMarkerId?: string | null;
+  /** What a count of markers counts, plural: "devices". */
+  countNoun?: string;
   /** Shown until the scene has drawn, and whenever it cannot: the 2D plan. */
   fallback: ReactNode;
   onFallback?: (why: PlanSceneFallback) => void;
@@ -121,6 +123,7 @@ export function PlanScene({
   cut = true,
   onMarkerPress,
   selectedMarkerId,
+  countNoun,
   fallback,
   onFallback,
   className,
@@ -274,6 +277,7 @@ export function PlanScene({
                 label={`${label}: markers`}
                 onMarkerPress={onMarkerPress}
                 selectedMarkerId={selectedMarkerId}
+                countNoun={countNoun}
                 buttonProps={(marker) => ({
                   // keyboard focus only: a press must not move the button from under the pointer
                   onFocus: (e) => {
