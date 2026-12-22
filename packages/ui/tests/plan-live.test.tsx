@@ -11,7 +11,7 @@ import type { PlanMarker, PlanModel } from '../src/plan/types';
 import { twoRooms } from './plan-fixture';
 
 vi.mock('../src/effects/cssColor', () => ({
-  computedColor: () => 'grey / 0.5)',
+  computedColors: (values: readonly string[]) => values.map(() => 'grey / 0.5)'),
   parseCssColor: () => [0.5, 0.5, 0.5],
 }));
 

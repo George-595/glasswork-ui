@@ -11,7 +11,7 @@
 import { cssVar, type Role } from '@apps/colors';
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Toolbar, type ToolbarItem } from '../components/toolbar';
-import { computedColor, parseCssColor } from '../effects/cssColor';
+import { computedColors, parseCssColor } from '../effects/cssColor';
 import { isLowPower, judgePower, readPowerSignals } from '../effects/lowPower';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { useWebGlClaim, useWebGlOwner } from '../effects/webglGuard';
@@ -93,28 +93,29 @@ function opacityOf(computed: string): number {
   return found ? Number(found[1]) / (found[2] ? 100 : 1) : 1;
 }
 
-function readColour(role: Role, host: Element): Rgba | null {
-  const computed = computedColor(cssVar(role), host);
-  const rgb = parseCssColor(computed);
-  return rgb && [...rgb, opacityOf(computed)];
+/** Each role as numbers with its opacity; null for one that cannot be read. */
+function readRoles(roles: readonly Role[], host: Element): (Rgba | null)[] {
+  return computedColors(
+    roles.map((role) => cssVar(role)),
+    host,
+  ).map((computed) => {
+    const rgb = parseCssColor(computed);
+    return rgb && [...rgb, opacityOf(computed)];
+  });
 }
 
 /** Each slot's role as numbers, or null when one cannot be read: then there is no scene. */
 function readColours(host: Element): Rgba[] | null {
-  const out: Rgba[] = [];
-  for (const role of PALETTE_ROLES) {
-    const colour = readColour(role, host);
-    if (!colour) return null;
-    out.push(colour);
-  }
-  return out;
+  const read = readRoles(PALETTE_ROLES, host);
+  return read.every((colour) => colour !== null) ? read : null;
 }
 
 /** The colours of the hues the markers glow in; one that cannot be read does not glow. */
 function readGlows(hues: readonly Role[], host: Element): Map<Role, Rgba> {
+  const read = readRoles(hues, host);
   return new Map(
-    hues.flatMap((hue) => {
-      const colour = readColour(hue, host);
+    hues.flatMap((hue, i) => {
+      const colour = read[i];
       return colour ? [[hue, colour] as const] : [];
     }),
   );

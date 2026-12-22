@@ -13,7 +13,7 @@ import type { PlanModel } from '../src/plan/types';
 const colours = vi.hoisted(() => ({ readable: true }));
 // a grey at half opacity, standing in for the browser's computed value: darker in a dark theme
 vi.mock('../src/effects/cssColor', () => ({
-  computedColor: () => 'grey / 0.5)',
+  computedColors: (values: readonly string[]) => values.map(() => 'grey / 0.5)'),
   parseCssColor: () => {
     const level = document.documentElement.getAttribute('data-theme') === 'dark' ? 0.2 : 0.5;
     return colours.readable ? [level, level, level] : null;

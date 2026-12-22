@@ -57,6 +57,22 @@ export function computedColor(value: string, host: Element): string {
   return computed || getComputedStyle(host).color;
 }
 
+/** `computedColor` for several at once: all the probes go in before any is read, so the styles
+    are worked out once and not once a colour, which on a large page is most of a frame's wait. */
+export function computedColors(values: readonly string[], host: Element): string[] {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return [...values];
+  const probes = values.map((value) => {
+    const probe = document.createElement('span');
+    probe.style.display = 'none';
+    probe.style.color = value;
+    host.append(probe);
+    return probe;
+  });
+  const computed = probes.map((probe) => getComputedStyle(probe).color);
+  for (const probe of probes) probe.remove();
+  return computed.map((c) => c || getComputedStyle(host).color);
+}
+
 /** Resolve any CSS colour (token references included) in `host`'s cascade. */
 export function resolveCssColor(value: string, host: Element): Rgb | null {
   return parseCssColor(computedColor(value, host)) ?? parseCssColor(value);
