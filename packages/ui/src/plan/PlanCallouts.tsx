@@ -47,7 +47,7 @@ export function PlanCallouts({
           key={c.markerId}
           data-callout={c.markerId}
           style={{ width: c.width, height: c.height, visibility: 'hidden' }}
-          className="pointer-events-auto absolute top-0 left-0 touch-auto overflow-auto rounded-md border border-solid border-border bg-surface-solid text-fg [box-shadow:var(--elev-2)]"
+          className="pointer-events-auto absolute top-0 left-0 touch-auto overflow-auto rounded-md p-2 border border-solid border-border bg-surface-solid text-fg [box-shadow:var(--elev-2)]"
         >
           {c.content}
         </div>

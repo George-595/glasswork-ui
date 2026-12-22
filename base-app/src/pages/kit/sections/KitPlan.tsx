@@ -68,7 +68,7 @@ const CALLOUTS: PlanCallout[] = [
     width: 144,
     height: 56,
     content: (
-      <Stack gap={1} className="p-2">
+      <Stack gap={1}>
         <Text as="span" size="small">
           Lamp
         </Text>

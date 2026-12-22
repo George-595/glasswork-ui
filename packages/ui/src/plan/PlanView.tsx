@@ -5,7 +5,6 @@
 import {
   type KeyboardEvent,
   type MouseEvent,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -101,10 +100,10 @@ export function PlanView({
   const surface = useRef<HTMLDivElement>(null);
   const [cross, setCross] = useState<PlanPoint | null>(null);
   const picking = Boolean(pick);
-  const middle = useCallback(() => {
+  const middle = () => {
     const p = screenToPlan(t, { x: width / 2, y: height / 2 });
     return { x: Math.round(p.x / 100) * 100, y: Math.round(p.y / 100) * 100 };
-  }, [t, width, height]);
+  };
   // the next pick starts from the middle again
   if (!picking && cross) setCross(null);
   useEffect(() => {
