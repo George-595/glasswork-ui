@@ -16,6 +16,7 @@ import { Notice } from '../components/notice';
 import { Text } from '../components/typography/Text';
 import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
+import { screenArea } from './cluster';
 import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
 import { areaName, PlanDrawing, PlanLabels } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
@@ -190,6 +191,7 @@ export function PlanView({
           label={label}
           markers={markers}
           project={(m) => parkOutside(planToScreen(t, m), width, height)}
+          areaOf={(m) => screenArea(m, floor.areas, (p) => planToScreen(t, p))}
           onMarkerPress={onMarkerPress}
           selectedMarkerId={selectedMarkerId}
           className={picking ? '[&_button]:pointer-events-none' : undefined}

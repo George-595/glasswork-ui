@@ -17,6 +17,7 @@ import { useReducedMotion } from '../effects/useReducedMotion';
 import { useWebGlClaim, useWebGlOwner } from '../effects/webglGuard';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
+import { screenArea } from './cluster';
 import { PlanMarkers } from './PlanMarkers';
 import type { MarkerSpot } from './park';
 import type { Command } from './scene/controls';
@@ -24,7 +25,7 @@ import type { PlanSceneEngine, Rgba } from './scene/engine';
 import { drawableModel, hasSomething } from './scene/finite';
 import type { Orbit } from './scene/math';
 import { PALETTE_ROLES } from './scene/palette';
-import type { PlanMarker, PlanModel } from './types';
+import type { PlanMarker, PlanModel, PlanPoint } from './types';
 
 export interface PlanSceneProps {
   model: PlanModel;
@@ -50,6 +51,10 @@ export type PlanSceneFallback =
   | 'nothing_to_draw';
 
 type Project = (marker: PlanMarker) => MarkerSpot | null;
+interface Frame {
+  project: Project;
+  locate: (marker: PlanMarker) => PlanPoint | null;
+}
 
 const TOOLS: readonly (ToolbarItem & { id: Command | 'reset' })[] = [
   { type: 'button', id: 'turn-left', label: 'Turn left', icon: 'rotate-ccw' },
@@ -129,7 +134,7 @@ export function PlanScene({
   const reduced = useReducedMotion();
   const [engine, setEngine] = useState<PlanSceneEngine | null>(null);
   const [failure, setFailure] = useState<PlanSceneFallback | null>(null);
-  const [project, setProject] = useState<Project | null>(null);
+  const [project, setProject] = useState<Frame | null>(null);
   const [epoch, setEpoch] = useState(0);
   const description = useId();
 
@@ -177,7 +182,7 @@ export function PlanScene({
           lowPower: weakDevice(coarse),
           reducedMotion: () => reducedRef.current,
           orbit: kept.current.view === viewRef.current ? kept.current.orbit : null,
-          onFrame: (frame) => setProject(() => frame),
+          onFrame: (project, locate) => setProject({ project, locate }),
           onLost: () => setFailure('context_lost'),
           onRestored: () => {
             setFailure(null);
@@ -232,7 +237,7 @@ export function PlanScene({
     engine?.setScene(drawable, { floorId, stack, cut });
   }, [engine, drawable, floorId, stack, cut]);
 
-  const floor = model.floors.find((f) => f.id === floorId);
+  const floor = drawable.floors.find((f) => f.id === floorId);
   return (
     <div ref={setRoot} className={cn('ui-plan-scene relative', className)}>
       {!hopeless && (
@@ -261,7 +266,11 @@ export function PlanScene({
             {project && (
               <PlanMarkers
                 markers={drawable.markers}
-                project={project}
+                project={project.project}
+                // an area's corners, projected at the marker's own height
+                areaOf={(m) =>
+                  screenArea(m, floor?.areas ?? [], (p) => project.locate({ ...m, ...p }))
+                }
                 label={`${label}: markers`}
                 onMarkerPress={onMarkerPress}
                 selectedMarkerId={selectedMarkerId}

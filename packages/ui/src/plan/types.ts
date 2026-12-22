@@ -61,6 +61,9 @@ export interface PlanMarker {
   heading?: number;
   cone?: { fov: number; range: number };
   area?: string;
+  /** The id of the floor's area it is in. Without one, the area it stands in. Markers of
+      different areas never share a button. */
+  areaId?: string;
 }
 export interface PlanModel {
   floors: PlanFloor[];

@@ -14,7 +14,7 @@ import {
   Text,
   wallLength,
 } from '~/core/ui';
-import { DEMO_BUILDING } from '../demo-data';
+import { DEMO_BUILDING, DEMO_CROWD } from '../demo-data';
 import { KitBlock, KitSection } from '../KitParts';
 
 /* Section: the floor plan of a small two-floor building, in the read view (press a marker, or
@@ -95,12 +95,14 @@ export function PlanSection() {
   const [picking, setPicking] = useState(false);
   const [below, setBelow] = useState(false);
   const [told, setTold] = useState('');
+  const [crowded, setCrowded] = useState(false);
   const [rooms, setRooms] = useState(ROOMS);
 
   const floor = model.floors.find((f) => f.id === floorId) as PlanFloor;
   const ghost = below
     ? (model.floors.find((f) => f.id !== floorId) as PlanFloor | undefined)
     : null;
+  const viewed = crowded ? { ...model, markers: [...model.markers, ...DEMO_CROWD] } : model;
   const marker = model.markers.find((m) => m.id === selected);
   const change = (next: PlanFloor) =>
     setModel((m) => ({ ...m, floors: m.floors.map((f) => (f.id === next.id ? next : f)) }));
@@ -141,16 +143,17 @@ export function PlanSection() {
               checked={below}
               onCheckedChange={setBelow}
             />
+            <Switch label="Forty more devices" checked={crowded} onCheckedChange={setCrowded} />
           </Cluster>
           <PlanView
             label="Devices on the plan"
-            model={model}
+            model={viewed}
             floorId={floorId}
             ghost={ghost}
             selectedMarkerId={selected}
             onMarkerPress={(id) => {
               setSelected(id);
-              const m = model.markers.find((p) => p.id === id);
+              const m = viewed.markers.find((p) => p.id === id);
               setTold(`${m?.label} chosen.`);
             }}
             pick={
@@ -177,7 +180,7 @@ export function PlanSection() {
         note="The floor chosen above. Its buttons turn, tilt, pan and zoom."
         wide
       >
-        <Scene3D model={model} floorId={floorId} selected={selected} onPress={setSelected} />
+        <Scene3D model={viewed} floorId={floorId} selected={selected} onPress={setSelected} />
       </KitBlock>
       <KitBlock
         title="Plan editor"

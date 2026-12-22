@@ -19,6 +19,7 @@ import { Switch } from '../components/switch';
 import { Text } from '../components/typography/Text';
 import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
+import { screenArea } from './cluster';
 import { faceAt } from './editor/faces';
 import {
   amend,
@@ -701,6 +702,7 @@ function Editor({
             label={`${label}: devices`}
             markers={shownMarkers}
             project={(m) => parkOutside(planToScreen(t, m), width, height)}
+            areaOf={(m) => screenArea(m, shown.areas, (p) => planToScreen(t, p))}
             selectedMarkerId={selection?.kind === 'marker' ? selection.id : null}
             onMarkerPress={(id) => {
               choose('select');

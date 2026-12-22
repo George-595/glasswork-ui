@@ -157,7 +157,10 @@ describe('the plan as triangles', () => {
     expect(triangles(mesh)).toBe(2 + 2 + 8 + 8 * (10 + 2));
     expect(top(mesh)).toBeCloseTo(2.604, 5);
     // the top floor of several has nowhere for steps to go
-    const top2 = { ...building, floors: [building.floors[1] as PlanFloor, floor({ id: 'ground' })] };
+    const top2 = {
+      ...building,
+      floors: [building.floors[1] as PlanFloor, floor({ id: 'ground' })],
+    };
     const upper = { ...(building.floors[0] as PlanFloor), id: 'upper2', elevation: 5600 };
     const under = buildMesh(
       { ...top2, floors: [...top2.floors, upper] },

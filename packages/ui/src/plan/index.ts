@@ -13,7 +13,6 @@ export {
   polygonArea,
   projectOnSegment,
   screenToPlan,
-  spreadMarkers,
   type WallSegment,
   wallDirection,
   wallLength,

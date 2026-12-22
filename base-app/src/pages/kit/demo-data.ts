@@ -274,3 +274,39 @@ export const DEMO_BUILDING: PlanModel = {
     },
   ],
 };
+
+/* Forty devices on the ground floor, many of them close together: what a count button is for. */
+const CROWD_KINDS = [
+  { icon: 'lightbulb', label: 'Light', state: 'on' },
+  { icon: 'thermometer', label: 'Thermometer', state: '19 degrees' },
+  { icon: 'video', label: 'Camera', state: 'recording' },
+  { icon: 'door-closed', label: 'Door sensor', state: 'closed' },
+] as const;
+
+const CROWD_ROOMS = [
+  { areaId: 'reception', x: 5700, y: 300, w: 4100, h: 3000, many: 12 },
+  { areaId: 'meeting', x: 300, y: 300, w: 4900, h: 3000, many: 10 },
+  { areaId: 'workshop', x: 300, y: 3700, w: 6900, h: 3000, many: 14 },
+  { areaId: 'terrace', x: 1200, y: -1800, w: 3600, h: 1500, many: 4 },
+];
+
+export const DEMO_CROWD: PlanModel['markers'] = CROWD_ROOMS.flatMap((room, r) =>
+  Array.from({ length: room.many }, (_, i) => {
+    const kind = CROWD_KINDS[(r + i) % CROWD_KINDS.length] ?? CROWD_KINDS[0];
+    // bunched by threes, as fittings are
+    const at = Math.floor(i / 3);
+    return {
+      id: `crowd-${room.areaId}-${i}`,
+      floorId: 'ground',
+      areaId: room.areaId,
+      x: room.x + ((at * 0.37 + 0.1) % 1) * room.w + (i % 3) * 150,
+      y: room.y + ((at * 0.61 + 0.2) % 1) * room.h,
+      z: 1500,
+      icon: kind.icon,
+      label: `${kind.label} ${r + 1}.${i + 1}`,
+      state: kind.state,
+      ...(r === 2 && i === 4 ? { tone: 'danger' as const, state: 'open' } : {}),
+      ...(r === 0 && i === 2 ? { tone: 'warning' as const, state: 'low battery' } : {}),
+    };
+  }),
+);

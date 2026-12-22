@@ -8,7 +8,6 @@ import {
   pointInPolygon,
   polygonArea,
   screenToPlan,
-  spreadMarkers,
   wallQuad,
   wallSegments,
 } from '../src/plan/geometry';
@@ -145,34 +144,6 @@ describe('fitTransform', () => {
     };
     expect(floorBounds(empty)).toBeNull();
     expect(planToScreen(fitTransform(null, 400, 300), { x: 0, y: 0 })).toEqual({ x: 200, y: 150 });
-  });
-});
-
-describe('spreadMarkers', () => {
-  const gap = (a: PlanPoint, b: PlanPoint) => Math.hypot(a.x - b.x, a.y - b.y);
-  it('leaves points that are far enough apart', () => {
-    const points = [
-      { x: 0, y: 0 },
-      { x: 40, y: 0 },
-    ];
-    expect(spreadMarkers(points)).toEqual(points);
-  });
-  it.each([2, 3, 6])('spreads %i on one spot so none are closer than 40 px', (n) => {
-    const out = spreadMarkers(Array.from({ length: n }, () => ({ x: 100, y: 100 })));
-    for (let i = 0; i < n; i++)
-      for (let j = i + 1; j < n; j++)
-        expect(gap(out[i] as PlanPoint, out[j] as PlanPoint)).toBeGreaterThanOrEqual(39.9);
-    expect(gap(out[0] as PlanPoint, { x: 100, y: 100 })).toBeGreaterThanOrEqual(24);
-  });
-  it('keeps crowds apart from each other too', () => {
-    const out = spreadMarkers([
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-      { x: 50, y: 0 },
-    ]);
-    for (let i = 0; i < 3; i++)
-      for (let j = i + 1; j < 3; j++)
-        expect(gap(out[i] as PlanPoint, out[j] as PlanPoint)).toBeGreaterThanOrEqual(39.9);
   });
 });
 

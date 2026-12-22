@@ -41,7 +41,11 @@ export interface EngineOptions {
   /** A view kept from an earlier mount, so scrolling away and back changes nothing. */
   orbit?: Orbit | null;
   /** After each frame: where a marker now is, in CSS px of the slot. */
-  onFrame: (project: (marker: PlanMarker) => MarkerSpot | null) => void;
+  onFrame: (
+    project: (marker: PlanMarker) => MarkerSpot | null,
+    /** The same, but where it truly falls on screen, in view or not. */
+    locate: (marker: PlanMarker) => PlanPoint | null,
+  ) => void;
   onLost: () => void;
   onRestored: () => void;
 }
@@ -209,10 +213,12 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
     const floorShown = shownFloors(model, view).some((s) => s.floor.id === view.floorId);
     // one on the floor looked at keeps its button, and its place in the tab order, even when it
     // is out of view or behind the camera
-    onFrame((marker) =>
-      floorShown && marker.floorId === view.floorId
-        ? parkOutside(spot(marker), width, height)
-        : null,
+    onFrame(
+      (marker) =>
+        floorShown && marker.floorId === view.floorId
+          ? parkOutside(spot(marker), width, height)
+          : null,
+      spot,
     );
     return more;
   };
