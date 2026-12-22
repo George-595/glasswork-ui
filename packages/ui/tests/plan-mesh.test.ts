@@ -100,7 +100,8 @@ describe('the plan as triangles', () => {
     // kind, sill, height, opaque triangles, see-through triangles
     ['door', 0, 2100, 10 + 10 + 12, 0],
     ['opening', 0, 2600, 10 + 10, 0],
-    ['window', 900, 1200, 10 + 10 + 10 + 12, 2],
+    // the two runs, sill and lintel, then the four boxes of the frame
+    ['window', 900, 1200, 10 + 10 + 10 + 12 + 4 * 12, 2],
   ] as const)('cuts a %s out of its wall', (kind, sill, height, opaque, clear) => {
     const mesh = buildMesh(opened(kind, sill, height), view());
     expect(mesh.opaqueCount / 3).toBe(opaque);
@@ -110,9 +111,9 @@ describe('the plan as triangles', () => {
   it('stops walls and panes at 1.5 m when cut', () => {
     const mesh = buildMesh(opened('window', 900, 1200), view({ cut: true }));
     expect(top(mesh)).toBeCloseTo(1.5, 5);
-    // two runs and the sill: no lintel
-    expect(mesh.opaqueCount / 3).toBe(30);
-    expect(mesh.transparentRanges).toEqual([{ start: 90, count: 6, alpha: 0.35 }]);
+    // two runs and the sill, no lintel; and the frame
+    expect(mesh.opaqueCount / 3).toBe(30 + 4 * 12);
+    expect(mesh.transparentRanges).toEqual([{ start: 234, count: 6, alpha: 0.35 }]);
   });
 
   it('colours sides, tops and floors by slot, an area by its tone', () => {
@@ -129,13 +130,16 @@ describe('the plan as triangles', () => {
       view(),
     );
     const solid = new Set(mesh.colours.slice(0, mesh.opaqueCount));
-    for (const role of ['plan-wall', 'plan-wall-top', 'plan-ground', 'surface-solid'] as const) {
+    for (const role of ['plan-wall', 'plan-ground', 'surface-solid'] as const) {
       expect(solid.has(slot(role))).toBe(true);
     }
-    // the tone is a wash, so it lies over its base in the see-through part
+    // a floor is a wash, so it lies over its base in the see-through part
     const [wash] = mesh.transparentRanges;
-    expect(wash).toEqual({ start: mesh.opaqueCount, count: 6, alpha: 1 });
-    expect([...new Set(mesh.colours.slice(mesh.opaqueCount))]).toEqual([slot('warning-soft')]);
+    expect(wash).toEqual({ start: mesh.opaqueCount, count: 12, alpha: 1 });
+    expect([...new Set(mesh.colours.slice(mesh.opaqueCount))]).toEqual([
+      slot('sunken'),
+      slot('warning-soft'),
+    ]);
   });
 
   const stairs = { id: 's', label: 'Stairs', kind: 'stairs', outline: rect(0, 0, 1000, 2400) };
@@ -149,19 +153,23 @@ describe('the plan as triangles', () => {
 
   it('builds stairs as eight steps up to the floor above, and none from the top floor', () => {
     const mesh = buildMesh(house, view());
-    expect(triangles(mesh)).toBe(2 + 8 * 10);
-    expect(top(mesh)).toBeCloseTo(2.6, 5);
+    // the base and its wash, the outline round it, then a box and a front edge a step
+    expect(triangles(mesh)).toBe(2 + 2 + 8 + 8 * (10 + 2));
+    expect(top(mesh)).toBeCloseTo(2.604, 5);
     const only = buildMesh(one(house.floors[0] as PlanFloor), view());
-    expect(triangles(only)).toBe(2);
+    expect(triangles(only)).toBe(2 + 2 + 8);
   });
 
   it('hides floors above, fades floors below, and spreads them when all are shown', () => {
     const upper = buildMesh(house, view({ floorId: 'upper' }));
     expect(upper.opaqueCount / 3).toBe(10);
-    expect(upper.transparentRanges).toEqual([{ start: 30, count: 246, alpha: 0.45 }]);
+    expect(upper.transparentRanges).toEqual([
+      { start: 30, count: 318, alpha: 0.45 },
+      { start: 348, count: 6, alpha: 0.45 },
+    ]);
     const all = buildMesh(house, view({ stack: 'all' }));
-    expect(triangles(all)).toBe(82 + 10);
-    expect(all.transparentRanges).toEqual([]);
+    expect(triangles(all)).toBe(108 + 10);
+    expect(all.transparentRanges).toEqual([{ start: 348, count: 6, alpha: 1 }]);
     expect(top(all)).toBeCloseTo(2.8 + 1.5 + 2.6, 5);
     expect(viewBounds(house, view({ stack: 'all' })).max[1]).toBeCloseTo(6.9, 5);
     expect(viewBounds(house, view()).max[1]).toBeCloseTo(2.6, 5);
@@ -171,7 +179,7 @@ describe('the plan as triangles', () => {
     const empty = { floors: [], markers: [] };
     expect(triangles(buildMesh(empty, view()))).toBe(0);
     expect(viewBounds(empty, view()).max).toEqual([5, 1.5, 3.5]);
-    expect(triangles(buildMesh(house, view({ floorId: 'nowhere' })))).toBe(82);
+    expect(triangles(buildMesh(house, view({ floorId: 'nowhere' })))).toBe(108);
   });
 
   it('fans a view cone on the focus floor only, clockwise from plan +y', () => {
@@ -189,9 +197,9 @@ describe('the plan as triangles', () => {
       view(),
     );
     const [range, edge] = mesh.transparentRanges.slice(-2);
-    expect(range).toMatchObject({ count: 18, alpha: 0.15 });
+    expect(range).toMatchObject({ count: 18, alpha: 0.12 });
     // six rim lines and the two sides
-    expect(edge).toMatchObject({ count: 48, alpha: 0.6 });
+    expect(edge).toMatchObject({ count: 48, alpha: 1 });
     const xs = mesh.positions
       .slice((range?.start ?? 0) * 3, (edge?.start ?? 0) * 3)
       .filter((_, i) => i % 3 === 0);

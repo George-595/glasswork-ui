@@ -12,6 +12,8 @@ import {
   wallQuad,
   wallSegments,
 } from './geometry';
+import { placeLabel } from './labels';
+import { CONE_WASH, PLAN_PAINT } from './paint';
 import { PLAN_TONES } from './tones';
 import type {
   PlanArea,
@@ -60,7 +62,7 @@ function WallShape({ t, floor, wall }: { t: PlanTransform; floor: PlanFloor; wal
             s.to >= length - 0.5 ? length + after : s.to,
           ),
         )}
-        fill={cssVar('plan-wall')}
+        fill={cssVar(PLAN_PAINT.wall)}
       />
     ));
 }
@@ -74,23 +76,33 @@ function OpeningShape({ t, wall, o }: { t: PlanTransform; wall: PlanWall; o: Pla
   const stroke = o.tone && o.tone !== 'neutral' ? cssVar(o.tone) : undefined;
   if (o.kind === 'window') {
     const q = wall.thickness / 3;
+    const lines = [q, -q].map((side) =>
+      path(
+        t,
+        [hinge, end].map((p) => ({ x: p.x + n.x * side, y: p.y + n.y * side })),
+        false,
+      ),
+    );
     return (
-      <g data-opening={o.id} stroke={stroke ?? cssVar('plan-glass')} strokeWidth={2}>
-        {[q, -q].map((side) => (
+      <g data-opening={o.id} strokeLinecap="square">
+        {/* the glass is pale, so each line lies on a wider one in the wall's ink */}
+        {lines.map((line) => (
           <path
-            key={side}
-            d={path(
-              t,
-              [hinge, end].map((p) => ({ x: p.x + n.x * side, y: p.y + n.y * side })),
-              false,
-            )}
+            key={line}
+            data-edge=""
+            d={line}
+            stroke={cssVar(PLAN_PAINT.glassEdge)}
+            strokeWidth={4}
           />
+        ))}
+        {lines.map((line) => (
+          <path key={line} d={line} stroke={stroke ?? cssVar(PLAN_PAINT.glass)} strokeWidth={2} />
         ))}
       </g>
     );
   }
   if (o.kind !== 'door') return <g data-opening={o.id} />;
-  const ink = stroke ?? cssVar('plan-wall');
+  const ink = stroke ?? cssVar(PLAN_PAINT.doorLeaf);
   if (o.state === 'closed')
     return (
       <g data-opening={o.id}>
@@ -105,7 +117,11 @@ function OpeningShape({ t, wall, o }: { t: PlanTransform; wall: PlanWall; o: Pla
     <g data-opening={o.id} stroke={ink} fill="none">
       <path d={path(t, [hinge, tip], false)} strokeWidth={2} />
       {/* from the leaf's tip round to the far jamb; screen y is down, so this turns clockwise */}
-      <path d={`M${a.x} ${a.y}A${r} ${r} 0 0 1 ${b.x} ${b.y}`} strokeWidth={1} />
+      <path
+        d={`M${a.x} ${a.y}A${r} ${r} 0 0 1 ${b.x} ${b.y}`}
+        stroke={stroke ?? cssVar(PLAN_PAINT.detail)}
+        strokeWidth={1}
+      />
     </g>
   );
 }
@@ -156,10 +172,10 @@ export function PlanDrawing({
     >
       <defs>
         <pattern id={`${id}-dots`} width="10" height="10" patternUnits="userSpaceOnUse">
-          <circle cx="3" cy="3" r="1.25" fill={cssVar('plan-wall')} />
+          <circle cx="3" cy="3" r="1.25" fill={cssVar(PLAN_PAINT.detail)} />
         </pattern>
         <pattern id={`${id}-stairs`} width="9" height="9" patternUnits="userSpaceOnUse">
-          <path d="M0 1H9" stroke={cssVar('plan-wall')} strokeWidth="1.5" />
+          <path d="M0 1H9" stroke={cssVar(PLAN_PAINT.detail)} strokeWidth="1" />
         </pattern>
       </defs>
       {floor.areas.map((area) => {
@@ -169,6 +185,13 @@ export function PlanDrawing({
             <path d={d} fill={PLAN_TONES[area.tone ?? 'neutral']} />
             {area.kind === 'outdoor' && <path d={d} fill={`url(#${id}-dots)`} />}
             {area.kind === 'stairs' && <path d={d} fill={`url(#${id}-stairs)`} />}
+            <path
+              data-outline=""
+              d={d}
+              fill="none"
+              stroke={cssVar(PLAN_PAINT.outline)}
+              strokeWidth={1}
+            />
           </g>
         );
       })}
@@ -197,17 +220,16 @@ export function PlanDrawing({
         const d = cone(t, m);
         return (
           d && (
-            <g key={m.id} data-cone={m.id}>
-              <path
-                d={d}
-                fill={cssVar('plan-cone')}
-                fillOpacity={0.15}
-                stroke={cssVar('plan-wall')}
-                strokeOpacity={0.6}
-                strokeWidth={3}
-              />
-              <path d={d} fill="none" stroke={cssVar('plan-cone')} strokeWidth={1} />
-            </g>
+            <path
+              key={m.id}
+              data-cone={m.id}
+              d={d}
+              fill={cssVar(PLAN_PAINT.cone)}
+              fillOpacity={CONE_WASH}
+              stroke={cssVar(PLAN_PAINT.cone)}
+              strokeWidth={1.5}
+              strokeLinejoin="round"
+            />
           )
         );
       })}
@@ -226,13 +248,6 @@ export function PlanDrawing({
 export const areaName = (a: PlanArea): string =>
   a.label || (a.kind === 'stairs' ? 'Stairs' : 'Unnamed area');
 
-/* A marker on a label's spot pushes the label under it (above, when under is taken too). */
-function clearOf(at: PlanPoint, taken: readonly PlanPoint[], half: number): PlanPoint {
-  const free = (p: PlanPoint) =>
-    !taken.some((m) => Math.abs(m.x - p.x) < half + 24 && Math.abs(m.y - p.y) < 36);
-  return [at, { x: at.x, y: at.y + 40 }, { x: at.x, y: at.y - 40 }].find(free) ?? at;
-}
-
 /** Each area's name and note on a solid chip, at the point furthest from its edges. */
 export function PlanLabels({
   floor,
@@ -250,18 +265,22 @@ export function PlanLabels({
         const stairs = area.kind === 'stairs';
         const text =
           stairs && area.label && area.label !== 'Stairs' ? `Stairs ${area.label}` : areaName(area);
-        // about 4 px a letter either side of the middle, up to the chip's 128 px
-        const half = Math.min(64, Math.max(text.length, area.note?.length ?? 0) * 4 + 6);
-        const at = clearOf(planToScreen(transform, labelPoint(area.outline)), taken, half);
+        const place = placeLabel(
+          area.outline.map((p) => planToScreen(transform, p)),
+          planToScreen(transform, labelPoint(area.outline)),
+          text,
+          area.note,
+          taken,
+        );
         return (
           <span
             key={area.id}
             data-label={area.id}
-            style={{ left: at.x, top: at.y }}
-            className="absolute flex max-w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-sm bg-surface-solid px-1.5 py-0.5 text-center text-fg [font:var(--t-small)]"
+            style={{ left: place.at.x, top: place.at.y, maxWidth: place.maxWidth }}
+            className="absolute flex w-max -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-sm bg-surface-solid px-1.5 py-0.5 text-center text-fg [font:var(--t-small)]"
           >
             <span className="max-w-full truncate">{text}</span>
-            {area.note && <span className="max-w-full truncate text-fg-muted">{area.note}</span>}
+            {place.note && <span className="max-w-full truncate text-fg-muted">{area.note}</span>}
           </span>
         );
       })}

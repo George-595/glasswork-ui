@@ -2,6 +2,7 @@
    steps, view cones as fans. Pure. A vertex carries a palette slot, never a colour. Opaque
    triangles come first; what is see-through follows in ranges, each with its opacity. */
 import { floorBounds, wallLength, wallQuad, wallSegments } from '../geometry';
+import { CONE_WASH, PLAN_PAINT } from '../paint';
 import type { PlanArea, PlanFloor, PlanMarker, PlanModel, PlanPoint, PlanTone } from '../types';
 import { type Bounds3, toWorld, type Vec3 } from './math';
 import { type PaletteRole, slot } from './palette';
@@ -35,11 +36,11 @@ export const STACK_GAP = 1500;
 export const STEPS = 8;
 const FADED = 0.45;
 const PANE = 0.35;
-const CONE = 0.15;
-const EDGE = 0.6;
-const EDGE_WIDTH = 40;
+/** Lines on the floor and the window frames, mm across. */
+const LINE = 40;
 
-const TONE_SLOTS: Record<Exclude<PlanTone, 'neutral'>, PaletteRole> = {
+const TONE_SLOTS: Record<PlanTone, PaletteRole> = {
+  neutral: PLAN_PAINT.floor,
   brand: 'brand-soft',
   info: 'info-soft',
   success: 'success-soft',
@@ -147,23 +148,40 @@ class Builder {
   }
 }
 
-/** A floor area. A tone's role is a wash, so it goes over an opaque base, in its own layer. */
+/** A flat line on the floor, `z` mm above it. */
+function stroke(
+  out: Builder,
+  a: PlanPoint,
+  b: PlanPoint,
+  z: number,
+  lift: number,
+  role: PaletteRole,
+) {
+  const wall = { id: '', a, b, thickness: LINE, height: null, exterior: false };
+  const [p, q, r, s] = wallQuad(wall).map((c) => toWorld(c.x, c.y, z, lift)) as Vec3[];
+  out.quad(p as Vec3, q as Vec3, r as Vec3, s as Vec3, [0, 1, 0], slot(role));
+}
+
+/** A floor area and the line round it. Floor roles may be see-through, so each goes over an
+    opaque base, in its own layer. */
 function slab(out: Builder, washes: Builder, area: PlanArea, lift: number) {
-  const tone = area.tone ?? 'neutral';
-  const toned = tone !== 'neutral';
-  const base = slot(toned ? 'surface-solid' : 'plan-ground');
   // stairs lie inside another area: a hair higher, so the two do not fight
   const z = area.kind === 'stairs' ? 4 : 0;
+  const tone = slot(TONE_SLOTS[area.tone ?? 'neutral']);
   const indices = triangulate(area.outline);
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = indices.slice(i, i + 3).map((index) => {
       const p = area.outline[index] as PlanPoint;
       return toWorld(p.x, p.y, z, lift);
     }) as [Vec3, Vec3, Vec3];
-    out.triangle(a, b, c, [0, 1, 0], base);
+    out.triangle(a, b, c, [0, 1, 0], slot(PLAN_PAINT.under));
     // the very same triangle: equal depth passes, so the wash lands on its base
-    if (toned) washes.triangle(a, b, c, [0, 1, 0], slot(TONE_SLOTS[tone]));
+    washes.triangle(a, b, c, [0, 1, 0], tone);
   }
+  area.outline.forEach((p, i) => {
+    const next = area.outline[(i + 1) % area.outline.length] as PlanPoint;
+    stroke(out, p, next, z + 6, lift, PLAN_PAINT.outline);
+  });
 }
 
 /** Eight steps filling the area's box, rising along its longer side. */
@@ -186,7 +204,12 @@ function stairs(out: Builder, area: PlanArea, rise: number, lift: number) {
       { x: right, y: far },
       { x: left, y: far },
     ];
-    out.box(corners, 0, ((i + 1) * rise) / STEPS, lift, slot('plan-wall'), slot('plan-wall-top'));
+    const top = ((i + 1) * rise) / STEPS;
+    const tread = slot(PLAN_PAINT.tread);
+    out.box(corners, 0, top, lift, tread, tread);
+    // the step's front edge, in ink: it tells one tread from the next and from the floor
+    const edge = (alongY ? corners[1] : corners[3]) as PlanPoint;
+    stroke(out, corners[0] as PlanPoint, edge, top + 4, lift, PLAN_PAINT.nosing);
   }
 }
 
@@ -200,8 +223,8 @@ function walls(out: Builder, panes: Builder, floor: PlanFloor, lift: number, cut
       // past its ends by half its thickness, so corners close
       const from = part.from <= 0.5 ? -wall.thickness / 2 : part.from;
       const to = part.to >= length - 0.5 ? length + wall.thickness / 2 : part.to;
-      const side = slot('plan-wall');
-      const cap = slot('plan-wall-top');
+      const side = slot(PLAN_PAINT.wallSide);
+      const cap = slot(PLAN_PAINT.wallTop);
       out.box(wallQuad(wall, from, to), part.bottom, top, lift, side, cap);
     }
     for (const opening of floor.openings) {
@@ -218,21 +241,22 @@ function walls(out: Builder, panes: Builder, floor: PlanFloor, lift: number, cut
         toWorld(b.x, b.y, top, lift),
         toWorld(a.x, a.y, top, lift),
         [0, 1, 0],
-        slot('plan-glass'),
+        slot(PLAN_PAINT.glass),
       );
+      // a frame round the pale glass: head, sill and both jambs
+      const frame = slot(PLAN_PAINT.glassEdge);
+      const rail = (x0: number, x1: number, z0: number, z1: number) =>
+        out.box(wallQuad({ ...wall, thickness: LINE }, x0, x1), z0, z1, lift, frame, frame);
+      rail(from, to, opening.sill, opening.sill + LINE);
+      rail(from, to, top - LINE, top);
+      rail(from, from + LINE, opening.sill, top);
+      rail(to - LINE, to, opening.sill, top);
     }
   }
 }
 
-/** A flat line `EDGE_WIDTH` across, just above the floor. */
-function stroke(out: Builder, a: PlanPoint, b: PlanPoint, lift: number) {
-  const wall = { id: '', a, b, thickness: EDGE_WIDTH, height: null, exterior: false };
-  const [p, q, r, t] = wallQuad(wall).map((c) => toWorld(c.x, c.y, 31, lift)) as Vec3[];
-  out.quad(p as Vec3, q as Vec3, r as Vec3, t as Vec3, [0, 1, 0], slot('plan-wall'));
-}
-
-/** A view cone lying just above the floor, with an edge in the wall's ink as the 2D plan draws
-    it, so it shows on a pale room. Headings are clockwise from plan +y. */
+/** A view cone lying just above the floor: a light wash and one solid edge. Headings are
+    clockwise from plan +y. */
 function cone(out: Builder, edges: Builder, marker: PlanMarker, lift: number) {
   if (!marker.cone || marker.heading === undefined) return;
   const { fov, range } = marker.cone;
@@ -245,11 +269,11 @@ function cone(out: Builder, edges: Builder, marker: PlanMarker, lift: number) {
   const flat = (p: PlanPoint) => toWorld(p.x, p.y, 30, lift);
   for (let i = 0; i < steps; i++) {
     const [from, to] = [rim(i), rim(i + 1)];
-    out.triangle(flat(marker), flat(from), flat(to), [0, 1, 0], slot('plan-cone'));
-    stroke(edges, from, to, lift);
+    out.triangle(flat(marker), flat(from), flat(to), [0, 1, 0], slot(PLAN_PAINT.cone));
+    stroke(edges, from, to, 31, lift, PLAN_PAINT.cone);
   }
-  stroke(edges, marker, rim(0), lift);
-  stroke(edges, rim(steps), marker, lift);
+  stroke(edges, marker, rim(0), 31, lift, PLAN_PAINT.cone);
+  stroke(edges, rim(steps), marker, 31, lift, PLAN_PAINT.cone);
 }
 
 export function buildMesh(model: PlanModel, view: SceneView): Mesh {
@@ -286,8 +310,8 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     [fadedPanes, PANE * FADED],
     [washes, 1],
     [panes, PANE],
-    [cones, CONE],
-    [edges, EDGE],
+    [cones, CONE_WASH],
+    [edges, 1],
   ];
   const transparentRanges: MeshRange[] = [];
   let start = solid.count;

@@ -1,0 +1,73 @@
+/* What the plan draws on what, measured from the real role values in every theme. A see-through
+   role is composited first, over the card the plan lies on. */
+import { contrast, flatten, type Role, THEMES } from '@apps/colors';
+import { describe, expect, it } from 'vitest';
+import { CONE_WASH, PLAN_PAINT } from '../src/plan/paint';
+import { LIGHT_MIN } from '../src/plan/scene/shaders';
+
+const TONES = ['brand-soft', 'info-soft', 'success-soft', 'warning-soft', 'danger-soft'] as const;
+
+/** An opaque #rrggbb as the shader lights it: each channel by the factor. */
+const lit = (colour: string, light: number) =>
+  `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(Number.parseInt(colour.slice(i, i + 2), 16) * light)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+
+/** The lowest contrast of an ink over any of the grounds. */
+const least = (on: readonly string[], ink: string) => Math.min(...on.map((c) => contrast(ink, c)));
+
+describe.each(Object.entries(THEMES))('the plan in %s', (_name, theme) => {
+  const { roles, backdropPeak } = theme;
+  const cards = [
+    roles['surface-solid'],
+    flatten([roles.canvas, roles.surface]),
+    flatten([roles.canvas, backdropPeak, roles.surface]),
+  ];
+  const floors = (role: Role) => cards.map((card) => flatten([card, roles[role]]));
+  const floor = floors(PLAN_PAINT.floor);
+  const toned = TONES.flatMap(floors);
+
+  it.each([
+    ['the edge of the glass', PLAN_PAINT.glassEdge],
+    ['a wall', PLAN_PAINT.wall],
+    ['a door leaf', PLAN_PAINT.doorLeaf],
+    ['a view cone’s edge', PLAN_PAINT.cone],
+    ['dots, stair lines and door swings', PLAN_PAINT.detail],
+    ['a tread', PLAN_PAINT.tread],
+    ['the outline', PLAN_PAINT.outline],
+  ] as const)('shows %s on the floor, toned or not, at 3:1', (_what, ink) => {
+    expect(least([...floor, ...toned], roles[ink])).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows the outline on the page at 3:1, so a room with no wall has an edge', () => {
+    const page = [roles.canvas, flatten([roles.canvas, backdropPeak]), ...cards];
+    expect(least(page, roles[PLAN_PAINT.outline])).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows a cone’s edge over its own wash at 3:1', () => {
+    const washed = floor.map((c) => {
+      const cone = roles[PLAN_PAINT.cone];
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(cone.slice(i, i + 2), 16));
+      return flatten([c, `rgba(${r}, ${g}, ${b}, ${CONE_WASH})`]);
+    });
+    expect(least(washed, roles[PLAN_PAINT.cone])).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows the frame round a pane, and a step’s front edge on its tread, at 3:1', () => {
+    expect(contrast(roles[PLAN_PAINT.glassEdge], roles[PLAN_PAINT.glass])).toBeGreaterThanOrEqual(
+      3,
+    );
+    expect(contrast(roles[PLAN_PAINT.nosing], roles[PLAN_PAINT.tread])).toBeGreaterThanOrEqual(3);
+  });
+
+  // a lit face is the role times its light; the shaded side and the lit side both have to read
+  it.each([LIGHT_MIN, 1])('shows a wall side lit at %s on the floor and under its top', (light) => {
+    const side = lit(roles[PLAN_PAINT.wallSide], light);
+    expect(least(floor, side)).toBeGreaterThanOrEqual(3);
+    expect(contrast(roles[PLAN_PAINT.wallTop], side)).toBeGreaterThanOrEqual(3);
+  });
+});

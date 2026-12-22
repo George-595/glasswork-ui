@@ -64,7 +64,7 @@ it('renders the view, the editor and the scene fallback without editing or picki
 
 it('maps every plan tone to a semantic colour role', () => {
   expect(PLAN_TONES).toEqual({
-    neutral: 'var(--plan-ground)',
+    neutral: 'var(--sunken)',
     brand: 'var(--brand-soft)',
     info: 'var(--info-soft)',
     success: 'var(--success-soft)',
