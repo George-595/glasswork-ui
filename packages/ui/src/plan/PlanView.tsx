@@ -2,13 +2,7 @@
    pick and every marker work from the keyboard and from single taps. The drawing is hidden from
    assistive tech; areas, notes and openings are also a list in words. A server render draws the
    same plan at a default width; the box is measured in the browser. */
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { useMeasuredWidth } from '../charts/useMeasuredWidth';
 import { Button } from '../components/button';
 import { Notice } from '../components/notice';
