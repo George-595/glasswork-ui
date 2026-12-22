@@ -143,7 +143,7 @@ describe('the plan as triangles', () => {
   });
 
   const stairs = { id: 's', label: 'Stairs', kind: 'stairs', outline: rect(0, 0, 1000, 2400) };
-  const house: PlanModel = {
+  const building: PlanModel = {
     floors: [
       floor({ areas: [stairs as PlanFloor['areas'][number]] }),
       floor({ id: 'upper', elevation: 2800, walls: [wall('u', 0, 0, 4000, 0)] }),
@@ -152,13 +152,13 @@ describe('the plan as triangles', () => {
   };
 
   it('builds stairs as eight steps up to the floor above, and none from the top floor', () => {
-    const mesh = buildMesh(house, view());
+    const mesh = buildMesh(building, view());
     // the base and its wash, the outline round it, then a box and a front edge a step
     expect(triangles(mesh)).toBe(2 + 2 + 8 + 8 * (10 + 2));
     expect(top(mesh)).toBeCloseTo(2.604, 5);
     // the top floor of several has nowhere for steps to go
-    const top2 = { ...house, floors: [house.floors[1] as PlanFloor, floor({ id: 'ground' })] };
-    const upper = { ...(house.floors[0] as PlanFloor), id: 'upper2', elevation: 5600 };
+    const top2 = { ...building, floors: [building.floors[1] as PlanFloor, floor({ id: 'ground' })] };
+    const upper = { ...(building.floors[0] as PlanFloor), id: 'upper2', elevation: 5600 };
     const under = buildMesh(
       { ...top2, floors: [...top2.floors, upper] },
       view({ floorId: 'upper2', stack: 'all' }),
@@ -167,31 +167,31 @@ describe('the plan as triangles', () => {
   });
 
   it('still shows the steps of a building with one floor', () => {
-    const only = buildMesh(one(house.floors[0] as PlanFloor), view());
+    const only = buildMesh(one(building.floors[0] as PlanFloor), view());
     expect(triangles(only)).toBe(2 + 2 + 8 + 8 * (10 + 2));
     expect(top(only)).toBeCloseTo(2.604, 5);
   });
 
   it('hides floors above, fades floors below, and spreads them when all are shown', () => {
-    const upper = buildMesh(house, view({ floorId: 'upper' }));
+    const upper = buildMesh(building, view({ floorId: 'upper' }));
     expect(upper.opaqueCount / 3).toBe(10);
     expect(upper.transparentRanges).toEqual([
       { start: 30, count: 318, alpha: 0.45 },
       { start: 348, count: 6, alpha: 0.45 },
     ]);
-    const all = buildMesh(house, view({ stack: 'all' }));
+    const all = buildMesh(building, view({ stack: 'all' }));
     expect(triangles(all)).toBe(108 + 10);
     expect(all.transparentRanges).toEqual([{ start: 348, count: 6, alpha: 1 }]);
     expect(top(all)).toBeCloseTo(2.8 + 1.5 + 2.6, 5);
-    expect(viewBounds(house, view({ stack: 'all' })).max[1]).toBeCloseTo(6.9, 5);
-    expect(viewBounds(house, view()).max[1]).toBeCloseTo(2.6, 5);
+    expect(viewBounds(building, view({ stack: 'all' })).max[1]).toBeCloseTo(6.9, 5);
+    expect(viewBounds(building, view()).max[1]).toBeCloseTo(2.6, 5);
   });
 
   it('fits an empty model and an unknown floor without breaking', () => {
     const empty = { floors: [], markers: [] };
     expect(triangles(buildMesh(empty, view()))).toBe(0);
     expect(viewBounds(empty, view()).max).toEqual([5, 1.5, 3.5]);
-    expect(triangles(buildMesh(house, view({ floorId: 'nowhere' })))).toBe(108);
+    expect(triangles(buildMesh(building, view({ floorId: 'nowhere' })))).toBe(108);
   });
 
   it('fans a view cone on the focus floor only, clockwise from plan +y', () => {
@@ -199,7 +199,7 @@ describe('the plan as triangles', () => {
     const cone = { heading: 90, cone: { fov: 60, range: 3000 } };
     const mesh = buildMesh(
       {
-        floors: house.floors,
+        floors: building.floors,
         markers: [
           { ...marker, ...cone, floorId: 'ground' },
           { ...marker, ...cone, id: 'd', floorId: 'upper' },
