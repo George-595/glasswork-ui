@@ -48,8 +48,8 @@ it('renders the view, the editor and the scene fallback without editing or picki
     expect(
       container.querySelector('[role="application"][aria-label="Edit layout"]'),
     ).not.toBeNull();
-    // the scene is still a named notice until it is built
-    expect(container.querySelector('[role="status"][aria-label="Scene"]')).not.toBeNull();
+    // a floor with nothing on it has no scene, only the fallback
+    expect(container.querySelector('[role="group"][aria-label="Scene"]')).toBeNull();
     expect(container.textContent).toContain('Fallback layout');
     expect(container.querySelectorAll('svg[role="img"][aria-label]:has(path)')).toHaveLength(7);
     expect(onChange).not.toHaveBeenCalled();

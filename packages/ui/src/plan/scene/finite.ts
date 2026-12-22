@@ -1,19 +1,19 @@
 /* What the 3D plan can draw of a model. A number that is not one (or an outline with no inside)
    would poison the camera and blank the picture, so whatever carries it is left out and the rest
    is drawn. Pure, and small: PlanScene asks before it fetches the engine. */
-import type { PlanFloor, PlanModel, PlanPoint } from '../types';
+import { finiteFloor } from '../geometry';
+import type { PlanFloor, PlanModel } from '../types';
 
 const all = (...numbers: number[]) => numbers.every(Number.isFinite);
-const point = (p: PlanPoint) => all(p.x, p.y);
-
+/* the plan's own rule for positions and widths, then what only 3D reads: heights and sills, and
+   an outline with enough corners to fill */
 function cleanFloor(floor: PlanFloor): PlanFloor {
+  const flat = finiteFloor(floor);
   return {
-    ...floor,
-    walls: floor.walls.filter(
-      (w) => point(w.a) && point(w.b) && all(w.thickness, w.height ?? floor.height),
-    ),
-    openings: floor.openings.filter((o) => all(o.offset, o.width, o.sill, o.height)),
-    areas: floor.areas.filter((a) => a.outline.length >= 3 && a.outline.every(point)),
+    ...flat,
+    walls: flat.walls.filter((w) => all(w.height ?? floor.height)),
+    openings: flat.openings.filter((o) => all(o.sill, o.height)),
+    areas: flat.areas.filter((a) => a.outline.length >= 3),
   };
 }
 
