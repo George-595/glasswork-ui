@@ -211,6 +211,12 @@ export function PlanScene({
     };
   }, [owned, epoch]);
 
+  // a view kept from before belongs to the floor it was looking at
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the floor and the stack are what make it stale
+  useEffect(() => {
+    orbitRef.current = null;
+  }, [floorId, stack]);
+
   useEffect(() => {
     engine?.setScene(model, { floorId, stack, cut });
   }, [engine, model, floorId, stack, cut]);

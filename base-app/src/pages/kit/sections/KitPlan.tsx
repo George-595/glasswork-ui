@@ -6,6 +6,7 @@ import {
   type PlanFloor,
   type PlanModel,
   type PlanPoint,
+  PlanScene,
   PlanView,
   SegmentedControl,
   Stack,
@@ -36,6 +37,56 @@ const place = (model: PlanModel, id: string, p: PlanPoint): PlanModel => ({
   ...model,
   markers: model.markers.map((m) => (m.id === id ? { ...m, ...p } : m)),
 });
+
+/* The same plan in 3D, off until asked for, so the page is measured in its flat form. */
+function Scene3D({
+  model,
+  floorId,
+  selected,
+  onPress,
+}: {
+  model: PlanModel;
+  floorId: string;
+  selected: string | null;
+  onPress: (id: string) => void;
+}) {
+  const [shown, setShown] = useState(false);
+  const [every, setEvery] = useState(false);
+  const [full, setFull] = useState(false);
+  return (
+    <Stack gap={3}>
+      <Cluster gap={3}>
+        <Switch label="Show 3D" checked={shown} onCheckedChange={setShown} />
+        {shown && (
+          <>
+            <Switch label="Every floor" checked={every} onCheckedChange={setEvery} />
+            <Switch label="Full-height walls" checked={full} onCheckedChange={setFull} />
+          </>
+        )}
+      </Cluster>
+      {shown && (
+        <PlanScene
+          label="The plan in 3D"
+          model={model}
+          floorId={floorId}
+          stack={every ? 'all' : 'focus'}
+          cut={!full}
+          selectedMarkerId={selected}
+          onMarkerPress={onPress}
+          fallback={
+            <PlanView
+              label="The plan, flat"
+              model={model}
+              floorId={floorId}
+              selectedMarkerId={selected}
+              onMarkerPress={onPress}
+            />
+          }
+        />
+      )}
+    </Stack>
+  );
+}
 
 export function PlanSection() {
   const [model, setModel] = useState(DEMO_BUILDING);
@@ -120,6 +171,13 @@ export function PlanSection() {
             {told}
           </Text>
         </Stack>
+      </KitBlock>
+      <KitBlock
+        title="Plan in 3D"
+        note="The floor chosen above. Its buttons turn, tilt and zoom."
+        wide
+      >
+        <Scene3D model={model} floorId={floorId} selected={selected} onPress={setSelected} />
       </KitBlock>
       <KitBlock
         title="Plan editor"
