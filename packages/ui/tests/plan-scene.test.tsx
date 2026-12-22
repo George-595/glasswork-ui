@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import axe from 'axe-core';
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { claimWebGl, resetWebGlGuard } from '../src/effects/webglGuard';
@@ -10,10 +10,13 @@ import type { PlanModel } from '../src/plan/types';
 /* jsdom has neither WebGL nor computed custom properties, so the drawing paths run on a fake
    context that records its calls, with the roles resolved by hand. */
 const colours = vi.hoisted(() => ({ readable: true }));
-// a mid grey at half opacity, standing in for the browser's computed value
+// a grey at half opacity, standing in for the browser's computed value: darker in a dark theme
 vi.mock('../src/effects/cssColor', () => ({
   computedColor: () => 'grey / 0.5)',
-  parseCssColor: () => (colours.readable ? [0.5, 0.5, 0.5] : null),
+  parseCssColor: () => {
+    const level = document.documentElement.getAttribute('data-theme') === 'dark' ? 0.2 : 0.5;
+    return colours.readable ? [level, level, level] : null;
+  },
 }));
 
 const model: PlanModel = {
@@ -178,6 +181,10 @@ it('draws, names its buttons and markers, and passes axe in both skins and modes
     'Turn right',
     'Tilt up',
     'Tilt down',
+    'Pan left',
+    'Pan right',
+    'Pan up',
+    'Pan down',
     'Zoom in',
     'Zoom out',
     'Reset view',
@@ -271,4 +278,155 @@ it('gives the context back on unmount', async () => {
   act(() => root.render(null));
   expect(lost).toBe(1);
   expect(host.querySelector('canvas')).toBeNull();
+});
+
+it.each(['data-theme', 'data-skin'])('reads the roles again when %s changes', async (attribute) => {
+  const uploads: number[][] = [];
+  withWebGl((calls) => {
+    calls.uniform4fv = (_at: unknown, data: Float32Array) => uploads.push([...data]);
+  });
+  await render();
+  await settle();
+  const before = uploads.length;
+  await act(async () => document.documentElement.setAttribute(attribute, 'dark'));
+  await settle();
+  expect(uploads).toHaveLength(before + 1);
+  const red = Math.round((uploads.at(-1)?.[0] ?? 0) * 255);
+  expect(red).toBe(attribute === 'data-theme' ? 51 : 128);
+});
+
+it('keeps one canvas and one context through a StrictMode double mount', async () => {
+  withWebGl();
+  await act(async () => {
+    root.render(
+      <StrictMode>
+        <PlanScene model={model} floorId="level" label="Building" fallback={<p>Flat</p>} />
+      </StrictMode>,
+    );
+  });
+  await settle();
+  expect(host.querySelectorAll('canvas')).toHaveLength(1);
+  expect(lost).toBe(0);
+  expect(host.textContent).not.toContain('Flat');
+  act(() => root.render(null));
+  expect(lost).toBe(1);
+});
+
+it('gives the context up when scrolled away, and draws again on the way back', async () => {
+  withWebGl();
+  const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        seen.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const scroll = (isIntersecting: boolean) => act(async () => seen.at(-1)?.([{ isIntersecting }]));
+  await render();
+  await settle();
+  // not on screen yet: nothing is claimed
+  expect(host.querySelector('canvas')).toBeNull();
+  await scroll(true);
+  await settle();
+  expect(host.querySelector('canvas')).not.toBeNull();
+  await scroll(false);
+  await settle();
+  expect(host.querySelector('canvas')).toBeNull();
+  expect(lost).toBe(1);
+  // the box stays, so nothing on the page moves, and the context is free for another stage
+  expect(host.textContent).not.toContain('The flat plan');
+  const release = claimWebGl(Symbol('other'), 'stage');
+  release();
+  await scroll(true);
+  await settle();
+  expect(host.querySelectorAll('canvas')).toHaveLength(1);
+});
+
+it('gives the context back when a shader will not compile', async () => {
+  withWebGl((calls) => {
+    calls.getShaderParameter = () => false;
+  });
+  const onFallback = vi.fn<(why: string) => void>();
+  await render({ onFallback });
+  await settle();
+  expect(onFallback.mock.calls).toEqual([['no_webgl']]);
+  expect(lost).toBe(1);
+  expect(host.querySelector('canvas')).toBeNull();
+});
+
+it('lets the wheel scroll the page once zoomed all the way', async () => {
+  withWebGl();
+  await render();
+  await settle();
+  const slot = host.querySelector('.ui-plan-slot') as HTMLElement;
+  const wheel = (deltaY: number) => {
+    const event = new WheelEvent('wheel', { deltaY, cancelable: true });
+    act(() => {
+      slot.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+  expect(wheel(200)).toBe(true);
+  for (let i = 0; i < 40; i++) wheel(200);
+  expect(wheel(200)).toBe(false);
+  expect(wheel(-200)).toBe(true);
+  for (let i = 0; i < 40; i++) wheel(-200);
+  expect(wheel(-200)).toBe(false);
+});
+
+it('brings a marker focused outside the box into it (WCAG 2.4.11)', async () => {
+  withWebGl();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduced-motion'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  await render();
+  await settle();
+  const at = () => Number.parseFloat(lampAt() ?? '');
+  const slot = host.querySelector('.ui-plan-slot') as HTMLElement;
+  // zoom right in, then drag the lamp off the side
+  for (let i = 0; i < 10; i++) await act(async () => button('Zoom in')?.click());
+  await act(async () => {
+    for (const [type, x] of [
+      ['pointerdown', 0],
+      ['pointermove', 900],
+      ['pointerup', 900],
+    ] as const) {
+      const event = new Event(type);
+      Object.assign(event, { pointerId: 1, clientX: x, clientY: 0, button: 2 });
+      slot.dispatchEvent(event);
+    }
+  });
+  await settle();
+  expect(at() < 32 || at() > 768).toBe(true);
+  // parked inside the box, so focusing it cannot scroll the page, and unseen until then
+  expect(at()).toBeGreaterThanOrEqual(16);
+  expect(at()).toBeLessThanOrEqual(784);
+  expect(button('Lamp')?.className).toContain('opacity-0');
+  await act(async () => button('Lamp')?.focus());
+  await settle();
+  expect(at()).toBeGreaterThan(32);
+  expect(at()).toBeLessThan(768);
+  expect(button('Lamp')?.className.split(' ')).not.toContain('opacity-0');
+  // one already in view stays where it is
+  const still = at();
+  await act(async () => {
+    button('Lamp')?.blur();
+    button('Lamp')?.focus();
+  });
+  await settle();
+  expect(at()).toBe(still);
+});
+
+it('caps the box on a touch screen, so there is page left to scroll by', async () => {
+  withWebGl();
+  await render();
+  await settle();
+  const box = host.querySelector('.ui-plan-slot')?.parentElement;
+  expect(box?.className).toContain('pointer-coarse:max-h-[60dvh]');
 });

@@ -1,5 +1,6 @@
-/* PlanScene — the plan in 3D, on bare WebGL. The markers are the 2D plan's own buttons, the
-   toolbar does everything a drag does, and wherever 3D cannot be drawn (no WebGL, the page's one
+/* PlanScene — the plan in 3D, on bare WebGL. The markers are the 2D plan's own buttons, one
+   focused outside the box is brought into it, the toolbar turns, tilts, pans and zooms (so nothing
+   needs a drag), and wherever 3D cannot be drawn (no WebGL, the page's one
    context held by another stage, the context lost, a colour role that cannot be read) the
    `fallback` shows instead: pass the 2D plan.
 
@@ -18,10 +19,10 @@ import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
 import { PlanMarkers } from './PlanMarkers';
 import type { Command } from './scene/controls';
-import type { PlanSceneEngine, Rgba } from './scene/engine';
+import type { MarkerSpot, PlanSceneEngine, Rgba } from './scene/engine';
 import type { Orbit } from './scene/math';
 import { PALETTE_ROLES } from './scene/palette';
-import type { PlanMarker, PlanModel, PlanPoint } from './types';
+import type { PlanMarker, PlanModel } from './types';
 
 export interface PlanSceneProps {
   model: PlanModel;
@@ -41,13 +42,17 @@ export interface PlanSceneProps {
 
 export type PlanSceneFallback = 'no_webgl' | 'context_busy' | 'context_lost' | 'no_colours';
 
-type Project = (marker: PlanMarker) => PlanPoint | null;
+type Project = (marker: PlanMarker) => MarkerSpot | null;
 
 const TOOLS: readonly (ToolbarItem & { id: Command | 'reset' })[] = [
   { type: 'button', id: 'turn-left', label: 'Turn left', icon: 'rotate-ccw' },
   { type: 'button', id: 'turn-right', label: 'Turn right', icon: 'rotate-cw' },
   { type: 'button', id: 'tilt-up', label: 'Tilt up', icon: 'chevron-up' },
   { type: 'button', id: 'tilt-down', label: 'Tilt down', icon: 'chevron-down' },
+  { type: 'button', id: 'pan-left', label: 'Pan left', icon: 'arrow-left' },
+  { type: 'button', id: 'pan-right', label: 'Pan right', icon: 'arrow-right' },
+  { type: 'button', id: 'pan-up', label: 'Pan up', icon: 'arrow-up' },
+  { type: 'button', id: 'pan-down', label: 'Pan down', icon: 'arrow-down' },
   { type: 'button', id: 'zoom-in', label: 'Zoom in', icon: 'zoom-in' },
   { type: 'button', id: 'zoom-out', label: 'Zoom out', icon: 'zoom-out' },
   { type: 'button', id: 'reset', label: 'Reset view', icon: 'maximize' },
@@ -234,10 +239,11 @@ export function PlanScene({
           }
         >
           <span id={description} className="sr-only">
-            3D view{floor ? ` of ${floor.label}` : ''}. Turn, tilt and zoom with the buttons below,
-            or drag the picture.
+            3D view{floor ? ` of ${floor.label}` : ''}. Turn, tilt, pan and zoom with the buttons
+            below, or drag the picture.
           </span>
-          <div className="relative aspect-4/3 max-h-[70dvh] min-h-60 w-full overflow-hidden rounded-lg border border-solid border-border-subtle bg-surface">
+          {/* a finger on the picture turns it, so on a touch screen the box leaves page to scroll by */}
+          <div className="relative aspect-4/3 max-h-[70dvh] min-h-40 w-full pointer-coarse:max-h-[60dvh] overflow-hidden rounded-lg border border-solid border-border-subtle bg-surface">
             <div
               ref={slotRef}
               aria-hidden="true"
@@ -250,6 +256,16 @@ export function PlanScene({
                 label={`${label}: markers`}
                 onMarkerPress={onMarkerPress}
                 selectedMarkerId={selectedMarkerId}
+                buttonProps={(marker) => ({
+                  // out of view: no sign of it, and no press, until focus brings it in
+                  className: project(marker)?.outside
+                    ? 'pointer-events-none opacity-0 focus-visible:opacity-100'
+                    : undefined,
+                  // keyboard focus only: a press must not move the button from under the pointer
+                  onFocus: (e) => {
+                    if (e.currentTarget.matches(':focus-visible')) engine?.reveal(marker);
+                  },
+                })}
               />
             )}
           </div>

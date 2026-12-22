@@ -156,8 +156,20 @@ describe('the plan as triangles', () => {
     // the base and its wash, the outline round it, then a box and a front edge a step
     expect(triangles(mesh)).toBe(2 + 2 + 8 + 8 * (10 + 2));
     expect(top(mesh)).toBeCloseTo(2.604, 5);
+    // the top floor of several has nowhere for steps to go
+    const top2 = { ...house, floors: [house.floors[1] as PlanFloor, floor({ id: 'ground' })] };
+    const upper = { ...(house.floors[0] as PlanFloor), id: 'upper2', elevation: 5600 };
+    const under = buildMesh(
+      { ...top2, floors: [...top2.floors, upper] },
+      view({ floorId: 'upper2', stack: 'all' }),
+    );
+    expect(triangles(under)).toBe(10 + 2 + 2 + 8);
+  });
+
+  it('still shows the steps of a building with one floor', () => {
     const only = buildMesh(one(house.floors[0] as PlanFloor), view());
-    expect(triangles(only)).toBe(2 + 2 + 8);
+    expect(triangles(only)).toBe(2 + 2 + 8 + 8 * (10 + 2));
+    expect(top(only)).toBeCloseTo(2.604, 5);
   });
 
   it('hides floors above, fades floors below, and spreads them when all are shown', () => {

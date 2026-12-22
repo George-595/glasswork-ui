@@ -291,8 +291,8 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     const out = below ? faded : solid;
     for (const area of floor.areas) {
       slab(out, below ? fadedWashes : washes, area, lift);
-      // steps go somewhere: none rise from the highest floor
-      if (area.kind === 'stairs' && floor.elevation < highest) {
+      // steps go somewhere: none rise from the top floor of several
+      if (area.kind === 'stairs' && (floor.elevation < highest || model.floors.length === 1)) {
         stairs(out, area, view.cut ? Math.min(floor.height, CUT_HEIGHT) : floor.height, lift);
       }
     }

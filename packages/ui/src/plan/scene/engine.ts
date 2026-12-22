@@ -6,6 +6,7 @@ import type { PlanMarker, PlanModel, PlanPoint } from '../types';
 import { applyChange, applyCommand, bindControls, type Command } from './controls';
 import {
   type Bounds3,
+  clampOrbit,
   fitOrbit,
   type Mat4,
   mixOrbit,
@@ -22,6 +23,27 @@ import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 /** A palette slot: red, green, blue and opacity, 0 to 1. */
 export type Rgba = readonly [number, number, number, number];
 
+/** How near the box's edge a focused marker may be before the view moves to it, CSS px. */
+const REVEAL_MARGIN = 32;
+
+const inside = (n: number, length: number) => n >= REVEAL_MARGIN && n <= length - REVEAL_MARGIN;
+
+/** Half a marker's button: how far inside the box one that is out of view waits, CSS px. */
+const PARKED = 16;
+
+export interface MarkerSpot extends PlanPoint {
+  /** Out of view: parked at the nearest edge, to be drawn unseen. */
+  outside?: boolean;
+}
+
+/** A button left far outside the box would make the browser scroll the whole page after it when
+    it is focused (and the scene, scrolled away, would give its context up). */
+function park(at: PlanPoint | null, width: number, height: number): MarkerSpot | null {
+  if (!at || (at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height)) return at;
+  const within = (n: number, length: number) => Math.min(length - PARKED, Math.max(PARKED, n));
+  return { x: within(at.x, width), y: within(at.y, height), outside: true };
+}
+
 /** A toolbar button's change to the view, eased over this long (a jump under reduced motion). */
 export const EASE_MS = 250;
 
@@ -34,7 +56,7 @@ export interface EngineOptions {
   /** A view kept from an earlier mount, so scrolling away and back changes nothing. */
   orbit?: Orbit | null;
   /** After each frame: where a marker now is, in CSS px of the slot. */
-  onFrame: (project: (marker: PlanMarker) => PlanPoint | null) => void;
+  onFrame: (project: (marker: PlanMarker) => MarkerSpot | null) => void;
   onLost: () => void;
   onRestored: () => void;
 }
@@ -43,6 +65,8 @@ export interface PlanSceneEngine {
   setScene: (model: PlanModel, view: SceneView) => void;
   setPalette: (colours: readonly Rgba[]) => void;
   command: (command: Command | 'reset') => void;
+  /** Bring a marker on the floor looked at into the box, if it is outside it. */
+  reveal: (marker: PlanMarker) => void;
   /** The view the person has made, or null while it is still the fitted one. */
   orbit: () => Orbit | null;
   destroy: () => void;
@@ -152,7 +176,11 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
   const gl = context(canvas, !lowPower);
   if (!gl) return null;
   const parts = setUp(gl);
-  if (!parts) return null;
+  if (!parts) {
+    // a context nobody will draw with still counts against the browser's limit
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return null;
+  }
   slot.append(canvas);
 
   let model: PlanModel = { floors: [], markers: [] };
@@ -168,6 +196,17 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
   const fitted = () =>
     fitOrbit(viewBounds(model, view), size.height > 0 ? size.width / size.height : 1);
 
+  /** Where markers land under a camera, on the floor looked at. */
+  const projector = (matrix: Mat4) => {
+    const focus = shownFloors(model, view).find((s) => s.floor.id === view.floorId);
+    const { width, height } = size;
+    return (marker: PlanMarker): PlanPoint | null => {
+      if (!focus || marker.floorId !== view.floorId) return null;
+      const at = toWorld(marker.x, marker.y, marker.z, focus.lift);
+      return project(matrix, at, width, height);
+    };
+  };
+
   const draw = (time: number): boolean => {
     if (lost || !mesh || size.width === 0 || size.height === 0) return false;
     let more = false;
@@ -180,13 +219,9 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
     }
     const matrix = viewProjection(orbit, size.width, size.height);
     paint(gl, parts, mesh, matrix);
-    const focus = shownFloors(model, view).find((s) => s.floor.id === view.floorId);
+    const spot = projector(matrix);
     const { width, height } = size;
-    onFrame((marker) => {
-      if (!focus || marker.floorId !== view.floorId) return null;
-      const at = toWorld(marker.x, marker.y, marker.z, focus.lift);
-      return project(matrix, at, width, height);
-    });
+    onFrame((marker) => park(spot(marker), width, height));
     return more;
   };
 
@@ -223,10 +258,13 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
   resize();
 
   const stopControls = bindControls(slot, (change) => {
+    const next = applyChange(orbit, change, size.height, loose(viewBounds(model, view)));
+    if (change.type === 'zoom' && next.distance === orbit.distance) return false;
     moved = true;
     ease = null;
-    orbit = applyChange(orbit, change, size.height, loose(viewBounds(model, view)));
+    orbit = next;
     schedule.invalidate();
+    return true;
   });
 
   const hidden = () => schedule.setVisible(!document.hidden);
@@ -272,6 +310,17 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
       moved = true;
       // a second press while easing builds on where the first was going
       go(applyCommand(ease?.to ?? orbit, command, loose(viewBounds(model, view))));
+    },
+    reveal(marker) {
+      const shownFloor = shownFloors(model, view).find((s) => s.floor.id === view.floorId);
+      if (!shownFloor || marker.floorId !== view.floorId || size.width === 0) return;
+      // judged where the view is going, not where an ease has got to
+      const to = ease?.to ?? orbit;
+      const at = projector(viewProjection(to, size.width, size.height))(marker);
+      if (at && inside(at.x, size.width) && inside(at.y, size.height)) return;
+      moved = true;
+      const target = toWorld(marker.x, marker.y, marker.z, shownFloor.lift);
+      go(clampOrbit({ ...to, target }, loose(viewBounds(model, view))));
     },
     orbit: () => (moved ? (ease?.to ?? orbit) : null),
     destroy() {

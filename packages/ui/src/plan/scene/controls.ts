@@ -1,6 +1,7 @@
 /* Pointer, touch and wheel to camera changes: one finger (or the left button) turns, two
    fingers pan and pinch, a right drag or Shift drag pans, the wheel zooms. Pure reducers and a
-   thin binder. Nothing here is the only way to do anything: the toolbar does the same. */
+   thin binder. The toolbar has a button to turn, tilt, pan and zoom, so none of this needs a
+   drag or a second finger. */
 import { type Bounds3, clampOrbit, FOV_Y, type Orbit, type Vec3 } from './math';
 
 export type Change =
@@ -9,7 +10,20 @@ export type Change =
   /** `factor` multiplies the distance: under 1 is closer. */
   | { type: 'zoom'; factor: number };
 
-export type Command = 'turn-left' | 'turn-right' | 'tilt-up' | 'tilt-down' | 'zoom-in' | 'zoom-out';
+export type Command =
+  | 'turn-left'
+  | 'turn-right'
+  | 'tilt-up'
+  | 'tilt-down'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'pan-left'
+  | 'pan-right'
+  | 'pan-up'
+  | 'pan-down';
+
+/** A pan button moves the view by this share of the viewport's height, out of 100. */
+const PAN_STEP = 15;
 
 interface Pointer {
   id: number;
@@ -88,23 +102,37 @@ export function applyChange(orbit: Orbit, change: Change, height: number, limits
   return clampOrbit({ ...orbit, target }, limits);
 }
 
+/* looking left is dragging the picture right */
+const PANS: Partial<Record<Command, readonly [number, number]>> = {
+  'pan-left': [PAN_STEP, 0],
+  'pan-right': [-PAN_STEP, 0],
+  'pan-up': [0, PAN_STEP],
+  'pan-down': [0, -PAN_STEP],
+};
+
 export function applyCommand(orbit: Orbit, command: Command, limits?: Bounds3): Orbit {
-  const next = {
+  const pan = PANS[command];
+  if (pan) return applyChange(orbit, { type: 'pan', dx: pan[0], dy: pan[1] }, 100, limits);
+  const next: Partial<Orbit> = {
     'turn-left': { yaw: orbit.yaw - 15 },
     'turn-right': { yaw: orbit.yaw + 15 },
     'tilt-up': { pitch: orbit.pitch + 10 },
     'tilt-down': { pitch: orbit.pitch - 10 },
     'zoom-in': { distance: orbit.distance * 0.8 },
     'zoom-out': { distance: orbit.distance * 1.25 },
-  }[command];
+  }[command as Exclude<Command, `pan-${string}`>];
   return clampOrbit({ ...orbit, ...next }, limits);
 }
 
 /* the right button pans, so no menu opens over the picture */
 const noMenu = (event: Event) => event.preventDefault();
 
-/** Listen on the canvas's host. Returns the function that stops. */
-export function bindControls(element: HTMLElement, onChange: (change: Change) => void): () => void {
+/** Listen on the canvas's host. Returns the function that stops. `onChange` answers false when
+    the change does nothing (a zoom already at its limit): the wheel then scrolls the page. */
+export function bindControls(
+  element: HTMLElement,
+  onChange: (change: Change) => boolean | undefined,
+): () => void {
   let gesture: Gesture = [];
   const down = (event: PointerEvent) => {
     // no text selection or image drag starts under the finger
@@ -126,8 +154,8 @@ export function bindControls(element: HTMLElement, onChange: (change: Change) =>
     gesture = pointerUp(gesture, event.pointerId);
   };
   const wheel = (event: WheelEvent) => {
-    event.preventDefault();
-    onChange(wheelChange(event.deltaY, event.deltaMode, event.ctrlKey));
+    const used = onChange(wheelChange(event.deltaY, event.deltaMode, event.ctrlKey));
+    if (used !== false) event.preventDefault();
   };
   element.addEventListener('pointerdown', down);
   element.addEventListener('pointermove', move);

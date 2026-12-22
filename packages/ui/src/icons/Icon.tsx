@@ -13,6 +13,8 @@ const ICONS = {
   'chevron-up': [<path key="a" d="m18 15-6-6-6 6" />],
   'chevron-left': [<path key="a" d="m15 18-6-6 6-6" />],
   'chevron-right': [<path key="a" d="m9 18 6-6-6-6" />],
+  'arrow-left': [<path key="a" d="m12 19-7-7 7-7" />, <path key="b" d="M19 12H5" />],
+  'arrow-right': [<path key="a" d="M5 12h14" />, <path key="b" d="m12 5 7 7-7 7" />],
   'arrow-up': [<path key="a" d="m5 12 7-7 7 7" />, <path key="b" d="M12 19V5" />],
   'arrow-down': [<path key="a" d="M12 5v14" />, <path key="b" d="m19 12-7 7-7-7" />],
   sun: [
