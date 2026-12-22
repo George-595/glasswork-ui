@@ -61,16 +61,14 @@ import type { PlanFloor, PlanMarker, PlanPoint, PlanTraces } from './types';
 import { usePanZoom } from './usePanZoom';
 
 export interface PlanEditorProps {
-  /** The truth. A change shows once the parent hands it back here; a parent that refuses it,
-      snaps it or fails to save it just keeps or changes this, and the editor follows. */
+  /** A controlled value, like an input's: the parent keeps the draft and hands each change back
+      in the same update. What is handed back is the truth; an old floor or marker refuses the
+      change, which then leaves nothing to undo. The same goes for `onMarkerMove` and `markers`. */
   floor: PlanFloor;
-  /** Given a whole floor. Hand it back as `floor` in the same update, or return the promise of
-      the save: until that settles, further edits build on the floor sent. */
-  onChange: (floor: PlanFloor) => unknown;
+  onChange: (floor: PlanFloor) => void;
   label: string;
   markers?: PlanMarker[];
-  /** The same rule as `onChange`, with the marker's place in `markers` as the truth. */
-  onMarkerMove?: (id: string, p: PlanPoint) => unknown;
+  onMarkerMove?: (id: string, p: PlanPoint) => void;
   areaChoices: { id: string; label: string }[];
   onNewArea?: () => Promise<{ id: string; label: string } | null>;
   ghost?: PlanFloor | null;
@@ -140,39 +138,27 @@ function Editor({
   const [history, setHistory] = useState<History>(emptyHistory);
   const [message, setMessage] = useState('');
   const [drag, setDrag] = useState<Drag | null>(null);
-  /* Handlers read from here, not from the props they were drawn with. The props are the truth:
-     what was sent is built on only until the next render, or while the parent's promise of a
-     save is pending. */
+  /* Handlers read from here, so that two changes made before a render both count. Each render
+     starts again from the props. */
   const latest = useRef(floor);
-  const sent = useRef<PlanFloor[]>([]);
-  const moves = useRef(new Map<string, PlanPoint[]>()); // where it was, then where asked
-  const saving = useRef(0);
-  const [, setSaved] = useState(0);
+  const asked = useRef(new Map<string, PlanPoint>());
   const fresh = useRef<Step | null>(null);
   const typing = useRef<{ field: string; at: number; before: PlanFloor } | null>(null);
   useLayoutEffect(() => {
-    // while a save is pending, an earlier copy of our own coming back is not news
-    if (sent.current.some((f) => same(f, floor))) return;
     latest.current = floor;
-    sent.current = [];
-  }, [floor]);
-  useLayoutEffect(() => {
-    for (const [id, places] of moves.current) {
-      const m = all.find((p) => p.id === id);
-      if (!m || !places.some((p) => p.x === m.x && p.y === m.y)) moves.current.delete(id);
-    }
-    if (saving.current) return;
-    latest.current = floor;
-    sent.current = [];
-    moves.current.clear();
-    // what came back snapped or clamped is what undo must undo
+    asked.current.clear();
+    // the last step ends where the parent put it: snapped, or nowhere if it was refused
     const step = fresh.current;
     fresh.current = null;
-    if (step?.kind === 'floor') {
-      if (!same(floor, step.before) && !same(floor, step.after)) step.after = floor;
-    } else if (step) {
+    if (!step) return;
+    if (step.kind === 'floor') step.after = floor;
+    else {
       const m = all.find((p) => p.id === step.id);
-      if (m && !same({ x: m.x, y: m.y }, step.from)) step.to = { x: m.x, y: m.y };
+      if (m) step.to = { x: m.x, y: m.y };
+    }
+    if (step.kind === 'floor' ? same(step.before, step.after) : same(step.from, step.to)) {
+      typing.current = null;
+      setHistory((h) => ({ ...h, past: h.past.filter((s) => s !== step) }));
     }
   });
   const calls = useRef({ onChange, onMarkerMove });
@@ -204,29 +190,9 @@ function Editor({
     },
   };
 
-  /* A parent that returns a promise is saving: wait for it, and drop the step if it fails. */
-  const track = (result: unknown, step?: Step) => {
-    if (typeof (result as PromiseLike<unknown> | null)?.then !== 'function') return;
-    saving.current++;
-    const settle = (failed: boolean) => {
-      saving.current--;
-      if (!alive.current) return;
-      if (failed) {
-        fresh.current = null;
-        setHistory((h) => ({ ...h, past: h.past.filter((s) => s !== step) }));
-        setMessage('That change was not saved.');
-      }
-      setSaved((n) => n + 1);
-    };
-    (result as PromiseLike<unknown>).then(
-      () => settle(false),
-      () => settle(true),
-    );
-  };
-  const emit = (next: PlanFloor, step?: Step) => {
-    sent.current.push(next);
+  const emit = (next: PlanFloor) => {
     latest.current = next;
-    track(calls.current.onChange(next), step);
+    calls.current.onChange(next);
   };
   /* Every change to the floor comes through here. False when nothing changed or it may not. */
   const commit = (next: PlanFloor, field?: string) => {
@@ -245,7 +211,7 @@ function Editor({
     setHistory((h) => (more ? amend(h, step) : push(h, step)));
     fresh.current = step;
     setMessage('');
-    emit(next, step);
+    emit(next);
     return true;
   };
   const edit: PlanEdit = (change, note, field) => {
@@ -256,15 +222,12 @@ function Editor({
   };
 
   const markerAt = (id: string): PlanPoint | null => {
-    const pending = moves.current.get(id)?.at(-1);
     const m = markers.find((p) => p.id === id);
-    return pending ?? (m ? { x: m.x, y: m.y } : null);
+    return asked.current.get(id) ?? (m ? { x: m.x, y: m.y } : null);
   };
-  const sendMarker = (id: string, to: PlanPoint, step?: Step) => {
-    const from = markerAt(id);
-    if (!from) return;
-    moves.current.set(id, [...(moves.current.get(id) ?? [from]), to]);
-    track(calls.current.onMarkerMove?.(id, to), step);
+  const sendMarker = (id: string, to: PlanPoint) => {
+    asked.current.set(id, to);
+    calls.current.onMarkerMove?.(id, to);
   };
   const placeMarker = (id: string, x: number, y: number) => {
     const from = markerAt(id);
@@ -276,7 +239,7 @@ function Editor({
     setHistory((h) => push(h, step));
     fresh.current = step;
     setMessage('');
-    sendMarker(id, to, step);
+    sendMarker(id, to);
   };
 
   const travel = (go: typeof undo) => {
