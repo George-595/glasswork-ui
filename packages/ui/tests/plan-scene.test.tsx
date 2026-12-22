@@ -10,9 +10,10 @@ import type { PlanModel } from '../src/plan/types';
 /* jsdom has neither WebGL nor computed custom properties, so the drawing paths run on a fake
    context that records its calls, with the roles resolved by hand. */
 const colours = vi.hoisted(() => ({ readable: true }));
-vi.mock('../src/effects/cssColor', async (original) => ({
-  ...(await original<object>()),
-  computedColor: () => (colours.readable ? 'color(srgb 0.5 0.5 0.5 / 0.5)' : ''),
+// a mid grey at half opacity, standing in for the browser's computed value
+vi.mock('../src/effects/cssColor', () => ({
+  computedColor: () => 'grey / 0.5)',
+  parseCssColor: () => (colours.readable ? [0.5, 0.5, 0.5] : null),
 }));
 
 const model: PlanModel = {
