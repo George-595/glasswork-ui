@@ -188,9 +188,13 @@ describe('the plan as triangles', () => {
       },
       view(),
     );
-    const range = mesh.transparentRanges.at(-1);
+    const [range, edge] = mesh.transparentRanges.slice(-2);
     expect(range).toMatchObject({ count: 18, alpha: 0.15 });
-    const xs = mesh.positions.slice((range?.start ?? 0) * 3).filter((_, i) => i % 3 === 0);
+    // six rim lines and the two sides
+    expect(edge).toMatchObject({ count: 48, alpha: 0.6 });
+    const xs = mesh.positions
+      .slice((range?.start ?? 0) * 3, (edge?.start ?? 0) * 3)
+      .filter((_, i) => i % 3 === 0);
     // heading 90 points along +x
     expect(Math.max(...xs)).toBeCloseTo(3, 5);
     expect(Math.min(...xs)).toBe(0);

@@ -36,6 +36,8 @@ export const STEPS = 8;
 const FADED = 0.45;
 const PANE = 0.35;
 const CONE = 0.15;
+const EDGE = 0.6;
+const EDGE_WIDTH = 40;
 
 const TONE_SLOTS: Record<Exclude<PlanTone, 'neutral'>, PaletteRole> = {
   brand: 'brand-soft',
@@ -222,21 +224,32 @@ function walls(out: Builder, panes: Builder, floor: PlanFloor, lift: number, cut
   }
 }
 
-/** A view cone lying just above the floor. Headings are clockwise from plan +y. */
-function cone(out: Builder, marker: PlanMarker, lift: number) {
+/** A flat line `EDGE_WIDTH` across, just above the floor. */
+function stroke(out: Builder, a: PlanPoint, b: PlanPoint, lift: number) {
+  const wall = { id: '', a, b, thickness: EDGE_WIDTH, height: null, exterior: false };
+  const [p, q, r, t] = wallQuad(wall).map((c) => toWorld(c.x, c.y, 31, lift)) as Vec3[];
+  out.quad(p as Vec3, q as Vec3, r as Vec3, t as Vec3, [0, 1, 0], slot('plan-wall'));
+}
+
+/** A view cone lying just above the floor, with an edge in the wall's ink as the 2D plan draws
+    it, so it shows on a pale room. Headings are clockwise from plan +y. */
+function cone(out: Builder, edges: Builder, marker: PlanMarker, lift: number) {
   if (!marker.cone || marker.heading === undefined) return;
   const { fov, range } = marker.cone;
   const start = marker.heading - fov / 2;
   const steps = Math.max(2, Math.ceil(fov / 10));
-  const rim = (i: number) => {
+  const rim = (i: number): PlanPoint => {
     const angle = (start + (fov * i) / steps) * (Math.PI / 180);
-    const x = marker.x + Math.sin(angle) * range;
-    return toWorld(x, marker.y + Math.cos(angle) * range, 30, lift);
+    return { x: marker.x + Math.sin(angle) * range, y: marker.y + Math.cos(angle) * range };
   };
-  const centre = toWorld(marker.x, marker.y, 30, lift);
+  const flat = (p: PlanPoint) => toWorld(p.x, p.y, 30, lift);
   for (let i = 0; i < steps; i++) {
-    out.triangle(centre, rim(i), rim(i + 1), [0, 1, 0], slot('plan-cone'));
+    const [from, to] = [rim(i), rim(i + 1)];
+    out.triangle(flat(marker), flat(from), flat(to), [0, 1, 0], slot('plan-cone'));
+    stroke(edges, from, to, lift);
   }
+  stroke(edges, marker, rim(0), lift);
+  stroke(edges, rim(steps), marker, lift);
 }
 
 export function buildMesh(model: PlanModel, view: SceneView): Mesh {
@@ -247,6 +260,7 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
   const washes = new Builder();
   const panes = new Builder();
   const cones = new Builder();
+  const edges = new Builder();
   const highest = Math.max(...model.floors.map((f) => f.elevation));
 
   for (const { floor, lift, faded: below } of shownFloors(model, view)) {
@@ -261,7 +275,8 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     walls(out, below ? fadedPanes : panes, floor, lift, view.cut);
     if (below) continue;
     for (const marker of model.markers) {
-      if (marker.floorId === floor.id && floor.id === view.floorId) cone(cones, marker, lift);
+      if (marker.floorId === floor.id && floor.id === view.floorId)
+        cone(cones, edges, marker, lift);
     }
   }
 
@@ -272,6 +287,7 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     [washes, 1],
     [panes, PANE],
     [cones, CONE],
+    [edges, EDGE],
   ];
   const transparentRanges: MeshRange[] = [];
   let start = solid.count;
