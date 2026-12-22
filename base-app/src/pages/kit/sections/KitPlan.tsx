@@ -45,9 +45,7 @@ function asNow(model: PlanModel): PlanModel {
   return {
     floors: model.floors.map((floor) => ({
       ...floor,
-      openings: floor.openings.map((o) =>
-        o.id === 'entrance' ? { ...o, locked: true } : o,
-      ),
+      openings: floor.openings.map((o) => (o.id === 'entrance' ? { ...o, locked: true } : o)),
       areas: floor.areas.map((a) =>
         a.id === 'meeting'
           ? { ...a, highlight: 1 }
