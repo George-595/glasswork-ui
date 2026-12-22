@@ -3,6 +3,15 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.69
+
+No server change. In `@apps/ui`, floor plans for any building: `PlanView` (read, pick, zoom and
+pan), `PlanEditor` (walls, doors, windows and areas, with undo), `PlanScene` (the same plan in 3D
+on bare WebGL, loaded when shown, with the flat plan as its fallback), `PlanMarkers`, `PlanIcon`
+and the plan geometry helpers. A crowd of markers is clustered inside its own area (`areaId` on a
+marker names it): a few are nudged apart, more share a count that opens a list. New icons
+`arrow-left` and `arrow-right`.
+
 ## 1.0.68
 
 No server change. In `@apps/ui`, a Sheet closed while it is still opening turns round from where it is;
