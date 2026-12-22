@@ -12,7 +12,7 @@ import type { PlanModel } from '../src/plan/types';
 const colours = vi.hoisted(() => ({ readable: true }));
 vi.mock('../src/effects/cssColor', async (original) => ({
   ...(await original<object>()),
-  computedColor: () => (colours.readable ? 'rgba(128, 128, 128, 0.5)' : ''),
+  computedColor: () => (colours.readable ? 'color(srgb 0.5 0.5 0.5 / 0.5)' : ''),
 }));
 
 const model: PlanModel = {
