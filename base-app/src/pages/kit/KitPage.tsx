@@ -24,6 +24,7 @@ import { FrameSection } from './sections/KitFrame';
 import { ImprovedSection } from './sections/KitImproved';
 import { PickersSection } from './sections/KitInputs';
 import { LiquidSection } from './sections/KitLiquid';
+import { PlanSection } from './sections/KitPlan';
 import { SeaGlassSection } from './sections/KitSeaGlass';
 import { SoundsSection } from './sections/KitSounds';
 import { StudioSection } from './sections/KitStudio';
@@ -54,6 +55,7 @@ const SECTIONS = [
   { id: 'tables', label: 'Tables' },
   { id: 'charts', label: 'Charts' },
   { id: 'viz', label: 'Data visualisation' },
+  { id: 'plan', label: 'Floor plan' },
   { id: 'effects', label: 'Effects' },
   { id: 'beam', label: 'Border beam' },
   { id: 'sea-glass', label: 'Sea glass' },
@@ -170,6 +172,7 @@ export default function KitPage() {
             <TablesSection />
             <ChartsSection />
             <VizSection />
+            <PlanSection />
             <EffectsSection />
             <BeamSection />
             <SeaGlassSection />

@@ -22,6 +22,7 @@ const SECTION_IDS = [
   'tables',
   'charts',
   'viz',
+  'plan',
   'effects',
   'beam',
   'sea-glass',

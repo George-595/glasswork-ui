@@ -15,6 +15,7 @@ the look of both skins and both modes is judged.
 - `KitSurfaces.tsx`: cards and tiles, feedback states, overlays (each opened by a button, the product tour among them; the Toasts block includes `toast.undo`).
 - `KitData.tsx`: DataTable with its toolbar, every chart in a `ChartCard`, effects.
 - `sections/KitViz.tsx`: the data-visualisation section (activity heatmap, gauges, usage meters, treemap, timeline, funnel, a live line chart fed by a two-second timer from a fixed start, KPI count-up).
+- `sections/KitPlan.tsx`: the floor plan section (`PlanView` with marker picking and `PlanEditor` over the two-floor demo building in `demo-data.ts`; edits are held by the page).
 - `sections/KitSeaGlass.tsx`: the sea glass section (a small control centre of `SeaGlass` pieces on a `SeaGlassStage`, a Drawn as switch for Auto / Live / Still / Flat, and a status line saying what is showing and why).
 - `sections/KitSounds.tsx`: the sounds section (one Button per interface sound that plays it, and a Switch bound to the Sounds setting).
 - `KitParts.tsx`: `KitSection` (a kit `Section` with the anchor id) and `KitBlock` (a `Card` around a level-3 `Section`).
