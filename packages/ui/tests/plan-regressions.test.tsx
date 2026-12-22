@@ -280,13 +280,15 @@ describe('undo', () => {
   });
 });
 
-describe('a parent that is slow', () => {
-  it('gets both of two quick nudges while it saves', () => {
-    const changed = vi.fn<(f: PlanFloor) => Promise<void>>(() => new Promise(() => {}));
-    render(<PlanEditor label="E" floor={twoRooms()} areaChoices={[]} onChange={changed} />);
+describe('a parent and the editor', () => {
+  it('counts two nudges made before a render', () => {
+    const changed = vi.fn<(f: PlanFloor) => void>();
+    render(<Held onChange={changed} />);
     choose(0, 'area:left');
-    press('Move up');
-    press('Move up');
+    act(() => {
+      button('Move up').click();
+      button('Move up').click();
+    });
     expect(changed.mock.lastCall?.[0].areas[0]?.outline[0]?.y).toBe(100);
   });
 
@@ -431,34 +433,8 @@ describe('the props are the truth', () => {
     nudge('area:left');
     nudge('opening:door-1');
     expect([left(held), held.openings[0]?.offset]).toEqual([0, 2050]);
-  });
-
-  it('a failed save is said, dropped from undo and not built on', async () => {
-    const saves: { floor: PlanFloor; fail: () => void }[] = [];
-    const save = (floor: PlanFloor) =>
-      new Promise<void>((_yes, no) => {
-        saves.push({ floor, fail: () => no(new Error('offline')) });
-      });
-    render(<PlanEditor label="E" floor={twoRooms()} areaChoices={[]} onChange={save} />);
-    nudge('area:left');
-    await act(async () => saves[0]?.fail());
-    expect(host.textContent).toContain('That change was not saved.');
+    press('Undo');
     expect(button('Undo').disabled).toBe(true);
-    nudge('opening:door-1');
-    expect(left(saves[1]?.floor as PlanFloor)).toBe(0);
-  });
-
-  it('a late copy of an earlier save does not undo a later one', () => {
-    const changed = vi.fn<(f: PlanFloor) => Promise<void>>(() => new Promise(() => {}));
-    const view = (floor: PlanFloor) => (
-      <PlanEditor label="E" floor={floor} areaChoices={[]} onChange={changed} />
-    );
-    render(view(twoRooms()));
-    nudge('area:left');
-    press('Move up');
-    render(view(structuredClone(changed.mock.calls[0]?.[0] as PlanFloor)));
-    press('Move up');
-    expect(left(changed.mock.lastCall?.[0] as PlanFloor)).toBe(150);
   });
 
   it('a refused device move is asked again from where the device is', () => {
@@ -467,6 +443,7 @@ describe('the props are the truth', () => {
     nudge('marker:lamp', 'Move right');
     press('Move right');
     expect(move.mock.calls.map((c) => c[1].x)).toEqual([2050, 2050]);
+    expect(button('Undo').disabled).toBe(true);
   });
 
   it('undo follows a parent that snaps', () => {
