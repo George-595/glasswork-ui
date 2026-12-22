@@ -84,11 +84,16 @@ const keys = (k: string, times: number, more?: KeyboardEventInit) => {
 const fit = fitTransform(floorBounds(twoRooms(), [lamp]), 640, 480);
 const tap = (p: PlanPoint) => {
   const s = planToScreen(fit, p);
-  act(() => {
-    surface().dispatchEvent(
-      new MouseEvent('click', { bubbles: true, detail: 1, clientX: s.x, clientY: s.y }),
-    );
-  });
+  // as a browser does: a press, a release, then the click
+  for (const type of ['pointerdown', 'pointerup', 'click'])
+    act(() => {
+      const init = { bubbles: true, detail: 1, button: 0, clientX: s.x, clientY: s.y };
+      surface().dispatchEvent(
+        type === 'click'
+          ? new MouseEvent(type, init)
+          : new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse' }),
+      );
+    });
 };
 const says = () =>
   [...host.querySelectorAll('[role="status"]')].map((n) => n.textContent).join(' ');
@@ -280,4 +285,76 @@ describe('the editor as a page', () => {
         const result = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
         expect(result.violations).toEqual([]);
       });
+});
+
+const point = (type: string, el: Element, x: number, y: number, more: PointerEventInit = {}) =>
+  act(() => {
+    el.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: 1,
+        clientX: x,
+        clientY: y,
+        ...more,
+      }),
+    );
+  });
+/* drag from a plan point by (dx, dy) screen px */
+const drag = (el: Element, from: PlanPoint, dx: number, dy: number, more?: PointerEventInit) => {
+  const s = planToScreen(fit, from);
+  point('pointerdown', el, s.x, s.y, more);
+  point('pointermove', el, s.x + dx / 2, s.y + dy / 2, more);
+  point('pointermove', el, s.x + dx, s.y + dy, more);
+  point('pointerup', el, s.x + dx, s.y + dy, more);
+};
+
+describe('by dragging', () => {
+  it('moves a wall in one undo step, and a device', () => {
+    const moved = vi.fn<(id: string, p: PlanPoint) => void>();
+    mount({ markers: [lamp], onMarkerMove: moved });
+    drag(surface(), { x: 6000, y: 0 }, 0, 1000 * fit.scale);
+    expect(now.walls[0]?.a.y).toBe(-1000);
+    press('Undo');
+    expect(now.walls[0]?.a.y).toBe(0);
+    drag(button('Lamp, on'), lamp, 500 * fit.scale, 0);
+    expect(moved).toHaveBeenCalledExactlyOnceWith('lamp', { x: 2500, y: 1000 });
+  });
+
+  it('lets one finger scroll until something is selected', () => {
+    mount();
+    drag(surface(), { x: 6000, y: 0 }, 0, 60, { pointerType: 'touch' });
+    expect(now.walls[0]?.a.y).toBe(0);
+    tap({ x: 6000, y: 0 });
+    drag(surface(), { x: 6000, y: 0 }, 0, 1000 * fit.scale, { pointerType: 'touch' });
+    expect(now.walls[0]?.a.y).toBe(-1000);
+  });
+
+  it('pans with the mouse on empty space, zooms with the wheel and a pinch', () => {
+    mount({ markers: [lamp] });
+    const left = () => Number.parseFloat(button('Lamp, on').style.left);
+    const start = left();
+    drag(surface(), { x: -1500, y: 2000 }, 40, 0);
+    expect(left()).toBeCloseTo(start + 40);
+    press('Fit');
+    act(() => {
+      surface().parentElement?.dispatchEvent(
+        new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -200 }),
+      );
+      surface().dispatchEvent(
+        new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -200 }),
+      );
+    });
+    expect(left()).not.toBeCloseTo(start);
+    press('Fit');
+    const two = { pointerType: 'touch' };
+    point('pointerdown', surface(), 200, 240, two);
+    point('pointerdown', surface(), 440, 240, { ...two, pointerId: 2 });
+    point('pointermove', surface(), 100, 240, two);
+    point('pointermove', surface(), 540, 240, { ...two, pointerId: 2 });
+    expect(Math.abs(left() - 320)).toBeGreaterThan(Math.abs(start - 320));
+    expect(now.walls[0]?.a).toEqual({ x: 0, y: 0 });
+  });
 });
