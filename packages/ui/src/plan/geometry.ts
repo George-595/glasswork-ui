@@ -65,7 +65,7 @@ export function wallSegments(
   const run = (to: number) => {
     if (to - cursor > 0.5) out.push({ from: cursor, to, bottom: 0, top: height, solid: true });
   };
-  const mine = openings.filter((o) => o.wallId === wall.id).sort((p, q) => p.offset - q.offset);
+  const mine = openings.filter((o) => o.wallId === wall.id).toSorted((p, q) => p.offset - q.offset);
   for (const o of mine) {
     const from = Math.max(cursor, o.offset - o.width / 2, 0);
     const to = Math.min(length, o.offset + o.width / 2);

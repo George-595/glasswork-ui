@@ -20,6 +20,7 @@ export {
   wallSegments,
 } from './geometry';
 export { PlanEditor, type PlanEditorProps } from './PlanEditor';
+export { markerName, PlanMarkers, type PlanMarkersProps, sortMarkers } from './PlanMarkers';
 export { PlanScene, type PlanSceneProps } from './PlanScene';
 export { PlanView, type PlanViewProps } from './PlanView';
 export { PLAN_TONES } from './tones';
