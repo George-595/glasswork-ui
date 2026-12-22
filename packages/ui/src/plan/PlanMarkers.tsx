@@ -4,7 +4,7 @@
    fixed DOM order (by area, then label) and names each one with its state in words. Colour is
    never the only signal: filled or outlined for on and off, dashed for approximate or
    suggested, and the name says it. */
-import { type ButtonHTMLAttributes, useSyncExternalStore } from 'react';
+import { type ButtonHTMLAttributes, useRef, useSyncExternalStore } from 'react';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
@@ -54,6 +54,35 @@ function subscribeCoarse(onChange: () => void): () => void {
   return () => mql?.removeEventListener?.('change', onChange);
 }
 
+/* A press that travels, or is joined by a second finger, is a pan or a pinch and must not press
+   the marker: in an app a press can switch a device. Watched on the window, because whoever pans
+   may move the button along with the pointer. */
+function watchPress(down: { pointerId: number; clientX: number; clientY: number }) {
+  const press = { dragged: false };
+  const id = down.pointerId;
+  const travelled = (e: PointerEvent) =>
+    Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 4;
+  const move = (e: PointerEvent) => {
+    if (e.pointerId === id && travelled(e)) press.dragged = true;
+  };
+  const other = (e: PointerEvent) => {
+    if (e.pointerId !== id) press.dragged = true;
+  };
+  const up = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    move(e);
+    window.removeEventListener('pointermove', move, true);
+    window.removeEventListener('pointerdown', other, true);
+    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('pointercancel', up, true);
+  };
+  window.addEventListener('pointermove', move, true);
+  window.addEventListener('pointerdown', other, true);
+  window.addEventListener('pointerup', up, true);
+  window.addEventListener('pointercancel', up, true);
+  return press;
+}
+
 const TONE: Record<PlanTone, string> = {
   neutral: 'border-fg-muted',
   brand: 'border-brand',
@@ -77,9 +106,10 @@ export function PlanMarkers({
     () => coarse()?.matches ?? false,
     () => false,
   );
+  const press = useRef<{ dragged: boolean } | null>(null);
   const shown = sortMarkers(markers).flatMap((marker) => {
     const at = project(marker);
-    return at ? [{ marker, at }] : [];
+    return at && Number.isFinite(at.x) && Number.isFinite(at.y) ? [{ marker, at }] : [];
   });
   // 40 px apart with a mouse; a finger's 48 px targets must not overlap
   const places = spreadMarkers(
@@ -111,7 +141,15 @@ export function PlanMarkers({
             aria-current={selected ? 'true' : undefined}
             data-marker={marker.id}
             style={{ left: place.x, top: place.y, ...extra?.style }}
+            onPointerDown={(e) => {
+              press.current = watchPress(e);
+              extra?.onPointerDown?.(e);
+            }}
             onClick={(e) => {
+              // a click from the keyboard (detail 0) is never the end of a drag
+              const dragged = e.detail !== 0 && press.current?.dragged;
+              press.current = null;
+              if (dragged) return e.preventDefault();
               extra?.onClick?.(e);
               if (!e.defaultPrevented) onMarkerPress?.(marker.id);
             }}

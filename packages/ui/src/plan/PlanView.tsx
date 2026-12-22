@@ -16,7 +16,7 @@ import { Notice } from '../components/notice';
 import { Text } from '../components/typography/Text';
 import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
-import { fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
+import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
 import { areaName, PlanDrawing, PlanLabels } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import { PlanZoomBar } from './PlanZoomBar';
@@ -74,7 +74,8 @@ export function PlanView({
   traces,
   className,
 }: PlanViewProps) {
-  const floor = model.floors.find((f) => f.id === floorId);
+  const found = model.floors.find((f) => f.id === floorId);
+  const floor = found && finiteFloor(found);
   const { width, ref: measure } = useMeasuredWidth(640);
   const height = planHeight(width);
   const markers = model.markers.filter((m) => m.floorId === floorId);

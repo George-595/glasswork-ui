@@ -12,14 +12,20 @@ import { wallLength } from '../geometry';
 import { areaName } from '../PlanDrawing';
 import { planMetres } from '../PlanView';
 import type { PlanArea, PlanFloor, PlanMarker, PlanOpening, PlanWall } from '../types';
-import { type PlanSelection, setArea, setOpening, setWall } from './tools';
+import { openingName, type PlanSelection, setArea, setOpening, setWall, wallName } from './tools';
+
+/** An edit is given the floor as it is when it is applied; `note` says what was adjusted. */
+export type PlanEdit = (
+  edit: (floor: PlanFloor) => PlanFloor,
+  note?: (after: PlanFloor) => string | null,
+) => void;
 
 export interface SidePanelProps {
   floor: PlanFloor;
   markers: readonly PlanMarker[];
   selection: PlanSelection | null;
   onSelect: (s: PlanSelection | null) => void;
-  onCommit: (floor: PlanFloor) => void;
+  onEdit: PlanEdit;
   onNudge: (dx: number, dy: number) => void;
   onMarkerPlace?: (id: string, x: number, y: number) => void;
   onDelete: () => void;
@@ -74,31 +80,10 @@ function Mm({
 
 export const selectionKey = (s: PlanSelection | null) => (s ? `${s.kind}:${s.id}` : '');
 
-export function wallName(floor: PlanFloor, wall: PlanWall): string {
-  return `Wall ${floor.walls.indexOf(wall) + 1}`;
-}
-
-export function openingName(floor: PlanFloor, o: PlanOpening): string {
-  if (o.label) return o.label;
-  const same = floor.openings.filter((p) => p.kind === o.kind);
-  const kind = o.kind === 'door' ? 'Door' : o.kind === 'window' ? 'Window' : 'Opening';
-  return `${kind} ${same.indexOf(o) + 1}`;
-}
-
 const pair = 'grid grid-cols-2 gap-2';
 
-function WallFields({
-  floor,
-  wall,
-  end,
-  onCommit,
-}: {
-  floor: PlanFloor;
-  wall: PlanWall;
-  end?: 'a' | 'b';
-  onCommit: (floor: PlanFloor) => void;
-}) {
-  const set = (patch: Partial<PlanWall>) => onCommit(setWall(floor, wall.id, patch));
+function WallFields({ wall, end, onEdit }: { wall: PlanWall; end?: 'a' | 'b'; onEdit: PlanEdit }) {
+  const set = (patch: Partial<PlanWall>) => onEdit((f) => setWall(f, wall.id, patch));
   const point = (key: 'a' | 'b', name: string) => (
     <>
       <Mm
@@ -124,7 +109,7 @@ function WallFields({
         <Mm
           label="Thickness (mm)"
           value={wall.thickness}
-          onCommit={(n) => n !== null && n > 0 && set({ thickness: n })}
+          onCommit={(n) => n !== null && set({ thickness: n })}
         />
         <Mm
           label="Height (mm)"
@@ -143,20 +128,21 @@ function WallFields({
   );
 }
 
-function OpeningFields({
-  floor,
-  opening,
-  onCommit,
-}: {
-  floor: PlanFloor;
-  opening: PlanOpening;
-  onCommit: (floor: PlanFloor) => void;
-}) {
+function OpeningFields({ opening, onEdit }: { opening: PlanOpening; onEdit: PlanEdit }) {
   const field = (label: string, key: 'offset' | 'width' | 'sill' | 'height') => (
     <Mm
       label={label}
       value={opening[key]}
-      onCommit={(n) => n !== null && onCommit(setOpening(floor, opening.id, { [key]: n }))}
+      onCommit={(n) =>
+        n !== null &&
+        onEdit(
+          (f) => setOpening(f, opening.id, { [key]: n }),
+          (after) => {
+            const got = after.openings.find((o) => o.id === opening.id)?.[key];
+            return got === n ? null : `Set to ${got} mm, the nearest that fits the wall.`;
+          },
+        )
+      }
     />
   );
   return (
@@ -170,19 +156,17 @@ function OpeningFields({
 }
 
 function AreaFields({
-  floor,
   area,
   areaChoices,
   canCreate,
   onLink,
-  onCommit,
+  onEdit,
 }: {
-  floor: PlanFloor;
   area: PlanArea;
   areaChoices: { id: string; label: string }[];
   canCreate: boolean;
   onLink: (areaId: string, choice: string) => void;
-  onCommit: (floor: PlanFloor) => void;
+  onEdit: PlanEdit;
 }) {
   return (
     <>
@@ -207,7 +191,10 @@ function AreaFields({
             className="w-full"
             maxLength={60}
             value={area.label}
-            onChange={(e) => onCommit(setArea(floor, area.id, { label: e.target.value }))}
+            onChange={(e) => {
+              const label = e.target.value;
+              onEdit((f) => setArea(f, area.id, { label }));
+            }}
           />
         </FormField>
       )}
@@ -215,9 +202,10 @@ function AreaFields({
         <NativeSelect
           className="w-full"
           value={area.kind ?? 'room'}
-          onChange={(e) =>
-            onCommit(setArea(floor, area.id, { kind: e.target.value as PlanArea['kind'] }))
-          }
+          onChange={(e) => {
+            const kind = e.target.value as PlanArea['kind'];
+            onEdit((f) => setArea(f, area.id, { kind }));
+          }}
         >
           <option value="room">Room</option>
           <option value="stairs">Stairs</option>
@@ -236,7 +224,7 @@ const NUDGE = [
 ] as const;
 
 export function SidePanel(props: SidePanelProps) {
-  const { floor, markers, selection, onSelect, onCommit, problems } = props;
+  const { floor, markers, selection, onSelect, onEdit, problems } = props;
   const items: { key: string; label: string; selection: PlanSelection }[] = [
     ...floor.walls.map((w) => ({
       key: `wall:${w.id}`,
@@ -315,15 +303,12 @@ export function SidePanel(props: SidePanelProps) {
       {wall && (
         <WallFields
           key={wall.id}
-          floor={floor}
           wall={wall}
           end={selection?.kind === 'end' ? selection.end : undefined}
-          onCommit={onCommit}
+          onEdit={onEdit}
         />
       )}
-      {opening && (
-        <OpeningFields key={opening.id} floor={floor} opening={opening} onCommit={onCommit} />
-      )}
+      {opening && <OpeningFields key={opening.id} opening={opening} onEdit={onEdit} />}
       {corner && selection?.kind === 'corner' && (
         <div className={pair}>
           <Mm
@@ -341,12 +326,11 @@ export function SidePanel(props: SidePanelProps) {
       {area && (
         <AreaFields
           key={area.id}
-          floor={floor}
           area={area}
           areaChoices={props.areaChoices}
           canCreate={props.canCreate}
           onLink={props.onLink}
-          onCommit={onCommit}
+          onEdit={onEdit}
         />
       )}
       {marker && props.onMarkerPlace && (

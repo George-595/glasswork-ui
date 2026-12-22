@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { faceAt } from '../src/plan/editor/faces';
-import { emptyHistory, HISTORY_LIMIT, push, redo, undo } from '../src/plan/editor/history';
+import {
+  emptyHistory,
+  HISTORY_LIMIT,
+  push,
+  rebase,
+  redo,
+  type Step,
+  same,
+  undo,
+} from '../src/plan/editor/history';
+import { crossesItself, limitProblem } from '../src/plan/editor/limits';
 import { snapPoint } from '../src/plan/editor/snap';
 import {
   addArea,
@@ -10,7 +20,10 @@ import {
   moveSelection,
   newId,
   removeSelection,
+  setArea,
   setOpening,
+  setWall,
+  underPoint,
 } from '../src/plan/editor/tools';
 import { polygonArea } from '../src/plan/geometry';
 import type { PlanFloor, PlanPoint } from '../src/plan/types';
@@ -102,7 +115,7 @@ describe('adding and removing', () => {
     expect([floor.walls.length, floor.openings.length, message]).toEqual([
       4,
       0,
-      'Wall deleted, with its opening.',
+      'Wall 5 deleted, with its opening.',
     ]);
   });
   it('a room keeps at least three corners', () => {
@@ -171,18 +184,82 @@ describe('fill from walls', () => {
 });
 
 describe('history', () => {
-  it('undoes a delete and redoes it', () => {
+  const step = (before: PlanFloor, after: PlanFloor): Step => ({ kind: 'floor', before, after });
+  it('undoes a delete and redoes it, in the same places', () => {
     const before = twoRooms();
     const after = removeSelection(before, { kind: 'wall', id: 'mid' }).floor;
-    const back = undo(push(emptyHistory, before), after);
-    expect(back?.floor).toBe(before);
-    expect(redo(back?.history ?? emptyHistory, before)?.floor).toBe(after);
-    expect(undo(emptyHistory, before)).toBeNull();
-    expect(redo(emptyHistory, before)).toBeNull();
+    const back = undo(push(emptyHistory, step(before, after)));
+    expect(back?.step).toEqual(step(before, after));
+    expect(redo(back?.history ?? emptyHistory)?.step).toBe(back?.step);
+    expect(same(rebase(after, after, before), before)).toBe(true);
+    expect(same(rebase(before, before, after), after)).toBe(true);
+    expect(undo(emptyHistory)).toBeNull();
+    expect(redo(emptyHistory)).toBeNull();
+  });
+  it('leaves alone what changed from elsewhere since', () => {
+    const before = twoRooms();
+    const after = moveSelection(before, { kind: 'area', id: 'left' }, 0, 50);
+    const elsewhere = setArea(setArea(after, 'right', { label: 'Theirs' }), 'left', {
+      label: 'Mine no more',
+    });
+    const undone = rebase(elsewhere, after, before);
+    expect(undone.areas.map((a) => [a.label, a.outline[0]?.y])).toEqual([
+      ['Mine no more', 0],
+      ['Theirs', 0],
+    ]);
+    const again = moveSelection(after, { kind: 'area', id: 'left' }, 0, 7);
+    expect(same(rebase(again, after, before), again)).toBe(true);
   });
   it(`keeps ${HISTORY_LIMIT} steps`, () => {
     let h = emptyHistory;
-    for (let i = 0; i < 60; i++) h = push(h, { ...twoRooms(), elevation: i });
-    expect([h.past.length, h.past[0]?.elevation]).toEqual([50, 10]);
+    for (let i = 0; i < 60; i++) h = push(h, step({ ...twoRooms(), elevation: i }, twoRooms()));
+    const first = h.past[0];
+    expect([h.past.length, first?.kind === 'floor' && first.before.elevation]).toEqual([50, 10]);
+  });
+});
+
+describe('limits', () => {
+  const floor = twoRooms();
+  it.each([
+    [
+      'a wall flattened',
+      moveSelection(floor, { kind: 'wall', id: 'north' }, 0, -4000),
+      /100 mm long/,
+    ],
+    ['a zero-length wall', setWall(floor, 'south', { b: { x: 0, y: 0 } }), /100 mm long/],
+    ['too thick', setWall(floor, 'south', { thickness: 900 }), /Thickness/],
+    ['a negative height', setWall(floor, 'south', { height: -5 }), /Height must be/],
+    ['below a door', setWall(floor, 'mid', { height: 1000 }), /taller than its wall/],
+    ['a sunk sill', setOpening(floor, 'door-1', { sill: -1 }), /below the floor/],
+    ['a low opening', setOpening(floor, 'door-1', { height: 0 }), /at least 300 mm high/],
+    ['too far away', setWall(floor, 'south', { b: { x: 2e9, y: 0 } }), /100 m/],
+    [
+      'a bow tie',
+      moveSelection(floor, { kind: 'corner', id: 'left', index: 1 }, -2000, 5000),
+      /cross itself/,
+    ],
+  ])('refuses %s', (_name, after, why) => {
+    expect(limitProblem(floor, after)).toMatch(why);
+  });
+  it('judges only what changed', () => {
+    const odd = setWall(floor, 'south', { thickness: 5 });
+    expect(limitProblem(odd, moveSelection(odd, { kind: 'area', id: 'left' }, 50, 0))).toBeNull();
+    expect(crossesItself(floor.areas[0]?.outline ?? [])).toBe(false);
+  });
+});
+
+describe('ids and the selection', () => {
+  it('a deleted id is not used again', () => {
+    expect(newId('wall-', [{ id: 'wall-1' }], new Set(['wall-2', 'wall-3']))).toBe('wall-4');
+  });
+  it.each([
+    [{ kind: 'wall', id: 'south' }, { x: 2000, y: 90 }, true],
+    [{ kind: 'wall', id: 'south' }, { x: 2000, y: 900 }, false],
+    [{ kind: 'end', id: 'south', end: 'b' }, { x: 7950, y: 0 }, true],
+    [{ kind: 'opening', id: 'door-1' }, { x: 4000, y: 2300 }, true],
+    [{ kind: 'area', id: 'left' }, { x: 6000, y: 2000 }, false],
+    [{ kind: 'corner', id: 'left', index: 2 }, { x: 4000, y: 3950 }, true],
+  ] as const)('%o under %o: %s', (selection, at, is) => {
+    expect(underPoint(twoRooms(), selection, at, 100)).toBe(is);
   });
 });

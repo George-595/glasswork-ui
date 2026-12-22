@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  finiteFloor,
   fitTransform,
   floorBounds,
   labelPoint,
@@ -172,5 +173,39 @@ describe('spreadMarkers', () => {
     for (let i = 0; i < 3; i++)
       for (let j = i + 1; j < 3; j++)
         expect(gap(out[i] as PlanPoint, out[j] as PlanPoint)).toBeGreaterThanOrEqual(39.9);
+  });
+});
+
+describe('bad numbers and huge shapes', () => {
+  const outline = (w: number) => [
+    { x: 0, y: 0 },
+    { x: w, y: 0 },
+    { x: 4000, y: 3000 },
+    { x: 0, y: 3000 },
+  ];
+  it('labels a 1000 km typo quickly, once', () => {
+    const huge = outline(1e9);
+    const start = performance.now();
+    const point = labelPoint(huge);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(pointInPolygon(point, huge)).toBe(true);
+    expect(labelPoint(huge)).toBe(point);
+  });
+  it('drops what is not a number', () => {
+    expect(labelPoint([{ x: Number.NaN, y: 0 }, ...outline(4000)])).toEqual({ x: 2000, y: 1500 });
+    const floor = {
+      id: 'f',
+      label: 'F',
+      elevation: 0,
+      height: 2400,
+      walls: [wall, { ...wall, id: 'bad', b: { x: Number.POSITIVE_INFINITY, y: 0 } }],
+      openings: [opening({ width: Number.NaN })],
+      areas: [{ id: 'a', label: 'A', outline: [{ x: Number.NaN, y: 0 }] }],
+    };
+    expect(finiteFloor(floor)).toMatchObject({ walls: [wall], openings: [], areas: [] });
+    const clean = { ...floor, walls: [wall], openings: [], areas: [] };
+    expect(finiteFloor(clean)).toBe(clean);
+    expect(floorBounds(floor)).toEqual({ minX: 0, minY: 0, maxX: 4000, maxY: 0 });
+    expect(wallSegments({ ...wall, a: { x: Number.NaN, y: 0 } }, [])).toEqual([]);
   });
 });
