@@ -36,8 +36,13 @@ export const OPENING_DEFAULTS: Record<
   opening: { width: 1200, sill: 0, height: 2100 },
 };
 
-export function newId(prefix: string, items: readonly { id: string }[]): string {
-  const used = new Set(items.map((i) => i.id));
+/** A fresh id: not one of `items`, and not one in `retired` (ids already deleted). */
+export function newId(
+  prefix: string,
+  items: readonly { id: string }[],
+  retired: ReadonlySet<string> = new Set(),
+): string {
+  const used = new Set([...items.map((i) => i.id), ...retired]);
   let n = items.length + 1;
   while (used.has(`${prefix}${n}`)) n++;
   return `${prefix}${n}`;
@@ -133,6 +138,18 @@ export function moveSelection(
   }
 }
 
+/* Walls, doors and windows are numbered by their place in the list. */
+export function wallName(floor: PlanFloor, wall: PlanWall): string {
+  return `Wall ${floor.walls.indexOf(wall) + 1}`;
+}
+
+export function openingName(floor: PlanFloor, o: PlanOpening): string {
+  if (o.label) return o.label;
+  const same = floor.openings.filter((p) => p.kind === o.kind);
+  const kind = o.kind === 'door' ? 'Door' : o.kind === 'window' ? 'Window' : 'Opening';
+  return `${kind} ${same.indexOf(o) + 1}`;
+}
+
 export function removeSelection(
   floor: PlanFloor,
   selection: PlanSelection,
@@ -140,25 +157,33 @@ export function removeSelection(
   switch (selection.kind) {
     case 'wall':
     case 'end': {
+      const wall = floor.walls.find((w) => w.id === selection.id);
+      if (!wall) return { floor, message: '' };
       const openings = floor.openings.filter((o) => o.wallId !== selection.id);
       const lost = floor.openings.length - openings.length;
       return {
         floor: { ...floor, walls: floor.walls.filter((w) => w.id !== selection.id), openings },
         message: lost
-          ? `Wall deleted, with its ${lost === 1 ? 'opening' : `${lost} openings`}.`
-          : 'Wall deleted.',
+          ? `${wallName(floor, wall)} deleted, with its ${lost === 1 ? 'opening' : `${lost} openings`}.`
+          : `${wallName(floor, wall)} deleted.`,
       };
     }
-    case 'opening':
+    case 'opening': {
+      const opening = floor.openings.find((o) => o.id === selection.id);
+      if (!opening) return { floor, message: '' };
       return {
         floor: { ...floor, openings: floor.openings.filter((o) => o.id !== selection.id) },
-        message: 'Opening deleted.',
+        message: `${openingName(floor, opening)} deleted.`,
       };
-    case 'area':
+    }
+    case 'area': {
+      const gone = floor.areas.find((a) => a.id === selection.id);
+      if (!gone) return { floor, message: '' };
       return {
         floor: { ...floor, areas: floor.areas.filter((a) => a.id !== selection.id) },
-        message: 'Room deleted.',
+        message: `${gone.label || 'Room'} deleted.`,
       };
+    }
     case 'corner': {
       const area = floor.areas.find((a) => a.id === selection.id);
       if (!area || area.outline.length <= 3)
@@ -181,9 +206,10 @@ export function addWall(
   a: PlanPoint,
   b: PlanPoint,
   thickness = 100,
+  retired?: ReadonlySet<string>,
 ): { floor: PlanFloor; id: string } | null {
   if (Math.hypot(b.x - a.x, b.y - a.y) < MIN_WALL) return null;
-  const id = newId('wall-', floor.walls);
+  const id = newId('wall-', floor.walls, retired);
   const wall: PlanWall = {
     id,
     a: whole(a),
@@ -215,10 +241,11 @@ export function addOpening(
   kind: PlanOpeningKind,
   at: PlanPoint,
   tolerance: number,
+  retired?: ReadonlySet<string>,
 ): { floor: PlanFloor; id: string } | null {
   const wall = wallAt(floor, at, tolerance);
   if (!wall || wallLength(wall) < MIN_OPENING) return null;
-  const id = newId(`${kind}-`, floor.openings);
+  const id = newId(`${kind}-`, floor.openings, retired);
   const size = OPENING_DEFAULTS[kind];
   const ceiling = wall.height ?? floor.height;
   const sill = Math.min(size.sill, Math.max(0, ceiling - MIN_OPENING));
@@ -240,9 +267,10 @@ export function addOpening(
 export function addArea(
   floor: PlanFloor,
   outline: readonly PlanPoint[],
+  retired?: ReadonlySet<string>,
 ): { floor: PlanFloor; id: string } | null {
   if (outline.length < 3 || Math.abs(polygonArea(outline)) < MIN_WALL ** 2) return null;
-  const id = newId('area-', floor.areas);
+  const id = newId('area-', floor.areas, retired);
   const points = outline.map(whole);
   const area: PlanArea = {
     id,
@@ -297,4 +325,43 @@ export function hitTest(floor: PlanFloor, p: PlanPoint, tolerance: number): Plan
 export function openingCentre(floor: PlanFloor, o: PlanOpening): PlanPoint | null {
   const wall = floor.walls.find((w) => w.id === o.wallId);
   return wall ? pointAlong(wall, o.offset) : null;
+}
+
+/** Is the selected item itself under `p`? Only it may then be dragged by a finger. */
+export function underPoint(
+  floor: PlanFloor,
+  selection: PlanSelection,
+  p: PlanPoint,
+  tolerance: number,
+): boolean {
+  const near = (q: PlanPoint | undefined) =>
+    q !== undefined && Math.hypot(q.x - p.x, q.y - p.y) <= tolerance;
+  switch (selection.kind) {
+    case 'wall':
+    case 'end': {
+      const wall = floor.walls.find((w) => w.id === selection.id);
+      if (!wall) return false;
+      if (selection.kind === 'end') return near(wall[selection.end]);
+      return projectOnSegment(p, wall.a, wall.b).distance <= wall.thickness / 2 + tolerance;
+    }
+    case 'opening': {
+      const o = floor.openings.find((q) => q.id === selection.id);
+      const wall = floor.walls.find((w) => w.id === o?.wallId);
+      if (!o || !wall) return false;
+      const on = projectOnSegment(p, wall.a, wall.b);
+      return (
+        on.distance <= wall.thickness / 2 + tolerance &&
+        Math.abs(on.offset - o.offset) <= o.width / 2 + tolerance
+      );
+    }
+    case 'area':
+    case 'corner': {
+      const area = floor.areas.find((a) => a.id === selection.id);
+      if (!area) return false;
+      if (selection.kind === 'corner') return near(area.outline[selection.index]);
+      return pointInPolygon(p, area.outline);
+    }
+    default:
+      return false;
+  }
 }

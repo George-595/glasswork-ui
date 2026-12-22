@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -18,8 +19,9 @@ import { Text } from '../components/typography/Text';
 import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
 import { faceAt } from './editor/faces';
-import { emptyHistory, type History, push, redo, undo } from './editor/history';
-import { SidePanel } from './editor/SidePanel';
+import { emptyHistory, type History, push, rebase, redo, same, undo } from './editor/history';
+import { inReach, limitProblem, TOO_FAR } from './editor/limits';
+import { type PlanEdit, SidePanel } from './editor/SidePanel';
 import { END_SNAP_PX, snapPoint } from './editor/snap';
 import {
   addArea,
@@ -30,8 +32,16 @@ import {
   type PlanSelection,
   removeSelection,
   setArea,
+  underPoint,
 } from './editor/tools';
-import { fitTransform, floorBounds, planToScreen, screenToPlan, wallQuad } from './geometry';
+import {
+  finiteFloor,
+  fitTransform,
+  floorBounds,
+  planToScreen,
+  screenToPlan,
+  wallQuad,
+} from './geometry';
 import { PlanDrawing, PlanLabels } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import { arrowStep, Crosshair, planHeight, planMetres } from './PlanView';
@@ -72,6 +82,8 @@ const HINT: Record<Tool, string> = {
 };
 
 interface Drag {
+  /** The one finger or button that drags; others never move the item. */
+  pointerId: number;
   selection: PlanSelection;
   from: PlanPoint;
   screen: PlanPoint;
@@ -112,10 +124,47 @@ function Editor({
   const [history, setHistory] = useState<History>(emptyHistory);
   const [message, setMessage] = useState('');
   const [drag, setDrag] = useState<Drag | null>(null);
+  /* Handlers read the floor from here, not from the props they were drawn with: a parent may
+     take a while to hand a change back. `sent` holds what has not come back yet. */
   const latest = useRef(floor);
+  const sent = useRef<PlanFloor[]>([]);
   useEffect(() => {
-    latest.current = floor;
+    const back = sent.current.indexOf(floor);
+    if (back >= 0) {
+      sent.current.splice(0, back + 1);
+      if (!sent.current.length) latest.current = floor;
+    } else if (floor !== latest.current) {
+      // a change from elsewhere: carry on from it
+      sent.current = [];
+      latest.current = floor;
+    }
   }, [floor]);
+  const moves = useRef(new Map<string, { base: PlanPoint; sent: PlanPoint[] }>());
+  useEffect(() => {
+    for (const [id, move] of moves.current) {
+      const m = all.find((p) => p.id === id);
+      const now = m && { x: m.x, y: m.y };
+      const back = now ? move.sent.findIndex((p) => same(p, now)) : -1;
+      if (back >= 0) {
+        move.base = move.sent[back] as PlanPoint;
+        move.sent.splice(0, back + 1);
+        if (!move.sent.length) moves.current.delete(id);
+      } else if (!same(now, move.base)) moves.current.delete(id);
+    }
+  }, [all]);
+  const calls = useRef({ onChange, onMarkerMove });
+  const alive = useRef(true);
+  useEffect(() => {
+    calls.current = { onChange, onMarkerMove };
+  }, [onChange, onMarkerMove]);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  // ids deleted here are not handed out again
+  const retired = useRef(new Set<string>());
 
   /* the view: fitted once, so it does not jump about while drawing */
   const { width, ref: measure } = useMeasuredWidth(640);
@@ -132,22 +181,76 @@ function Editor({
     },
   };
 
-  const commit = (next: PlanFloor) => {
-    if (next === latest.current) return;
-    // read now: the updater runs after the ref has moved on
-    const before = latest.current;
-    setHistory((h) => push(h, before));
+  const emit = (next: PlanFloor) => {
+    sent.current.push(next);
     latest.current = next;
-    onChange(next);
+    calls.current.onChange(next);
   };
-  const travel = (step: typeof undo) => {
-    const result = step(history, floor);
+  /* Every change to the floor comes through here. False when nothing changed or it may not. */
+  const commit = (next: PlanFloor) => {
+    const before = latest.current;
+    if (same(before, next)) return false;
+    const problem = limitProblem(before, next);
+    if (problem) {
+      setMessage(problem);
+      return false;
+    }
+    setHistory((h) => push(h, { kind: 'floor', before, after: next }));
+    setMessage('');
+    emit(next);
+    return true;
+  };
+  const edit: PlanEdit = (change, note) => {
+    const next = change(latest.current);
+    if (!commit(next) && limitProblem(latest.current, next)) return;
+    const said = note?.(next);
+    if (said) setMessage(said);
+  };
+
+  const markerAt = (id: string): PlanPoint | null => {
+    const pending = moves.current.get(id)?.sent.at(-1);
+    const m = markers.find((p) => p.id === id);
+    return pending ?? (m ? { x: m.x, y: m.y } : null);
+  };
+  const sendMarker = (id: string, to: PlanPoint) => {
+    const from = markerAt(id);
+    if (!from) return;
+    const move = moves.current.get(id) ?? { base: from, sent: [] };
+    move.sent.push(to);
+    moves.current.set(id, move);
+    calls.current.onMarkerMove?.(id, to);
+  };
+  const placeMarker = (id: string, x: number, y: number) => {
+    const from = markerAt(id);
+    const to = { x: Math.round(x), y: Math.round(y) };
+    if (!from || !onMarkerMove || same(from, to)) return;
+    if (!inReach(to)) return setMessage(TOO_FAR);
+    setHistory((h) => push(h, { kind: 'marker', id, from, to }));
+    setMessage('');
+    sendMarker(id, to);
+  };
+
+  const travel = (go: typeof undo) => {
+    const result = go(history);
     if (!result) return;
+    const { step } = result;
+    const back = go === undo;
     setHistory(result.history);
     setSelection(null);
     setChain([]);
-    setMessage(step === undo ? 'Undone.' : 'Redone.');
-    onChange(result.floor);
+    let done = false;
+    if (step.kind === 'floor') {
+      const [from, to] = back ? [step.after, step.before] : [step.before, step.after];
+      const next = rebase(latest.current, from, to);
+      done = !same(next, latest.current);
+      if (done) emit(next);
+    } else {
+      const [from, to] = back ? [step.to, step.from] : [step.from, step.to];
+      done = same(markerAt(step.id), from);
+      if (done) sendMarker(step.id, to);
+    }
+    if (!done) setMessage('That has been changed elsewhere since, so it was left alone.');
+    else setMessage(back ? 'Undone.' : 'Redone.');
   };
 
   const choose = (next: Tool) => {
@@ -160,24 +263,30 @@ function Editor({
 
   const remove = () => {
     if (!selection || selection.kind === 'marker') return;
-    const result = removeSelection(floor, selection);
-    commit(result.floor);
-    setSelection(null);
+    const before = latest.current;
+    const result = removeSelection(before, selection);
+    if (commit(result.floor)) {
+      const left = new Set(
+        [...result.floor.walls, ...result.floor.openings, ...result.floor.areas].map((i) => i.id),
+      );
+      for (const item of [...before.walls, ...before.openings, ...before.areas])
+        if (!left.has(item.id)) retired.current.add(item.id);
+      if (selection.kind !== 'corner') setSelection(null);
+    }
     setMessage(result.message);
   };
 
-  const placeMarker = (id: string, x: number, y: number) =>
-    onMarkerMove?.(id, { x: Math.round(x), y: Math.round(y) });
   const nudge = (dx: number, dy: number) => {
     if (!selection) return;
     if (selection.kind === 'marker') {
-      const m = markers.find((p) => p.id === selection.id);
-      if (m) placeMarker(m.id, m.x + dx, m.y + dy);
-    } else commit(moveSelection(floor, selection, dx, dy));
+      const from = markerAt(selection.id);
+      if (from) placeMarker(selection.id, from.x + dx, from.y + dy);
+    } else commit(moveSelection(latest.current, selection, dx, dy));
   };
 
   /* a tap, or Enter at the crosshair */
   const place = (raw: PlanPoint, step: number) => {
+    const floor = latest.current;
     const tolerance = END_SNAP_PX / t.scale;
     const snap = (from?: PlanPoint) =>
       snapPoint(raw, { walls: floor.walls, scale: t.scale, grid: step, from });
@@ -185,21 +294,21 @@ function Editor({
     if (tool === 'select') {
       setSelection(hitTest(floor, raw, tolerance));
     } else if (tool === 'door' || tool === 'window') {
-      const added = addOpening(floor, tool, raw, tolerance);
+      const added = addOpening(floor, tool, raw, tolerance, retired.current);
       if (!added) return setMessage('Tap on a wall.');
-      commit(added.floor);
+      if (!commit(added.floor)) return;
       setSelection({ kind: 'opening', id: added.id });
       setMessage(tool === 'door' ? 'Door added.' : 'Window added.');
     } else if (tool === 'wall') {
       const last = chain.at(-1);
       const p = snap(last);
       if (!last) return setChain([p]);
-      const added = addWall(floor, last, p);
+      const added = addWall(floor, last, p, undefined, retired.current);
       if (!added) {
         setChain([]);
         return setMessage('Walls finished.');
       }
-      commit(added.floor);
+      if (!commit(added.floor)) return;
       const first = chain[0] as PlanPoint;
       const closed = chain.length > 1 && p.x === first.x && p.y === first.y;
       setChain(closed ? [] : [...chain, p]);
@@ -210,9 +319,9 @@ function Editor({
       );
     } else if (fill) {
       const outline = faceAt(floor.walls, raw);
-      const added = outline && addArea(floor, outline);
+      const added = outline && addArea(floor, outline, retired.current);
       if (!added) return setMessage('No loop of walls around that point.');
-      commit(added.floor);
+      if (!commit(added.floor)) return;
       setSelection({ kind: 'area', id: added.id });
       setFill(false);
       setTool('select');
@@ -227,10 +336,10 @@ function Editor({
   };
 
   const closeRoom = () => {
-    const added = addArea(floor, chain);
+    const added = addArea(latest.current, chain, retired.current);
     setChain([]);
     if (!added) return setMessage('A room needs three corners that enclose something.');
-    commit(added.floor);
+    if (!commit(added.floor)) return;
     setSelection({ kind: 'area', id: added.id });
     setTool('select');
     setMessage('Room added.');
@@ -239,10 +348,16 @@ function Editor({
   const link = async (areaId: string, choice: string) => {
     let picked = areaChoices.find((c) => c.id === choice) ?? null;
     if (choice === '__new') {
-      picked = (await onNewArea?.()) ?? null;
+      try {
+        picked = (await onNewArea?.()) ?? null;
+      } catch {
+        if (alive.current) setMessage('The new room could not be made.');
+        return;
+      }
       if (!picked) return;
     }
-    // read the floor as it is now: creating a room takes a while
+    // creating a room takes a while: the area, or the whole editor, may have gone
+    if (!alive.current || !latest.current.areas.some((a) => a.id === areaId)) return;
     commit(
       setArea(
         latest.current,
@@ -265,13 +380,31 @@ function Editor({
     });
   };
 
-  /* dragging what is under the pointer */
+  /* Dragging what is under the pointer. The ref is the truth (events outrun renders); the
+     state only draws the preview. */
+  const dragging = useRef<Drag | null>(null);
   const pointers = useRef(new Set<number>());
   const suppress = useRef(false);
   const surface = useRef<HTMLDivElement>(null);
+  const hold = (next: Drag | null) => {
+    dragging.current = next;
+    setDrag(next);
+  };
+  // a finger that is dragging the selection must not also scroll the page
+  useEffect(() => {
+    const node = surface.current;
+    const still = (e: TouchEvent) => {
+      if (dragging.current) e.preventDefault();
+    };
+    node?.addEventListener('touchmove', still, { passive: false });
+    return () => node?.removeEventListener('touchmove', still);
+  }, []);
   const startDrag = (e: ReactPointerEvent<Element>, target: PlanSelection) => {
+    // a second finger ends the drag rather than taking it over
+    if (dragging.current) return hold(null);
     const screen = local(e, surface.current as Element);
-    setDrag({
+    hold({
+      pointerId: e.pointerId,
       selection: target,
       from: screenToPlan(t, screen),
       screen,
@@ -282,31 +415,41 @@ function Editor({
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const moveDrag = (e: ReactPointerEvent<Element>) => {
-    if (!drag) return false;
+    const held = dragging.current;
+    if (!held || held.pointerId !== e.pointerId) return false;
     const screen = local(e, surface.current as Element);
-    const moved = drag.moved || Math.hypot(screen.x - drag.screen.x, screen.y - drag.screen.y) > 4;
+    const moved = held.moved || Math.hypot(screen.x - held.screen.x, screen.y - held.screen.y) > 4;
     if (!moved) return true;
     const to = screenToPlan(t, screen);
     const round = (n: number) => Math.round(n / grid) * grid;
-    setDrag({ ...drag, moved, dx: round(to.x - drag.from.x), dy: round(to.y - drag.from.y) });
+    hold({ ...held, moved, dx: round(to.x - held.from.x), dy: round(to.y - held.from.y) });
     return true;
   };
-  const endDrag = () => {
-    if (!drag) return;
-    setDrag(null);
-    if (!drag.moved) return;
+  const endDrag = (e: ReactPointerEvent<Element>) => {
+    const held = dragging.current;
+    if (!held || held.pointerId !== e.pointerId) return;
+    hold(null);
+    if (!held.moved) return;
     suppress.current = true;
-    setSelection(drag.selection);
-    if (drag.selection.kind === 'marker') {
-      const m = markers.find((p) => p.id === drag.selection.id);
-      if (m) placeMarker(m.id, m.x + drag.dx, m.y + drag.dy);
-    } else commit(moveSelection(floor, drag.selection, drag.dx, drag.dy));
+    setSelection(held.selection);
+    if (held.selection.kind === 'marker') {
+      const from = markerAt(held.selection.id);
+      if (from) placeMarker(held.selection.id, from.x + held.dx, from.y + held.dy);
+    } else commit(moveSelection(latest.current, held.selection, held.dx, held.dy));
+  };
+  const cancelDrag = (e: ReactPointerEvent<Element>) => {
+    if (dragging.current?.pointerId === e.pointerId) hold(null);
+  };
+  const release = (e: ReactPointerEvent<HTMLElement>) => {
+    pointers.current.delete(e.pointerId);
+    pz.handlers.onPointerUp(e);
   };
 
-  const shown =
+  const preview =
     drag?.moved && drag.selection.kind !== 'marker'
       ? moveSelection(floor, drag.selection, drag.dx, drag.dy)
       : floor;
+  const shown = finiteFloor(preview);
   const shownMarkers =
     drag?.moved && drag.selection.kind === 'marker'
       ? markers.map((m) =>
@@ -332,6 +475,8 @@ function Editor({
       pz.reveal(planToScreen(t, next));
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      // a held key places once, not a stack of doors
+      if (e.repeat) return;
       const at = cross ?? centre();
       setCross(at);
       place(at, 10);
@@ -355,7 +500,8 @@ function Editor({
   };
 
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (suppress.current || pz.dragged() || e.detail === 0) {
+    if (e.detail === 0) return;
+    if (suppress.current || pz.dragged()) {
       suppress.current = false;
       return;
     }
@@ -363,6 +509,7 @@ function Editor({
     place(screenToPlan(t, local(e, e.currentTarget)), grid);
   };
 
+  const hintId = useId();
   const crosshair = tool === 'select' && selection ? null : cross;
   const problems = validate?.(floor) ?? [];
 
@@ -396,7 +543,7 @@ function Editor({
         </Button>
         <PlanZoomBar pz={view} />
       </div>
-      <Text size="small" tone="muted">
+      <Text id={hintId} size="small" tone="muted">
         {fill ? 'Tap inside a loop of walls.' : HINT[tool]}
       </Text>
       <div className="flex flex-wrap items-center gap-2">
@@ -443,6 +590,7 @@ function Editor({
             tabIndex={0}
             role="application"
             aria-label={label}
+            aria-describedby={hintId}
             data-surface=""
             data-tool={tool}
             onKeyDown={onKeyDown}
@@ -451,33 +599,35 @@ function Editor({
               suppress.current = false;
               pointers.current.add(e.pointerId);
               pz.handlers.onPointerDown(e);
-              if (pointers.current.size > 1) return setDrag(null);
+              if (pointers.current.size > 1 || dragging.current) return hold(null);
               if (tool !== 'select' || e.button !== 0) return;
-              const hit = hitTest(
-                floor,
-                screenToPlan(t, local(e, e.currentTarget)),
-                END_SNAP_PX / t.scale,
-              );
-              // a finger scrolls the page until something is selected, so it drags only that
-              const already = hit && selection && hit.id === selection.id;
-              if (hit && (e.pointerType === 'mouse' || already)) startDrag(e, hit);
+              const at = screenToPlan(t, local(e, e.currentTarget));
+              const tolerance = END_SNAP_PX / t.scale;
+              // a finger drags only what is already selected, so elsewhere it scrolls the page
+              if (selection && underPoint(floor, selection, at, tolerance))
+                return startDrag(e, selection);
+              if (e.pointerType !== 'mouse') return;
+              const hit = hitTest(floor, at, tolerance);
+              if (hit) startDrag(e, hit);
             }}
             onPointerMove={(e) => {
               if (!moveDrag(e)) pz.handlers.onPointerMove(e);
             }}
             onPointerUp={(e) => {
-              pointers.current.delete(e.pointerId);
-              pz.handlers.onPointerUp(e);
-              endDrag();
+              release(e);
+              endDrag(e);
             }}
             onPointerCancel={(e) => {
-              pointers.current.delete(e.pointerId);
-              pz.handlers.onPointerUp(e);
-              setDrag(null);
+              release(e);
+              cancelDrag(e);
+            }}
+            onPointerLeave={(e) => {
+              // a captured drag does not leave; anything else that leaves is over
+              if (dragging.current?.pointerId !== e.pointerId) release(e);
             }}
             className={cn(
               'relative rounded-md focus-visible:outline-none focus-visible:[box-shadow:inset_var(--ring)]',
-              selection && tool === 'select' ? 'touch-none' : 'touch-pan-x touch-pan-y',
+              'touch-pan-x touch-pan-y',
               tool !== 'select' && 'cursor-crosshair',
             )}
           >
@@ -507,29 +657,33 @@ function Editor({
               setSelection({ kind: 'marker', id });
             }}
             className={tool === 'select' ? undefined : '[&_button]:pointer-events-none'}
-            buttonProps={(m) => ({
-              className: onMarkerMove ? 'touch-none' : undefined,
-              tabIndex: tool === 'select' ? undefined : -1,
-              onPointerDown: (e) => {
-                suppress.current = false;
-                if (onMarkerMove && e.button === 0) startDrag(e, { kind: 'marker', id: m.id });
-              },
-              onPointerMove: moveDrag,
-              onPointerUp: endDrag,
-              onPointerCancel: () => setDrag(null),
-              onClick: (e) => {
-                if (suppress.current) e.preventDefault();
-                suppress.current = false;
-              },
-              onKeyDown: (e) => {
-                const step = arrowStep(e.key);
-                if (!step || !onMarkerMove) return;
-                e.preventDefault();
-                const by = e.shiftKey ? 10 : 50;
-                setSelection({ kind: 'marker', id: m.id });
-                placeMarker(m.id, m.x + step[0] * by, m.y + step[1] * by);
-              },
-            })}
+            buttonProps={(m) => {
+              // only the selected device can be dragged, so a scroll that starts on one scrolls
+              const movable =
+                Boolean(onMarkerMove) && selection?.kind === 'marker' && selection.id === m.id;
+              return {
+                // important: the kit's `button { touch-action: manipulation }` is unlayered and wins
+                className: movable ? 'touch-none!' : undefined,
+                tabIndex: tool === 'select' ? undefined : -1,
+                onPointerDown: (e) => {
+                  suppress.current = false;
+                  if (dragging.current) return hold(null);
+                  if (movable && e.button === 0) startDrag(e, { kind: 'marker', id: m.id });
+                },
+                onPointerMove: moveDrag,
+                onPointerUp: endDrag,
+                onPointerCancel: cancelDrag,
+                onKeyDown: (e) => {
+                  const step = arrowStep(e.key);
+                  if (!step || !onMarkerMove) return;
+                  e.preventDefault();
+                  const by = e.shiftKey ? 10 : 50;
+                  setSelection({ kind: 'marker', id: m.id });
+                  const from = markerAt(m.id) ?? m;
+                  placeMarker(m.id, from.x + step[0] * by, from.y + step[1] * by);
+                },
+              };
+            }}
           />
           <span role="status" className="ui-sr-only">
             {crosshair
@@ -546,7 +700,7 @@ function Editor({
               choose('select');
               setSelection(s);
             }}
-            onCommit={commit}
+            onEdit={edit}
             onNudge={nudge}
             onMarkerPlace={onMarkerMove ? placeMarker : undefined}
             onDelete={remove}

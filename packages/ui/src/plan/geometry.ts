@@ -59,6 +59,7 @@ export function wallSegments(
   floorHeight = 2400,
 ): WallSegment[] {
   const length = wallLength(wall);
+  if (!Number.isFinite(length)) return [];
   const height = wall.height ?? floorHeight;
   const out: WallSegment[] = [];
   let cursor = 0;
@@ -133,43 +134,112 @@ function insideDistance(p: PlanPoint, outline: readonly PlanPoint[]): number {
   return pointInPolygon(p, outline) ? min : -min;
 }
 
+const finite = (p: PlanPoint) => Number.isFinite(p.x) && Number.isFinite(p.y);
+
+interface Cell {
+  x: number;
+  y: number;
+  half: number;
+  d: number;
+  max: number;
+}
+
+/* a binary heap, the most promising cell on top */
+function heapPush(heap: Cell[], cell: Cell): void {
+  let i = heap.push(cell) - 1;
+  while (i > 0) {
+    const up = (i - 1) >> 1;
+    if ((heap[up] as Cell).max >= cell.max) break;
+    heap[i] = heap[up] as Cell;
+    i = up;
+  }
+  heap[i] = cell;
+}
+
+function heapPop(heap: Cell[]): Cell | undefined {
+  const top = heap[0];
+  const last = heap.pop();
+  if (!heap.length || !last) return top;
+  let i = 0;
+  for (;;) {
+    let child = 2 * i + 1;
+    if (child >= heap.length) break;
+    if ((heap[child + 1]?.max ?? -Infinity) > (heap[child] as Cell).max) child++;
+    if ((heap[child] as Cell).max <= last.max) break;
+    heap[i] = heap[child] as Cell;
+    i = child;
+  }
+  heap[i] = last;
+  return top;
+}
+
+const labels = new WeakMap<readonly PlanPoint[], PlanPoint>();
+
 /** Where to put an area's label: the point inside the outline furthest from every edge (a pole of
-    inaccessibility), found by splitting square cells and keeping those that could still do better. */
+    inaccessibility), found by splitting square cells and keeping those that could still do better.
+    The work is bounded whatever the shape, and remembered per outline array (outlines are never
+    changed in place). Points that are not numbers are ignored. */
 export function labelPoint(outline: readonly PlanPoint[]): PlanPoint {
+  const known = labels.get(outline);
+  if (known) return known;
+  const point = poleOf(outline.every(finite) ? outline : outline.filter(finite));
+  labels.set(outline, point);
+  return point;
+}
+
+function poleOf(outline: readonly PlanPoint[]): PlanPoint {
   const bounds = boundsOf(outline);
   if (!bounds) return { x: 0, y: 0 };
   const { minX, minY, maxX, maxY } = bounds;
   const width = maxX - minX;
   const height = maxY - minY;
   const centre = { x: minX + width / 2, y: minY + height / 2 };
-  const size = Math.min(width, height);
-  if (size <= 0) return centre;
+  if (Math.min(width, height) <= 0) return centre;
+  // at most 32 cells a side to start with, however long and thin the outline
+  const size = Math.max(Math.min(width, height), Math.max(width, height) / 32);
   const precision = Math.max(width, height) / 200;
-  const cell = (x: number, y: number, half: number) => {
+  const cell = (x: number, y: number, half: number): Cell => {
     const d = insideDistance({ x, y }, outline);
     return { x, y, half, d, max: d + half * Math.SQRT2 };
   };
   let best = cell(centre.x, centre.y, 0);
-  const queue: (typeof best)[] = [];
+  const heap: Cell[] = [];
   for (let x = minX; x < maxX; x += size)
-    for (let y = minY; y < maxY; y += size) queue.push(cell(x + size / 2, y + size / 2, size / 2));
-  for (let steps = 0; queue.length > 0 && steps < 4000; steps++) {
-    let top = 0;
-    for (let i = 1; i < queue.length; i++)
-      if ((queue[i] as typeof best).max > (queue[top] as typeof best).max) top = i;
-    const next = queue.splice(top, 1)[0] as typeof best;
+    for (let y = minY; y < maxY; y += size)
+      heapPush(heap, cell(x + size / 2, y + size / 2, size / 2));
+  for (let steps = 0; steps < 1000; steps++) {
+    const next = heapPop(heap);
+    if (!next) break;
     if (next.d > best.d) best = next;
     if (next.max - best.d <= precision) continue;
     const half = next.half / 2;
     for (const dx of [-half, half])
-      for (const dy of [-half, half]) queue.push(cell(next.x + dx, next.y + dy, half));
+      for (const dy of [-half, half]) heapPush(heap, cell(next.x + dx, next.y + dy, half));
   }
   return { x: best.x, y: best.y };
+}
+
+/** The floor without whatever has a coordinate or size that is not a number, so one bad item
+    cannot blank the drawing. The same floor when there is nothing to drop. */
+export function finiteFloor(floor: PlanFloor): PlanFloor {
+  const walls = floor.walls.filter(
+    (w) => finite(w.a) && finite(w.b) && Number.isFinite(w.thickness),
+  );
+  const openings = floor.openings.filter(
+    (o) => Number.isFinite(o.offset) && Number.isFinite(o.width),
+  );
+  const areas = floor.areas.filter((a) => a.outline.every(finite));
+  return walls.length === floor.walls.length &&
+    openings.length === floor.openings.length &&
+    areas.length === floor.areas.length
+    ? floor
+    : { ...floor, walls, openings, areas };
 }
 
 export function boundsOf(points: Iterable<PlanPoint>): PlanBounds | null {
   let out: PlanBounds | null = null;
   for (const p of points) {
+    if (!finite(p)) continue;
     out ??= { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y };
     out.minX = Math.min(out.minX, p.x);
     out.minY = Math.min(out.minY, p.y);

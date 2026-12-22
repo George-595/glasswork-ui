@@ -122,7 +122,7 @@ describe('by keyboard alone', () => {
     expect(now.openings[0]?.offset).toBe(2090);
     key('Delete');
     expect(now.openings).toHaveLength(0);
-    expect(says()).toContain('Opening deleted.');
+    expect(says()).toContain('Door 1 deleted.');
     key('z', { ctrlKey: true });
     expect(now.openings).toHaveLength(1);
     key('z', { ctrlKey: true, shiftKey: true });
@@ -319,6 +319,10 @@ describe('by dragging', () => {
     expect(now.walls[0]?.a.y).toBe(-1000);
     press('Undo');
     expect(now.walls[0]?.a.y).toBe(0);
+    // a device moves only once it is selected
+    drag(button('Lamp, on'), lamp, 500 * fit.scale, 0);
+    expect(moved).not.toHaveBeenCalled();
+    act(() => button('Lamp, on').click());
     drag(button('Lamp, on'), lamp, 500 * fit.scale, 0);
     expect(moved).toHaveBeenCalledExactlyOnceWith('lamp', { x: 2500, y: 1000 });
   });

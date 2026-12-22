@@ -1,6 +1,7 @@
 export { PlanIcon, type PlanIconName } from '../icons/planIcons';
 export {
   boundsOf,
+  finiteFloor,
   fitTransform,
   floorBounds,
   labelPoint,
