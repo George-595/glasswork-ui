@@ -119,7 +119,7 @@ export const RULES = [
     files: CODE,
     // a toast is not reopened, and its swipe-out follows the finger
     skip: (f) => f === 'packages/ui/src/components/toast.tsx',
-    test: (line) => /data-(ending-style|closed):animate-/.test(line),
+    test: (line) => /data-(ending-style|closed):(\S+:)?animate-(?!none)/.test(line),
   },
   {
     id: 'fixtures-are-seeded',
