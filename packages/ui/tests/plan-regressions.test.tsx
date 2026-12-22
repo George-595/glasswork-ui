@@ -236,13 +236,24 @@ describe('undo', () => {
 
   it('takes back a device move, the last thing done', () => {
     const moves: PlanPoint[] = [];
-    render(<Held markers={[lamp]} onMarkerMove={(_id, p) => moves.push(p)} />);
+    function Devices() {
+      const [markers, set] = useState([lamp]);
+      return (
+        <Held
+          markers={markers}
+          onMarkerMove={(_id, p) => {
+            moves.push(p);
+            set([{ ...lamp, ...p }]);
+          }}
+        />
+      );
+    }
+    render(<Devices />);
     choose(0, 'area:left');
     press('Move up');
     choose(0, 'marker:lamp');
     press('Move right');
     press('Move right');
-    // two quick nudges both count, though the parent has not moved the marker yet
     expect(moves.map((p) => p.x)).toEqual([2050, 2100]);
     key(surface(), 'z', { ctrlKey: true });
     expect(moves.at(-1)).toEqual({ x: 2050, y: 1000 });
@@ -270,8 +281,8 @@ describe('undo', () => {
 });
 
 describe('a parent that is slow', () => {
-  it('gets both of two quick nudges', () => {
-    const changed = vi.fn<(f: PlanFloor) => void>();
+  it('gets both of two quick nudges while it saves', () => {
+    const changed = vi.fn<(f: PlanFloor) => Promise<void>>(() => new Promise(() => {}));
     render(<PlanEditor label="E" floor={twoRooms()} areaChoices={[]} onChange={changed} />);
     choose(0, 'area:left');
     press('Move up');
@@ -390,5 +401,168 @@ describe('the form and the keys', () => {
     render(<Held />);
     const hint = document.getElementById(surface().getAttribute('aria-describedby') ?? '');
     expect(hint?.textContent).toContain('Arrow keys move it');
+  });
+});
+
+describe('the props are the truth', () => {
+  const nudge = (item: string, button_ = 'Move up') => {
+    choose(0, item);
+    press(button_);
+  };
+  const left = (f: PlanFloor) => f.areas[0]?.outline[0]?.y;
+
+  it('a refused change does not ride along with the next', () => {
+    let held!: PlanFloor;
+    function Refuses() {
+      const [floor, set] = useState(twoRooms);
+      useEffect(() => {
+        held = floor;
+      }, [floor]);
+      return (
+        <PlanEditor
+          label="E"
+          floor={floor}
+          areaChoices={[]}
+          onChange={(next) => left(next) === 0 && set(next)}
+        />
+      );
+    }
+    render(<Refuses />);
+    nudge('area:left');
+    nudge('opening:door-1');
+    expect([left(held), held.openings[0]?.offset]).toEqual([0, 2050]);
+  });
+
+  it('a failed save is said, dropped from undo and not built on', async () => {
+    const saves: { floor: PlanFloor; fail: () => void }[] = [];
+    const save = (floor: PlanFloor) =>
+      new Promise<void>((_yes, no) => {
+        saves.push({ floor, fail: () => no(new Error('offline')) });
+      });
+    render(<PlanEditor label="E" floor={twoRooms()} areaChoices={[]} onChange={save} />);
+    nudge('area:left');
+    await act(async () => saves[0]?.fail());
+    expect(host.textContent).toContain('That change was not saved.');
+    expect(button('Undo').disabled).toBe(true);
+    nudge('opening:door-1');
+    expect(left(saves[1]?.floor as PlanFloor)).toBe(0);
+  });
+
+  it('a late copy of an earlier save does not undo a later one', () => {
+    const changed = vi.fn<(f: PlanFloor) => Promise<void>>(() => new Promise(() => {}));
+    const view = (floor: PlanFloor) => (
+      <PlanEditor label="E" floor={floor} areaChoices={[]} onChange={changed} />
+    );
+    render(view(twoRooms()));
+    nudge('area:left');
+    press('Move up');
+    render(view(structuredClone(changed.mock.calls[0]?.[0] as PlanFloor)));
+    press('Move up');
+    expect(left(changed.mock.lastCall?.[0] as PlanFloor)).toBe(150);
+  });
+
+  it('a refused device move is asked again from where the device is', () => {
+    const move = vi.fn<(id: string, p: PlanPoint) => void>();
+    render(<Held markers={[lamp]} onMarkerMove={move} />);
+    nudge('marker:lamp', 'Move right');
+    press('Move right');
+    expect(move.mock.calls.map((c) => c[1].x)).toEqual([2050, 2050]);
+  });
+
+  it('undo follows a parent that snaps', () => {
+    let held!: PlanFloor;
+    const snap = (f: PlanFloor): PlanFloor => ({
+      ...f,
+      areas: f.areas.map((a) => ({
+        ...a,
+        outline: a.outline.map((p) => ({ x: p.x, y: Math.ceil(p.y / 200) * 200 })),
+      })),
+    });
+    function Snaps() {
+      const [floor, set] = useState(twoRooms);
+      useEffect(() => {
+        held = floor;
+      }, [floor]);
+      return <PlanEditor label="E" floor={floor} areaChoices={[]} onChange={(f) => set(snap(f))} />;
+    }
+    render(<Snaps />);
+    nudge('area:left');
+    expect(left(held)).toBe(200);
+    press('Undo');
+    expect(left(held)).toBe(0);
+  });
+});
+
+describe('more on undo, limits and the mouse', () => {
+  const typeName = (value: string) =>
+    act(() => {
+      const input = [...host.querySelectorAll('input')].find((i) => i.maxLength === 60);
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+      input?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+  it('a typed name is one step', () => {
+    render(<Held />);
+    choose(0, 'area:left');
+    press('Move up');
+    for (const name of ['Studyi', 'Studyin', 'Studying']) typeName(name);
+    press('Undo');
+    expect([now.areas[0]?.label, now.areas[0]?.outline[0]?.y]).toEqual(['Study', 50]);
+    press('Undo');
+    expect(now.areas[0]?.outline[0]?.y).toBe(0);
+  });
+
+  it('undo never brings back a door without its wall', () => {
+    render(<Held />);
+    choose(0, 'opening:door-1');
+    press('Delete opening');
+    act(() => outside((f) => ({ ...f, walls: f.walls.filter((w) => w.id !== 'mid') })));
+    press('Undo');
+    expect(now.openings).toHaveLength(0);
+    expect(host.textContent).toContain('has gone, so it was not put back.');
+    expect(button('Undo').disabled).toBe(true);
+  });
+
+  it('an imported wall outside the limits still moves, and comes back by undo', () => {
+    function Imported() {
+      const [floor, set] = useState(() => {
+        const f = twoRooms();
+        return { ...f, walls: f.walls.map((w) => ({ ...w, thickness: 40 })) };
+      });
+      useEffect(() => {
+        now = floor;
+      }, [floor]);
+      return <PlanEditor label="E" floor={floor} areaChoices={[]} onChange={set} />;
+    }
+    render(<Imported />);
+    moveItem('wall:east', 'Move right');
+    expect(now.walls[1]?.a.x).toBe(8050);
+    press('Delete wall');
+    press('Undo');
+    expect(now.walls).toHaveLength(5);
+  });
+  const moveItem = (item: string, name: string) => {
+    choose(0, item);
+    press(name);
+  };
+
+  it('a mouse drags the wall of a selected room, and pans across a marker', () => {
+    render(<Held markers={[lamp]} />);
+    choose(0, 'area:left');
+    const from = planToScreen(fit, { x: 2000, y: 40 });
+    pointer(surface(), 'pointerdown', from.x, from.y);
+    pointer(surface(), 'pointermove', from.x, from.y - 500 * fit.scale);
+    pointer(surface(), 'pointerup', from.x, from.y - 500 * fit.scale);
+    expect(now.walls[0]?.a.y).toBe(500);
+    const captured = vi.fn<(id: number) => void>();
+    surface().setPointerCapture = captured;
+    const at = () => Number.parseFloat(chip().style.left);
+    const start = at();
+    pointer(surface(), 'pointerdown', 5, 5);
+    pointer(surface(), 'pointerout', 20, 5, { relatedTarget: chip() });
+    expect(captured).toHaveBeenCalledWith(1);
+    pointer(surface(), 'pointermove', 45, 5);
+    pointer(surface(), 'pointerup', 45, 5);
+    expect(at() - start).toBeCloseTo(40);
   });
 });
