@@ -7,15 +7,19 @@ import { LIGHT_MIN } from '../src/plan/scene/shaders';
 
 const TONES = ['brand-soft', 'info-soft', 'success-soft', 'warning-soft', 'danger-soft'] as const;
 
+const channels = (colour: string) =>
+  [1, 3, 5].map((i) => Number.parseInt(colour.slice(i, i + 2), 16));
+const hex = (values: number[]) =>
+  `#${values.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')}`;
+
 /** An opaque #rrggbb as the shader lights it: each channel by the factor. */
-const lit = (colour: string, light: number) =>
-  `#${[1, 3, 5]
-    .map((i) =>
-      Math.round(Number.parseInt(colour.slice(i, i + 2), 16) * light)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
+const lit = (colour: string, light: number) => hex(channels(colour).map((n) => n * light));
+
+/** `over` at an opacity on an opaque ground. */
+const mix = (ground: string, over: string, alpha: number) => {
+  const top = channels(over);
+  return hex(channels(ground).map((n, i) => n + ((top[i] ?? 0) - n) * alpha));
+};
 
 /** The lowest contrast of an ink over any of the grounds. */
 const least = (on: readonly string[], ink: string) => Math.min(...on.map((c) => contrast(ink, c)));
@@ -49,11 +53,8 @@ describe.each(Object.entries(THEMES))('the plan in %s', (_name, theme) => {
   });
 
   it('shows a cone’s edge over its own wash at 3:1', () => {
-    const washed = floor.map((c) => {
-      const cone = roles[PLAN_PAINT.cone];
-      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(cone.slice(i, i + 2), 16));
-      return flatten([c, `rgba(${r}, ${g}, ${b}, ${CONE_WASH})`]);
-    });
+    const cone = roles[PLAN_PAINT.cone];
+    const washed = floor.map((ground) => mix(ground, cone, CONE_WASH));
     expect(least(washed, roles[PLAN_PAINT.cone])).toBeGreaterThanOrEqual(3);
   });
 
