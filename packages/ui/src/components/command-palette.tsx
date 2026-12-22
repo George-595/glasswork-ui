@@ -184,7 +184,7 @@ export function CommandPalette({
 
   return (
     <DialogRoot open={open} onOpenChange={(next) => onOpenChange(next)}>
-      <DialogBackdrop className="ui-palette-overlay fixed inset-0 z-50 bg-(--scrim) motion-safe:data-ending-style:animate-[ui-fade-out_0.15s_ease-out] motion-safe:data-open:animate-[ui-fade-in_0.15s_ease-out]" />
+      <DialogBackdrop className="ui-palette-overlay fixed inset-0 z-50 bg-(--scrim) transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
       <DialogContent
         finalFocus={() => {
           const back = opener;

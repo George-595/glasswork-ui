@@ -113,6 +113,15 @@ export const RULES = [
     test: (line) => /font-size:\s*var\(--t-|text-\[var\(--t-/.test(line),
   },
   {
+    id: 'exits-are-transitions',
+    why: 'a keyframe exit starts from its first frame, so a panel closed while opening jumps fully open first: use transition-* with data-starting-style / data-ending-style values (see sheet.tsx)',
+    dirs: ['packages/ui/src', 'base-app/src'],
+    files: CODE,
+    // a toast is not reopened, and its swipe-out follows the finger
+    skip: (f) => f === 'packages/ui/src/components/toast.tsx',
+    test: (line) => /data-(ending-style|closed):animate-/.test(line),
+  },
+  {
     id: 'fixtures-are-seeded',
     why: 'fixtures are seeded and anchored to FAKE_NOW: no Date.now() or Math.random()',
     dirs: ['base-app/fixtures'],

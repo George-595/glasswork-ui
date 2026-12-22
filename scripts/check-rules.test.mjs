@@ -23,6 +23,10 @@ const plant = {
   ],
   'skin-is-css': ['base-app/src/pages/home/e.tsx', 'const skin = useDocumentSkin();\n'],
   'type-tokens-are-shorthands': ['packages/ui/src/f.css', '.x { font-size: var(--t-body); }\n'],
+  'exits-are-transitions': [
+    'packages/ui/src/y.tsx',
+    "const c = 'data-ending-style:animate-[ui-out_0.2s]';\n",
+  ],
   'fixtures-are-seeded': ['base-app/fixtures/g.ts', 'const now = Date.now();\n'],
   'actions-through-the-typed-client': [
     'base-app/src/pages/home/k.ts',
