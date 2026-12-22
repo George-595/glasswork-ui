@@ -25,8 +25,8 @@ import { Button } from './button';
    (the Take out button of a scan-out sheet); the person taps the field they want. With a
    mouse or keyboard the first control is focused.
 
-   It slides on a transform only and the slide stops under
-   prefers-reduced-motion. Glass: the panel is the raised glass material (the one
+   It slides on a transition, never keyframes: closed halfway in, it turns round from where it
+   is instead of jumping fully open first. The slide stops under prefers-reduced-motion. Glass: the panel is the raised glass material (the one
    backdrop blur, glass-chrome) over a scrim that only dims, so an open sheet costs one
    blur pass rather than two full-screen ones. Solid under reduced transparency, and on a
    low-power device (glass.css: <html data-power="low">). */
@@ -60,9 +60,10 @@ export interface SheetProps {
 const SIDE: Record<SheetSide, string> = {
   // full-height sides clear the notch, status bar and home bar (viewport-fit=cover)
   right:
-    'inset-y-0 right-0 h-full w-[min(26rem,100vw)] border-l pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))]',
-  left: 'inset-y-0 left-0 h-full w-[min(26rem,100vw)] border-r pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))]',
-  bottom: 'inset-x-0 bottom-0 max-h-[85vh] w-full rounded-t-lg border-t',
+    'inset-y-0 right-0 data-ending-style:translate-x-full data-starting-style:translate-x-full h-full w-[min(26rem,100vw)] border-l pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))]',
+  left: 'inset-y-0 left-0 data-ending-style:-translate-x-full data-starting-style:-translate-x-full h-full w-[min(26rem,100vw)] border-r pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))]',
+  bottom:
+    'inset-x-0 bottom-0 data-ending-style:translate-y-full data-starting-style:translate-y-full max-h-[85vh] w-full rounded-t-lg border-t',
 };
 
 export function Sheet({
@@ -112,7 +113,7 @@ export function Sheet({
   }, [panel, stickyFooter]);
   return (
     <DialogRoot open={open} onOpenChange={(next) => onOpenChange(next)}>
-      <DialogBackdrop className="ui-sheet-overlay fixed inset-0 z-50 bg-scrim motion-safe:data-ending-style:animate-[ui-fade-out_var(--dur-drawer-out)_var(--ease-drawer)] motion-safe:data-open:animate-[ui-fade-in_var(--dur-drawer-in)_var(--ease-drawer)]" />
+      <DialogBackdrop className="ui-sheet-overlay fixed inset-0 z-50 bg-scrim transition-opacity duration-(--dur-drawer-in) ease-(--ease-drawer) data-ending-style:opacity-0 data-ending-style:duration-(--dur-drawer-out) data-starting-style:opacity-0 motion-reduce:transition-none" />
       <DialogContent
         ref={setContent}
         data-side={side}
@@ -127,15 +128,11 @@ export function Sheet({
           'ui-sheet fixed z-50 m-0 box-border flex max-w-none flex-col gap-4 overflow-y-auto border-solid border-border bg-overlay p-6 text-fg glass-chrome',
           '[box-shadow:var(--elev-3)] focus-visible:outline-none',
           'scroll-pb-[calc(var(--ui-sheet-footer-h,0px)+8px)]',
-          'motion-safe:data-ending-style:animate-(--ui-sheet-out) motion-safe:data-open:animate-(--ui-sheet-in)',
+          'transition-[translate] duration-(--dur-drawer-in) ease-(--ease-drawer) data-ending-style:duration-(--dur-drawer-out) motion-reduce:transition-none',
           SIDE[side],
           fill && side === 'bottom' && 'h-[85dvh]',
           className,
         )}
-        style={{
-          ['--ui-sheet-in' as string]: `ui-sheet-in-${side} var(--dur-drawer-in) var(--ease-drawer)`,
-          ['--ui-sheet-out' as string]: `ui-sheet-out-${side} var(--dur-drawer-out) var(--ease-drawer)`,
-        }}
       >
         <div className="ui-sheet-header flex flex-col gap-1.5 pr-8">
           <DialogTitle className="ui-sheet-title m-0 font-sans text-[15px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg">

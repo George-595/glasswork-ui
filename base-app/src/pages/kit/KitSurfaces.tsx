@@ -319,7 +319,9 @@ export function OverlaysSection() {
   const [dialog, setDialog] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [prompt, setPrompt] = useState(false);
-  const [sheet, setSheet] = useState<SheetSide | null>(null);
+  const [sheet, setSheet] = useState(false);
+  // kept while the sheet closes, so it leaves by the edge it came from
+  const [side, setSide] = useState<SheetSide>('right');
   const [tour, setTour] = useState(false);
 
   return (
@@ -397,19 +399,26 @@ export function OverlaysSection() {
 
       <KitBlock title="Sheets" note="A panel from the edge: right, left or bottom.">
         <Cluster gap={3}>
-          {SHEET_SIDES.map((side) => (
-            <Button key={side} variant="outline" onClick={() => setSheet(side)}>
-              From the {side}
+          {SHEET_SIDES.map((from) => (
+            <Button
+              key={from}
+              variant="outline"
+              onClick={() => {
+                setSide(from);
+                setSheet(true);
+              }}
+            >
+              From the {from}
             </Button>
           ))}
         </Cluster>
         <Sheet
-          open={sheet !== null}
-          onOpenChange={(open) => !open && setSheet(null)}
-          side={sheet ?? 'right'}
+          open={sheet}
+          onOpenChange={setSheet}
+          side={side}
           title="Filters"
           description="Narrow the list by status and date."
-          footer={<Button onClick={() => setSheet(null)}>Apply filters</Button>}
+          footer={<Button onClick={() => setSheet(false)}>Apply filters</Button>}
         >
           <Text size="small" tone="muted">
             Sheets suit longer forms and details that need the page behind them kept in view.
