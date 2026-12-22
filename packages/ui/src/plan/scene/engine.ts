@@ -2,6 +2,7 @@
    passes (opaque, then see-through with depth writes off), the camera and its controls, and a
    frame only when something changed. PlanScene fetches it with import(), so none of this is in a
    server render or a first load. */
+import { type MarkerSpot, parkOutside } from '../park';
 import type { PlanMarker, PlanModel, PlanPoint } from '../types';
 import { applyChange, applyCommand, bindControls, type Command } from './controls';
 import {
@@ -27,22 +28,6 @@ export type Rgba = readonly [number, number, number, number];
 const REVEAL_MARGIN = 32;
 
 const inside = (n: number, length: number) => n >= REVEAL_MARGIN && n <= length - REVEAL_MARGIN;
-
-/** Half a marker's button: how far inside the box one that is out of view waits, CSS px. */
-const PARKED = 16;
-
-export interface MarkerSpot extends PlanPoint {
-  /** Out of view: parked at the nearest edge, to be drawn unseen. */
-  outside?: boolean;
-}
-
-/** A button left far outside the box would make the browser scroll the whole page after it when
-    it is focused (and the scene, scrolled away, would give its context up). */
-function park(at: PlanPoint | null, width: number, height: number): MarkerSpot | null {
-  if (!at || (at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height)) return at;
-  const within = (n: number, length: number) => Math.min(length - PARKED, Math.max(PARKED, n));
-  return { x: within(at.x, width), y: within(at.y, height), outside: true };
-}
 
 /** A toolbar button's change to the view, eased over this long (a jump under reduced motion). */
 export const EASE_MS = 250;
@@ -221,7 +206,14 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
     paint(gl, parts, mesh, matrix);
     const spot = projector(matrix);
     const { width, height } = size;
-    onFrame((marker) => park(spot(marker), width, height));
+    const floorShown = shownFloors(model, view).some((s) => s.floor.id === view.floorId);
+    // one on the floor looked at keeps its button, and its place in the tab order, even when it
+    // is out of view or behind the camera
+    onFrame((marker) =>
+      floorShown && marker.floorId === view.floorId
+        ? parkOutside(spot(marker), width, height)
+        : null,
+    );
     return more;
   };
 

@@ -20,6 +20,7 @@ import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } fr
 import { areaName, PlanDrawing, PlanLabels } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import { PlanZoomBar } from './PlanZoomBar';
+import { parkOutside } from './park';
 import type { PlanFloor, PlanModel, PlanPoint, PlanTraces } from './types';
 import { usePanZoom } from './usePanZoom';
 
@@ -188,7 +189,7 @@ export function PlanView({
         <PlanMarkers
           label={label}
           markers={markers}
-          project={(m) => planToScreen(t, m)}
+          project={(m) => parkOutside(planToScreen(t, m), width, height)}
           onMarkerPress={onMarkerPress}
           selectedMarkerId={selectedMarkerId}
           className={picking ? '[&_button]:pointer-events-none' : undefined}

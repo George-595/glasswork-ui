@@ -9,13 +9,14 @@ import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
 import { spreadMarkers } from './geometry';
-import type { PlanMarker, PlanPoint, PlanTone } from './types';
+import type { MarkerSpot } from './park';
+import type { PlanMarker, PlanTone } from './types';
 
 export interface PlanMarkersProps {
   markers: readonly PlanMarker[];
   /** Where a marker sits, in CSS px from the layer's top left; null when it is not to be shown
       (behind the camera, on another floor). Called on every render. */
-  project: (marker: PlanMarker) => PlanPoint | null;
+  project: (marker: PlanMarker) => MarkerSpot | null;
   /** Names the group of buttons. */
   label: string;
   onMarkerPress?: (id: string) => void;
@@ -111,12 +112,15 @@ export function PlanMarkers({
     const at = project(marker);
     return at && Number.isFinite(at.x) && Number.isFinite(at.y) ? [{ marker, at }] : [];
   });
-  // 40 px apart with a mouse; a finger's 48 px targets must not overlap
-  const places = spreadMarkers(
-    shown.map((s) => s.at),
+  // 40 px apart with a mouse; a finger's 48 px targets must not overlap. A parked marker is not
+  // seen, so it pushes nothing around
+  const seen = shown.filter((s) => !s.at.outside);
+  const spread = spreadMarkers(
+    seen.map((s) => s.at),
     touch ? 50 : 40,
     24,
   );
+  const places = new Map(seen.map((s, i) => [s.marker.id, spread[i]]));
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls; these are a layer of buttons over a drawing
     <div
@@ -127,8 +131,8 @@ export function PlanMarkers({
         className,
       )}
     >
-      {shown.map(({ marker, at }, i) => {
-        const place = places[i] ?? at;
+      {shown.map(({ marker, at }) => {
+        const place = places.get(marker.id) ?? at;
         const extra = buttonProps?.(marker);
         const selected = marker.id === selectedMarkerId;
         const unsure = marker.approximate || marker.suggested;
@@ -159,6 +163,8 @@ export function PlanMarkers({
               'focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]',
               selected && 'z-[1] outline-3 outline-solid outline-link',
               extra?.className,
+              // out of view: no sign of it, and no press, until focus brings it in
+              at.outside && 'pointer-events-none opacity-0 focus-visible:opacity-100',
             )}
           >
             <span

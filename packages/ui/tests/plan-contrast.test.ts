@@ -47,6 +47,15 @@ describe.each(Object.entries(THEMES))('the plan in %s', (_name, theme) => {
     expect(least([...floor, ...toned], roles[ink])).toBeGreaterThanOrEqual(3);
   });
 
+  // a toned door lies on a floor; a toned window's lines lie beside its wall, on floor or page
+  it.each(['brand', 'info', 'success', 'warning', 'danger'] as const)(
+    'shows the %s tone of a door or window at 3:1 on every floor and on the page',
+    (tone) => {
+      const page = [roles.canvas, flatten([roles.canvas, backdropPeak]), ...cards];
+      expect(least([...floor, ...toned, ...page], roles[tone])).toBeGreaterThanOrEqual(3);
+    },
+  );
+
   it('shows the outline on the page at 3:1, so a room with no wall has an edge', () => {
     const page = [roles.canvas, flatten([roles.canvas, backdropPeak]), ...cards];
     expect(least(page, roles[PLAN_PAINT.outline])).toBeGreaterThanOrEqual(3);

@@ -18,8 +18,9 @@ import { useWebGlClaim, useWebGlOwner } from '../effects/webglGuard';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
 import { PlanMarkers } from './PlanMarkers';
+import type { MarkerSpot } from './park';
 import type { Command } from './scene/controls';
-import type { MarkerSpot, PlanSceneEngine, Rgba } from './scene/engine';
+import type { PlanSceneEngine, Rgba } from './scene/engine';
 import { drawableModel, hasSomething } from './scene/finite';
 import type { Orbit } from './scene/math';
 import { PALETTE_ROLES } from './scene/palette';
@@ -265,10 +266,6 @@ export function PlanScene({
                 onMarkerPress={onMarkerPress}
                 selectedMarkerId={selectedMarkerId}
                 buttonProps={(marker) => ({
-                  // out of view: no sign of it, and no press, until focus brings it in
-                  className: project(marker)?.outside
-                    ? 'pointer-events-none opacity-0 focus-visible:opacity-100'
-                    : undefined,
                   // keyboard focus only: a press must not move the button from under the pointer
                   onFocus: (e) => {
                     if (e.currentTarget.matches(':focus-visible')) engine?.reveal(marker);

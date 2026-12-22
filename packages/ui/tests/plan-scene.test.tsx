@@ -408,7 +408,10 @@ it('brings a marker focused outside the box into it (WCAG 2.4.11)', async () => 
   // parked inside the box, so focusing it cannot scroll the page, and unseen until then
   expect(at()).toBeGreaterThanOrEqual(16);
   expect(at()).toBeLessThanOrEqual(784);
-  expect(button('Lamp')?.className).toContain('opacity-0');
+  expect(button('Lamp')?.className.split(' ')).toEqual(
+    expect.arrayContaining(['opacity-0', 'pointer-events-none']),
+  );
+  expect(button('Lamp')?.className.split(' ')).not.toContain('pointer-events-auto');
   await act(async () => button('Lamp')?.focus());
   await settle();
   expect(at()).toBeGreaterThan(32);

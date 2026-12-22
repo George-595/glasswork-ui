@@ -1,6 +1,7 @@
 /* The plan as triangles: wall boxes between openings, area slabs, window panes, stairs as eight
    steps, view cones as fans. Pure. A vertex carries a palette slot, never a colour. Opaque
    triangles come first; what is see-through follows in ranges, each with its opacity. */
+import { coneArc } from '../cone';
 import { floorBounds, wallLength, wallQuad, wallSegments } from '../geometry';
 import { CONE_WASH, PLAN_PAINT } from '../paint';
 import type { PlanArea, PlanFloor, PlanMarker, PlanModel, PlanPoint, PlanTone } from '../types';
@@ -255,17 +256,12 @@ function walls(out: Builder, panes: Builder, floor: PlanFloor, lift: number, cut
   }
 }
 
-/** A view cone lying just above the floor: a light wash and one solid edge. Headings are
-    clockwise from plan +y. */
+/** A view cone lying just above the floor: a light wash and one solid edge. */
 function cone(out: Builder, edges: Builder, marker: PlanMarker, lift: number) {
-  if (!marker.cone || marker.heading === undefined) return;
-  const { fov, range } = marker.cone;
-  const start = marker.heading - fov / 2;
-  const steps = Math.max(2, Math.ceil(fov / 10));
-  const rim = (i: number): PlanPoint => {
-    const angle = (start + (fov * i) / steps) * (Math.PI / 180);
-    return { x: marker.x + Math.sin(angle) * range, y: marker.y + Math.cos(angle) * range };
-  };
+  const arc = coneArc(marker);
+  if (!arc) return;
+  const steps = arc.length - 1;
+  const rim = (i: number) => arc[i] as PlanPoint;
   const flat = (p: PlanPoint) => toWorld(p.x, p.y, 30, lift);
   for (let i = 0; i < steps; i++) {
     const [from, to] = [rim(i), rim(i + 1)];

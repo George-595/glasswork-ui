@@ -2,6 +2,7 @@
    are hidden from assistive tech: the view lists areas in words, the editor in its side form. */
 import { cssVar } from '@apps/colors';
 import { useId } from 'react';
+import { coneArc } from './cone';
 import {
   labelPoint,
   type PlanTransform,
@@ -75,14 +76,16 @@ function OpeningShape({ t, wall, o }: { t: PlanTransform; wall: PlanWall; o: Pla
   const n = { x: -d.y, y: d.x };
   const stroke = o.tone && o.tone !== 'neutral' ? cssVar(o.tone) : undefined;
   if (o.kind === 'window') {
-    const q = wall.thickness / 3;
-    const lines = [q, -q].map((side) =>
+    const along = (offset: number) =>
       path(
         t,
-        [hinge, end].map((p) => ({ x: p.x + n.x * side, y: p.y + n.y * side })),
+        [hinge, end].map((p) => ({ x: p.x + n.x * offset, y: p.y + n.y * offset })),
         false,
-      ),
-    );
+      );
+    const q = wall.thickness / 3;
+    const lines = [q, -q].map(along);
+    // 3 px past each face of the wall: on the floor or the page, which a tone reads against
+    const beside = wall.thickness / 2 + 3 / t.scale;
     return (
       <g data-opening={o.id} strokeLinecap="square">
         {/* the glass is pale, so each line lies on a wider one in the wall's ink */}
@@ -96,8 +99,15 @@ function OpeningShape({ t, wall, o }: { t: PlanTransform; wall: PlanWall; o: Pla
           />
         ))}
         {lines.map((line) => (
-          <path key={line} d={line} stroke={stroke ?? cssVar(PLAN_PAINT.glass)} strokeWidth={2} />
+          <path key={line} d={line} stroke={cssVar(PLAN_PAINT.glass)} strokeWidth={2} />
         ))}
+        {/* a tone never lies on the wall's ink, where it would not show */}
+        {stroke &&
+          [beside, -beside]
+            .map(along)
+            .map((line) => (
+              <path key={line} data-tone="" d={line} stroke={stroke} strokeWidth={3} />
+            ))}
       </g>
     );
   }
@@ -128,14 +138,8 @@ function OpeningShape({ t, wall, o }: { t: PlanTransform; wall: PlanWall; o: Pla
 
 /** A view cone: heading in degrees clockwise from plan +y. */
 function cone(t: PlanTransform, m: PlanMarker): string | null {
-  if (!m.cone || m.heading === undefined) return null;
-  const { fov, range } = m.cone;
-  const steps = Math.max(2, Math.ceil(fov / 10));
-  const arc = Array.from({ length: steps + 1 }, (_, i) => {
-    const a = (((m.heading ?? 0) - fov / 2 + (fov * i) / steps) * Math.PI) / 180;
-    return { x: m.x + Math.sin(a) * range, y: m.y + Math.cos(a) * range };
-  });
-  return path(t, [{ x: m.x, y: m.y }, ...arc]);
+  const arc = coneArc(m);
+  return arc && path(t, [{ x: m.x, y: m.y }, ...arc]);
 }
 
 export interface PlanDrawingProps {
