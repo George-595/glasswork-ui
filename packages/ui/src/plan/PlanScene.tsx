@@ -110,7 +110,9 @@ export function PlanScene({
 }: PlanSceneProps) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const slotRef = useRef<HTMLDivElement>(null);
-  const orbitRef = useRef<Orbit | null>(null);
+  // the camera as last left, and the floor and stack it was looking at: stale for any other
+  const kept = useRef<{ view: string; orbit: Orbit | null }>({ view: '', orbit: null });
+  const viewRef = useRef('');
   const reducedRef = useRef(true);
   const reduced = useReducedMotion();
   const [engine, setEngine] = useState<PlanSceneEngine | null>(null);
@@ -160,7 +162,7 @@ export function PlanScene({
           coarse,
           lowPower: weakDevice(coarse),
           reducedMotion: () => reducedRef.current,
-          orbit: orbitRef.current,
+          orbit: kept.current.view === viewRef.current ? kept.current.orbit : null,
           onFrame: (frame) => setProject(() => frame),
           onLost: () => setFailure('context_lost'),
           onRestored: () => {
@@ -196,7 +198,7 @@ export function PlanScene({
         teardown = () => {
           watcher.disconnect();
           scheme?.removeEventListener?.('change', recolour);
-          orbitRef.current = next.orbit();
+          kept.current = { view: viewRef.current, orbit: next.orbit() };
           next.destroy();
           setEngine(null);
         };
@@ -211,13 +213,8 @@ export function PlanScene({
     };
   }, [owned, epoch]);
 
-  // a view kept from before belongs to the floor it was looking at
   useEffect(() => {
-    void [floorId, stack];
-    orbitRef.current = null;
-  }, [floorId, stack]);
-
-  useEffect(() => {
+    viewRef.current = `${stack} ${floorId}`;
     engine?.setScene(model, { floorId, stack, cut });
   }, [engine, model, floorId, stack, cut]);
 
