@@ -156,19 +156,30 @@ export function viewProjection(orbit: Orbit, width: number, height: number): Mat
   );
 }
 
-/** The default view of a box: its centre, far enough that it fits a viewport of this shape. */
+/** The default view of a box: looking at its centre from just far enough that every corner is
+    on a viewport of this shape. */
 export function fitOrbit(bounds: Bounds3, aspect = 1): Orbit {
   const { min, max } = bounds;
   const target: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
-  const radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2;
-  const half = Math.min(rad(FOV_Y) / 2, Math.atan(Math.tan(rad(FOV_Y) / 2) * aspect));
-  // a building is wider than it is tall, so its bounding sphere is generous: 0.95 of it fits
-  return clampOrbit({
-    yaw: DEFAULT_YAW,
-    pitch: DEFAULT_PITCH,
-    distance: (radius / Math.sin(half)) * 0.95,
-    target,
-  });
+  const orbit = { yaw: DEFAULT_YAW, pitch: DEFAULT_PITCH, distance: 1, target };
+  const back = unit(sub(eyeOf(orbit), target));
+  const right = unit(cross([0, 1, 0], back));
+  const up = cross(back, right);
+  const tall = Math.tan(rad(FOV_Y) / 2);
+  let distance = 0;
+  for (let corner = 0; corner < 8; corner++) {
+    const from = sub(
+      [corner & 1 ? max[0] : min[0], corner & 2 ? max[1] : min[1], corner & 4 ? max[2] : min[2]],
+      target,
+    );
+    const needed = Math.max(
+      Math.abs(dot(right, from)) / (tall * aspect),
+      Math.abs(dot(up, from)) / tall,
+    );
+    distance = Math.max(distance, dot(back, from) + needed);
+  }
+  // a little air round the building, for the markers on its edge
+  return clampOrbit({ ...orbit, distance: distance * 1.08 });
 }
 
 /** `t` (0 to 1) of the way from one view to another, the short way round. */

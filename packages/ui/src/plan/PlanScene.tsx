@@ -1,26 +1,263 @@
-/* K3 fills this component. */
-import type { ReactNode } from 'react';
-import { Notice } from '../components/notice';
-import type { PlanModel } from './types';
+/* PlanScene — the plan in 3D, on bare WebGL. The markers are the 2D plan's own buttons, the
+   toolbar does everything a drag does, and wherever 3D cannot be drawn (no WebGL, the page's one
+   context held by another stage, the context lost, a colour role that cannot be read) the
+   `fallback` shows instead: pass the 2D plan.
+
+     <PlanScene model={model} floorId="ground" label="Ground floor in 3D"
+       fallback={<PlanView model={model} floorId="ground" label="Ground floor" />} />
+
+   The engine (scene/) is fetched when the scene first draws, never on the server. */
+import { cssVar } from '@apps/colors';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Toolbar, type ToolbarItem } from '../components/toolbar';
+import { computedColor, parseCssColor } from '../effects/cssColor';
+import { isLowPower, judgePower, readPowerSignals } from '../effects/lowPower';
+import { useReducedMotion } from '../effects/useReducedMotion';
+import { useWebGlClaim, useWebGlOwner } from '../effects/webglGuard';
+import { cn } from '../lib/cn';
+import { COARSE_POINTER } from '../lib/touch';
+import { PlanMarkers } from './PlanMarkers';
+import type { Command } from './scene/controls';
+import type { PlanSceneEngine, Rgba } from './scene/engine';
+import type { Orbit } from './scene/math';
+import { PALETTE_ROLES } from './scene/palette';
+import type { PlanMarker, PlanModel, PlanPoint } from './types';
 
 export interface PlanSceneProps {
   model: PlanModel;
   floorId: string;
   label: string;
+  /** 'focus' (default): this floor and those below it, faded. 'all': every floor, spread apart. */
   stack?: 'focus' | 'all';
+  /** Cut walls at 1.5 m, to see into the rooms. Default true. */
   cut?: boolean;
   onMarkerPress?: (id: string) => void;
   selectedMarkerId?: string | null;
+  /** Shown until the scene has drawn, and whenever it cannot: the 2D plan. */
   fallback: ReactNode;
-  onFallback?: (why: 'no_webgl' | 'context_busy' | 'context_lost' | 'no_colours') => void;
+  onFallback?: (why: PlanSceneFallback) => void;
   className?: string;
 }
 
-export function PlanScene({ label, fallback, className }: PlanSceneProps) {
+export type PlanSceneFallback = 'no_webgl' | 'context_busy' | 'context_lost' | 'no_colours';
+
+type Project = (marker: PlanMarker) => PlanPoint | null;
+
+const TOOLS: readonly (ToolbarItem & { id: Command | 'reset' })[] = [
+  { type: 'button', id: 'turn-left', label: 'Turn left', icon: 'rotate-ccw' },
+  { type: 'button', id: 'turn-right', label: 'Turn right', icon: 'rotate-cw' },
+  { type: 'button', id: 'tilt-up', label: 'Tilt up', icon: 'chevron-up' },
+  { type: 'button', id: 'tilt-down', label: 'Tilt down', icon: 'chevron-down' },
+  { type: 'button', id: 'zoom-in', label: 'Zoom in', icon: 'zoom-in' },
+  { type: 'button', id: 'zoom-out', label: 'Zoom out', icon: 'zoom-out' },
+  { type: 'button', id: 'reset', label: 'Reset view', icon: 'maximize' },
+];
+
+const coarsePointer = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia(COARSE_POINTER).matches;
+
+/** The kit calls every touch screen low power. Here a touch screen has its own, gentler cap, so
+    it counts as low power only when something else about it does. */
+function weakDevice(coarse: boolean): boolean {
+  if (!isLowPower()) return false;
+  return !coarse || judgePower({ ...readPowerSignals(), coarsePointer: false });
+}
+
+/** The opacity of a computed colour: `rgba(r, g, b, a)` or `color(srgb r g b / a)`. */
+function opacityOf(computed: string): number {
+  const found = /(?:^rgba\([^,]+,[^,]+,[^,]+,|\/)\s*([\d.]+)(%?)\s*\)$/.exec(computed.trim());
+  return found ? Number(found[1]) / (found[2] ? 100 : 1) : 1;
+}
+
+/** Each slot's role as numbers, or null when one cannot be read: then there is no scene. */
+function readColours(host: Element): Rgba[] | null {
+  const out: Rgba[] = [];
+  for (const role of PALETTE_ROLES) {
+    const computed = computedColor(cssVar(role), host);
+    const rgb = parseCssColor(computed);
+    if (!rgb) return null;
+    out.push([...rgb, opacityOf(computed)]);
+  }
+  return out;
+}
+
+/** Whether the element is on screen. Without an observer it always is. */
+function useVisible(element: Element | null): boolean {
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver !== 'function');
+  useEffect(() => {
+    if (!element || typeof IntersectionObserver !== 'function') return;
+    const observer = new IntersectionObserver((entries) => {
+      const last = entries[entries.length - 1];
+      if (last) setVisible(last.isIntersecting);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return visible;
+}
+
+export function PlanScene({
+  model,
+  floorId,
+  label,
+  stack = 'focus',
+  cut = true,
+  onMarkerPress,
+  selectedMarkerId,
+  fallback,
+  onFallback,
+  className,
+}: PlanSceneProps) {
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const orbitRef = useRef<Orbit | null>(null);
+  const reducedRef = useRef(true);
+  const reduced = useReducedMotion();
+  const [engine, setEngine] = useState<PlanSceneEngine | null>(null);
+  const [failure, setFailure] = useState<PlanSceneFallback | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const description = useId();
+
+  const visible = useVisible(root);
+  // a scene that can never draw gives the context back to whoever else wants it
+  const hopeless = failure === 'no_webgl' || failure === 'no_colours';
+  const owned = useWebGlClaim('stage', visible && !hopeless);
+  const owner = useWebGlOwner();
+  // our claim goes ahead of the backdrop's, so only another stage can keep the context from us
+  const busy = visible && !hopeless && !owned && owner?.kind === 'stage';
+  const why = failure ?? (busy ? 'context_busy' : null);
+  // once drawn, the box stays while scrolled away, so nothing on the page moves
+  const shown = project !== null && why === null;
+
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
+
+  const report = useRef(onFallback);
+  useEffect(() => {
+    report.current = onFallback;
+  }, [onFallback]);
+  useEffect(() => {
+    if (why) report.current?.(why);
+  }, [why]);
+
+  // the engine: a fresh canvas each time (a lost or released context is not reused)
+  useEffect(() => {
+    const slot = slotRef.current;
+    if (!owned || !slot) return;
+    // which canvas this is: a restored context bumps it, to ask for a new one
+    slot.dataset.canvas = String(epoch);
+    setFailure((was) => (was === 'context_lost' ? null : was));
+    let gone = false;
+    let teardown: (() => void) | undefined;
+    import('./scene/engine').then(
+      ({ mountPlanScene }) => {
+        if (gone) return;
+        const coarse = coarsePointer();
+        const next = mountPlanScene({
+          slot,
+          coarse,
+          lowPower: weakDevice(coarse),
+          reducedMotion: () => reducedRef.current,
+          orbit: orbitRef.current,
+          onFrame: (frame) => setProject(() => frame),
+          onLost: () => setFailure('context_lost'),
+          onRestored: () => {
+            setFailure(null);
+            setEpoch((n) => n + 1);
+          },
+        });
+        if (!next) {
+          setFailure('no_webgl');
+          return;
+        }
+        const colours = readColours(slot);
+        if (!colours) {
+          next.destroy();
+          setFailure('no_colours');
+          return;
+        }
+        next.setPalette(colours);
+        // a theme or skin switch: read the roles again
+        const recolour = () => {
+          const read = readColours(slot);
+          if (read) next.setPalette(read);
+          else setFailure('no_colours');
+        };
+        const watcher = new MutationObserver(recolour);
+        watcher.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme', 'data-skin', 'class', 'style'],
+        });
+        const scheme = window.matchMedia?.('(prefers-color-scheme: dark)');
+        scheme?.addEventListener?.('change', recolour);
+        setEngine(next);
+        teardown = () => {
+          watcher.disconnect();
+          scheme?.removeEventListener?.('change', recolour);
+          orbitRef.current = next.orbit();
+          next.destroy();
+          setEngine(null);
+        };
+      },
+      () => {
+        if (!gone) setFailure('no_webgl');
+      },
+    );
+    return () => {
+      gone = true;
+      teardown?.();
+    };
+  }, [owned, epoch]);
+
+  useEffect(() => {
+    engine?.setScene(model, { floorId, stack, cut });
+  }, [engine, model, floorId, stack, cut]);
+
+  const floor = model.floors.find((f) => f.id === floorId);
   return (
-    <div className={className}>
-      <Notice aria-label={label}>The 3D plan is not available yet.</Notice>
-      {fallback}
+    <div ref={setRoot} className={cn('ui-plan-scene relative', className)}>
+      {!hopeless && (
+        // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls; this is a picture with its buttons
+        <div
+          role="group"
+          aria-label={label}
+          aria-describedby={description}
+          className={
+            shown
+              ? 'flex flex-col items-start gap-2'
+              : 'invisible absolute inset-x-0 top-0 h-0 overflow-hidden'
+          }
+        >
+          <span id={description} className="sr-only">
+            3D view{floor ? ` of ${floor.label}` : ''}. Turn, tilt and zoom with the buttons below,
+            or drag the picture.
+          </span>
+          <div className="relative aspect-4/3 max-h-[70dvh] min-h-60 w-full overflow-hidden rounded-lg border border-solid border-border-subtle bg-surface">
+            <div
+              ref={slotRef}
+              aria-hidden="true"
+              className="ui-plan-slot absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
+            />
+            {project && (
+              <PlanMarkers
+                markers={model.markers}
+                project={project}
+                label={`${label}: markers`}
+                onMarkerPress={onMarkerPress}
+                selectedMarkerId={selectedMarkerId}
+              />
+            )}
+          </div>
+          <Toolbar
+            label={`${label}: view`}
+            items={TOOLS}
+            onAction={(id) => engine?.command(id as Command | 'reset')}
+          />
+        </div>
+      )}
+      {!shown && fallback}
     </div>
   );
 }

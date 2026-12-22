@@ -9,13 +9,7 @@ export type Change =
   /** `factor` multiplies the distance: under 1 is closer. */
   | { type: 'zoom'; factor: number };
 
-export type Command =
-  | 'turn-left'
-  | 'turn-right'
-  | 'tilt-up'
-  | 'tilt-down'
-  | 'zoom-in'
-  | 'zoom-out';
+export type Command = 'turn-left' | 'turn-right' | 'tilt-up' | 'tilt-down' | 'zoom-in' | 'zoom-out';
 
 interface Pointer {
   id: number;
@@ -73,12 +67,7 @@ export function wheelChange(deltaY: number, deltaMode: number, ctrl = false): Ch
 }
 
 /** The camera after a change; `height` is the viewport's, so a pan follows the finger. */
-export function applyChange(
-  orbit: Orbit,
-  change: Change,
-  height: number,
-  limits?: Bounds3,
-): Orbit {
+export function applyChange(orbit: Orbit, change: Change, height: number, limits?: Bounds3): Orbit {
   if (change.type === 'zoom') {
     return clampOrbit({ ...orbit, distance: orbit.distance * change.factor }, limits);
   }
@@ -111,6 +100,9 @@ export function applyCommand(orbit: Orbit, command: Command, limits?: Bounds3): 
   return clampOrbit({ ...orbit, ...next }, limits);
 }
 
+/* the right button pans, so no menu opens over the picture */
+const noMenu = (event: Event) => event.preventDefault();
+
 /** Listen on the canvas's host. Returns the function that stops. */
 export function bindControls(element: HTMLElement, onChange: (change: Change) => void): () => void {
   let gesture: Gesture = [];
@@ -137,14 +129,13 @@ export function bindControls(element: HTMLElement, onChange: (change: Change) =>
     event.preventDefault();
     onChange(wheelChange(event.deltaY, event.deltaMode, event.ctrlKey));
   };
-  const menu = (event: Event) => event.preventDefault();
   element.addEventListener('pointerdown', down);
   element.addEventListener('pointermove', move);
   element.addEventListener('pointerup', up);
   element.addEventListener('pointercancel', up);
   element.addEventListener('lostpointercapture', up);
   element.addEventListener('wheel', wheel, { passive: false });
-  element.addEventListener('contextmenu', menu);
+  element.addEventListener('contextmenu', noMenu);
   return () => {
     element.removeEventListener('pointerdown', down);
     element.removeEventListener('pointermove', move);
@@ -152,6 +143,6 @@ export function bindControls(element: HTMLElement, onChange: (change: Change) =>
     element.removeEventListener('pointercancel', up);
     element.removeEventListener('lostpointercapture', up);
     element.removeEventListener('wheel', wheel);
-    element.removeEventListener('contextmenu', menu);
+    element.removeEventListener('contextmenu', noMenu);
   };
 }

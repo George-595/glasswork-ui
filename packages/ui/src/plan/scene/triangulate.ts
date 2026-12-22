@@ -58,7 +58,8 @@ export function triangulate(points: readonly Point2[]): number[] {
     const a = ring[(i + ring.length - 1) % ring.length] as number;
     const b = ring[i] as number;
     const c = ring[(i + 1) % ring.length] as number;
-    if (turn(points[a] as Point2, points[b] as Point2, points[c] as Point2) !== 0) out.push(a, b, c);
+    if (turn(points[a] as Point2, points[b] as Point2, points[c] as Point2) !== 0)
+      out.push(a, b, c);
     ring.splice(i, 1);
   }
   return out;
