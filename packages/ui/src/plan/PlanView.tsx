@@ -183,7 +183,7 @@ export function PlanView({
           </PlanDrawing>
         </div>
         {/* oxlint-enable jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
-        <PlanLabels floor={floor} transform={t} />
+        <PlanLabels floor={floor} transform={t} markers={markers} />
         <PlanMarkers
           label={label}
           markers={markers}

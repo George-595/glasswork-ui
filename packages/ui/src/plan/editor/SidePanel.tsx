@@ -36,11 +36,14 @@ function Mm({
   value,
   onCommit,
   allowEmpty,
+  hint,
 }: {
   label: string;
   value: number | null;
   onCommit: (value: number | null) => void;
   allowEmpty?: boolean;
+  /** Shown in an empty field. */
+  hint?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const apply = () => {
@@ -56,6 +59,7 @@ function Mm({
       <Input
         type="number"
         inputMode="numeric"
+        placeholder={hint}
         value={draft ?? value ?? ''}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={apply}
@@ -123,7 +127,8 @@ function WallFields({
           onCommit={(n) => n !== null && n > 0 && set({ thickness: n })}
         />
         <Mm
-          label="Height (mm, blank: ceiling)"
+          label="Height (mm)"
+          hint="ceiling"
           value={wall.height}
           allowEmpty
           onCommit={(height) => set({ height })}

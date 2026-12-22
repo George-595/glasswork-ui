@@ -496,7 +496,7 @@ function Editor({
             </PlanDrawing>
           </div>
           {/* oxlint-enable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
-          <PlanLabels floor={shown} transform={t} />
+          <PlanLabels floor={shown} transform={t} markers={shownMarkers} />
           <PlanMarkers
             label={`${label}: devices`}
             markers={shownMarkers}

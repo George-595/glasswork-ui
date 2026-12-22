@@ -2,7 +2,6 @@
    are hidden from assistive tech: the view lists areas in words, the editor in its side form. */
 import { cssVar } from '@apps/colors';
 import { useId } from 'react';
-import { cn } from '../lib/cn';
 import {
   labelPoint,
   type PlanTransform,
@@ -198,15 +197,17 @@ export function PlanDrawing({
         const d = cone(t, m);
         return (
           d && (
-            <path
-              key={m.id}
-              data-cone={m.id}
-              d={d}
-              fill={cssVar('plan-cone')}
-              fillOpacity={0.15}
-              stroke={cssVar('plan-cone')}
-              strokeWidth={1}
-            />
+            <g key={m.id} data-cone={m.id}>
+              <path
+                d={d}
+                fill={cssVar('plan-cone')}
+                fillOpacity={0.15}
+                stroke={cssVar('plan-wall')}
+                strokeOpacity={0.6}
+                strokeWidth={3}
+              />
+              <path d={d} fill="none" stroke={cssVar('plan-cone')} strokeWidth={1} />
+            </g>
           )
         );
       })}
@@ -225,24 +226,33 @@ export function PlanDrawing({
 export const areaName = (a: PlanArea): string =>
   a.label || (a.kind === 'stairs' ? 'Stairs' : 'Unnamed area');
 
+/* A marker on a label's spot pushes the label under it (above, when under is taken too). */
+function clearOf(at: PlanPoint, taken: readonly PlanPoint[], half: number): PlanPoint {
+  const free = (p: PlanPoint) =>
+    !taken.some((m) => Math.abs(m.x - p.x) < half + 24 && Math.abs(m.y - p.y) < 36);
+  return [at, { x: at.x, y: at.y + 40 }, { x: at.x, y: at.y - 40 }].find(free) ?? at;
+}
+
 /** Each area's name and note on a solid chip, at the point furthest from its edges. */
 export function PlanLabels({
   floor,
   transform,
-  className,
+  markers = [],
 }: {
   floor: PlanFloor;
   transform: PlanTransform;
-  className?: string;
+  markers?: readonly PlanMarker[];
 }) {
+  const taken = markers.map((m) => planToScreen(transform, m));
   return (
-    <div
-      aria-hidden="true"
-      className={cn('pointer-events-none absolute inset-0 overflow-clip', className)}
-    >
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-clip">
       {floor.areas.map((area) => {
-        const at = planToScreen(transform, labelPoint(area.outline));
         const stairs = area.kind === 'stairs';
+        const text =
+          stairs && area.label && area.label !== 'Stairs' ? `Stairs ${area.label}` : areaName(area);
+        // about 4 px a letter either side of the middle, up to the chip's 128 px
+        const half = Math.min(64, Math.max(text.length, area.note?.length ?? 0) * 4 + 6);
+        const at = clearOf(planToScreen(transform, labelPoint(area.outline)), taken, half);
         return (
           <span
             key={area.id}
@@ -250,9 +260,7 @@ export function PlanLabels({
             style={{ left: at.x, top: at.y }}
             className="absolute flex max-w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-sm bg-surface-solid px-1.5 py-0.5 text-center text-fg [font:var(--t-small)]"
           >
-            <span className="max-w-full truncate">
-              {stairs && area.label !== 'Stairs' ? `Stairs ${area.label}`.trim() : areaName(area)}
-            </span>
+            <span className="max-w-full truncate">{text}</span>
             {area.note && <span className="max-w-full truncate text-fg-muted">{area.note}</span>}
           </span>
         );
