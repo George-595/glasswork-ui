@@ -15,7 +15,7 @@ const floor: PlanFloor = {
   areas: [],
 };
 
-it('renders named notices and the scene fallback without editing or picking', async () => {
+it('renders the view, the editor and the scene fallback without editing or picking', async () => {
   const model = { floors: [floor], markers: [] };
   const onChange = vi.fn<(next: PlanFloor) => void>();
   const onMarkerPress = vi.fn<(id: string) => void>();
@@ -43,11 +43,13 @@ it('renders named notices and the scene fallback without editing or picking', as
         </>,
       );
     });
+    // the view's markers and the editor's drawing surface are named by their labels
+    expect(container.querySelector('[role="group"][aria-label="Layout"]')).not.toBeNull();
     expect(
-      [...container.querySelectorAll('[role="status"]')].map((node) =>
-        node.getAttribute('aria-label'),
-      ),
-    ).toEqual(['Layout', 'Edit layout', 'Scene']);
+      container.querySelector('[role="application"][aria-label="Edit layout"]'),
+    ).not.toBeNull();
+    // a floor with nothing on it has no scene, only the fallback
+    expect(container.querySelector('[role="group"][aria-label="Scene"]')).toBeNull();
     expect(container.textContent).toContain('Fallback layout');
     expect(container.querySelectorAll('svg[role="img"][aria-label]:has(path)')).toHaveLength(7);
     expect(onChange).not.toHaveBeenCalled();
@@ -64,7 +66,7 @@ it('renders named notices and the scene fallback without editing or picking', as
 
 it('maps every plan tone to a semantic colour role', () => {
   expect(PLAN_TONES).toEqual({
-    neutral: 'var(--plan-ground)',
+    neutral: 'var(--sunken)',
     brand: 'var(--brand-soft)',
     info: 'var(--info-soft)',
     success: 'var(--success-soft)',

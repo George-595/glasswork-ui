@@ -1,8 +1,9 @@
 import { cssVar } from '@apps/colors';
+import { PLAN_PAINT } from './paint';
 import type { PlanTone } from './types';
 
 export const PLAN_TONES: Readonly<Record<PlanTone, string>> = {
-  neutral: cssVar('plan-ground'),
+  neutral: cssVar(PLAN_PAINT.floor),
   brand: cssVar('brand-soft'),
   info: cssVar('info-soft'),
   success: cssVar('success-soft'),

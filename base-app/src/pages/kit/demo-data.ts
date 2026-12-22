@@ -1,3 +1,5 @@
+import type { PlanArea, PlanModel, PlanOpening, PlanWall } from '~/core/ui';
+
 /* Static demo data for the kit page.
 
    This is a component reference, not a data page: it shows every kit component in its states,
@@ -94,3 +96,217 @@ export const DEMO_PEOPLE: readonly { name: string }[] = [
   { name: 'Katherine Johnson' },
   { name: 'Linus Torvalds' },
 ];
+
+/* A small two-floor building for the floor plan: millimetres, x right, y up. */
+const wall = (id: string, ax: number, ay: number, bx: number, by: number): PlanWall => ({
+  id,
+  a: { x: ax, y: ay },
+  b: { x: bx, y: by },
+  thickness: id.startsWith('out') ? 250 : 100,
+  height: null,
+  exterior: id.startsWith('out'),
+});
+const room = (
+  id: string,
+  label: string,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  more: Partial<PlanArea> = {},
+): PlanArea => ({
+  id,
+  label,
+  kind: 'room',
+  outline: [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ],
+  ...more,
+});
+const door = (
+  id: string,
+  wallId: string,
+  offset: number,
+  more: Partial<PlanOpening> = {},
+): PlanOpening => ({
+  id,
+  wallId,
+  kind: 'door',
+  offset,
+  width: 900,
+  sill: 0,
+  height: 2040,
+  ...more,
+});
+const pane = (id: string, wallId: string, offset: number, width = 1500): PlanOpening => ({
+  id,
+  wallId,
+  kind: 'window',
+  offset,
+  width,
+  sill: 900,
+  height: 1200,
+});
+
+const shell = [
+  wall('out-s', 0, 0, 10000, 0),
+  wall('out-e', 10000, 0, 10000, 7000),
+  wall('out-n', 10000, 7000, 0, 7000),
+  wall('out-w', 0, 7000, 0, 0),
+];
+
+export const DEMO_BUILDING: PlanModel = {
+  floors: [
+    {
+      id: 'ground',
+      label: 'Ground floor',
+      elevation: 0,
+      height: 2700,
+      approximate: true,
+      walls: [
+        ...shell,
+        wall('spine', 0, 3500, 10000, 3500),
+        wall('west-split', 5500, 0, 5500, 3500),
+        wall('east-split', 7500, 3500, 7500, 7000),
+      ],
+      openings: [
+        door('entrance', 'out-s', 7000, { width: 1100, label: 'Entrance door', state: 'closed' }),
+        door('meeting-door', 'spine', 3000),
+        door('kitchen-door', 'west-split', 2600),
+        door('stair-door', 'east-split', 800, { state: 'open', label: 'Stair door' }),
+        { ...door('arch', 'spine', 6500), kind: 'opening', width: 1400, height: 2200 },
+        pane('w1', 'out-s', 2500, 2400),
+        pane('w2', 'out-n', 5000),
+        pane('w3', 'out-w', 1800),
+        pane('w4', 'out-e', 5200, 1200),
+      ],
+      areas: [
+        room('reception', 'Reception', 5500, 0, 10000, 3500, { tone: 'brand' }),
+        room('meeting', 'Meeting room', 0, 0, 5500, 3500),
+        room('workshop', 'Workshop', 0, 3500, 7500, 7000, { note: 'Benches' }),
+        room('stairs', 'Stairs', 7500, 3500, 10000, 7000, { kind: 'stairs' }),
+        room('terrace', 'Terrace', 1000, -2000, 5000, -125, { kind: 'outdoor' }),
+      ],
+    },
+    {
+      id: 'upper',
+      label: 'Upper floor',
+      elevation: 2900,
+      height: 2500,
+      walls: [...shell, wall('mid', 5000, 0, 5000, 7000), wall('landing', 7500, 0, 7500, 7000)],
+      openings: [
+        door('office-door', 'mid', 3500),
+        door('store-door', 'landing', 1500),
+        pane('u1', 'out-s', 2500),
+        pane('u2', 'out-n', 7500),
+      ],
+      areas: [
+        room('office', 'Office', 0, 0, 5000, 7000),
+        room('studio', 'Studio', 5000, 0, 7500, 7000),
+        room('store', 'Store', 7500, 0, 10000, 3500),
+        room('landing-area', 'Stairs', 7500, 3500, 10000, 7000, { kind: 'stairs' }),
+      ],
+    },
+  ],
+  markers: [
+    {
+      id: 'lamp',
+      floorId: 'ground',
+      x: 2500,
+      y: 1900,
+      z: 2400,
+      icon: 'lightbulb',
+      label: 'Ceiling light',
+      state: 'on',
+      on: true,
+      area: 'Meeting room',
+    },
+    {
+      id: 'camera',
+      floorId: 'ground',
+      x: 9750,
+      y: 250,
+      z: 2400,
+      icon: 'video',
+      label: 'Door camera',
+      state: 'recording',
+      heading: 300,
+      cone: { fov: 80, range: 3200 },
+      area: 'Reception',
+    },
+    {
+      id: 'contact',
+      floorId: 'ground',
+      x: 7000,
+      y: 150,
+      z: 2000,
+      icon: 'door-closed',
+      label: 'Entrance sensor',
+      state: 'closed',
+      approximate: true,
+      area: 'Reception',
+    },
+    {
+      id: 'heat',
+      floorId: 'ground',
+      x: 1000,
+      y: 5800,
+      z: 1400,
+      icon: 'thermometer',
+      label: 'Thermometer',
+      state: '19 degrees',
+      suggested: true,
+      area: 'Workshop',
+    },
+    {
+      id: 'desk',
+      floorId: 'upper',
+      x: 1500,
+      y: 5000,
+      z: 800,
+      icon: 'lightbulb',
+      label: 'Desk lamp',
+      state: 'off',
+      area: 'Office',
+    },
+  ],
+};
+
+/* Forty devices on the ground floor, many of them close together: what a count button is for. */
+const CROWD_KINDS = [
+  { icon: 'lightbulb', label: 'Light', state: 'on' },
+  { icon: 'thermometer', label: 'Thermometer', state: '19 degrees' },
+  { icon: 'video', label: 'Camera', state: 'recording' },
+  { icon: 'door-closed', label: 'Door sensor', state: 'closed' },
+] as const;
+
+const CROWD_ROOMS = [
+  { areaId: 'reception', x: 5700, y: 300, w: 4100, h: 3000, many: 12 },
+  { areaId: 'meeting', x: 300, y: 300, w: 4900, h: 3000, many: 10 },
+  { areaId: 'workshop', x: 300, y: 3700, w: 6900, h: 3000, many: 14 },
+  { areaId: 'terrace', x: 1200, y: -1800, w: 3600, h: 1500, many: 4 },
+];
+
+export const DEMO_CROWD: PlanModel['markers'] = CROWD_ROOMS.flatMap((room, r) =>
+  Array.from({ length: room.many }, (_, i) => {
+    const kind = CROWD_KINDS[(r + i) % CROWD_KINDS.length] ?? CROWD_KINDS[0];
+    // bunched by threes, as fittings are
+    const at = Math.floor(i / 3);
+    return {
+      id: `crowd-${room.areaId}-${i}`,
+      floorId: 'ground',
+      areaId: room.areaId,
+      x: room.x + ((at * 0.37 + 0.1) % 1) * room.w + (i % 3) * 150,
+      y: room.y + ((at * 0.61 + 0.2) % 1) * room.h,
+      z: 1500,
+      icon: kind.icon,
+      label: `${kind.label} ${r + 1}.${i + 1}`,
+      state: kind.state,
+      ...(r === 2 && i === 4 ? { tone: 'danger' as const, state: 'open' } : {}),
+      ...(r === 0 && i === 2 ? { tone: 'warning' as const, state: 'low battery' } : {}),
+    };
+  }),
+);
