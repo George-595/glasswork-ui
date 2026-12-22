@@ -3,6 +3,11 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.68
+
+No server change. In `@apps/ui`, a Sheet closed while it is still opening turns round from where it is;
+it used to jump fully open first. The command palette's backdrop fades the same way.
+
 ## 1.0.67
 
 - **Changed** the assistant: a step that stops at `maxTokensPerStep` (`max_tokens`, or Gemini's
