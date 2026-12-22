@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildMesh, type Mesh, type SceneView, viewBounds } from '../src/plan/scene/mesh';
-import { slot } from '../src/plan/scene/palette';
+import { PALETTE_ROLES, RIM, slot } from '../src/plan/scene/palette';
 import type { PlanFloor, PlanModel, PlanOpeningKind } from '../src/plan/types';
 
 const floor = (over: Partial<PlanFloor> = {}): PlanFloor => ({
@@ -230,5 +230,63 @@ describe('the plan as triangles', () => {
     );
     expect(triangles(mesh)).toBeGreaterThan(500);
     expect(triangles(mesh)).toBeLessThan(5000);
+  });
+});
+
+describe('live states as triangles', () => {
+  const room = (over: object = {}) => ({
+    id: 'r',
+    label: 'Room',
+    outline: rect(0, 0, 4000, 3000),
+    ...over,
+  });
+  const lamp = (glow?: { role: 'warning-soft'; level: number }) => ({
+    id: 'lamp',
+    floorId: 'ground',
+    x: 2000,
+    y: 1500,
+    z: 2400,
+    label: 'Lamp',
+    icon: 'lightbulb' as const,
+    glow,
+  });
+  const built = (area: object, glow?: { role: 'warning-soft'; level: number }) =>
+    buildMesh({ floors: [floor({ areas: [room(area)] })], markers: [lamp(glow)] }, view());
+
+  it('adds nothing for fields that are not there, or say nothing', () => {
+    const plain = built({});
+    expect(built({ highlight: 0, outlined: false })).toEqual(plain);
+    expect(plain.glowRoles).toEqual([]);
+  });
+
+  it('washes a highlighted area at a quarter of its strength', () => {
+    const plain = built({});
+    const mesh = built({ highlight: 0.66 });
+    expect(mesh.transparentRanges).toHaveLength(plain.transparentRanges.length + 1);
+    expect(mesh.transparentRanges.map((r) => r.alpha)).toContain(0.165);
+    expect(mesh.colours.filter((c) => c === slot('info'))).toHaveLength(6);
+  });
+
+  it('draws an outline inside the area, one strip an edge', () => {
+    const mesh = built({ outlined: true });
+    expect(mesh.opaqueCount).toBe(built({}).opaqueCount + 4 * 6);
+    const xs = [...mesh.positions].filter(
+      (_, i) => i % 3 === 0 && mesh.colours[Math.floor(i / 3)] === slot('info'),
+    );
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(4);
+  });
+
+  it('lays a glow last, in its hue, fading to its rim and reaching as far as its level', () => {
+    const mesh = built({}, { role: 'warning-soft', level: 1 });
+    expect(mesh.glowRoles).toEqual(['plan-glow']);
+    const last = mesh.transparentRanges.at(-1) as Mesh['transparentRanges'][number];
+    expect(last.glow).toBe(true);
+    const colours = mesh.colours.slice(last.start, last.start + 3);
+    const own = PALETTE_ROLES.length;
+    expect([...colours]).toEqual([own, own + RIM, own + RIM]);
+    const x = (vertex: number) => mesh.positions[vertex * 3] as number;
+    // 0.6 m and 1.2 m more at full
+    expect(x(last.start + 1) - x(last.start)).toBeCloseTo(1.8);
   });
 });

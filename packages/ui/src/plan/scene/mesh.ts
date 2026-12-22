@@ -2,11 +2,20 @@
    steps, view cones as fans. Pure. A vertex carries a palette slot, never a colour. Opaque
    triangles come first; what is see-through follows in ranges, each with its opacity. */
 import { coneArc } from '../cone';
-import { floorBounds, wallLength, wallQuad, wallSegments } from '../geometry';
+import { floorBounds, pointInPolygon, wallLength, wallQuad, wallSegments } from '../geometry';
+import { edgeCover, GLOW_ALPHA, glowHue, glowHues, glowRadius, highlightAlpha } from '../live';
 import { CONE_WASH, PLAN_PAINT } from '../paint';
-import type { PlanArea, PlanFloor, PlanMarker, PlanModel, PlanPoint, PlanTone } from '../types';
+import type {
+  PlanArea,
+  PlanFloor,
+  PlanGlow,
+  PlanMarker,
+  PlanModel,
+  PlanPoint,
+  PlanTone,
+} from '../types';
 import { type Bounds3, toWorld, type Vec3 } from './math';
-import { type PaletteRole, slot } from './palette';
+import { GLOW_SLOTS, PALETTE_ROLES, type PaletteRole, RIM, slot } from './palette';
 import { triangulate } from './triangulate';
 
 export interface SceneView {
@@ -21,6 +30,8 @@ export interface MeshRange {
   start: number;
   count: number;
   alpha: number;
+  /** A glow: laid on as light where the floor is dark enough to take it. */
+  glow?: boolean;
 }
 
 export interface Mesh {
@@ -30,6 +41,8 @@ export interface Mesh {
   /** Vertices, from the start, that hide what is behind them. */
   opaqueCount: number;
   transparentRanges: MeshRange[];
+  /** The hue of each slot after the fixed ones. */
+  glowRoles: PlanGlow['role'][];
 }
 
 export const CUT_HEIGHT = 1500;
@@ -163,6 +176,18 @@ function stroke(
   out.quad(p as Vec3, q as Vec3, r as Vec3, s as Vec3, [0, 1, 0], slot(role));
 }
 
+/** An area's outline filled, `z` mm above its floor. */
+function fill(out: Builder, area: PlanArea, z: number, lift: number, colour: number) {
+  const indices = triangulate(area.outline);
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = indices.slice(i, i + 3).map((index) => {
+      const p = area.outline[index] as PlanPoint;
+      return toWorld(p.x, p.y, z, lift);
+    }) as [Vec3, Vec3, Vec3];
+    out.triangle(a, b, c, [0, 1, 0], colour);
+  }
+}
+
 /** A floor area and the line round it. Floor roles may be see-through, so each goes over an
     opaque base, in its own layer. */
 function slab(out: Builder, washes: Builder, area: PlanArea, lift: number) {
@@ -183,6 +208,50 @@ function slab(out: Builder, washes: Builder, area: PlanArea, lift: number) {
     const next = area.outline[(i + 1) % area.outline.length] as PlanPoint;
     stroke(out, p, next, z + 6, lift, PLAN_PAINT.outline);
   });
+}
+
+/** A floor's line `width` mm wide, just inside an area's walls. */
+function inset(out: Builder, floor: PlanFloor, area: PlanArea, lift: number) {
+  area.outline.forEach((a, i) => {
+    const b = area.outline[(i + 1) % area.outline.length] as PlanPoint;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length === 0) return;
+    let n = { x: (a.y - b.y) / length, y: (b.x - a.x) / length };
+    const beside = { x: (a.x + b.x) / 2 + n.x, y: (a.y + b.y) / 2 + n.y };
+    if (!pointInPolygon(beside, area.outline)) n = { x: -n.x, y: -n.y };
+    const by = edgeCover(floor.walls, a, b) + LINE;
+    const moved = (p: PlanPoint) => ({ x: p.x + n.x * by, y: p.y + n.y * by });
+    const [p, q, r, s] = wallQuad({
+      id: '',
+      a: moved(a),
+      b: moved(b),
+      thickness: LINE * 2,
+      height: null,
+      exterior: false,
+    }).map((c) => toWorld(c.x, c.y, 8, lift)) as [Vec3, Vec3, Vec3, Vec3];
+    out.quad(p, q, r, s, [0, 1, 0], slot(PLAN_PAINT.live));
+  });
+}
+
+const DISC = 24;
+
+/** A glow: a disc on the floor, its colour fading to nothing at the rim. */
+function disc(out: Builder, marker: PlanMarker, radius: number, colour: number, lift: number) {
+  const middle = toWorld(marker.x, marker.y, 20, lift);
+  const rim = (i: number) => {
+    const turn = (i / DISC) * Math.PI * 2;
+    return toWorld(
+      marker.x + Math.cos(turn) * radius,
+      marker.y + Math.sin(turn) * radius,
+      20,
+      lift,
+    );
+  };
+  for (let i = 0; i < DISC; i++) {
+    out.positions.push(...middle, ...rim(i), ...rim(i + 1));
+    out.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    out.colours.push(colour, colour + RIM, colour + RIM);
+  }
 }
 
 /** Eight steps filling the area's box, rising along its longer side. */
@@ -281,6 +350,9 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
   const panes = new Builder();
   const cones = new Builder();
   const edges = new Builder();
+  const glows = new Builder();
+  const lit: { wash: Builder; alpha: number }[] = [];
+  const glowRoles = glowHues(model.markers).slice(0, GLOW_SLOTS);
   const highest = Math.max(...model.floors.map((f) => f.elevation));
 
   for (const { floor, lift, faded: below } of shownFloors(model, view)) {
@@ -294,25 +366,40 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     }
     walls(out, below ? fadedPanes : panes, floor, lift, view.cut);
     if (below) continue;
+    for (const area of floor.areas) {
+      const alpha = highlightAlpha(area.highlight);
+      if (alpha > 0) {
+        const wash = new Builder();
+        fill(wash, area, area.kind === 'stairs' ? 6 : 2, lift, slot(PLAN_PAINT.live));
+        lit.push({ wash, alpha });
+      }
+      if (area.outlined) inset(out, floor, area, lift);
+    }
     for (const marker of model.markers) {
+      const hue = marker.glow && glowRoles.indexOf(glowHue(marker.glow.role));
+      if (marker.floorId === floor.id && marker.glow && hue !== undefined && hue >= 0)
+        disc(glows, marker, glowRadius(marker.glow.level), PALETTE_ROLES.length + hue, lift);
       if (marker.floorId === floor.id && floor.id === view.floorId)
         cone(cones, edges, marker, lift);
     }
   }
 
-  const layers: [Builder, number][] = [
+  const layers: [Builder, number, boolean?][] = [
     [faded, FADED],
     [fadedWashes, FADED],
     [fadedPanes, PANE * FADED],
     [washes, 1],
+    ...lit.map(({ wash, alpha }): [Builder, number] => [wash, alpha]),
     [panes, PANE],
     [cones, CONE_WASH],
     [edges, 1],
+    [glows, GLOW_ALPHA, true],
   ];
   const transparentRanges: MeshRange[] = [];
   let start = solid.count;
-  for (const [layer, alpha] of layers) {
-    if (layer.count > 0) transparentRanges.push({ start, count: layer.count, alpha });
+  for (const [layer, alpha, glow] of layers) {
+    if (layer.count > 0)
+      transparentRanges.push({ start, count: layer.count, alpha, ...(glow && { glow }) });
     start += layer.count;
   }
   const all = [solid, ...layers.map(([layer]) => layer)];
@@ -322,5 +409,6 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     colours: new Uint8Array(all.flatMap((b) => b.colours)),
     opaqueCount: solid.count,
     transparentRanges,
+    glowRoles,
   };
 }

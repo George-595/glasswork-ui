@@ -8,7 +8,7 @@
        fallback={<PlanView model={model} floorId="ground" label="Ground floor" />} />
 
    The engine (scene/) is fetched when the scene first draws, never on the server. */
-import { cssVar } from '@apps/colors';
+import { cssVar, type Role } from '@apps/colors';
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Toolbar, type ToolbarItem } from '../components/toolbar';
 import { computedColor, parseCssColor } from '../effects/cssColor';
@@ -18,6 +18,9 @@ import { useWebGlClaim, useWebGlOwner } from '../effects/webglGuard';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
 import { screenArea } from './cluster';
+import { glowHues } from './live';
+import { PlanCallouts } from './PlanCallouts';
+import { PlanLocks } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import type { MarkerSpot } from './park';
 import type { Command } from './scene/controls';
@@ -25,7 +28,7 @@ import type { PlanSceneEngine, Rgba } from './scene/engine';
 import { drawableModel, hasSomething } from './scene/finite';
 import type { Orbit } from './scene/math';
 import { PALETTE_ROLES } from './scene/palette';
-import type { PlanMarker, PlanModel, PlanPoint } from './types';
+import type { PlanCallout, PlanMarker, PlanModel, PlanPoint } from './types';
 
 export interface PlanSceneProps {
   model: PlanModel;
@@ -39,6 +42,8 @@ export interface PlanSceneProps {
   selectedMarkerId?: string | null;
   /** What a count of markers counts, plural: "devices". */
   countNoun?: string;
+  /** Cards pinned to markers; at most six are drawn, in this order. */
+  callouts?: readonly PlanCallout[];
   /** Shown until the scene has drawn, and whenever it cannot: the 2D plan. */
   fallback: ReactNode;
   onFallback?: (why: PlanSceneFallback) => void;
@@ -88,16 +93,31 @@ function opacityOf(computed: string): number {
   return found ? Number(found[1]) / (found[2] ? 100 : 1) : 1;
 }
 
+function readColour(role: Role, host: Element): Rgba | null {
+  const computed = computedColor(cssVar(role), host);
+  const rgb = parseCssColor(computed);
+  return rgb && [...rgb, opacityOf(computed)];
+}
+
 /** Each slot's role as numbers, or null when one cannot be read: then there is no scene. */
 function readColours(host: Element): Rgba[] | null {
   const out: Rgba[] = [];
   for (const role of PALETTE_ROLES) {
-    const computed = computedColor(cssVar(role), host);
-    const rgb = parseCssColor(computed);
-    if (!rgb) return null;
-    out.push([...rgb, opacityOf(computed)]);
+    const colour = readColour(role, host);
+    if (!colour) return null;
+    out.push(colour);
   }
   return out;
+}
+
+/** The colours of the hues the markers glow in; one that cannot be read does not glow. */
+function readGlows(hues: readonly Role[], host: Element): Map<Role, Rgba> {
+  return new Map(
+    hues.flatMap((hue) => {
+      const colour = readColour(hue, host);
+      return colour ? [[hue, colour] as const] : [];
+    }),
+  );
 }
 
 /** Whether the element is on screen. Without an observer it always is. */
@@ -124,6 +144,7 @@ export function PlanScene({
   onMarkerPress,
   selectedMarkerId,
   countNoun,
+  callouts,
   fallback,
   onFallback,
   className,
@@ -165,6 +186,10 @@ export function PlanScene({
   useEffect(() => {
     if (why) report.current?.(why);
   }, [why]);
+
+  // the glows' hues, and a way for a theme switch to read them again
+  const hues = glowHues(drawable.markers).join(' ');
+  const [theme, setTheme] = useState(0);
 
   // the engine: a fresh canvas each time (a lost or released context is not reused)
   useEffect(() => {
@@ -208,6 +233,7 @@ export function PlanScene({
           const read = readColours(slot);
           if (read) next.setPalette(read);
           else setFailure('no_colours');
+          setTheme((n) => n + 1);
         };
         const watcher = new MutationObserver(recolour);
         watcher.observe(document.documentElement, {
@@ -234,6 +260,12 @@ export function PlanScene({
       teardown?.();
     };
   }, [owned, epoch]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `theme` asks for the same hues to be read again
+  useEffect(() => {
+    const slot = slotRef.current;
+    if (engine && slot) engine.setGlows(readGlows(hues ? (hues.split(' ') as Role[]) : [], slot));
+  }, [engine, hues, theme]);
 
   useEffect(() => {
     viewRef.current = `${stack} ${floorId}`;
@@ -284,6 +316,33 @@ export function PlanScene({
                     if (e.currentTarget.matches(':focus-visible')) engine?.reveal(marker);
                   },
                 })}
+              />
+            )}
+            {project && floor && (
+              <PlanLocks
+                floor={floor}
+                named
+                buttons={{
+                  at: drawable.markers.flatMap((m) => project.project(m) ?? []),
+                  half: coarsePointer() ? 24 : 16,
+                }}
+                at={(o, middle) =>
+                  project.locate({
+                    id: o.id,
+                    floorId: floor.id,
+                    label: '',
+                    icon: 'lock',
+                    ...middle,
+                    z: o.sill + (cut ? Math.min(o.height, 1400) : o.height) / 2,
+                  })
+                }
+              />
+            )}
+            {project && callouts && (
+              <PlanCallouts
+                callouts={callouts}
+                markers={drawable.markers}
+                project={project.project}
               />
             )}
           </div>

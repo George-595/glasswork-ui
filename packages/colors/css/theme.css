@@ -133,4 +133,6 @@
   --color-plan-wall-top: var(--plan-wall-top);
   --color-plan-glass: var(--plan-glass);
   --color-plan-cone: var(--plan-cone);
+  --color-plan-glow: var(--plan-glow);
+  --color-plan-glow-cool: var(--plan-glow-cool);
 }

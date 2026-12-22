@@ -21,6 +21,8 @@ export const PLAN_PAINT = {
   tread: 'plan-ground',
   nosing: 'plan-wall',
   cone: 'plan-ground',
+  /** A highlight's wash and an outlined area's edge. */
+  live: 'info',
 } as const satisfies Record<string, Role>;
 
 /** A view cone's wash over the floor, under its one solid edge. */

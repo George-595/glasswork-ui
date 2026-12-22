@@ -27,6 +27,23 @@ export interface ClusterSizes {
   reach: number;
 }
 
+/** A patch of the screen buttons should leave readable: a room's name chip. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A button's drawn disc is 32 px, however large its target; with a little air. */
+const DRAWN = 17;
+
+const covers = (p: PlanPoint, box: Box) =>
+  Math.hypot(
+    Math.max(0, Math.abs(p.x - box.x) - box.width / 2),
+    Math.max(0, Math.abs(p.y - box.y) - box.height / 2),
+  ) < DRAWN;
+
 export interface MarkerButton {
   /** One id, or the members of a count, in id order. */
   ids: string[];
@@ -218,10 +235,41 @@ function nudged(
   return null;
 }
 
+/** Move each button that lies on a name to the nearest place off it that its rules allow. */
+function clearNames(
+  buttons: MarkerButton[],
+  items: readonly ClusterItem[],
+  { size, reach }: ClusterSizes,
+  names: readonly Box[],
+): void {
+  if (names.length === 0) return;
+  const byIds = new Map(items.map((i) => [i.id, i]));
+  for (const button of buttons) {
+    const members = button.ids.map((id) => byIds.get(id) as ClusterItem);
+    if (members.some((m) => m.fixed) || !names.some((n) => covers(button.at, n))) continue;
+    const free = (p: PlanPoint) =>
+      !names.some((n) => covers(p, n)) &&
+      allowed(p, members, reach) &&
+      buttons.every((other) => other === button || apart(p, other.at) >= size - 4);
+    search: for (let r = 4; r <= reach * 2; r += 4)
+      for (let k = 0; k < 16; k++) {
+        const turn = (k / 16) * Math.PI * 2;
+        const to = rounded({
+          x: button.at.x + r * Math.cos(turn),
+          y: button.at.y + r * Math.sin(turn),
+        });
+        if (!free(to)) continue;
+        button.at = to;
+        break search;
+      }
+  }
+}
+
 export function clusterMarkers(
   items: readonly ClusterItem[],
   sizes: ClusterSizes,
   previous: ReadonlyMap<string, string> = new Map(),
+  names: readonly Box[] = [],
 ): ClusterLayout {
   const nodes = seeded(items, sizes, previous);
   separate(nodes, sizes);
@@ -245,5 +293,6 @@ export function clusterMarkers(
         buttons.push({ ids: [m.id], at: rounded(places[i] as PlanPoint) });
     } else buttons.push({ ids: members.map((m) => m.id), at: rounded(node.at) });
   }
+  clearNames(buttons, items, sizes, names);
   return { buttons, seeds };
 }

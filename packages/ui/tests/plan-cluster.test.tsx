@@ -443,3 +443,40 @@ describe('a second look at the same plan', () => {
         }
   });
 });
+
+describe('a room name among the buttons', () => {
+  const item = (id: string, x: number): ClusterItem => ({
+    id,
+    at: { x, y: 100 },
+    area: 'r',
+    outline: [
+      { x: 0, y: 0 },
+      { x: 400, y: 0 },
+      { x: 400, y: 200 },
+      { x: 0, y: 200 },
+    ],
+  });
+  const name = { x: 100, y: 100, width: 80, height: 22 };
+
+  it('is left readable: the button on it steps off, no further than it may', () => {
+    const items = [item('a', 100), item('b', 300)];
+    const [a, b] = clusterMarkers(items, phone, new Map(), [name]).buttons;
+    const off = Math.hypot(
+      Math.max(0, Math.abs((a?.at.x ?? 0) - name.x) - name.width / 2),
+      Math.max(0, Math.abs((a?.at.y ?? 0) - name.y) - name.height / 2),
+    );
+    expect(off).toBeGreaterThanOrEqual(17);
+    expect(distance(a?.at as PlanPoint, { x: 100, y: 100 })).toBeLessThanOrEqual(phone.reach);
+    expect(b?.at).toEqual({ x: 300, y: 100 });
+  });
+
+  it('gives way where the button has nowhere to go, or is being held', () => {
+    const wide = { x: 100, y: 100, width: 300, height: 200 };
+    expect(clusterMarkers([item('a', 100)], phone, new Map(), [wide]).buttons[0]?.at).toEqual({
+      x: 100,
+      y: 100,
+    });
+    const held = { ...item('a', 100), fixed: true, solo: true };
+    expect(clusterMarkers([held], phone, new Map(), [name]).buttons[0]?.at).toEqual(held.at);
+  });
+});

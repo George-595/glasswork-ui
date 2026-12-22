@@ -16,7 +16,7 @@ import { Popover } from '../components/popover';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
-import { clusterMarkers } from './cluster';
+import { type Box, clusterMarkers } from './cluster';
 import type { MarkerSpot } from './park';
 import type { PlanMarker, PlanPoint, PlanTone } from './types';
 
@@ -37,6 +37,10 @@ export interface PlanMarkersProps {
   ) => { id: string; label?: string; outline: readonly PlanPoint[] | null } | null;
   /** What a count counts, plural: "devices". */
   countNoun?: string;
+  /** Patches the buttons keep off where their own rules let them: the rooms' names. */
+  keepClear?: readonly Box[];
+  /** Told where the buttons in view are, and half their side, whenever that changes. */
+  onLayout?: (buttons: { at: PlanPoint[]; half: number }) => void;
   /** More props for one marker's button (drag and key handlers, focus). */
   buttonProps?: (marker: PlanMarker) => ButtonHTMLAttributes<HTMLButtonElement> | undefined;
   className?: string;
@@ -145,6 +149,8 @@ export function PlanMarkers({
   selectedMarkerId,
   areaOf,
   countNoun = 'items',
+  onLayout,
+  keepClear,
   buttonProps,
   className,
 }: PlanMarkersProps) {
@@ -203,6 +209,7 @@ export function PlanMarkers({
       }),
     sizes,
     seeds,
+    keepClear,
   );
   if (laid.seeds.size !== seeds.size || [...laid.seeds].some(([id, s]) => seeds.get(id) !== s))
     setSeeds(laid.seeds);
@@ -215,6 +222,16 @@ export function PlanMarkers({
     !laid.buttons.some((b) => b.ids.length > 1 && countKey(b.ids[0] as string) === open)
   )
     setOpen(null);
+
+  const said = useRef('');
+  useEffect(() => {
+    if (!onLayout) return;
+    const at = laid.buttons.map((b) => b.at);
+    const next = `${sizes.size} ${at.map((p) => `${p.x},${p.y}`).join(' ')}`;
+    if (next === said.current) return;
+    said.current = next;
+    onLayout({ at, half: sizes.size / 2 });
+  });
 
   // the focused button was taken into a count, or its count made anew: follow it
   useEffect(() => {

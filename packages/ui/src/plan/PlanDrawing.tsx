@@ -2,6 +2,9 @@
    are hidden from assistive tech: the view lists areas in words, the editor in its side form. */
 import { cssVar } from '@apps/colors';
 import { useId } from 'react';
+import { Icon } from '../icons/Icon';
+import { cn } from '../lib/cn';
+import { areaOfMarker } from './cluster';
 import { coneArc } from './cone';
 import {
   labelPoint,
@@ -13,7 +16,17 @@ import {
   wallQuad,
   wallSegments,
 } from './geometry';
-import { placeLabel } from './labels';
+import { labelBox, placeLabel } from './labels';
+import {
+  edgeCover,
+  GLOW_ALPHA,
+  glowHue,
+  glowHues,
+  glowRadius,
+  highlightAlpha,
+  lockWord,
+  openingName,
+} from './live';
 import { CONE_WASH, PLAN_PAINT } from './paint';
 import { PLAN_TONES } from './tones';
 import type {
@@ -165,6 +178,8 @@ export function PlanDrawing({
 }: PlanDrawingProps) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const walls = new Map(floor.walls.map((w) => [w.id, w]));
+  const glowing = markers.filter((m) => m.glow);
+  const clip = (area: PlanArea) => `${id}-in-${floor.areas.indexOf(area)}`;
   return (
     <svg
       aria-hidden="true"
@@ -181,6 +196,18 @@ export function PlanDrawing({
         <pattern id={`${id}-stairs`} width="9" height="9" patternUnits="userSpaceOnUse">
           <path d="M0 1H9" stroke={cssVar(PLAN_PAINT.detail)} strokeWidth="1" />
         </pattern>
+        {glowHues(glowing).map((hue) => (
+          <radialGradient key={hue} id={`${id}-glow-${hue}`}>
+            <stop offset="0" stopColor={cssVar(hue)} stopOpacity={GLOW_ALPHA} />
+            <stop offset="1" stopColor={cssVar(hue)} stopOpacity={0} />
+          </radialGradient>
+        ))}
+        {(glowing.length > 0 || floor.areas.some((a) => a.outlined)) &&
+          floor.areas.map((area) => (
+            <clipPath key={area.id} id={clip(area)}>
+              <path d={path(t, area.outline)} />
+            </clipPath>
+          ))}
       </defs>
       {floor.areas.map((area) => {
         const d = path(t, area.outline);
@@ -189,6 +216,14 @@ export function PlanDrawing({
             <path d={d} fill={PLAN_TONES[area.tone ?? 'neutral']} />
             {area.kind === 'outdoor' && <path d={d} fill={`url(#${id}-dots)`} />}
             {area.kind === 'stairs' && <path d={d} fill={`url(#${id}-stairs)`} />}
+            {highlightAlpha(area.highlight) > 0 && (
+              <path
+                data-highlight=""
+                d={d}
+                fill={cssVar(PLAN_PAINT.live)}
+                fillOpacity={highlightAlpha(area.highlight)}
+              />
+            )}
             <path
               data-outline=""
               d={d}
@@ -199,6 +234,43 @@ export function PlanDrawing({
           </g>
         );
       })}
+      {glowing.map((m) => {
+        const at = planToScreen(t, m);
+        const area = areaOfMarker(m, floor.areas);
+        const glow = m.glow as NonNullable<typeof m.glow>;
+        return (
+          // light stops at its room's edge
+          <g key={m.id} clipPath={area && `url(#${clip(area)})`}>
+            <circle
+              data-glow={m.id}
+              cx={at.x}
+              cy={at.y}
+              r={glowRadius(glow.level) * t.scale}
+              fill={`url(#${id}-glow-${glowHue(glow.role)})`}
+            />
+          </g>
+        );
+      })}
+      {/* under the walls, and wide enough for 2 px to show inside their faces */}
+      {floor.areas
+        .filter((a) => a.outlined)
+        .map((area) => (
+          <g key={area.id} data-outlined={area.id} clipPath={`url(#${clip(area)})`}>
+            {area.outline.map((a, i) => {
+              const b = area.outline[(i + 1) % area.outline.length] as PlanPoint;
+              return (
+                <path
+                  // biome-ignore lint/suspicious/noArrayIndexKey: an outline's edges are its corners' order
+                  key={i}
+                  d={path(t, [a, b], false)}
+                  stroke={cssVar(PLAN_PAINT.live)}
+                  strokeWidth={2 * (edgeCover(floor.walls, a, b) * t.scale + 2)}
+                  strokeLinecap="square"
+                />
+              );
+            })}
+          </g>
+        ))}
       {ghost && (
         <g data-ghost="" opacity={0.35}>
           {ghost.walls.map((w) => (
@@ -252,42 +324,88 @@ export function PlanDrawing({
 export const areaName = (a: PlanArea): string =>
   a.label || (a.kind === 'stairs' ? 'Stairs' : 'Unnamed area');
 
-/** Each area's name and note on a solid chip, at the point furthest from its edges. */
-export function PlanLabels({
+/** A closed or open lock at the middle of each opening that says whether it is locked. `at` gives
+    its place in px, or null when it is not on screen. Named only when `named`: the flat plan
+    lists its openings in words itself. */
+export function PlanLocks({
   floor,
-  transform,
-  markers = [],
+  at,
+  named,
+  buttons,
 }: {
   floor: PlanFloor;
-  transform: PlanTransform;
-  markers?: readonly PlanMarker[];
+  at: (opening: PlanOpening, middle: PlanPoint) => PlanPoint | null;
+  named?: boolean;
+  /** The buttons drawn over the plan: a lock one would cover sits on its corner instead. */
+  buttons?: { at: readonly PlanPoint[]; half: number };
 }) {
-  const taken = markers.map((m) => planToScreen(transform, m));
+  const walls = new Map(floor.walls.map((w) => [w.id, w]));
+  return floor.openings.map((o) => {
+    const word = lockWord(o);
+    const wall = walls.get(o.wallId);
+    const middle = word && wall ? at(o, pointAlong(wall, o.offset)) : null;
+    const half = buttons?.half ?? 0;
+    const over =
+      middle && buttons?.at.find((b) => Math.hypot(b.x - middle.x, b.y - middle.y) < half + 10);
+    const place = over ? { x: over.x + half * 0.75, y: over.y - half * 0.75 } : middle;
+    return (
+      place && (
+        <span
+          key={o.id}
+          data-lock={o.id}
+          {...(named ? { role: 'img', 'aria-label': openingName(o) } : { 'aria-hidden': true })}
+          style={{ left: place.x, top: place.y }}
+          className="pointer-events-none absolute grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-solid border-border-strong bg-surface-solid text-fg"
+        >
+          <Icon name={o.locked ? 'lock' : 'lock-open'} size={12} />
+        </span>
+      )
+    );
+  });
+}
+
+/** Where each area's chip goes, and the patch it takes. Worked out from where the markers truly
+    are, so the buttons can then be kept off the chips without the two chasing each other. */
+export function placeAreaNames(
+  floor: PlanFloor,
+  transform: PlanTransform,
+  markers: readonly PlanMarker[],
+) {
+  const locks = floor.openings.flatMap((o) => {
+    const wall = o.locked !== undefined && floor.walls.find((w) => w.id === o.wallId);
+    return wall ? [planToScreen(transform, pointAlong(wall, o.offset))] : [];
+  });
+  const taken = [...markers.map((m) => planToScreen(transform, m)), ...locks];
+  return floor.areas.map((area) => {
+    const stairs = area.kind === 'stairs';
+    const text =
+      stairs && area.label && area.label !== 'Stairs' ? `Stairs ${area.label}` : areaName(area);
+    const place = placeLabel(
+      area.outline.map((p) => planToScreen(transform, p)),
+      planToScreen(transform, labelPoint(area.outline)),
+      text,
+      area.note,
+      taken,
+    );
+    return { area, text, place, box: labelBox(place, text, area.note) };
+  });
+}
+
+/** Each area's name and note on a solid chip, at the point furthest from its edges. */
+export function PlanLabels({ names }: { names: ReturnType<typeof placeAreaNames> }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-clip">
-      {floor.areas.map((area) => {
-        const stairs = area.kind === 'stairs';
-        const text =
-          stairs && area.label && area.label !== 'Stairs' ? `Stairs ${area.label}` : areaName(area);
-        const place = placeLabel(
-          area.outline.map((p) => planToScreen(transform, p)),
-          planToScreen(transform, labelPoint(area.outline)),
-          text,
-          area.note,
-          taken,
-        );
-        return (
-          <span
-            key={area.id}
-            data-label={area.id}
-            style={{ left: place.at.x, top: place.at.y, maxWidth: place.maxWidth }}
-            className="absolute flex w-max -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-sm bg-surface-solid px-1.5 py-0.5 text-center text-fg [font:var(--t-small)]"
-          >
-            <span className="max-w-full truncate">{text}</span>
-            {place.note && <span className="max-w-full truncate text-fg-muted">{area.note}</span>}
-          </span>
-        );
-      })}
+      {names.map(({ area, text, place }) => (
+        <span
+          key={area.id}
+          data-label={area.id}
+          style={{ left: place.at.x, top: place.at.y, maxWidth: place.maxWidth }}
+          className="absolute flex w-max -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-sm bg-surface-solid px-1.5 py-0.5 text-center text-fg [font:var(--t-small)]"
+        >
+          <span className={cn('max-w-full', !place.wrap && 'truncate')}>{text}</span>
+          {place.note && <span className="max-w-full truncate text-fg-muted">{area.note}</span>}
+        </span>
+      ))}
     </div>
   );
 }

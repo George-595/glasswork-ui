@@ -2,6 +2,8 @@
    passes (opaque, then see-through with depth writes off), the camera and its controls, and a
    frame only when something changed. PlanScene fetches it with import(), so none of this is in a
    server render or a first load. */
+
+import { PLAN_PAINT } from '../paint';
 import { type MarkerSpot, parkOutside } from '../park';
 import type { PlanMarker, PlanModel, PlanPoint } from '../types';
 import { applyChange, applyCommand, bindControls, type Command } from './controls';
@@ -18,6 +20,7 @@ import {
   viewProjection,
 } from './math';
 import { buildMesh, type Mesh, type SceneView, shownFloors, viewBounds } from './mesh';
+import { slot as paletteSlot } from './palette';
 import { createSchedule, TOUCH_INTERVAL } from './schedule';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 
@@ -53,6 +56,8 @@ export interface EngineOptions {
 export interface PlanSceneEngine {
   setScene: (model: PlanModel, view: SceneView) => void;
   setPalette: (colours: readonly Rgba[]) => void;
+  /** The colour of each hue a marker glows in. */
+  setGlows: (colours: ReadonlyMap<string, Rgba>) => void;
   command: (command: Command | 'reset') => void;
   /** Bring a marker on the floor looked at into the box, if it is outside it. */
   reveal: (marker: PlanMarker) => void;
@@ -129,7 +134,14 @@ function setUp(gl: Gl) {
   };
 }
 
-function paint(gl: Gl, parts: NonNullable<ReturnType<typeof setUp>>, mesh: Mesh, matrix: Mat4) {
+function paint(
+  gl: Gl,
+  parts: NonNullable<ReturnType<typeof setUp>>,
+  mesh: Mesh,
+  matrix: Mat4,
+  /** The floor is dark, so a glow can add light; on a pale one it could only bleach it. */
+  dark: boolean,
+) {
   gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.clearColor(0, 0, 0, 0);
   gl.depthMask(true);
@@ -144,10 +156,13 @@ function paint(gl: Gl, parts: NonNullable<ReturnType<typeof setUp>>, mesh: Mesh,
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   for (const range of mesh.transparentRanges) {
+    if (range.glow && dark) gl.blendFunc(gl.ONE, gl.ONE);
     gl.uniform1f(parts.alpha, range.alpha);
     gl.drawArrays(gl.TRIANGLES, range.start, range.count);
   }
 }
+
+const luminance = ([r, g, b]: Rgba) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
@@ -181,6 +196,20 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
   let moved = Boolean(options.orbit);
   let ease: { from: Orbit; to: Orbit; start: number | null } | null = null;
   let lost = false;
+  let base: readonly Rgba[] = [];
+  let glows: ReadonlyMap<string, Rgba> = new Map();
+  let dark = false;
+
+  /* the fixed slots, then the mesh's glow hues; one with no colour is see-through */
+  const dress = () => {
+    if (base.length === 0) return;
+    const hues = (mesh?.glowRoles ?? []).map((hue): Rgba => {
+      const colour = glows.get(hue);
+      return colour ? [colour[0], colour[1], colour[2], 1] : [0, 0, 0, 0];
+    });
+    gl.uniform4fv(parts.palette, new Float32Array([...base, ...hues].flatMap((c) => [...c])));
+    schedule.invalidate();
+  };
 
   const fitted = () =>
     fitOrbit(viewBounds(model, view), size.height > 0 ? size.width / size.height : 1);
@@ -207,7 +236,7 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
       else more = true;
     }
     const matrix = viewProjection(orbit, size.width, size.height);
-    paint(gl, parts, mesh, matrix);
+    paint(gl, parts, mesh, matrix, dark);
     const spot = projector(matrix);
     const { width, height } = size;
     const floorShown = shownFloors(model, view).some((s) => s.floor.id === view.floorId);
@@ -285,8 +314,10 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
         mesh !== null && (nextView.floorId !== view.floorId || nextView.stack !== view.stack);
       model = nextModel;
       view = nextView;
+      const hues = mesh?.glowRoles.join();
       mesh = buildMesh(model, view);
       parts.upload(mesh);
+      if (mesh.glowRoles.join() !== (hues ?? '')) dress();
       if (refit) {
         moved = false;
         go(fitted());
@@ -296,8 +327,15 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
       schedule.invalidate();
     },
     setPalette(colours) {
-      gl.uniform4fv(parts.palette, new Float32Array(colours.flatMap((c) => [...c])));
-      schedule.invalidate();
+      base = colours;
+      const under = colours[paletteSlot(PLAN_PAINT.under)];
+      dark = Boolean(under) && luminance(under as Rgba) < 0.4;
+      dress();
+    },
+    setGlows(colours) {
+      if (colours.size === 0 && glows.size === 0) return;
+      glows = colours;
+      dress();
     },
     command(command) {
       if (command === 'reset') {

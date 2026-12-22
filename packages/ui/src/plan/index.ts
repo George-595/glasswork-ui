@@ -19,6 +19,7 @@ export {
   wallQuad,
   wallSegments,
 } from './geometry';
+export { MOST_CALLOUTS } from './PlanCallouts';
 export { PlanEditor, type PlanEditorProps } from './PlanEditor';
 export { markerName, PlanMarkers, type PlanMarkersProps, sortMarkers } from './PlanMarkers';
 export { PlanScene, type PlanSceneFallback, type PlanSceneProps } from './PlanScene';
