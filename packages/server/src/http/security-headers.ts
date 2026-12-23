@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { ServerResponse } from 'node:http';
 
 /* The browser-facing security headers of the app shell, in one place. Two hosts send them and
    must agree:
@@ -59,6 +60,51 @@ export const HSTS = 'max-age=31536000';
 /** The same, promised for every subdomain too: only for a domain whose every subdomain is
     served over TLS (`hsts: { includeSubDomains: true }`). */
 export const HSTS_SUBDOMAINS = 'max-age=31536000; includeSubDomains';
+
+export interface SecurityDefaults {
+  /** Strict-Transport-Security, only where the app is behind TLS (cookieSecure). */
+  hsts?: boolean | { includeSubDomains: boolean };
+}
+
+/** The policy of a response with nothing to load. */
+const MINIMAL_CSP = "default-src 'none'; frame-ancestors 'none'";
+const NOTHING_TO_LOAD = /^(?:application\/json|text\/plain)\b/i;
+
+/** The names and values `writeHead` was given: an object, or the flat `[name, value, …]` array. */
+function givenHeaders(args: readonly unknown[]): Map<string, unknown> {
+  const given = args.find((a) => typeof a === 'object' && a !== null);
+  const pairs = Array.isArray(given)
+    ? given.flatMap((name, i) => (i % 2 === 0 ? [[name, given[i + 1]]] : []))
+    : Object.entries(given ?? {});
+  return new Map(pairs.map(([name, value]) => [String(name).toLowerCase(), value]));
+}
+
+/** Gives `res` the security headers as its head is written, however it is written (JSON, an error, a
+    redirect, a file, a stream). A header the response sets itself wins. The minimal
+    Content-Security-Policy goes only where there is nothing to load: JSON, plain text, and a response
+    with no content type (a redirect, a 204). Never on a script (a service worker is governed by the
+    policy of its own response) and never on a 304, which would replace the policy of the cached copy. */
+export function applySecurityDefaults(res: ServerResponse, opts: SecurityDefaults = {}): void {
+  const writeHead = res.writeHead.bind(res) as (status: number, ...rest: unknown[]) => typeof res;
+  res.writeHead = ((status: number, ...rest: unknown[]) => {
+    const given = givenHeaders(rest);
+    const add = (name: string, value: string): void => {
+      if (!given.has(name) && !res.hasHeader(name)) res.setHeader(name, value);
+    };
+    const type = given.get('content-type') ?? res.getHeader('content-type');
+    const nothingToLoad = type === undefined || NOTHING_TO_LOAD.test(String(type));
+    if (opts.hsts) {
+      const wide = typeof opts.hsts === 'object' && opts.hsts.includeSubDomains;
+      add('strict-transport-security', wide ? HSTS_SUBDOMAINS : HSTS);
+    }
+    add('x-frame-options', 'DENY');
+    add('referrer-policy', 'no-referrer');
+    add('x-content-type-options', 'nosniff');
+    add('permissions-policy', PERMISSIONS_POLICY);
+    if (status !== 304 && nothingToLoad) add('content-security-policy', MINIMAL_CSP);
+    return writeHead(status, ...rest);
+  }) as typeof res.writeHead;
+}
 
 /** A websocket source for `connect` from a relay's address: `wss://host` for https, `ws://host`
     for http (development). Nothing for an address that is not a URL. */

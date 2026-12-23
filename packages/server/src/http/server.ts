@@ -6,6 +6,7 @@ import type { Span } from '../trace/types.ts';
 import { sendError } from './json.ts';
 import { loggablePath } from './log-path.ts';
 import { actingAs, afterEnd, dispatch, observed, recordUnexpected, unexpected } from './router.ts';
+import { applySecurityDefaults } from './security-headers.ts';
 import type { ApiDeps } from './types.ts';
 
 export type {
@@ -61,6 +62,8 @@ export function createApiServer(deps: ApiDeps): Server {
     const requestId =
       typeof incoming === 'string' && REQUEST_ID.test(incoming) ? incoming : randomUUID();
     res.setHeader('x-request-id', requestId);
+    // first, so that whatever answers (this function, the shield, a route, a file) is covered
+    if (deps.securityDefaults) applySecurityDefaults(res, deps.securityDefaults);
     let log = deps.log.child({ requestId });
     let span: Span | undefined;
 

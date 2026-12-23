@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDbClient, migrate, verifySchema } from '@apps/server/db';
 import {
+  type ApiDeps,
   createApiServer,
   createShield,
   createSsrHandler,
@@ -64,6 +65,9 @@ export async function createApp(
     ssr?: ServerEnv['ssr'];
     /** How each action's web result is compared with its declared `output` (default 'off'). */
     outputCheck?: 'off' | 'log' | 'throw';
+    /** The security headers on every response, not only the page. server/main.ts gives it in
+        production; a host that sets its own (vercel.json) or plain-http development does not. */
+    securityDefaults?: ApiDeps['securityDefaults'];
   } = {},
 ): Promise<App> {
   const schema = opts.schema ?? 'migrate';
@@ -230,6 +234,7 @@ export async function createApp(
     // the sign-in endpoints and metadata documents are not under /api: the routes answer them,
     // never the static files or the app shell
     routedPrefixes: services.agentAccess.oauth.routedPrefixes,
+    ...(opts.securityDefaults ? { securityDefaults: opts.securityDefaults } : {}),
     // production only: Vite's dev server asks for hundreds of module files a minute
     ...(env.production ? { shield: siteShield(env, log) } : {}),
     ...(ssr === 'dev' ? { middleware: () => dev?.middleware } : {}),
