@@ -15,6 +15,8 @@ const WHY: Record<PlanScanFallback, string> = {
   too_big: 'The scan is too big for this device.',
   bad_data: 'The scan could not be read.',
   context_lost: 'The graphics were interrupted.',
+  context_busy: 'Another picture on the page is using the graphics.',
+  no_colours: 'The colours of the page could not be read.',
   no_worker: 'The scan could not be sorted.',
 };
 
