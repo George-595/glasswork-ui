@@ -38,6 +38,7 @@
     "check:deps": "node scripts/check-release-age.mjs",
     "check:a11y": "vitest run --project web -t a11y",
     "check:a11y:browser": "node scripts/a11y-browser.mjs",
+    "check:targets": "node scripts/plan-targets.mjs",
     "check:budget": "vite build && node scripts/check-budget.ts",
     "check:perf:glass": "node scripts/perf-glass.mjs",
     "format": "biome format --write .",

@@ -8,6 +8,7 @@ import {
   type ButtonHTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -39,6 +40,8 @@ export interface PlanMarkersProps {
   countNoun?: string;
   /** Patches the buttons keep off where their own rules let them: the rooms' names. */
   keepClear?: readonly Box[];
+  /** Patches no button lies on, unless it is the chosen one: the doors' locks. */
+  keepOff?: readonly Box[];
   /** Told where the buttons in view are, and half their side, whenever that changes. */
   onLayout?: (buttons: { at: PlanPoint[]; half: number }) => void;
   /** More props for one marker's button (drag and key handlers, focus). */
@@ -151,6 +154,7 @@ export function PlanMarkers({
   countNoun = 'items',
   onLayout,
   keepClear,
+  keepOff,
   buttonProps,
   className,
 }: PlanMarkersProps) {
@@ -179,6 +183,15 @@ export function PlanMarkers({
     );
     if (own) own.focus();
     else if (next.from?.isConnected) next.from.focus();
+  });
+
+  // the box the buttons must stay in: none until it has been measured
+  const [box, setBox] = useState<{ width: number; height: number }>();
+  useLayoutEffect(() => {
+    const width = layer.current?.clientWidth ?? 0;
+    const height = layer.current?.clientHeight ?? 0;
+    if (width && height && (width !== box?.width || height !== box.height))
+      setBox({ width, height });
   });
 
   const sorted = sortMarkers(markers);
@@ -210,12 +223,20 @@ export function PlanMarkers({
     sizes,
     seeds,
     keepClear,
+    box,
+    keepOff,
   );
   if (laid.seeds.size !== seeds.size || [...laid.seeds].some(([id, s]) => seeds.get(id) !== s))
     setSeeds(laid.seeds);
   const spots = new Map(laid.buttons.flatMap((b) => b.ids.map((id) => [id, b] as const)));
-  /* a count goes by its cluster's centre, so it stays itself as members come and go */
-  const countKey = (id: string) => laid.seeds.get(id) ?? id;
+  /* a count goes by its cluster's centre, so it stays itself as members come and go; one that
+     took in a neighbouring cluster goes by its first member */
+  const countKey = (id: string) => {
+    const ids = spots.get(id)?.ids ?? [id];
+    const first = ids[0] as string;
+    const seed = laid.seeds.get(first);
+    return ids.every((i) => laid.seeds.get(i) === seed) ? (seed ?? first) : first;
+  };
   // a list whose count is gone is closed, not left to open again by itself
   if (
     open !== null &&
@@ -290,7 +311,9 @@ export function PlanMarkers({
           done.add(key);
           const members = sorted.filter((m) => spot.ids.includes(m.id));
           const tone = URGENCY.find((t) => members.some((m) => (m.tone ?? 'neutral') === t));
-          const area = areaOf?.(marker)?.label || marker.area;
+          // the room is named only when they are all in it
+          const rooms = new Set(members.map((m) => areaOf?.(m)?.label || m.area));
+          const area = rooms.size === 1 ? [...rooms][0] : undefined;
           const said = countName(members, tone ?? 'neutral', countNoun, area);
           // two in one room can hold the same: number the later ones
           const nth = (named.get(said) ?? 0) + 1;

@@ -12,6 +12,7 @@ import { cn } from '../lib/cn';
 import { screenArea } from './cluster';
 import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
 import { openingName } from './live';
+import { lockDoors, placeLocks, solidOver } from './locks';
 import { PlanCallouts } from './PlanCallouts';
 import { areaName, PlanDrawing, PlanLabels, PlanLocks, placeAreaNames } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
@@ -139,6 +140,10 @@ export function PlanView({
 
   /* oxlint-disable jsx-a11y/no-static-element-interactions -- Escape cancels a pick from anywhere in the view; the Cancel button does the same */
   const names = placeAreaNames(floor, t, markers);
+  const boxes = names.map((n) => n.box);
+  const locks = placeLocks(floor, (_, p) => planToScreen(t, p), buttons, boxes, { width, height });
+  // no button lies on a locked door's middle: that is where its lock is drawn
+  const doors = lockDoors(floor, (_, p) => planToScreen(t, p));
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape cancels a pick from anywhere in the view; the Cancel button does the same
     <div
@@ -184,6 +189,7 @@ export function PlanView({
               width={width}
               height={height}
               markers={markers}
+              states
               ghost={ghost}
               traces={traces}
             >
@@ -201,7 +207,8 @@ export function PlanView({
             selectedMarkerId={selectedMarkerId}
             countNoun={countNoun}
             onLayout={setButtons}
-            keepClear={names.map((n) => n.box)}
+            keepClear={boxes}
+            keepOff={doors}
             className={picking ? '[&_button]:pointer-events-none' : undefined}
             buttonProps={(m) => ({
               tabIndex: picking ? -1 : undefined,
@@ -212,13 +219,14 @@ export function PlanView({
             })}
           />
           {/* after the buttons: a lock that would lie under one is drawn on its corner */}
-          <PlanLocks floor={floor} buttons={buttons} at={(_, middle) => planToScreen(t, middle)} />
+          <PlanLocks locks={locks} />
         </div>
         {callouts && !picking && (
           <PlanCallouts
             callouts={callouts}
             markers={markers}
             project={(m) => parkOutside(planToScreen(t, m), width, height)}
+            keepClear={solidOver(buttons, locks)}
           />
         )}
       </div>

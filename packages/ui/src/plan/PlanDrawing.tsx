@@ -1,7 +1,7 @@
 /* The floor as SVG and its labels as HTML chips, shared by PlanView and PlanEditor. Both layers
    are hidden from assistive tech: the view lists areas in words, the editor in its side form. */
 import { cssVar } from '@apps/colors';
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { areaOfMarker } from './cluster';
@@ -24,9 +24,9 @@ import {
   glowHues,
   glowRadius,
   highlightAlpha,
-  lockWord,
   openingName,
 } from './live';
+import type { LockPlace } from './locks';
 import { CONE_WASH, PLAN_PAINT } from './paint';
 import { PLAN_TONES } from './tones';
 import type {
@@ -82,7 +82,17 @@ function WallShape({ t, floor, wall }: { t: PlanTransform; floor: PlanFloor; wal
 }
 
 /* A door's leaf and its swing, a window's double line; a plain opening is only the gap. */
-function OpeningShape({ t, wall, o }: { t: PlanTransform; wall: PlanWall; o: PlanOpening }) {
+function OpeningShape({
+  t,
+  wall,
+  o,
+  states,
+}: {
+  t: PlanTransform;
+  wall: PlanWall;
+  o: PlanOpening;
+  states?: boolean;
+}) {
   const hinge = pointAlong(wall, o.offset - o.width / 2);
   const end = pointAlong(wall, o.offset + o.width / 2);
   const d = wallDirection(wall);
@@ -134,17 +144,38 @@ function OpeningShape({ t, wall, o }: { t: PlanTransform; wall: PlanWall; o: Pla
     );
   const tip = { x: hinge.x + n.x * o.width, y: hinge.y + n.y * o.width };
   const r = (o.width * t.scale).toFixed(1);
+  // not known to be open or shut: dashed, with a question mark, claiming neither
+  const unknown = states && o.state === undefined;
+  const dash = unknown ? '4 3' : undefined;
+  const query = planToScreen(t, {
+    x: hinge.x + (d.x + n.x) * o.width * 0.38,
+    y: hinge.y + (d.y + n.y) * o.width * 0.38,
+  });
   const a = planToScreen(t, tip);
   const b = planToScreen(t, end);
   return (
-    <g data-opening={o.id} stroke={ink} fill="none">
-      <path d={path(t, [hinge, tip], false)} strokeWidth={2} />
+    <g data-opening={o.id} data-unknown={unknown ? '' : undefined} stroke={ink} fill="none">
+      <path d={path(t, [hinge, tip], false)} strokeWidth={2} strokeDasharray={dash} />
       {/* from the leaf's tip round to the far jamb; screen y is down, so this turns clockwise */}
       <path
         d={`M${a.x} ${a.y}A${r} ${r} 0 0 1 ${b.x} ${b.y}`}
         stroke={stroke ?? cssVar(PLAN_PAINT.detail)}
         strokeWidth={1}
+        strokeDasharray={dash}
       />
+      {unknown && (
+        <text
+          x={query.x}
+          y={query.y}
+          textAnchor="middle"
+          dominantBaseline="central"
+          stroke="none"
+          fill={ink}
+          className="[font:var(--t-small)]"
+        >
+          ?
+        </text>
+      )}
     </g>
   );
 }
@@ -163,6 +194,8 @@ export interface PlanDrawingProps {
   markers?: readonly PlanMarker[];
   ghost?: PlanFloor | null;
   traces?: PlanTraces | null;
+  /** Draws what is known of things now: a door with no state is drawn as unknown. */
+  states?: boolean;
   children?: React.ReactNode;
 }
 
@@ -174,6 +207,7 @@ export function PlanDrawing({
   markers = [],
   ghost,
   traces,
+  states,
   children,
 }: PlanDrawingProps) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -314,7 +348,7 @@ export function PlanDrawing({
       ))}
       {floor.openings.map((o) => {
         const wall = walls.get(o.wallId);
-        return wall && <OpeningShape key={o.id} t={t} wall={wall} o={o} />;
+        return wall && <OpeningShape key={o.id} t={t} wall={wall} o={o} states={states} />;
       })}
       {children}
     </svg>
@@ -324,44 +358,32 @@ export function PlanDrawing({
 export const areaName = (a: PlanArea): string =>
   a.label || (a.kind === 'stairs' ? 'Stairs' : 'Unnamed area');
 
-/** A closed or open lock at the middle of each opening that says whether it is locked. `at` gives
-    its place in px, or null when it is not on screen. Named only when `named`: the flat plan
-    lists its openings in words itself. */
-export function PlanLocks({
-  floor,
-  at,
-  named,
-  buttons,
-}: {
-  floor: PlanFloor;
-  at: (opening: PlanOpening, middle: PlanPoint) => PlanPoint | null;
-  named?: boolean;
-  /** The buttons drawn over the plan: a lock one would cover sits on its corner instead. */
-  buttons?: { at: readonly PlanPoint[]; half: number };
-}) {
-  const walls = new Map(floor.walls.map((w) => [w.id, w]));
-  return floor.openings.map((o) => {
-    const word = lockWord(o);
-    const wall = walls.get(o.wallId);
-    const middle = word && wall ? at(o, pointAlong(wall, o.offset)) : null;
-    const half = buttons?.half ?? 0;
-    const over =
-      middle && buttons?.at.find((b) => Math.hypot(b.x - middle.x, b.y - middle.y) < half + 10);
-    const place = over ? { x: over.x + half * 0.75, y: over.y - half * 0.75 } : middle;
-    return (
-      place && (
-        <span
-          key={o.id}
-          data-lock={o.id}
-          {...(named ? { role: 'img', 'aria-label': openingName(o) } : { 'aria-hidden': true })}
-          style={{ left: place.x, top: place.y }}
-          className="pointer-events-none absolute grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-solid border-border-strong bg-surface-solid text-fg"
+/** A closed or open lock for each opening that says whether it is locked, where `placeLocks` put
+    it. `named` gives each its words; without it they are hidden, for a view that lists its openings
+    already. */
+export function PlanLocks({ locks, named }: { locks: readonly LockPlace[]; named?: boolean }) {
+  return locks.map(({ opening: o, at, from }) => (
+    <Fragment key={o.id}>
+      {from && (
+        <svg
+          aria-hidden="true"
+          data-leader={o.id}
+          className="pointer-events-none absolute inset-0 size-full overflow-visible"
         >
-          <Icon name={o.locked ? 'lock' : 'lock-open'} size={12} />
-        </span>
-      )
-    );
-  });
+          <line x1={from.x} y1={from.y} x2={at.x} y2={at.y} stroke={cssVar('fg')} />
+          <circle cx={from.x} cy={from.y} r={2.5} fill={cssVar('fg')} />
+        </svg>
+      )}
+      <span
+        data-lock={o.id}
+        {...(named ? { role: 'img', 'aria-label': openingName(o) } : { 'aria-hidden': true })}
+        style={{ left: at.x, top: at.y }}
+        className="pointer-events-none absolute grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-solid border-border-strong bg-surface-solid text-fg"
+      >
+        <Icon name={o.locked ? 'lock' : 'lock-open'} size={12} />
+      </span>
+    </Fragment>
+  ));
 }
 
 /** Where each area's chip goes, and the patch it takes. Worked out from where the markers truly

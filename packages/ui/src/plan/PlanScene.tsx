@@ -19,6 +19,7 @@ import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
 import { screenArea } from './cluster';
 import { glowHues } from './live';
+import { lockDoors, placeLocks, solidOver } from './locks';
 import { PlanCallouts } from './PlanCallouts';
 import { PlanLocks } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
@@ -32,6 +33,7 @@ import type {
   PlanCallout,
   PlanMarker,
   PlanModel,
+  PlanOpening,
   PlanPoint,
   PlanScan,
   PlanScanFallback,
@@ -218,6 +220,8 @@ export function PlanScene({
   // the glows' hues, and a way for a theme switch to read them again
   const hues = glowHues(drawable.markers).join(' ');
   const [theme, setTheme] = useState(0);
+  // where the marker buttons are, for the locks and cards to keep off
+  const [buttons, setButtons] = useState<{ at: PlanPoint[]; half: number }>();
 
   // the engine: a fresh canvas each time (a lost or released context is not reused)
   useEffect(() => {
@@ -307,6 +311,17 @@ export function PlanScene({
   }, [engine, scan]);
 
   const floor = drawable.floors.find((f) => f.id === floorId);
+  const onDoor = (o: PlanOpening, p: PlanPoint) =>
+    project?.locate({
+      id: o.id,
+      floorId,
+      label: '',
+      icon: 'lock',
+      ...p,
+      z: o.sill + (cut ? Math.min(o.height, 1400) : o.height) / 2,
+    }) ?? null;
+  const locks = floor ? placeLocks(floor, onDoor, buttons) : [];
+  const doors = floor ? lockDoors(floor, onDoor) : [];
   return (
     <div ref={setRoot} className={cn('ui-plan-scene relative', className)}>
       {!hopeless && (
@@ -341,6 +356,9 @@ export function PlanScene({
                   screenArea(m, floor?.areas ?? [], (p) => project.locate({ ...m, ...p }))
                 }
                 label={`${label}: markers`}
+                onLayout={setButtons}
+                // a lock is drawn on its door's middle: no button lies there
+                keepOff={doors}
                 onMarkerPress={onMarkerPress}
                 selectedMarkerId={selectedMarkerId}
                 countNoun={countNoun}
@@ -352,31 +370,13 @@ export function PlanScene({
                 })}
               />
             )}
-            {project && floor && (
-              <PlanLocks
-                floor={floor}
-                named
-                buttons={{
-                  at: drawable.markers.flatMap((m) => project.project(m) ?? []),
-                  half: coarsePointer() ? 24 : 16,
-                }}
-                at={(o, middle) =>
-                  project.locate({
-                    id: o.id,
-                    floorId: floor.id,
-                    label: '',
-                    icon: 'lock',
-                    ...middle,
-                    z: o.sill + (cut ? Math.min(o.height, 1400) : o.height) / 2,
-                  })
-                }
-              />
-            )}
+            {project && <PlanLocks locks={locks} named />}
             {project && callouts && (
               <PlanCallouts
                 callouts={callouts}
                 markers={drawable.markers}
                 project={project.project}
+                keepClear={solidOver(buttons, locks)}
               />
             )}
           </div>
