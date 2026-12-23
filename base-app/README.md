@@ -228,9 +228,9 @@ npm run build
 ```
 
 `scripts/export.mjs` copies this folder (without `node_modules`, `dist`, `.env` or local
-databases), `packages/ui` to `vendor/ui`, `packages/colors` to `vendor/colors`. It also writes a `.dockerignore` and rewrites the `Dockerfile` so its build
+databases) and every package in `packages/` to `vendor/`. It also writes a `.dockerignore` and rewrites the `Dockerfile` so its build
 context is the new folder. Then rename the package in `package.json`. To take a newer kit later,
-replace `vendor/ui` and `vendor/colors` with fresh copies. Read the licence first (`LICENSE.md`
+replace the folders in `vendor/` with fresh copies. Read the licence first (`LICENSE.md`
 at the repo root): build your own apps on it, but do not publish it, or anything made from it,
 as a UI kit, template or starter of your own.
 
