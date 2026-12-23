@@ -8,7 +8,7 @@ import { playSound } from '../sound';
    you touched, like a misted window; once most of it is clear the rest melts away. "Show" clears
    it at once, and "Hide" frosts it over again.
 
-   The frost is a backdrop blur, and the wiped holes are a stack of radial-gradient masks (no
+   The frost is a backdrop blur (an opaque cover on a touch screen), and the wiped holes are a stack of radial-gradient masks (no
    canvas), so it is sharp at any zoom and costs nothing at rest.
 
    Access: while frosted the content is inert and hidden from assistive tech, and the only control
@@ -22,6 +22,8 @@ export interface FrostRevealProps {
   hint?: string;
   className?: string;
 }
+
+const onButton = (e: PointerEvent) => (e.target as Element).closest('button') !== null;
 
 const BRUSH = 26;
 const GRID = 8;
@@ -103,12 +105,14 @@ export function FrostReveal({
               : undefined
           }
           onPointerDown={(e) => {
+            // a press on "Show" is a click, not a wipe: capturing the pointer would take the click from the button
+            if (onButton(e)) return;
             wiping.current = true;
             e.currentTarget.setPointerCapture(e.pointerId);
             wipe(e);
           }}
           onPointerMove={(e) => {
-            if (wiping.current || e.pointerType === 'mouse') wipe(e);
+            if (wiping.current || (e.pointerType === 'mouse' && !onButton(e))) wipe(e);
           }}
           onPointerUp={() => {
             wiping.current = false;

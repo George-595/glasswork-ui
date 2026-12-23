@@ -698,6 +698,17 @@
   background: var(--surface-solid);
   opacity: 0.62;
 }
+/* On a touch screen the cover is opaque and nothing is blurred: a blur under every covered card costs a phone
+   more than it gives, and an opaque cover hides at least as much. */
+@media (pointer: coarse) {
+  .ui-frost-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ui-frost-glass::before {
+    opacity: 1;
+  }
+}
 .ui-frost-grain {
   position: absolute;
   inset: 0;

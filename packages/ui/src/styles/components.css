@@ -27,6 +27,15 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ---- A light/dark switch is instant (theme/themeSwitch.ts) ------------- */
+:root[data-theme-switching],
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: has to beat every component's own transition */
+  transition: none !important;
+}
+
 /* ---- Focus is never left under a bar (WCAG 2.4.11, Focus Not Obscured) ----
    Moving focus scrolls the control to the screen's edge, which is exactly where the sticky top
    bar and the phone's bottom bars sit. scroll-padding makes the browser stop short of them.
