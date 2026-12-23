@@ -207,6 +207,17 @@ it('draws one frame a change and sorts only when the view has moved', async () =
   // a change that leaves the camera where it is
   await render({ scan: { ...scan }, selectedMarkerId: 'none' });
   await render({ scan, model: { ...model } });
+  expect(count()).toBe(0);
+  const marker = {
+    id: 'm',
+    floorId: 'ground',
+    x: 1,
+    y: 1,
+    z: 1,
+    label: 'M',
+    icon: 'home' as const,
+  };
+  await render({ scan, model: { ...model, markers: [marker] } });
   expect(count()).toBe(1);
   expect(worker().sorts).toBe(1);
   await press('Turn right');
