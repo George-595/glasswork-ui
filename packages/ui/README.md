@@ -311,6 +311,24 @@ passes measure every state (the screensaver by a static sample of what it draws)
 | `DirectionPad` | Up, down, left, right and OK in a cross (56 or 72px buttons), for a TV remote. | Arrow keys press the matching button from anywhere in the pad; Enter and Space press the focused button itself. A held key is one press (repeat ignored). The pressed look follows the key down and clears on key up. |
 | `Screensaver` | A quiet full-screen layer after `idleMs` without input; shows a clock or a status line. | The first touch, click or key only wakes it; the whole press is swallowed for as long as it is held, plus 600 ms for the late click (hard cap 5 s), and focus returns only after. Independent of `suspend` changes mid-press. Esc hides it. Page `inert` while shown; `role="dialog"` named "Screensaver". `suspend` holds it off. `shift` moves the content a few px a minute. Needs the `scrim` and `scrim-strong` roles. |
 
+## What a plan shows of things now
+
+Markers can glow (`glow`), openings can be `locked`, areas can be washed (`highlight`) or edged
+(`outlined`), and `callouts` pin cards to markers. Colour is never the only word: a lock is a shape
+and is named, and a washed or edged area should carry its meaning in `note`. A door with no `state`
+is drawn dashed with a question mark and called unknown, never taken as shut. No marker button is
+left mostly under another: it moves, or joins a count.
+
+## A scan under the 3D plan
+
+`PlanScene` takes `scan?: PlanScan | null` (`floorId`, `data`, `matrix`) and `onScanFallback`. The scan is a
+packed Gaussian splat file (the format is at the top of `src/plan/scene/splat-format.ts`); `matrix` takes
+its coordinates to plan millimetres with z up, at one scale on every axis. Keep `data` the same object
+between renders. While it shows, that floor's floor, walls and stairs and every other floor are left out,
+and the cut height applies to the scan. A scan that cannot be drawn leaves the plan as it was and says why.
+The renderer and its sort worker are fetched only when a scan is given. How many splats each device draws
+is in `maxSplats`, in `splat-format.ts`: guesses, not yet measured on real devices.
+
 ## Tables
 
 `DataTable` is made of a headless hook and parts you can lay out yourself

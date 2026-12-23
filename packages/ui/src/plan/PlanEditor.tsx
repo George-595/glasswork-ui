@@ -54,7 +54,7 @@ import {
   screenToPlan,
   wallQuad,
 } from './geometry';
-import { PlanDrawing, PlanLabels } from './PlanDrawing';
+import { PlanDrawing, PlanLabels, placeAreaNames } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import { arrowStep, Crosshair, planHeight, planMetres } from './PlanView';
 import { PlanZoomBar } from './PlanZoomBar';
@@ -700,7 +700,7 @@ function Editor({
             </PlanDrawing>
           </div>
           {/* oxlint-enable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
-          <PlanLabels floor={shown} transform={t} markers={shownMarkers} />
+          <PlanLabels names={placeAreaNames(shown, t, shownMarkers)} />
           <PlanMarkers
             label={`${label}: devices`}
             markers={shownMarkers}

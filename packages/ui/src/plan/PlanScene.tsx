@@ -8,16 +8,20 @@
        fallback={<PlanView model={model} floorId="ground" label="Ground floor" />} />
 
    The engine (scene/) is fetched when the scene first draws, never on the server. */
-import { cssVar } from '@apps/colors';
+import { cssVar, type Role } from '@apps/colors';
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Toolbar, type ToolbarItem } from '../components/toolbar';
-import { computedColor, parseCssColor } from '../effects/cssColor';
+import { computedColors, parseCssColor } from '../effects/cssColor';
 import { isLowPower, judgePower, readPowerSignals } from '../effects/lowPower';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { useWebGlClaim, useWebGlOwner } from '../effects/webglGuard';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
 import { screenArea } from './cluster';
+import { areaWords, glowHues } from './live';
+import { lockDoors, placeLocks, solidOver } from './locks';
+import { PlanCallouts } from './PlanCallouts';
+import { PlanLocks } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import type { MarkerSpot } from './park';
 import type { Command } from './scene/controls';
@@ -25,7 +29,15 @@ import type { PlanSceneEngine, Rgba } from './scene/engine';
 import { drawableModel, hasSomething } from './scene/finite';
 import type { Orbit } from './scene/math';
 import { PALETTE_ROLES } from './scene/palette';
-import type { PlanMarker, PlanModel, PlanPoint } from './types';
+import type {
+  PlanCallout,
+  PlanMarker,
+  PlanModel,
+  PlanOpening,
+  PlanPoint,
+  PlanScan,
+  PlanScanFallback,
+} from './types';
 
 export interface PlanSceneProps {
   model: PlanModel;
@@ -39,6 +51,14 @@ export interface PlanSceneProps {
   selectedMarkerId?: string | null;
   /** What a count of markers counts, plural: "devices". */
   countNoun?: string;
+  /** Cards pinned to markers; at most six are drawn, in this order. */
+  callouts?: readonly PlanCallout[];
+  /** A splat scan of one floor, drawn under that floor's plan in place of its floor and walls.
+      Its code is fetched only when this is given. Keep `data` the same object between renders:
+      a new one is loaded afresh. */
+  scan?: PlanScan | null;
+  /** The scan cannot be drawn; the plan is drawn as usual. */
+  onScanFallback?: (why: PlanScanFallback) => void;
   /** Shown until the scene has drawn, and whenever it cannot: the 2D plan. */
   fallback: ReactNode;
   onFallback?: (why: PlanSceneFallback) => void;
@@ -88,16 +108,32 @@ function opacityOf(computed: string): number {
   return found ? Number(found[1]) / (found[2] ? 100 : 1) : 1;
 }
 
+/** Each role as numbers with its opacity; null for one that cannot be read. */
+function readRoles(roles: readonly Role[], host: Element): (Rgba | null)[] {
+  return computedColors(
+    roles.map((role) => cssVar(role)),
+    host,
+  ).map((computed) => {
+    const rgb = parseCssColor(computed);
+    return rgb && [...rgb, opacityOf(computed)];
+  });
+}
+
 /** Each slot's role as numbers, or null when one cannot be read: then there is no scene. */
 function readColours(host: Element): Rgba[] | null {
-  const out: Rgba[] = [];
-  for (const role of PALETTE_ROLES) {
-    const computed = computedColor(cssVar(role), host);
-    const rgb = parseCssColor(computed);
-    if (!rgb) return null;
-    out.push([...rgb, opacityOf(computed)]);
-  }
-  return out;
+  const read = readRoles(PALETTE_ROLES, host);
+  return read.every((colour) => colour !== null) ? read : null;
+}
+
+/** The colours of the hues the markers glow in; one that cannot be read does not glow. */
+function readGlows(hues: readonly Role[], host: Element): Map<Role, Rgba> {
+  const read = readRoles(hues, host);
+  return new Map(
+    hues.flatMap((hue, i) => {
+      const colour = read[i];
+      return colour ? [[hue, colour] as const] : [];
+    }),
+  );
 }
 
 /** Whether the element is on screen. Without an observer it always is. */
@@ -124,6 +160,9 @@ export function PlanScene({
   onMarkerPress,
   selectedMarkerId,
   countNoun,
+  callouts,
+  scan = null,
+  onScanFallback,
   fallback,
   onFallback,
   className,
@@ -140,6 +179,9 @@ export function PlanScene({
   const [project, setProject] = useState<Frame | null>(null);
   const [epoch, setEpoch] = useState(0);
   const description = useId();
+  // the scan in hand, and one that was in hand when the context was lost
+  const scanData = useRef<ArrayBuffer | null>(null);
+  const spent = useRef<ArrayBuffer | null>(null);
 
   const visible = useVisible(root);
   const drawable = useMemo(() => drawableModel(model), [model]);
@@ -166,6 +208,24 @@ export function PlanScene({
     if (why) report.current?.(why);
   }, [why]);
 
+  const scanReport = useRef(onScanFallback);
+  useEffect(() => {
+    scanReport.current = onScanFallback;
+  }, [onScanFallback]);
+  // a scene that falls back takes its scan with it
+  const scanned = scan !== null;
+  useEffect(() => {
+    if (!scanned) return;
+    if (why === 'no_webgl') scanReport.current?.('no_webgl2');
+    else if (why && why !== 'nothing_to_draw') scanReport.current?.(why);
+  }, [why, scanned]);
+
+  // the glows' hues, and a way for a theme switch to read them again
+  const hues = glowHues(drawable.markers).join(' ');
+  const [theme, setTheme] = useState(0);
+  // where the marker buttons are, for the locks and cards to keep off
+  const [buttons, setButtons] = useState<{ at: PlanPoint[]; half: number }>();
+
   // the engine: a fresh canvas each time (a lost or released context is not reused)
   useEffect(() => {
     const slot = slotRef.current;
@@ -186,7 +246,12 @@ export function PlanScene({
           reducedMotion: () => reducedRef.current,
           orbit: kept.current.view === viewRef.current ? kept.current.orbit : null,
           onFrame: (project, locate) => setProject({ project, locate }),
-          onLost: () => setFailure('context_lost'),
+          onLost: () => {
+            // the scan may be what cost the context: it is not tried again by itself
+            spent.current = scanData.current;
+            setFailure('context_lost');
+          },
+          onScanFallback: (why) => scanReport.current?.(why),
           onRestored: () => {
             setFailure(null);
             setEpoch((n) => n + 1);
@@ -208,6 +273,7 @@ export function PlanScene({
           const read = readColours(slot);
           if (read) next.setPalette(read);
           else setFailure('no_colours');
+          setTheme((n) => n + 1);
         };
         const watcher = new MutationObserver(recolour);
         watcher.observe(document.documentElement, {
@@ -235,12 +301,44 @@ export function PlanScene({
     };
   }, [owned, epoch]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `theme` asks for the same hues to be read again
+  useEffect(() => {
+    const slot = slotRef.current;
+    if (engine && slot) engine.setGlows(readGlows(hues ? (hues.split(' ') as Role[]) : [], slot));
+  }, [engine, hues, theme]);
+
   useEffect(() => {
     viewRef.current = `${stack} ${floorId}`;
     engine?.setScene(drawable, { floorId, stack, cut });
   }, [engine, drawable, floorId, stack, cut]);
 
+  // after the scene, which the scan's floor is part of
+  useEffect(() => {
+    scanData.current = scan?.data ?? null;
+    engine?.setScan(scan && scan.data !== spent.current ? scan : null);
+  }, [engine, scan]);
+
   const floor = drawable.floors.find((f) => f.id === floorId);
+  // what the picture shows by colour or an edge
+  const said = (floor?.areas ?? [])
+    .flatMap((a) => {
+      const words = [a.highlight || a.outlined ? a.note : undefined, ...areaWords(a)].filter(
+        Boolean,
+      );
+      return words.length ? [` ${a.label}: ${words.join(', ')}.`] : [];
+    })
+    .join('');
+  const onDoor = (o: PlanOpening, p: PlanPoint) =>
+    project?.locate({
+      id: o.id,
+      floorId,
+      label: '',
+      icon: 'lock',
+      ...p,
+      z: o.sill + (cut ? Math.min(o.height, 1400) : o.height) / 2,
+    }) ?? null;
+  const locks = floor ? placeLocks(floor, onDoor, buttons) : [];
+  const doors = floor ? lockDoors(floor, onDoor) : [];
   return (
     <div ref={setRoot} className={cn('ui-plan-scene relative', className)}>
       {!hopeless && (
@@ -256,8 +354,8 @@ export function PlanScene({
           }
         >
           <span id={description} className="sr-only">
-            3D view{floor ? ` of ${floor.label}` : ''}. Turn, tilt, pan and zoom with the buttons
-            below, or drag the picture.
+            3D view{floor ? ` of ${floor.label}` : ''}.{said} Turn, tilt, pan and zoom with the
+            buttons below, or drag the picture.
           </span>
           {/* a finger on the picture turns it, so on a touch screen the box leaves page to scroll by */}
           <div className="relative aspect-4/3 max-h-[70dvh] min-h-40 w-full pointer-coarse:max-h-[60dvh] overflow-hidden rounded-lg border border-solid border-border-subtle bg-surface">
@@ -275,6 +373,9 @@ export function PlanScene({
                   screenArea(m, floor?.areas ?? [], (p) => project.locate({ ...m, ...p }))
                 }
                 label={`${label}: markers`}
+                onLayout={setButtons}
+                // a lock is drawn on its door's middle: no button lies there
+                keepOff={doors}
                 onMarkerPress={onMarkerPress}
                 selectedMarkerId={selectedMarkerId}
                 countNoun={countNoun}
@@ -284,6 +385,15 @@ export function PlanScene({
                     if (e.currentTarget.matches(':focus-visible')) engine?.reveal(marker);
                   },
                 })}
+              />
+            )}
+            {project && <PlanLocks locks={locks} named />}
+            {project && callouts && (
+              <PlanCallouts
+                callouts={callouts}
+                markers={drawable.markers}
+                project={project.project}
+                keepClear={solidOver(buttons, locks)}
               />
             )}
           </div>

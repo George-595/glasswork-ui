@@ -2,7 +2,8 @@
    A button is never drawn outside its marker's own area, nor far from where the marker is. Markers
    join a cluster by their distance to its own centre (its first member by id), never by chain, and
    never across areas. Two to four are nudged apart if their area has room; otherwise, and from
-   five, they share one button. */
+   five, they share one button. Last, no button is left mostly under another (`settle`): it moves,
+   or joins a count, and only for that may it leave its area or count with a neighbour's. */
 import { pointInPolygon, polygonArea } from './geometry';
 import type { PlanArea, PlanMarker, PlanPoint } from './types';
 
@@ -26,6 +27,35 @@ export interface ClusterSizes {
   /** The furthest a button is drawn from a marker it stands for, px. */
   reach: number;
 }
+
+/** A patch of the screen buttons should leave readable: a room's name chip. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/** How far apart, on one axis or the other, two buttons must be for each to keep a part no other
+    covers: 24 px of a mouse's 32, 46 px between a finger's 48 (44 free). */
+export const clearance = (size: number) => (size > 32 ? size - 2 : size - 4);
+
+const clear = (a: PlanPoint, b: PlanPoint, size: number) =>
+  Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= clearance(size) - 0.01;
+
+/** A button's drawn disc is 32 px, however large its target; with a little air. */
+const DRAWN = 17;
+
+const covers = (p: PlanPoint, box: Box) =>
+  Math.hypot(
+    Math.max(0, Math.abs(p.x - box.x) - box.width / 2),
+    Math.max(0, Math.abs(p.y - box.y) - box.height / 2),
+  ) < DRAWN;
 
 export interface MarkerButton {
   /** One id, or the members of a count, in id order. */
@@ -218,10 +248,184 @@ function nudged(
   return null;
 }
 
+/** Move each button that lies on a name to the nearest place off it that its rules allow. */
+function clearNames(
+  buttons: MarkerButton[],
+  items: readonly ClusterItem[],
+  { size, reach }: ClusterSizes,
+  names: readonly Box[],
+): void {
+  if (names.length === 0) return;
+  const byIds = new Map(items.map((i) => [i.id, i]));
+  for (const button of buttons) {
+    const members = button.ids.map((id) => byIds.get(id) as ClusterItem);
+    if (members.some((m) => m.fixed) || !names.some((n) => covers(button.at, n))) continue;
+    const free = (p: PlanPoint) =>
+      !names.some((n) => covers(p, n)) &&
+      allowed(p, members, reach) &&
+      buttons.every((other) => other === button || clear(p, other.at, size));
+    search: for (let r = 4; r <= reach * 2; r += 4)
+      for (let k = 0; k < 16; k++) {
+        const turn = (k / 16) * Math.PI * 2;
+        const to = rounded({
+          x: button.at.x + r * Math.cos(turn),
+          y: button.at.y + r * Math.sin(turn),
+        });
+        if (!free(to)) continue;
+        button.at = to;
+        break search;
+      }
+  }
+}
+
+/* Spots to try round a point, nearest first: rings 4 px apart, 16 to a ring. */
+const RINGS = 160;
+const SPOKES = Array.from({ length: 16 }, (_, k) => {
+  // straight and diagonal first
+  const turn = ([0, 8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15][k] as number) / 16;
+  return { x: Math.cos(turn * Math.PI * 2), y: Math.sin(turn * Math.PI * 2) };
+});
+
+/** The nearest spot to `from`, within `far` px of it, that passes. */
+export function nearest(
+  from: PlanPoint,
+  far: number,
+  passes: (p: PlanPoint) => boolean,
+): PlanPoint | null {
+  const rings = Math.min(RINGS, Math.floor(far / 4));
+  const to = { x: 0, y: 0 };
+  for (let ring = 1; ring <= rings; ring++)
+    for (const spoke of SPOKES) {
+      to.x = Math.round((from.x + ring * 4 * spoke.x) * 100) / 100;
+      to.y = Math.round((from.y + ring * 4 * spoke.y) * 100) / 100;
+      if (passes(to)) return { x: to.x, y: to.y };
+    }
+  return null;
+}
+
+/** No button left mostly under another, or over the box's edge. The chosen, then the urgent and
+    the focused, are placed first and never counted; each of the rest that would lie on one placed
+    before it takes, in this order: a free spot its rules allow; a count of its own room; a free
+    spot past a wall; a count with a neighbour's. One with no spot at all, urgent or not, joins
+    the nearest ordinary count: better counted than not to be pressed. */
+function settle(
+  buttons: readonly MarkerButton[],
+  items: readonly ClusterItem[],
+  { size, reach }: ClusterSizes,
+  names: readonly Box[],
+  within: Size | undefined,
+  keepOff: readonly Box[],
+): MarkerButton[] {
+  const byIds = new Map(items.map((i) => [i.id, i]));
+  const membersOf = (b: MarkerButton) => b.ids.map((id) => byIds.get(id) as ClusterItem);
+  const half = size / 2;
+  const least = clearance(size) - 0.01;
+  const maxX = within ? Math.max(half, within.width - half) : Number.POSITIVE_INFINITY;
+  const maxY = within ? Math.max(half, within.height - half) : Number.POSITIVE_INFINITY;
+  const min = within ? half : Number.NEGATIVE_INFINITY;
+  const boxed = (p: PlanPoint) => ({
+    x: Math.min(maxX, Math.max(min, p.x)),
+    y: Math.min(maxY, Math.max(min, p.y)),
+  });
+  const rank = (b: MarkerButton) => {
+    const m = membersOf(b);
+    return m.some((i) => i.fixed) ? 0 : m.some((i) => i.solo) ? 1 : 2;
+  };
+  // a button alone in its room has nothing there to be counted with, so it chooses first
+  const inArea = new Map<string, number>();
+  for (const b of buttons) {
+    const area = membersOf(b)[0]?.area ?? '';
+    inArea.set(area, (inArea.get(area) ?? 0) + 1);
+  }
+  const order = buttons
+    .map((button) => {
+      const area = membersOf(button)[0]?.area ?? '';
+      return { button, rank: rank(button), crowd: inArea.get(area) ?? 0 };
+    })
+    .toSorted((a, b) => a.rank - b.rank || a.crowd - b.crowd);
+
+  const placed: MarkerButton[] = [];
+  const left: MarkerButton[] = [];
+  /* what is taken, as numbers: this is asked thousands of times a frame */
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const free = (p: PlanPoint) => {
+    if (p.x < min || p.x > maxX || p.y < min || p.y > maxY) return false;
+    for (let i = 0; i < xs.length; i++)
+      if (Math.abs(p.x - (xs[i] as number)) < least && Math.abs(p.y - (ys[i] as number)) < least)
+        return false;
+    for (const k of keepOff)
+      if (Math.abs(p.x - k.x) < half + k.width / 2 && Math.abs(p.y - k.y) < half + k.height / 2)
+        return false;
+    return true;
+  };
+  const take = (button: MarkerButton) => {
+    placed.push(button);
+    xs.push(button.at.x);
+    ys.push(button.at.y);
+  };
+  for (const { button } of order) {
+    const members = membersOf(button);
+    // the chosen stays where it is, whatever is there
+    if (members.some((m) => m.fixed)) {
+      take(button);
+      continue;
+    }
+    const at = boxed(button.at);
+    const off = (p: PlanPoint) => !names.some((n) => covers(p, n));
+    const near = (p: PlanPoint) => members.every((m) => apart(p, m.at) <= reach + 0.01);
+    const join = (sameArea: boolean, inReach = true): boolean => {
+      if (members.some((m) => m.solo)) return false;
+      const host = placed
+        .filter(
+          (other) =>
+            Math.abs(at.x - other.at.x) < least &&
+            Math.abs(at.y - other.at.y) < least &&
+            (!inReach || members.every((m) => apart(other.at, m.at) <= reach + 0.01)) &&
+            membersOf(other).every(
+              (m) => !m.solo && (!sameArea || members.every((mine) => mine.area === m.area)),
+            ),
+        )
+        .toSorted((a, b) => apart(at, a.at) - apart(at, b.at))[0];
+      if (!host) return false;
+      host.ids = [...host.ids, ...button.ids].toSorted();
+      return true;
+    };
+    let to: PlanPoint | null = free(at)
+      ? at
+      : (nearest(at, reach * 2, (p) => free(p) && off(p) && allowed(p, members, reach)) ??
+        nearest(at, reach * 2, (p) => free(p) && allowed(p, members, reach)));
+    // a count of its own room, near by and then anywhere in it
+    if (!to && (join(true) || join(true, false))) continue;
+    to ??= nearest(at, reach * 2, (p) => free(p) && near(p));
+    // a count with a neighbour's, which is still better than a button nobody can press
+    if (!to && (join(false) || join(false, false))) continue;
+    to ??= nearest(at, size * 6, free);
+    if (to) {
+      button.at = to;
+      take(button);
+    } else left.push(button);
+  }
+  for (const button of left) {
+    const open = placed.filter((other) => membersOf(other).every((m) => !m.fixed));
+    const counts = open.filter((other) => membersOf(other).every((m) => !m.solo));
+    const host = (counts.length ? counts : open).toSorted(
+      (a, b) => apart(button.at, a.at) - apart(button.at, b.at),
+    )[0];
+    if (host) host.ids = [...host.ids, ...button.ids].toSorted();
+    else placed.push(button);
+  }
+  return placed;
+}
+
 export function clusterMarkers(
   items: readonly ClusterItem[],
   sizes: ClusterSizes,
   previous: ReadonlyMap<string, string> = new Map(),
+  names: readonly Box[] = [],
+  within?: Size,
+  /** Patches no button may lie on, unless it is the chosen one: the doors' locks. */
+  keepOff: readonly Box[] = [],
 ): ClusterLayout {
   const nodes = seeded(items, sizes, previous);
   separate(nodes, sizes);
@@ -245,5 +449,6 @@ export function clusterMarkers(
         buttons.push({ ids: [m.id], at: rounded(places[i] as PlanPoint) });
     } else buttons.push({ ids: members.map((m) => m.id), at: rounded(node.at) });
   }
-  return { buttons, seeds };
+  clearNames(buttons, items, sizes, names);
+  return { buttons: settle(buttons, items, sizes, names, within, keepOff), seeds };
 }

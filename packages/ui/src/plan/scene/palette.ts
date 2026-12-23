@@ -16,3 +16,6 @@ export const PALETTE_ROLES = [
 export type PaletteRole = (typeof PALETTE_ROLES)[number];
 
 export const slot = (role: PaletteRole): number => PALETTE_ROLES.indexOf(role);
+
+/** Slots after the fixed ones, for the hues this model's markers glow in. */
+export const GLOW_SLOTS = 12;

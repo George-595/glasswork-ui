@@ -198,8 +198,10 @@ function ringOf(nodes: readonly NetworkNode[], w: number, h: number): Pos {
   nodes.forEach((nd, i) => {
     const a = (i / Math.max(1, nodes.length)) * Math.PI * 2;
     pos[nd.id] = {
-      x: w / 2 + Math.cos(a) * (w / 2 - PAD) * 0.8,
-      y: h / 2 + Math.sin(a) * (h / 2 - PAD) * 0.8,
+      // a server and a browser may differ in the last digits of a sine, and the simulation
+      // grows that into another picture: both start from whole hundredths
+      x: Math.round((w / 2 + Math.cos(a) * (w / 2 - PAD) * 0.8) * 100) / 100,
+      y: Math.round((h / 2 + Math.sin(a) * (h / 2 - PAD) * 0.8) * 100) / 100,
     };
   });
   return pos;

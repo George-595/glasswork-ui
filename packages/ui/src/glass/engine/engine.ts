@@ -42,6 +42,8 @@ export interface Glass {
   stop(): void;
 }
 
+/** Above this area (CSS px squared) a surface is not bent, and no rim or fill picture is painted for it: the
+    pictures are as big as the surface, so a tall card costs megapixels of encoding. It keeps its own CSS. */
 const HUGE = 240_000;
 const SETTLE_MS = 140;
 const BUDGET_MS = 5;
@@ -256,6 +258,15 @@ function drain(): void {
 
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
+/** Takes everything a fit put on the element back off: a map left behind is stretched over the new size. */
+function clear(surface: Surface): void {
+  if (surface.filter) releaseFilter(surface.filter);
+  surface.filter = null;
+  for (const name of ['--lg-rim', '--lg-fill-mask', '--lg-lens'])
+    surface.element.style.removeProperty(name);
+  surface.element.removeAttribute('data-lg-lens');
+}
+
 function fit(surface: Surface): void {
   const { element, options } = surface;
   const width = even(element.offsetWidth);
@@ -263,12 +274,18 @@ function fit(surface: Surface): void {
   const radius = Math.round(Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0);
   const state = `${width}|${height}|${radius}|${JSON.stringify(options)}`;
   if (state === surface.fitted) return;
+  if (width * height > HUGE) {
+    // marked as fitted, so that a later resize is seen and a smaller surface is painted again
+    surface.fitted = state;
+    clear(surface);
+    return;
+  }
   const p = picturesFor(width, height, radius, options);
   if (!p) return;
   surface.fitted = state;
   element.style.setProperty('--lg-rim', `url("${p.rim}")`);
   element.style.setProperty('--lg-fill-mask', `url("${p.fill}")`);
-  const bend = options.bend && !options.lite && width * height <= HUGE;
+  const bend = options.bend && !options.lite;
   const next = bend ? filterFor(p, options.refraction, options.frost) : null;
   if (surface.filter) releaseFilter(surface.filter);
   surface.filter = next;
@@ -333,10 +350,7 @@ export function attachGlass(element: HTMLElement, options: GlassOptions): Glass 
       queue.delete(surface);
       clearTimeout(surface.timer);
       surfaces.delete(element);
-      if (surface.filter) releaseFilter(surface.filter);
-      for (const name of ['--lg-rim', '--lg-fill-mask', '--lg-lens'])
-        element.style.removeProperty(name);
-      element.removeAttribute('data-lg-lens');
+      clear(surface);
       element.removeAttribute('data-lg-moving');
     },
   };

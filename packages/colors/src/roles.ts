@@ -187,6 +187,8 @@ export const ROLES = [
   'plan-wall-top',
   'plan-glass',
   'plan-cone',
+  'plan-glow',
+  'plan-glow-cool',
 ] as const;
 
 export type Role = (typeof ROLES)[number];
@@ -240,7 +242,11 @@ const heat = (steps: readonly [string, string, string, string], empty: string) =
 const HEAT_DARK = [azure[600], azure[500], azure[400], azure[200]] as const;
 const HEAT_LIGHT = [azure[500], azure[600], azure[700], azure[800]] as const;
 
+/* A glow is lamplight, the same in both modes: the status hues are inks on a pale theme and
+   would read as a stain or an alert. */
+const PLAN_GLOW = { 'plan-glow': amber[300], 'plan-glow-cool': sky[300] };
 const PLAN_LIGHT = {
+  ...PLAN_GLOW,
   'plan-ground': g[500],
   'plan-wall': g[950],
   'plan-wall-top': g[500],
@@ -248,6 +254,7 @@ const PLAN_LIGHT = {
   'plan-cone': g[0],
 };
 const PLAN_DARK = {
+  ...PLAN_GLOW,
   'plan-ground': g[450],
   'plan-wall': g[0],
   'plan-wall-top': g[450],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildMesh, type Mesh, type SceneView, viewBounds } from '../src/plan/scene/mesh';
-import { slot } from '../src/plan/scene/palette';
+import { PALETTE_ROLES, slot } from '../src/plan/scene/palette';
 import type { PlanFloor, PlanModel, PlanOpeningKind } from '../src/plan/types';
 
 const floor = (over: Partial<PlanFloor> = {}): PlanFloor => ({
@@ -230,5 +230,86 @@ describe('the plan as triangles', () => {
     );
     expect(triangles(mesh)).toBeGreaterThan(500);
     expect(triangles(mesh)).toBeLessThan(5000);
+  });
+});
+
+describe('live states as triangles', () => {
+  const room = (over: object = {}) => ({
+    id: 'r',
+    label: 'Room',
+    outline: rect(0, 0, 4000, 3000),
+    ...over,
+  });
+  const lamp = (glow?: { role: 'warning-soft'; level: number }) => ({
+    id: 'lamp',
+    floorId: 'ground',
+    x: 2000,
+    y: 1500,
+    z: 2400,
+    label: 'Lamp',
+    icon: 'lightbulb' as const,
+    glow,
+  });
+  const built = (area: object, glow?: { role: 'warning-soft'; level: number }) =>
+    buildMesh({ floors: [floor({ areas: [room(area)] })], markers: [lamp(glow)] }, view());
+
+  it('adds nothing for fields that are not there, or say nothing', () => {
+    const plain = built({});
+    expect(built({ highlight: 0, outlined: false })).toEqual(plain);
+    expect(plain.glowRoles).toEqual([]);
+  });
+
+  it('washes a highlighted area at a quarter of its strength', () => {
+    const plain = built({});
+    const mesh = built({ highlight: 0.66 });
+    expect(mesh.transparentRanges).toHaveLength(plain.transparentRanges.length + 1);
+    expect(mesh.transparentRanges.map((r) => r.alpha)).toContain(0.165);
+    expect(mesh.colours.filter((c) => c === slot('info'))).toHaveLength(6);
+  });
+
+  it('draws an outline inside the area, one strip an edge', () => {
+    const mesh = built({ outlined: true });
+    expect(mesh.opaqueCount).toBe(built({}).opaqueCount + 4 * 6);
+    const xs = [...mesh.positions].filter(
+      (_, i) => i % 3 === 0 && mesh.colours[Math.floor(i / 3)] === slot('info'),
+    );
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(4);
+  });
+
+  it("cuts a glow to the lamp's room: light does not pass a wall", () => {
+    const lit = (over: object) =>
+      buildMesh(
+        { floors: [floor({ areas: [room({})] })], markers: [{ ...lamp(), ...over }] },
+        view(),
+      );
+    // a lamp a step inside the corner: most of its disc would be in the neighbours
+    const mesh = lit({ x: 100, y: 100, glow: { role: 'warning-soft', level: 1 } });
+    const last = mesh.transparentRanges.at(-1) as Mesh['transparentRanges'][number];
+    for (let v = last.start; v < last.start + last.count; v++) {
+      expect(mesh.positions[v * 3]).toBeGreaterThanOrEqual(-0.001);
+      expect(mesh.positions[v * 3]).toBeLessThanOrEqual(4.001);
+      // plan y runs the other way in the world
+      expect(Math.abs(mesh.positions[v * 3 + 2] as number)).toBeLessThanOrEqual(3.001);
+      expect(mesh.normals[v * 3]).toBeGreaterThanOrEqual(0);
+      expect(mesh.normals[v * 3]).toBeLessThanOrEqual(1);
+    }
+    expect(last.count).toBeGreaterThan(0);
+  });
+
+  it('lays a glow last, in its hue, fading to its rim and reaching as far as its level', () => {
+    const mesh = built({}, { role: 'warning-soft', level: 1 });
+    expect(mesh.glowRoles).toEqual(['plan-glow']);
+    const last = mesh.transparentRanges.at(-1) as Mesh['transparentRanges'][number];
+    expect(last.glow).toBe(true);
+    const own = PALETTE_ROLES.length;
+    const vertices = Array.from({ length: last.count }, (_, i) => last.start + i);
+    expect(new Set(vertices.map((v) => mesh.colours[v]))).toEqual(new Set([own]));
+    // the fade: none at the lamp, all at the rim
+    const fades = vertices.map((v) => mesh.normals[v * 3] as number);
+    expect([Math.min(...fades), Math.max(...fades)]).toEqual([0, 1]);
+    // 0.6 m and 1.2 m more at full, from the lamp at 2 m
+    const xs = vertices.map((v) => mesh.positions[v * 3] as number);
+    expect(Math.max(...xs) - 2).toBeCloseTo(1.8);
   });
 });

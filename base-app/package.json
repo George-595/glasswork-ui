@@ -38,6 +38,7 @@
     "check:deps": "node scripts/check-release-age.mjs",
     "check:a11y": "vitest run --project web -t a11y",
     "check:a11y:browser": "node scripts/a11y-browser.mjs",
+    "check:targets": "node scripts/plan-targets.mjs",
     "check:budget": "vite build && node scripts/check-budget.ts",
     "check:perf:glass": "node scripts/perf-glass.mjs",
     "format": "biome format --write .",
@@ -50,9 +51,9 @@
     "db:platform-check": "node --env-file-if-exists=.env server/cli/platform-check.ts"
   },
   "dependencies": {
-    "@apps/colors": "1.0.69",
-    "@apps/server": "1.0.69",
-    "@apps/ui": "1.0.69",
+    "@apps/colors": "1.0.70",
+    "@apps/server": "1.0.70",
+    "@apps/ui": "1.0.70",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
     "react": "19.3.1",

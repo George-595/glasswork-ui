@@ -148,12 +148,12 @@ export function eyeOf({ yaw, pitch, distance, target }: Orbit): Vec3 {
   ];
 }
 
+/** The camera's lens for a box of this shape. */
+export const perspectiveOf = (width: number, height: number): Mat4 =>
+  perspective(FOV_Y, width / Math.max(1, height), 0.1, 500);
+
 export function viewProjection(orbit: Orbit, width: number, height: number): Mat4 {
-  const aspect = width / Math.max(1, height);
-  return multiply(
-    perspective(FOV_Y, aspect, 0.1, 500),
-    lookAt(eyeOf(orbit), orbit.target, [0, 1, 0]),
-  );
+  return multiply(perspectiveOf(width, height), lookAt(eyeOf(orbit), orbit.target, [0, 1, 0]));
 }
 
 /** The default view of a box: looking at its centre from just far enough that every corner is
@@ -208,6 +208,21 @@ export function pixelSize(
   const cap = device.lowPower ? 1 : device.coarse ? 1.25 : 1.5;
   const area = Math.max(1, width * height);
   const scale = Math.min(dpr || 1, cap, Math.sqrt(MAX_SCENE_PIXELS / area));
+  return {
+    width: Math.max(1, Math.floor(width * scale)),
+    height: Math.max(1, Math.floor(height * scale)),
+  };
+}
+
+/** While a scan is being turned: fewer pixels, so it keeps up. */
+export function turningPixels(
+  width: number,
+  height: number,
+  dpr: number,
+  lowPower: boolean,
+): { width: number; height: number } {
+  const area = Math.max(1, width * height);
+  const scale = Math.min(dpr || 1, lowPower ? 0.75 : 1, Math.sqrt(1_300_000 / area));
   return {
     width: Math.max(1, Math.floor(width * scale)),
     height: Math.max(1, Math.floor(height * scale)),

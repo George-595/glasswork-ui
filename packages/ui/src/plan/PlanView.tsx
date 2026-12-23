@@ -2,14 +2,7 @@
    pick and every marker work from the keyboard and from single taps. The drawing is hidden from
    assistive tech; areas, notes and openings are also a list in words. A server render draws the
    same plan at a default width; the box is measured in the browser. */
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { useMeasuredWidth } from '../charts/useMeasuredWidth';
 import { Button } from '../components/button';
 import { Notice } from '../components/notice';
@@ -18,11 +11,14 @@ import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
 import { screenArea } from './cluster';
 import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
-import { areaName, PlanDrawing, PlanLabels } from './PlanDrawing';
+import { areaWords, lockWord, openingName } from './live';
+import { lockDoors, placeLocks, solidOver } from './locks';
+import { PlanCallouts } from './PlanCallouts';
+import { areaName, PlanDrawing, PlanLabels, PlanLocks, placeAreaNames } from './PlanDrawing';
 import { PlanMarkers } from './PlanMarkers';
 import { PlanZoomBar } from './PlanZoomBar';
 import { parkOutside } from './park';
-import type { PlanFloor, PlanModel, PlanPoint, PlanTraces } from './types';
+import type { PlanCallout, PlanFloor, PlanModel, PlanPoint, PlanTraces } from './types';
 import { usePanZoom } from './usePanZoom';
 
 export interface PlanViewProps {
@@ -33,6 +29,8 @@ export interface PlanViewProps {
   selectedMarkerId?: string | null;
   /** What a count of markers counts, plural: "devices". */
   countNoun?: string;
+  /** Cards pinned to markers; at most six are drawn, in this order. */
+  callouts?: readonly PlanCallout[];
   /** Ask for a place on the plan: a tap, or a crosshair moved by arrow keys and Enter. */
   pick?: { prompt: string; onPick: (p: PlanPoint) => void; onCancel: () => void } | null;
   ghost?: PlanFloor | null;
@@ -74,6 +72,7 @@ export function PlanView({
   onMarkerPress,
   selectedMarkerId,
   countNoun,
+  callouts,
   pick,
   ghost,
   traces,
@@ -90,14 +89,16 @@ export function PlanView({
   const t = pz.transform;
   const boxRef = useMergedRef<HTMLDivElement>(measure, pz.ref);
 
+  const [buttons, setButtons] = useState<{ at: PlanPoint[]; half: number }>();
+
   /* picking */
   const surface = useRef<HTMLDivElement>(null);
   const [cross, setCross] = useState<PlanPoint | null>(null);
   const picking = Boolean(pick);
-  const middle = useCallback(() => {
+  const middle = () => {
     const p = screenToPlan(t, { x: width / 2, y: height / 2 });
     return { x: Math.round(p.x / 100) * 100, y: Math.round(p.y / 100) * 100 };
-  }, [t, width, height]);
+  };
   // the next pick starts from the middle again
   if (!picking && cross) setCross(null);
   useEffect(() => {
@@ -138,6 +139,11 @@ export function PlanView({
     );
 
   /* oxlint-disable jsx-a11y/no-static-element-interactions -- Escape cancels a pick from anywhere in the view; the Cancel button does the same */
+  const names = placeAreaNames(floor, t, markers);
+  const boxes = names.map((n) => n.box);
+  const locks = placeLocks(floor, (_, p) => planToScreen(t, p), buttons, boxes, { width, height });
+  // no button lies on a locked door's middle: that is where its lock is drawn
+  const doors = lockDoors(floor, (_, p) => planToScreen(t, p));
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape cancels a pick from anywhere in the view; the Cancel button does the same
     <div
@@ -158,55 +164,71 @@ export function PlanView({
           </span>
         </div>
       )}
-      <div
-        ref={boxRef}
-        {...pz.handlers}
-        className="relative w-full min-w-0 touch-pan-x touch-pan-y overflow-clip rounded-md border border-solid border-border-subtle bg-sunken"
-      >
-        {/* oxlint-disable jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- while picking it is a focusable application and Enter on it is handled by the view's key handler; otherwise a tap does nothing */}
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: a focusable application while picking */}
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the view's key handler takes Enter */}
+      <div className="relative min-w-0">
         <div
-          ref={surface}
-          data-surface=""
-          {...(picking ? { role: 'application', tabIndex: 0, 'aria-label': pick?.prompt } : {})}
-          onClick={onClick}
-          className={cn(
-            'relative rounded-md focus-visible:outline-none focus-visible:[box-shadow:inset_var(--ring)]',
-            picking && 'cursor-crosshair',
-          )}
+          ref={boxRef}
+          {...pz.handlers}
+          className="relative w-full min-w-0 touch-pan-x touch-pan-y overflow-clip rounded-md border border-solid border-border-subtle bg-sunken"
         >
-          <PlanDrawing
-            floor={floor}
-            transform={t}
-            width={width}
-            height={height}
-            markers={markers}
-            ghost={ghost}
-            traces={traces}
+          {/* oxlint-disable jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- while picking it is a focusable application and Enter on it is handled by the view's key handler; otherwise a tap does nothing */}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: a focusable application while picking */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: the view's key handler takes Enter */}
+          <div
+            ref={surface}
+            data-surface=""
+            {...(picking ? { role: 'application', tabIndex: 0, 'aria-label': pick?.prompt } : {})}
+            onClick={onClick}
+            className={cn(
+              'relative rounded-md focus-visible:outline-none focus-visible:[box-shadow:inset_var(--ring)]',
+              picking && 'cursor-crosshair',
+            )}
           >
-            {at && <Crosshair at={planToScreen(t, at)} />}
-          </PlanDrawing>
+            <PlanDrawing
+              floor={floor}
+              transform={t}
+              width={width}
+              height={height}
+              markers={markers}
+              states
+              ghost={ghost}
+              traces={traces}
+            >
+              {at && <Crosshair at={planToScreen(t, at)} />}
+            </PlanDrawing>
+          </div>
+          {/* oxlint-enable jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
+          <PlanLabels names={names} />
+          <PlanMarkers
+            label={label}
+            markers={markers}
+            project={(m) => parkOutside(planToScreen(t, m), width, height)}
+            areaOf={(m) => screenArea(m, floor.areas, (p) => planToScreen(t, p))}
+            onMarkerPress={onMarkerPress}
+            selectedMarkerId={selectedMarkerId}
+            countNoun={countNoun}
+            onLayout={setButtons}
+            keepClear={boxes}
+            keepOff={doors}
+            className={picking ? '[&_button]:pointer-events-none' : undefined}
+            buttonProps={(m) => ({
+              tabIndex: picking ? -1 : undefined,
+              // keyboard focus only: a press must not move the button out from under the pointer
+              onFocus: (e) => {
+                if (e.currentTarget.matches(':focus-visible')) pz.reveal(planToScreen(t, m), 24);
+              },
+            })}
+          />
+          {/* after the buttons: a lock that would lie under one is drawn on its corner */}
+          <PlanLocks locks={locks} />
         </div>
-        {/* oxlint-enable jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
-        <PlanLabels floor={floor} transform={t} markers={markers} />
-        <PlanMarkers
-          label={label}
-          markers={markers}
-          project={(m) => parkOutside(planToScreen(t, m), width, height)}
-          areaOf={(m) => screenArea(m, floor.areas, (p) => planToScreen(t, p))}
-          onMarkerPress={onMarkerPress}
-          selectedMarkerId={selectedMarkerId}
-          countNoun={countNoun}
-          className={picking ? '[&_button]:pointer-events-none' : undefined}
-          buttonProps={(m) => ({
-            tabIndex: picking ? -1 : undefined,
-            // keyboard focus only: a press must not move the button out from under the pointer
-            onFocus: (e) => {
-              if (e.currentTarget.matches(':focus-visible')) pz.reveal(planToScreen(t, m), 24);
-            },
-          })}
-        />
+        {callouts && !picking && (
+          <PlanCallouts
+            callouts={callouts}
+            markers={markers}
+            project={(m) => parkOutside(planToScreen(t, m), width, height)}
+            keepClear={solidOver(buttons, locks)}
+          />
+        )}
       </div>
       <ul className="ui-sr-only">
         {floor.areas.map((a) => (
@@ -216,15 +238,16 @@ export function PlanView({
               a.kind === 'stairs' && a.label !== 'Stairs' && 'stairs',
               a.kind === 'outdoor' && 'outdoor',
               a.note,
+              ...areaWords(a),
             ]
               .filter(Boolean)
               .join(', ')}
           </li>
         ))}
         {floor.openings
-          .filter((o) => o.label)
+          .filter((o) => o.label || lockWord(o))
           .map((o) => (
-            <li key={o.id}>{[o.label, o.state].filter(Boolean).join(', ')}</li>
+            <li key={o.id}>{openingName(o)}</li>
           ))}
       </ul>
       {floor.approximate && (

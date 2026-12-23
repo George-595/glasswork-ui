@@ -26,6 +26,8 @@ async function main(): Promise<void> {
     ssr: env.ssr,
     // a result that drifts from its declared output is logged in development, not in production
     outputCheck: env.production ? 'off' : 'log',
+    // every response, not only the page; HSTS only where cookies are Secure (the app is behind TLS)
+    ...(env.production ? { securityDefaults: { hsts: env.auth.cookieSecure } } : {}),
   });
 
   // In development the one server is the app: Vite's modules, the server-rendered pages and /api,

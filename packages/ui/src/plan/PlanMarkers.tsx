@@ -8,6 +8,7 @@ import {
   type ButtonHTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,7 +17,7 @@ import { Popover } from '../components/popover';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
-import { clusterMarkers } from './cluster';
+import { type Box, clusterMarkers } from './cluster';
 import type { MarkerSpot } from './park';
 import type { PlanMarker, PlanPoint, PlanTone } from './types';
 
@@ -37,6 +38,12 @@ export interface PlanMarkersProps {
   ) => { id: string; label?: string; outline: readonly PlanPoint[] | null } | null;
   /** What a count counts, plural: "devices". */
   countNoun?: string;
+  /** Patches the buttons keep off where their own rules let them: the rooms' names. */
+  keepClear?: readonly Box[];
+  /** Patches no button lies on, unless it is the chosen one: the doors' locks. */
+  keepOff?: readonly Box[];
+  /** Told where the buttons in view are, and half their side, whenever that changes. */
+  onLayout?: (buttons: { at: PlanPoint[]; half: number }) => void;
   /** More props for one marker's button (drag and key handlers, focus). */
   buttonProps?: (marker: PlanMarker) => ButtonHTMLAttributes<HTMLButtonElement> | undefined;
   className?: string;
@@ -112,9 +119,11 @@ function countName(
   area: string | undefined,
 ): string {
   const many = `${members.length} ${noun}${area ? ` in ${area}` : ''}`;
-  if (tone !== 'warning') return many;
-  const warned = members.filter((m) => m.tone === tone).length;
-  return `${many}, ${warned} ${warned === 1 ? 'warning' : 'warnings'}`;
+  // an urgent one is counted only where it had nowhere of its own to be pressed
+  if (tone !== 'warning' && tone !== 'danger') return many;
+  const loud = members.filter((m) => m.tone === tone).length;
+  const word = tone === 'danger' ? 'alert' : 'warning';
+  return `${many}, ${loud} ${word}${loud === 1 ? '' : 's'}`;
 }
 
 /* a wheel over the list scrolls the list, not the plan under it */
@@ -145,6 +154,9 @@ export function PlanMarkers({
   selectedMarkerId,
   areaOf,
   countNoun = 'items',
+  onLayout,
+  keepClear,
+  keepOff,
   buttonProps,
   className,
 }: PlanMarkersProps) {
@@ -175,6 +187,15 @@ export function PlanMarkers({
     else if (next.from?.isConnected) next.from.focus();
   });
 
+  // the box the buttons must stay in: none until it has been measured
+  const [box, setBox] = useState<{ width: number; height: number }>();
+  useLayoutEffect(() => {
+    const width = layer.current?.clientWidth ?? 0;
+    const height = layer.current?.clientHeight ?? 0;
+    if (width && height && (width !== box?.width || height !== box.height))
+      setBox({ width, height });
+  });
+
   const sorted = sortMarkers(markers);
   const shown = sorted.flatMap((marker) => {
     const at = project(marker);
@@ -203,18 +224,37 @@ export function PlanMarkers({
       }),
     sizes,
     seeds,
+    keepClear,
+    box,
+    keepOff,
   );
   if (laid.seeds.size !== seeds.size || [...laid.seeds].some(([id, s]) => seeds.get(id) !== s))
     setSeeds(laid.seeds);
   const spots = new Map(laid.buttons.flatMap((b) => b.ids.map((id) => [id, b] as const)));
-  /* a count goes by its cluster's centre, so it stays itself as members come and go */
-  const countKey = (id: string) => laid.seeds.get(id) ?? id;
+  /* a count goes by its cluster's centre, so it stays itself as members come and go; one that
+     took in a neighbouring cluster goes by its first member */
+  const countKey = (id: string) => {
+    const ids = spots.get(id)?.ids ?? [id];
+    const first = ids[0] as string;
+    const seed = laid.seeds.get(first);
+    return ids.every((i) => laid.seeds.get(i) === seed) ? (seed ?? first) : first;
+  };
   // a list whose count is gone is closed, not left to open again by itself
   if (
     open !== null &&
     !laid.buttons.some((b) => b.ids.length > 1 && countKey(b.ids[0] as string) === open)
   )
     setOpen(null);
+
+  const said = useRef('');
+  useEffect(() => {
+    if (!onLayout) return;
+    const at = laid.buttons.map((b) => b.at);
+    const next = `${sizes.size} ${at.map((p) => `${p.x},${p.y}`).join(' ')}`;
+    if (next === said.current) return;
+    said.current = next;
+    onLayout({ at, half: sizes.size / 2 });
+  });
 
   // the focused button was taken into a count, or its count made anew: follow it
   useEffect(() => {
@@ -273,7 +313,9 @@ export function PlanMarkers({
           done.add(key);
           const members = sorted.filter((m) => spot.ids.includes(m.id));
           const tone = URGENCY.find((t) => members.some((m) => (m.tone ?? 'neutral') === t));
-          const area = areaOf?.(marker)?.label || marker.area;
+          // the room is named only when they are all in it
+          const rooms = new Set(members.map((m) => areaOf?.(m)?.label || m.area));
+          const area = rooms.size === 1 ? [...rooms][0] : undefined;
           const said = countName(members, tone ?? 'neutral', countNoun, area);
           // two in one room can hold the same: number the later ones
           const nth = (named.get(said) ?? 0) + 1;

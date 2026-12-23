@@ -3,8 +3,9 @@
 
    The engine marks a surface once it has fitted it, and sets three properties on it:
      data-lg-lens="bend"   its backdrop is bent (Chromium): --lg-lens is the SVG filter;
-     data-lg-lens="frost"  frost and rim only (Safari, Firefox, very big glass, lens off);
+     data-lg-lens="frost"  frost and rim only (Safari, Firefox, lens off);
      data-lg-lens="rim"    rim and fill only, no backdrop filter added (phones, low power);
+     (very big glass is not marked: nothing is painted for it and it keeps its own CSS)
      data-lg-moving        it is being resized: frost only until it settles;
      --lg-rim, --lg-fill-mask  the rim light and the fill's mask, pictures painted once per size.
 

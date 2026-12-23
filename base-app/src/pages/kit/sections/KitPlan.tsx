@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Button,
   Cluster,
+  type PlanCallout,
   PlanEditor,
   type PlanFloor,
   type PlanModel,
@@ -16,6 +17,7 @@ import {
 } from '~/core/ui';
 import { DEMO_BUILDING, DEMO_CROWD } from '../demo-data';
 import { KitBlock, KitSection } from '../KitParts';
+import { useScanDemo } from './KitScan';
 
 /* Section: the floor plan of a small two-floor building, in the read view (press a marker, or
    pick a place) and in the editor. Nothing here is saved: the page holds the edits. */
@@ -38,21 +40,63 @@ const place = (model: PlanModel, id: string, p: PlanPoint): PlanModel => ({
   markers: model.markers.map((m) => (m.id === id ? { ...m, ...p } : m)),
 });
 
+/* The same plan with things as they are now: lamps glowing, the entrance locked, a room that just
+   saw movement, another under watch, and a card on the lamp. */
+function asNow(model: PlanModel): PlanModel {
+  return {
+    floors: model.floors.map((floor) => ({
+      ...floor,
+      openings: floor.openings.map((o) => (o.id === 'entrance' ? { ...o, locked: true } : o)),
+      areas: floor.areas.map((a) =>
+        a.id === 'meeting'
+          ? { ...a, highlight: 1 }
+          : a.id === 'workshop'
+            ? { ...a, outlined: true }
+            : a,
+      ),
+    })),
+    markers: model.markers.map((m) =>
+      m.icon === 'lightbulb' && m.on ? { ...m, glow: { role: 'warning-soft', level: 0.8 } } : m,
+    ),
+  };
+}
+
+const CALLOUTS: PlanCallout[] = [
+  {
+    markerId: 'lamp',
+    width: 144,
+    height: 56,
+    content: (
+      <Stack gap={1}>
+        <Text as="span" size="small">
+          Lamp
+        </Text>
+        <Text as="span" size="small" tone="muted">
+          On, 80 per cent
+        </Text>
+      </Stack>
+    ),
+  },
+];
+
 /* The same plan in 3D, off until asked for, so the page is measured in its flat form. */
 function Scene3D({
   model,
   floorId,
   selected,
   onPress,
+  callouts,
 }: {
   model: PlanModel;
   floorId: string;
   selected: string | null;
   onPress: (id: string) => void;
+  callouts?: readonly PlanCallout[];
 }) {
   const [shown, setShown] = useState(false);
   const [every, setEvery] = useState(false);
   const [full, setFull] = useState(false);
+  const demo = useScanDemo();
   return (
     <Stack gap={3}>
       <Cluster gap={3}>
@@ -64,6 +108,7 @@ function Scene3D({
           </>
         )}
       </Cluster>
+      {shown && demo.controls}
       {shown && (
         <PlanScene
           label="The plan in 3D"
@@ -74,6 +119,9 @@ function Scene3D({
           selectedMarkerId={selected}
           countNoun="devices"
           onMarkerPress={onPress}
+          callouts={callouts}
+          scan={demo.scan}
+          onScanFallback={demo.onScanFallback}
           fallback={
             <PlanView
               label="The plan, flat"
@@ -81,6 +129,7 @@ function Scene3D({
               floorId={floorId}
               selectedMarkerId={selected}
               countNoun="devices"
+              callouts={callouts}
               onMarkerPress={onPress}
             />
           }
@@ -99,12 +148,15 @@ export function PlanSection() {
   const [told, setTold] = useState('');
   const [crowded, setCrowded] = useState(false);
   const [rooms, setRooms] = useState(ROOMS);
+  const [live, setLive] = useState(false);
 
   const floor = model.floors.find((f) => f.id === floorId) as PlanFloor;
   const ghost = below
     ? (model.floors.find((f) => f.id !== floorId) as PlanFloor | undefined)
     : null;
-  const viewed = crowded ? { ...model, markers: [...model.markers, ...DEMO_CROWD] } : model;
+  const crowd = crowded ? { ...model, markers: [...model.markers, ...DEMO_CROWD] } : model;
+  const viewed = live ? asNow(crowd) : crowd;
+  const callouts = live ? CALLOUTS : undefined;
   const marker = model.markers.find((m) => m.id === selected);
   const change = (next: PlanFloor) =>
     setModel((m) => ({ ...m, floors: m.floors.map((f) => (f.id === next.id ? next : f)) }));
@@ -146,6 +198,7 @@ export function PlanSection() {
               onCheckedChange={setBelow}
             />
             <Switch label="Forty more devices" checked={crowded} onCheckedChange={setCrowded} />
+            <Switch label="Live states" checked={live} onCheckedChange={setLive} />
           </Cluster>
           <PlanView
             label="Devices on the plan"
@@ -154,6 +207,7 @@ export function PlanSection() {
             ghost={ghost}
             selectedMarkerId={selected}
             countNoun="devices"
+            callouts={callouts}
             onMarkerPress={(id) => {
               setSelected(id);
               const m = viewed.markers.find((p) => p.id === id);
@@ -183,7 +237,13 @@ export function PlanSection() {
         note="The floor chosen above. Its buttons turn, tilt, pan and zoom."
         wide
       >
-        <Scene3D model={viewed} floorId={floorId} selected={selected} onPress={setSelected} />
+        <Scene3D
+          model={viewed}
+          floorId={floorId}
+          selected={selected}
+          onPress={setSelected}
+          callouts={callouts}
+        />
       </KitBlock>
       <KitBlock
         title="Plan editor"

@@ -42,8 +42,9 @@ const RATIOS = [
   { value: '1.78', label: '16:9', ratio: 16 / 9 },
 ] as const;
 
+/* a 24 px box to press (WCAG target size) with the 16 px dot drawn inside it */
 const handle =
-  'ui-crop-handle z-10 size-4 -translate-1/2 rounded-full border-2 border-solid border-on-primary bg-brand [box-shadow:var(--elev-2)] outline-none pointer-coarse:size-7 focus-visible:[box-shadow:var(--ring)]';
+  'ui-crop-handle z-10 grid size-6 -translate-1/2 place-items-center rounded-full outline-none after:size-4 after:rounded-full after:border-2 after:border-solid after:border-on-primary after:bg-brand after:[box-shadow:var(--elev-2)] pointer-coarse:size-7 pointer-coarse:after:size-7 focus-visible:[box-shadow:var(--ring)]';
 
 const tool =
   'inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-solid border-border bg-transparent text-fg-muted pointer-coarse:size-12 hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] disabled:opacity-50';

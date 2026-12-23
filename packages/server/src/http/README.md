@@ -11,6 +11,12 @@ render code comes from, the in-process API call), `route-input.ts` (`defineRoute
 - The app's routes live in `server/routes/`; `main.ts` passes them in.
 - **May import:** `@apps/server/log`, `../register.ts` types, and for `observe` the tracer (`../trace/tracer.ts`, `traceparent.ts`, types) and the error fingerprint (`../errors/fingerprint.ts`, types), never the stores. No app code (an oxlint rule enforces it). **Never:** routes, services, repositories, config.
 
+**Security headers (`security-headers.ts`).** The page gets the full set from `static.ts` and `ssr.ts`. With
+`ApiDeps.securityDefaults` (`{ hsts }`, off unless given) every other response gets them too: HSTS when asked,
+`X-Frame-Options`, `Referrer-Policy`, `nosniff`, `Permissions-Policy`, and `default-src 'none'; frame-ancestors
+'none'` on JSON, plain text and responses with no body type (never a script, an image or a 304). A header the
+response sets itself wins. Node's own replies to a request it cannot parse never reach the server's handler.
+
 **Tracing and error capture (`server.ts`, `router.ts`, `ssr.ts`, `ApiDeps.observe`).** With `observe`, after the shield and the Host check the server starts a `server` span (`parent: null`, named by method; a method outside the standard seven is `HTTP`), the router renames it `<METHOD> <route template>` and sets `http.route`, and the request log child carries `traceId` and `spanId`. The request then runs inside `tracer.withSpan(span, …)`, so everything it starts (queries, actions, chat, tool calls) is a child span of the same trace. A static file or a Vite module calls `discard()`. On `finish` (or on `close` alone, a client that went away: no status is set, the span still ends and an unexpected error is still captured, once) the status code is set (5xx is an error span unless an error type is already set), the span ends, and only then is an unexpected error (`recordUnexpected`: a throw that is not an `HttpError`, `request failed outside a route`, `page render failed`) passed to `errors.capture` with the spans from `recent`, outside any transaction. An `HttpError` is never captured. Errors from the in-process GETs of a page render (`internal.ts`) are not captured (they are the browser's to meet). Without `observe` none of this runs and the log lines are byte-identical to 1.0.62 (`observe.test.ts`).
 
 **Route input (`route-input.ts`, `router.ts`).** Every POST, PUT, PATCH and DELETE route declares what it does
