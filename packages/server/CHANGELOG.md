@@ -10,6 +10,14 @@ errors, redirects, static files), not only the page, with a minimal policy where
 load. A header a response sets itself wins. Off unless given, so nothing changes until an app opts in.
 The base app gives it in production.
 
+In `@apps/ui`, floor plans show things as they are now: a lit lamp glows in its own area (`glow` on a
+marker), a door that says `locked` wears a padlock and one with no state says so, an area that just
+changed is washed (`highlight`), and `callouts` tie a card to a marker. No button is ever mostly under
+another; what has no room joins a count. `PlanScene` takes a `scan` (Gaussian splats in the packed form `PlanScan` describes)
+drawn on WebGL 2 in place of the walls, and says why through `onScanFallback` when a device cannot.
+Faster glass: a card over 240,000 px² is not given a painted rim, a change of theme starts no
+transitions, and a `FrostReveal` cover is opaque on touch. A mouse press on its "Show" button works.
+
 ## 1.0.69
 
 No server change. In `@apps/ui`, floor plans for any building: `PlanView` (read, pick, zoom and
