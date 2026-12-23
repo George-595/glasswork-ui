@@ -2,9 +2,18 @@
 // new package was never copied. This runs the real export and reads what came out.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -45,4 +54,31 @@ test('npm run export writes an app whose packages and Dockerfile are complete', 
       const path = from.replace(/^\/app\//, '');
       if (!later.has(path)) assert.ok(existsSync(join(dest, path)), `${line}: ${path} exists`);
     }
+});
+
+test('an export leaves uploads, databases, keys and project ids behind', (t) => {
+  const temp = mkdtempSync(join(tmpdir(), 'glasswork-export-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const repo = join(temp, 'repo');
+  const filter = (src) => !['node_modules', 'dist'].includes(basename(src));
+  for (const part of ['base-app', 'packages', '.dockerignore'])
+    cpSync(join(root, part), join(repo, part), { recursive: true, filter });
+  const secret = [
+    '.env',
+    '.env.local',
+    '.vercel/project.json',
+    'app.db',
+    'app.db-wal',
+    'app.sqlite-shm',
+    'data/uploads/photo.bin',
+    'tsconfig.tsbuildinfo',
+  ];
+  for (const file of secret) {
+    mkdirSync(join(repo, 'base-app', file, '..'), { recursive: true });
+    writeFileSync(join(repo, 'base-app', file), 'private');
+  }
+  const dest = join(temp, 'out');
+  execFileSync(process.execPath, [join(repo, 'base-app/scripts/export.mjs'), dest]);
+  for (const file of secret) assert.ok(!existsSync(join(dest, file)), `${file} stays behind`);
+  assert.ok(existsSync(join(dest, '.env.example')));
 });

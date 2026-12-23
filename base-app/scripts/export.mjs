@@ -63,36 +63,31 @@ const SKIP = new Set([
   '.a11y',
   '.data',
   '.env',
+  '.vercel',
   'package-lock.json',
 ]);
+// Nobody's own data leaves with the code: uploads (data/), databases and their -wal and -shm files
 const keep = (src) => {
+  if (src === join(app, 'data')) return false;
   const name = basename(src);
   if (SKIP.has(name)) return false;
   if (name.startsWith('.env.') && name !== '.env.example') return false;
-  return !/\.(sqlite3?|db)$|\.sqlite-/.test(name);
+  return !/\.(sqlite3?|db)($|-)|\.tsbuildinfo$/.test(name);
 };
-
-mkdirSync(dest, { recursive: true });
-cpSync(app, dest, { recursive: true, filter: keep });
-for (const name of packages)
-  cpSync(join(apps, 'packages', name), join(dest, 'vendor', name), {
-    recursive: true,
-    filter: keep,
-  });
 
 // .dockerignore: apps/'s, which ignores the same things in the same context shape
 const ignore = readFileSync(join(apps, '.dockerignore'), 'utf8')
   .replace(/^# Build context.*$/m, '# Build context for Dockerfile (the context is this folder).')
   .replace(/^portfolio\n/m, '');
-writeFileSync(join(dest, '.dockerignore'), ignore);
 
 // Dockerfile: the build context is the app's own folder, not apps/
 let docker = readFileSync(join(app, 'Dockerfile'), 'utf8');
 const swap = (from, to, times) => {
   const n = docker.split(from).length - 1;
   if (n !== times) {
-    console.error(`export: Dockerfile has ${n} of ${JSON.stringify(from)}, expected ${times}.`);
-    process.exit(1);
+    fail(
+      `Dockerfile has ${n} of ${JSON.stringify(from)}, expected ${times}. Change the swap in scripts/export.mjs to match it.`,
+    );
   }
   docker = docker.replaceAll(from, to);
 };
@@ -119,7 +114,17 @@ for (const name of ['colors', 'server'])
     `COPY --from=build /app/vendor/${name}/src ./vendor/${name}/src\n`,
     1,
   );
+swap('filtered by apps/.dockerignore', 'filtered by .dockerignore', 1);
 swap('/app/base-app/data/uploads', '/app/data/uploads', 1);
+// Everything above can fail, so nothing is written until here
+mkdirSync(dest, { recursive: true });
+cpSync(app, dest, { recursive: true, filter: keep });
+for (const name of packages)
+  cpSync(join(apps, 'packages', name), join(dest, 'vendor', name), {
+    recursive: true,
+    filter: keep,
+  });
+writeFileSync(join(dest, '.dockerignore'), ignore);
 writeFileSync(join(dest, 'Dockerfile'), docker);
 
 console.log(
