@@ -33,10 +33,10 @@ function measure({ root, least }) {
     const others = covers.filter((c) => c !== button).map((c) => c.getBoundingClientRect());
     // the largest free square, in whole px
     const wide = Math.round(r.width);
-    let row = new Array(wide + 1).fill(0);
+    let row = Array.from({ length: wide + 1 }, () => 0);
     let best = 0;
     for (let y = 0; y < Math.round(r.height); y++) {
-      const next = new Array(wide + 1).fill(0);
+      const next = Array.from({ length: wide + 1 }, () => 0);
       for (let x = 0; x < wide; x++) {
         const px = r.left + x + 0.5;
         const py = r.top + y + 0.5;
