@@ -133,9 +133,6 @@ const settle = async () => {
   for (let round = 0; round < 3; round++)
     await act(async () => {
       await import('../src/plan/scene/engine');
-      // the splat layer is fetched when first asked for, which on a busy machine takes longer
-      // than any fixed wait
-      await vi.dynamicImportSettled();
       await new Promise((done) => setTimeout(done, 30));
     });
 };
@@ -182,6 +179,8 @@ it('fetches nothing and draws as before without a scan', async () => {
 
 it('shows the plan until the first order, then the scan in place of floor and walls', async () => {
   withWebGl();
+  // the first to need the splat layer: on a busy machine fetching it outlasts any fixed wait
+  await import('../src/plan/scene/splats');
   const onScanFallback = vi.fn<(why: string) => void>();
   await render({ scan, onScanFallback });
   expect(fetched.splats).toBe(1);
