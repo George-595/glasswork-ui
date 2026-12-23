@@ -107,6 +107,10 @@ export function ColourPicker({
   const [value, setValue] = useState<string | null>(null);
   const [swatches, setSwatches] = useState<{ role: string; value: string }[]>([]);
   const [surface, setSurface] = useState<[number, number, number, number] | null>(null);
+  const [inks, setInks] = useState<{
+    fg?: ReturnType<typeof rgbOf>;
+    onPrimary?: ReturnType<typeof rgbOf>;
+  }>({});
 
   // read the roles once the theme is on the page (and again if the mode flips); keyed on the
   // names, so a fresh array of the same roles does not read again
@@ -124,6 +128,7 @@ export function ColourPicker({
         }),
       );
       setSurface(rgbOf('var(--surface-solid)', p));
+      setInks({ fg: rgbOf('var(--fg)', p), onPrimary: rgbOf('var(--on-primary)', p) });
     };
     read();
     const mo = new MutationObserver(read);
@@ -136,7 +141,14 @@ export function ColourPicker({
 
   const picked = value ? rgbOf(value, null) : null;
   const ratio = picked && surface ? contrastRatio(picked, surface) : null;
-  const onPick = picked ? (lum(picked) > 0.18 ? 'text-fg' : 'text-on-primary') : 'text-fg';
+  // whichever ink reads better on it: which of the two is the dark one changes with the mode
+  const onPick =
+    picked &&
+    inks.fg &&
+    inks.onPrimary &&
+    contrastRatio(picked, inks.onPrimary) > contrastRatio(picked, inks.fg)
+      ? 'text-on-primary'
+      : 'text-fg';
 
   return (
     <div
