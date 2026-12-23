@@ -97,6 +97,10 @@ describe('live states on the flat plan', () => {
     if (!door) throw new Error('no door');
     const bare = { ...door, locked: undefined, state: undefined, label: 'Back door' };
     expect(openingName(bare)).toBe('Back door, state unknown');
+    // what JSON can carry and the type forbids
+    expect(openingName({ ...bare, locked: null as unknown as undefined })).toBe(
+      'Back door, state unknown',
+    );
     expect(openingName({ ...bare, state: 'open' })).toBe('Back door, open');
     expect(openingName({ ...bare, kind: 'window' })).toBe('Back door');
     const draw = (state: 'open' | 'closed' | undefined) => {

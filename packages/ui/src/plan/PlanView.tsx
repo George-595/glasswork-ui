@@ -11,7 +11,7 @@ import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
 import { screenArea } from './cluster';
 import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
-import { areaWords, openingName } from './live';
+import { areaWords, lockWord, openingName } from './live';
 import { lockDoors, placeLocks, solidOver } from './locks';
 import { PlanCallouts } from './PlanCallouts';
 import { areaName, PlanDrawing, PlanLabels, PlanLocks, placeAreaNames } from './PlanDrawing';
@@ -245,7 +245,7 @@ export function PlanView({
           </li>
         ))}
         {floor.openings
-          .filter((o) => o.label || o.locked !== undefined)
+          .filter((o) => o.label || lockWord(o))
           .map((o) => (
             <li key={o.id}>{openingName(o)}</li>
           ))}

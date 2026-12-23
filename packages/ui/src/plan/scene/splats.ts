@@ -65,17 +65,8 @@ export function createSplatLayer(options: SplatOptions): SplatLayer | PlanScanFa
   const splats = thin(read, maxSplats(options.coarse, options.lowPower));
   const { count, min, max, words } = splats;
 
-  let worker: Worker;
-  try {
-    worker = new Worker(new URL('./splat.worker.ts', import.meta.url), { type: 'module' });
-  } catch {
-    return 'no_worker';
-  }
   const program = link(gl);
-  if (!program) {
-    worker.terminate();
-    return 'no_webgl2';
-  }
+  if (!program) return 'no_webgl2';
 
   const texture = gl.createTexture();
   gl.getError();
@@ -130,14 +121,15 @@ export function createSplatLayer(options: SplatOptions): SplatLayer | PlanScanFa
   let asked: { forward: Vec3; eye: Vec3; lift: number } | null = null;
   let waiting: SortRequest | null = null;
 
+  let worker: Worker | null = null;
   const send = (request: SortRequest) => {
     flying = true;
-    worker.postMessage(request);
+    worker?.postMessage(request);
   };
   const destroy = () => {
     if (gone) return;
     gone = true;
-    worker.terminate();
+    worker?.terminate();
     gl.deleteTexture(texture);
     gl.deleteBuffer(indices);
     gl.deleteVertexArray(vertices);
@@ -154,6 +146,13 @@ export function createSplatLayer(options: SplatOptions): SplatLayer | PlanScanFa
     return 'too_big';
   }
 
+  // started last, so a driver that throws above leaves no thread running
+  try {
+    worker = new Worker(new URL('./splat.worker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    destroy();
+    return 'no_worker';
+  }
   worker.onerror = () => fail('no_worker');
   worker.onmessage = (event: MessageEvent<Uint32Array<ArrayBuffer>>) => {
     if (gone) return;

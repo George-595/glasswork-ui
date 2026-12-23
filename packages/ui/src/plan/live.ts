@@ -44,9 +44,10 @@ export const areaWords = (a: PlanArea): string[] =>
         ...(a.outlined ? ['outlined'] : []),
       ];
 
-/** "locked", "unlocked" or nothing, for an opening. */
+/** "locked", "unlocked" or nothing, for an opening. Only a plain true or false is an answer: a
+    `null` out of someone's JSON must not read as unlocked. */
 export const lockWord = (o: PlanOpening): 'locked' | 'unlocked' | null =>
-  o.locked === undefined ? null : o.locked ? 'locked' : 'unlocked';
+  typeof o.locked !== 'boolean' ? null : o.locked ? 'locked' : 'unlocked';
 
 /** The opening in words: its label and state, and whether it is locked unless the label says. */
 export function openingName(o: PlanOpening): string {

@@ -24,6 +24,7 @@ import {
   glowHues,
   glowRadius,
   highlightAlpha,
+  lockWord,
   openingName,
 } from './live';
 import type { LockPlace } from './locks';
@@ -394,7 +395,7 @@ export function placeAreaNames(
   markers: readonly PlanMarker[],
 ) {
   const locks = floor.openings.flatMap((o) => {
-    const wall = o.locked !== undefined && floor.walls.find((w) => w.id === o.wallId);
+    const wall = lockWord(o) && floor.walls.find((w) => w.id === o.wallId);
     return wall ? [planToScreen(transform, pointAlong(wall, o.offset))] : [];
   });
   const taken = [...markers.map((m) => planToScreen(transform, m)), ...locks];
