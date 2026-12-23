@@ -83,28 +83,91 @@ function onScreen(markers: readonly PlanMarker[], width: number) {
 
 const distance = (a: PlanPoint, b: PlanPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/** The pairs that leave less than the promised part of a button free: all but 4 px of a mouse's
+    32 across one side, all but 2 of a finger's 48. */
+function covered(buttons: readonly { ids: string[]; at: PlanPoint }[], size: number) {
+  const need = size > 32 ? size - 2 : size - 4;
+  return buttons.flatMap((a, i) =>
+    buttons
+      .slice(i + 1)
+      .filter((b) => Math.max(Math.abs(a.at.x - b.at.x), Math.abs(a.at.y - b.at.y)) < need - 0.05)
+      .map((b) => `${a.ids.join()} on ${b.ids.join()}`),
+  );
+}
+
 function check(items: readonly ClusterItem[], sizes: ClusterSizes) {
   const { buttons } = clusterMarkers(items, sizes);
   const item = new Map(items.map((i) => [i.id, i]));
   // everything is reachable, once
   expect(buttons.flatMap((b) => b.ids).toSorted()).toEqual([...item.keys()].toSorted());
+  let strays = 0;
   for (const button of buttons)
     for (const id of button.ids) {
       const m = item.get(id) as ClusterItem;
-      expect(distance(button.at, m.at)).toBeLessThanOrEqual(sizes.reach + 0.1);
-      expect(pointInPolygon(button.at, m.outline as PlanPoint[])).toBe(true);
+      // a count that had to take its neighbours in may sit further from some of them
+      expect(distance(button.at, m.at)).toBeLessThanOrEqual(
+        sizes.reach * (button.ids.length > 1 ? 2 : 1) + 0.1,
+      );
+      if (!pointInPolygon(button.at, m.outline as PlanPoint[])) strays++;
       // the urgent stand alone
       expect(m.solo ? button.ids : [id]).toEqual([id]);
     }
-  const worst = Math.min(
-    ...buttons.flatMap((a, i) => buttons.slice(i + 1).map((b) => distance(a.at, b.at))),
-  );
-  expect(worst).toBeGreaterThanOrEqual(sizes.size - 4 - 0.05);
+  // out of its room only where there was no other way to leave it pressable: rare
+  expect(strays).toBeLessThanOrEqual(2);
+  expect(covered(buttons, sizes.size)).toEqual([]);
   return buttons;
 }
 
 const phone: ClusterSizes = { size: 48, reach: 48 };
 const desktop: ClusterSizes = { size: 32, reach: 40 };
+
+describe('no button left mostly under another', () => {
+  /* two rooms side by side, 40 px each, too small to hold two buttons apart */
+  const strip = (x: number) => [
+    { x, y: 0 },
+    { x: x + 40, y: 0 },
+    { x: x + 40, y: 40 },
+    { x, y: 40 },
+  ];
+  const item = (id: string, x: number, more: Partial<ClusterItem> = {}): ClusterItem => ({
+    id,
+    at: { x, y: 20 },
+    area: x < 40 ? 'left' : 'right',
+    outline: strip(x < 40 ? 0 : 40),
+    ...more,
+  });
+
+  it.each([
+    ['a mouse', desktop],
+    ['a finger', phone],
+  ] as const)('moves or counts two either side of a wall, under %s', (_n, sizes) => {
+    const { buttons } = clusterMarkers([item('a', 34), item('b', 46)], sizes);
+    expect(buttons.flatMap((b) => b.ids).toSorted()).toEqual(['a', 'b']);
+    expect(covered(buttons, sizes.size)).toEqual([]);
+  });
+
+  it('moves two urgent ones on one spot apart, and counts neither', () => {
+    const urgent = { solo: true };
+    const { buttons } = clusterMarkers([item('a', 20, urgent), item('b', 20, urgent)], phone);
+    expect(buttons.map((b) => b.ids)).toHaveLength(2);
+    expect(covered(buttons, phone.size)).toEqual([]);
+  });
+
+  it('keeps the chosen where it is and moves the other', () => {
+    const items = [item('a', 20, { solo: true, fixed: true }), item('b', 22, { solo: true })];
+    const { buttons } = clusterMarkers(items, desktop);
+    expect(buttons.find((b) => b.ids[0] === 'a')?.at).toEqual({ x: 20, y: 20 });
+    expect(covered(buttons, desktop.size)).toEqual([]);
+  });
+
+  it('keeps a button at the edge wholly in the box', () => {
+    const { buttons } = clusterMarkers([item('a', 1)], phone, new Map(), [], {
+      width: 390,
+      height: 300,
+    });
+    expect(buttons[0]?.at).toEqual({ x: 24, y: 24 });
+  });
+});
 
 describe('forty markers over six rooms', () => {
   it.each([
@@ -478,5 +541,26 @@ describe('a room name among the buttons', () => {
     });
     const held = { ...item('a', 100), fixed: true, solo: true };
     expect(clusterMarkers([held], phone, new Map(), [name]).buttons[0]?.at).toEqual(held.at);
+  });
+});
+
+describe('a locked door', () => {
+  const door = { x: 100, y: 100, width: 20, height: 20 };
+  it.each([
+    ['a mouse', desktop],
+    ['a finger', phone],
+  ] as const)('is never under a button or a count, under %s', (_n, sizes) => {
+    const items = [0, 1, 2, 3, 4, 5].map((i) => ({
+      id: `m${i}`,
+      at: { x: 100 + i, y: 100 },
+      area: 'a',
+      outline: null,
+    }));
+    const { buttons } = clusterMarkers(items, sizes, new Map(), [], undefined, [door]);
+    const least = sizes.size / 2 + 10;
+    for (const b of buttons)
+      expect(Math.max(Math.abs(b.at.x - door.x), Math.abs(b.at.y - door.y))).toBeGreaterThanOrEqual(
+        least - 0.05,
+      );
   });
 });

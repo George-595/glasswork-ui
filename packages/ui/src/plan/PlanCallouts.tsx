@@ -4,6 +4,7 @@
    wheel on a card never reaches the plan. */
 import { useLayoutEffect, useRef } from 'react';
 import { type CalloutSize, placeCallouts } from './callouts';
+import type { Box } from './cluster';
 import type { MarkerSpot } from './park';
 import type { PlanCallout, PlanMarker } from './types';
 
@@ -14,11 +15,14 @@ export function PlanCallouts({
   callouts,
   markers,
   project,
+  keepClear,
 }: {
   callouts: readonly PlanCallout[];
   markers: readonly PlanMarker[];
   /** As PlanMarkers has it. */
   project: (marker: PlanMarker) => MarkerSpot | null;
+  /** The buttons and locks over the plan, which no card covers. */
+  keepClear?: readonly Box[];
 }) {
   const layer = useRef<HTMLDivElement>(null);
   const shown = callouts.slice(0, MOST_CALLOUTS);
@@ -30,7 +34,7 @@ export function PlanCallouts({
       const at = marker && project(marker);
       return { at: at && !at.outside ? at : null, width: c.width, height: c.height };
     });
-    const places = placeCallouts(sizes, node.clientWidth, node.clientHeight);
+    const places = placeCallouts(sizes, node.clientWidth, node.clientHeight, keepClear);
     places.forEach((place, i) => {
       const card = node.children[i] as HTMLElement;
       card.style.visibility = place ? 'visible' : 'hidden';

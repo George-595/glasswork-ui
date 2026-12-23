@@ -70,7 +70,7 @@ describe('live states on the flat plan', () => {
     expect(all('[data-highlight]').map((n) => n.getAttribute('fill-opacity'))).toEqual(['0.165']);
     expect(all('[data-outlined] path')).toHaveLength(4);
     expect(host.querySelector('[data-lock="door-1"] svg')).not.toBeNull();
-    expect(all('li').map((n) => n.textContent)).toContain('Studio door, locked');
+    expect(all('li').map((n) => n.textContent)).toContain('Studio door, state unknown, locked');
     const found = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
     expect(found.violations).toEqual([]);
   });
@@ -83,11 +83,38 @@ describe('live states on the flat plan', () => {
 
   it('does not say locked twice', () => {
     const door = twoRooms().openings[0] as PlanModel['floors'][number]['openings'][number];
-    expect(openingName({ ...door, label: 'Door, locked', locked: true })).toBe('Door, locked');
+    expect(openingName({ ...door, label: 'Door, locked', locked: true })).toBe(
+      'Door, locked, state unknown',
+    );
     expect(openingName({ ...door, label: 'Back door', state: 'closed', locked: false })).toBe(
       'Back door, closed, unlocked',
     );
-    expect(openingName({ ...door, locked: true })).toBe('Door, locked');
+    expect(openingName({ ...door, locked: true })).toBe('Door, state unknown, locked');
+  });
+
+  it('says a door with no state is unknown, and draws it as neither open nor shut', () => {
+    const [door] = twoRooms().openings;
+    if (!door) throw new Error('no door');
+    const bare = { ...door, locked: undefined, state: undefined, label: 'Back door' };
+    expect(openingName(bare)).toBe('Back door, state unknown');
+    expect(openingName({ ...bare, state: 'open' })).toBe('Back door, open');
+    expect(openingName({ ...bare, kind: 'window' })).toBe('Back door');
+    const draw = (state: 'open' | 'closed' | undefined) => {
+      const model = still();
+      const floor = model.floors[0] as (typeof model.floors)[number];
+      floor.openings = [{ ...bare, state }];
+      act(() => root.render(<PlanView model={model} floorId="level" label="Plan" />));
+      const drawn = host.querySelector(`[data-opening="${bare.id}"]`);
+      return {
+        unknown: drawn?.hasAttribute('data-unknown'),
+        dashed: drawn?.querySelectorAll('[stroke-dasharray]').length,
+        mark: drawn?.querySelector('text')?.textContent ?? '',
+      };
+    };
+    expect(draw(undefined)).toEqual({ unknown: true, dashed: 2, mark: '?' });
+    expect(draw('open')).toEqual({ unknown: false, dashed: 0, mark: '' });
+    expect(draw('closed')).toEqual({ unknown: false, dashed: 0, mark: '' });
+    expect(all('li').map((n) => n.textContent)).toContain('Back door, closed');
   });
 });
 
@@ -144,7 +171,7 @@ describe('live states in 3D', () => {
     counted();
     await scene(live());
     expect(host.querySelector('[data-lock="door-1"]')?.getAttribute('aria-label')).toBe(
-      'Studio door, locked',
+      'Studio door, state unknown, locked',
     );
     const found = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
     expect(found.violations).toEqual([]);

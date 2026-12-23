@@ -41,7 +41,11 @@ export const lockWord = (o: PlanOpening): 'locked' | 'unlocked' | null =>
 export function openingName(o: PlanOpening): string {
   const word = lockWord(o);
   const said = word && new RegExp(`\\b${word}\\b`, 'i').test(o.label ?? '');
-  return [o.label || (word ? 'Door' : ''), o.state, !said && word].filter(Boolean).join(', ');
+  const door = o.kind === 'door' && (o.label || word);
+  // a door nobody has a reading for is said to be unknown, never left to be taken as shut
+  const unsaid = door && !/\b(open|closed|unknown)\b/i.test(o.label ?? '');
+  const state = o.state ?? (unsaid ? 'state unknown' : undefined);
+  return [o.label || (word ? 'Door' : ''), state, !said && word].filter(Boolean).join(', ');
 }
 
 /** How far a wall lying along the edge a to b reaches into the area from it, mm. */
