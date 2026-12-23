@@ -28,7 +28,14 @@ import type { PlanSceneEngine, Rgba } from './scene/engine';
 import { drawableModel, hasSomething } from './scene/finite';
 import type { Orbit } from './scene/math';
 import { PALETTE_ROLES } from './scene/palette';
-import type { PlanCallout, PlanMarker, PlanModel, PlanPoint } from './types';
+import type {
+  PlanCallout,
+  PlanMarker,
+  PlanModel,
+  PlanPoint,
+  PlanScan,
+  PlanScanFallback,
+} from './types';
 
 export interface PlanSceneProps {
   model: PlanModel;
@@ -44,6 +51,12 @@ export interface PlanSceneProps {
   countNoun?: string;
   /** Cards pinned to markers; at most six are drawn, in this order. */
   callouts?: readonly PlanCallout[];
+  /** A splat scan of one floor, drawn under that floor's plan in place of its floor and walls.
+      Its code is fetched only when this is given. Keep `data` the same object between renders:
+      a new one is loaded afresh. */
+  scan?: PlanScan | null;
+  /** The scan cannot be drawn; the plan is drawn as usual. */
+  onScanFallback?: (why: PlanScanFallback) => void;
   /** Shown until the scene has drawn, and whenever it cannot: the 2D plan. */
   fallback: ReactNode;
   onFallback?: (why: PlanSceneFallback) => void;
@@ -146,6 +159,8 @@ export function PlanScene({
   selectedMarkerId,
   countNoun,
   callouts,
+  scan = null,
+  onScanFallback,
   fallback,
   onFallback,
   className,
@@ -188,6 +203,18 @@ export function PlanScene({
     if (why) report.current?.(why);
   }, [why]);
 
+  const scanReport = useRef(onScanFallback);
+  useEffect(() => {
+    scanReport.current = onScanFallback;
+  }, [onScanFallback]);
+  // a scene that falls back takes its scan with it
+  const scanned = scan !== null;
+  useEffect(() => {
+    if (!scanned) return;
+    if (why === 'context_lost') scanReport.current?.('context_lost');
+    else if (why === 'no_webgl') scanReport.current?.('no_webgl2');
+  }, [why, scanned]);
+
   // the glows' hues, and a way for a theme switch to read them again
   const hues = glowHues(drawable.markers).join(' ');
   const [theme, setTheme] = useState(0);
@@ -213,6 +240,7 @@ export function PlanScene({
           orbit: kept.current.view === viewRef.current ? kept.current.orbit : null,
           onFrame: (project, locate) => setProject({ project, locate }),
           onLost: () => setFailure('context_lost'),
+          onScanFallback: (why) => scanReport.current?.(why),
           onRestored: () => {
             setFailure(null);
             setEpoch((n) => n + 1);
@@ -272,6 +300,11 @@ export function PlanScene({
     viewRef.current = `${stack} ${floorId}`;
     engine?.setScene(drawable, { floorId, stack, cut });
   }, [engine, drawable, floorId, stack, cut]);
+
+  // after the scene, which the scan's floor is part of
+  useEffect(() => {
+    engine?.setScan(scan);
+  }, [engine, scan]);
 
   const floor = drawable.floors.find((f) => f.id === floorId);
   return (

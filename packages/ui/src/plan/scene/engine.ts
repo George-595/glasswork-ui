@@ -5,7 +5,7 @@
 
 import { PLAN_PAINT } from '../paint';
 import { type MarkerSpot, parkOutside } from '../park';
-import type { PlanMarker, PlanModel, PlanPoint } from '../types';
+import type { PlanMarker, PlanModel, PlanPoint, PlanScan, PlanScanFallback } from '../types';
 import { applyChange, applyCommand, bindControls, type Command } from './controls';
 import {
   type Bounds3,
@@ -17,12 +17,14 @@ import {
   pixelSize,
   project,
   toWorld,
+  turningPixels,
   viewProjection,
 } from './math';
-import { buildMesh, type Mesh, type SceneView, shownFloors, viewBounds } from './mesh';
+import { buildMesh, CUT_HEIGHT, type Mesh, type SceneView, shownFloors, viewBounds } from './mesh';
 import { slot as paletteSlot } from './palette';
 import { createSchedule, TOUCH_INTERVAL } from './schedule';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+import type { SplatLayer } from './splats';
 
 /** A palette slot: red, green, blue and opacity, 0 to 1. */
 export type Rgba = readonly [number, number, number, number];
@@ -31,6 +33,9 @@ export type Rgba = readonly [number, number, number, number];
 const REVEAL_MARGIN = 32;
 
 const inside = (n: number, length: number) => n >= REVEAL_MARGIN && n <= length - REVEAL_MARGIN;
+
+/** A drag that has been still this long is over. */
+const STILL_MS = 150;
 
 /** A toolbar button's change to the view, eased over this long (a jump under reduced motion). */
 export const EASE_MS = 250;
@@ -51,6 +56,7 @@ export interface EngineOptions {
   ) => void;
   onLost: () => void;
   onRestored: () => void;
+  onScanFallback?: (why: PlanScanFallback) => void;
 }
 
 export interface PlanSceneEngine {
@@ -59,6 +65,9 @@ export interface PlanSceneEngine {
   /** The colour of each hue a marker glows in. */
   setGlows: (colours: ReadonlyMap<string, Rgba>) => void;
   command: (command: Command | 'reset') => void;
+  /** The scan to draw under the plan of its floor, or none. The same data and place again
+      changes nothing. */
+  setScan: (scan: PlanScan | null) => void;
   /** Bring a marker on the floor looked at into the box, if it is outside it. */
   reveal: (marker: PlanMarker) => void;
   /** The view the person has made, or null while it is still the fitted one. */
@@ -123,6 +132,7 @@ function setUp(gl: Gl) {
   const normals = attribute('aNormal', 3, gl.FLOAT);
   const colours = attribute('aColour', 1, gl.UNSIGNED_BYTE);
   return {
+    program,
     upload(mesh: Mesh) {
       positions(mesh.positions);
       normals(mesh.normals);
@@ -141,6 +151,8 @@ function paint(
   matrix: Mat4,
   /** The floor is dark, so a glow can add light; on a pale one it could only bleach it. */
   dark: boolean,
+  /** Draws what lies under the plan, with a program of its own. */
+  under: (() => void) | null,
 ) {
   gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.clearColor(0, 0, 0, 0);
@@ -148,6 +160,12 @@ function paint(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (under) {
+    under();
+    // biome-ignore lint/correctness/useHookAtTopLevel: WebGL's useProgram, not a React hook
+    gl.useProgram(parts.program);
+    gl.depthMask(true);
+  }
   gl.uniformMatrix4fv(parts.viewProjection, false, matrix);
   gl.disable(gl.BLEND);
   gl.uniform1f(parts.alpha, 1);
@@ -200,6 +218,25 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
   let glows: ReadonlyMap<string, Rgba> = new Map();
   let dark = false;
 
+  let scan: PlanScan | null = null;
+  let splats: SplatLayer | null = null;
+  // bumped when the scan changes, so a layer still on its way is not used
+  let asked = 0;
+  // the view is being turned: frames are small until the fingers are up and it is still
+  let turning = false;
+  const held = new Set<number>();
+  let sharpen: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the scan is what shows of the floor looked at. */
+  const covering = () => Boolean(splats?.ready() && scan?.floorId === view.floorId);
+  const build = () => {
+    if (!mesh) return;
+    const hues = mesh.glowRoles.join();
+    mesh = buildMesh(model, { ...view, scanned: covering() });
+    parts.upload(mesh);
+    if (mesh.glowRoles.join() !== hues) dress();
+    schedule.invalidate();
+  };
+
   /* the fixed slots, then the mesh's glow hues; one with no colour is see-through */
   const dress = () => {
     if (base.length === 0) return;
@@ -236,7 +273,28 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
       else more = true;
     }
     const matrix = viewProjection(orbit, size.width, size.height);
-    paint(gl, parts, mesh, matrix, dark);
+    const floor = splats && shownFloors(model, view).find((s) => s.floor.id === scan?.floorId);
+    const layer = splats;
+    const scanFloor = floor && scan?.floorId === view.floorId ? floor : null;
+    // fewer pixels while a scan turns, then one sharper frame
+    fitCanvas(covering() && (more || turning));
+    if (turning) {
+      // a wheel has no release: timed from the last small frame
+      clearTimeout(sharpen);
+      if (held.size === 0) sharpen = setTimeout(sharper, STILL_MS);
+    }
+    const cut = scanFloor && view.cut ? scanFloor.lift + CUT_HEIGHT / 1000 : 1e9;
+    paint(
+      gl,
+      parts,
+      mesh,
+      matrix,
+      // over a scan a glow keeps its colour: added light would wash the picture out
+      dark && !covering(),
+      layer && scanFloor
+        ? () => layer.draw(orbit, size.width, size.height, scanFloor.lift, cut)
+        : null,
+    );
     const spot = projector(matrix);
     const { width, height } = size;
     const floorShown = shownFloors(model, view).some((s) => s.floor.id === view.floorId);
@@ -269,14 +327,23 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
     schedule.invalidate();
   };
 
+  /* the canvas's own pixels; setting them clears it, so only when they change */
+  const fitCanvas = (turning: boolean) => {
+    const { width, height } = size;
+    const dpr = window.devicePixelRatio;
+    const pixels = turning
+      ? turningPixels(width, height, dpr, lowPower)
+      : pixelSize(width, height, dpr, { coarse, lowPower });
+    if (canvas.width !== pixels.width) canvas.width = pixels.width;
+    if (canvas.height !== pixels.height) canvas.height = pixels.height;
+  };
+
   const resize = () => {
     const width = slot.clientWidth;
     const height = slot.clientHeight;
     if (width === size.width && height === size.height) return;
     size = { width, height };
-    const pixels = pixelSize(width, height, window.devicePixelRatio, { coarse, lowPower });
-    canvas.width = pixels.width;
-    canvas.height = pixels.height;
+    fitCanvas(false);
     if (!moved) orbit = fitted();
     schedule.invalidate();
   };
@@ -284,12 +351,26 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
   observer?.observe(slot);
   resize();
 
+  const sharper = () => {
+    if (!turning) return;
+    turning = false;
+    schedule.invalidate();
+  };
+  const press = (event: PointerEvent) => held.add(event.pointerId);
+  const release = (event: PointerEvent) => {
+    if (held.delete(event.pointerId) && held.size === 0) sharper();
+  };
+  slot.addEventListener('pointerdown', press);
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+
   const stopControls = bindControls(slot, (change) => {
     const next = applyChange(orbit, change, size.height, loose(viewBounds(model, view)));
     if (change.type === 'zoom' && next.distance === orbit.distance) return false;
     moved = true;
     ease = null;
     orbit = next;
+    turning = covering();
     schedule.invalidate();
     return true;
   });
@@ -302,6 +383,10 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
     // without this the browser never offers the context back
     event.preventDefault();
     lost = true;
+    // what was on the context went with it; the worker goes too
+    asked++;
+    splats?.destroy();
+    splats = null;
     options.onLost();
   };
   const contextRestored = () => options.onRestored();
@@ -315,7 +400,7 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
       model = nextModel;
       view = nextView;
       const hues = mesh?.glowRoles.join();
-      mesh = buildMesh(model, view);
+      mesh = buildMesh(model, { ...view, scanned: covering() });
       parts.upload(mesh);
       if (mesh.glowRoles.join() !== (hues ?? '')) dress();
       if (refit) {
@@ -347,6 +432,60 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
       // a second press while easing builds on where the first was going
       go(applyCommand(ease?.to ?? orbit, command, loose(viewBounds(model, view))));
     },
+    setScan(next) {
+      if (
+        next?.data === scan?.data &&
+        next?.floorId === scan?.floorId &&
+        next?.matrix.join() === scan?.matrix.join()
+      )
+        return;
+      const had = covering();
+      scan = next;
+      const request = ++asked;
+      splats?.destroy();
+      splats = null;
+      if (had) build();
+      if (!next) return;
+      if (typeof WebGL2RenderingContext !== 'function' || !(gl instanceof WebGL2RenderingContext)) {
+        options.onScanFallback?.('no_webgl2');
+        return;
+      }
+      const drop = (why: PlanScanFallback) => {
+        splats = null;
+        build();
+        options.onScanFallback?.(why);
+      };
+      import('./splats').then(
+        ({ createSplatLayer }) => {
+          if (request !== asked || lost) return;
+          let first = true;
+          const made = createSplatLayer({
+            gl,
+            scan: next,
+            coarse,
+            lowPower,
+            onOrder: () => {
+              // the first order: the plan gives way to the scan
+              if (first) build();
+              else schedule.invalidate();
+              first = false;
+            },
+            onFail: drop,
+          });
+          if (typeof made === 'string') {
+            drop(made);
+            return;
+          }
+          splats = made;
+          // the next frame asks for the first order
+          schedule.invalidate();
+        },
+        () => {
+          // the code for it did not arrive
+          if (request === asked && !lost) drop('no_worker');
+        },
+      );
+    },
     reveal(marker) {
       const shownFloor = shownFloors(model, view).find((s) => s.floor.id === view.floorId);
       if (!shownFloor || marker.floorId !== view.floorId || size.width === 0) return;
@@ -361,6 +500,12 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
     orbit: () => (moved ? (ease?.to ?? orbit) : null),
     destroy() {
       schedule.dispose();
+      asked++;
+      clearTimeout(sharpen);
+      splats?.destroy();
+      slot.removeEventListener('pointerdown', press);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
       observer?.disconnect();
       stopControls();
       document.removeEventListener('visibilitychange', hidden);

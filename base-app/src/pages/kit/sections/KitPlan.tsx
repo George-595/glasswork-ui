@@ -17,6 +17,7 @@ import {
 } from '~/core/ui';
 import { DEMO_BUILDING, DEMO_CROWD } from '../demo-data';
 import { KitBlock, KitSection } from '../KitParts';
+import { useScanDemo } from './KitScan';
 
 /* Section: the floor plan of a small two-floor building, in the read view (press a marker, or
    pick a place) and in the editor. Nothing here is saved: the page holds the edits. */
@@ -95,6 +96,7 @@ function Scene3D({
   const [shown, setShown] = useState(false);
   const [every, setEvery] = useState(false);
   const [full, setFull] = useState(false);
+  const demo = useScanDemo();
   return (
     <Stack gap={3}>
       <Cluster gap={3}>
@@ -106,6 +108,7 @@ function Scene3D({
           </>
         )}
       </Cluster>
+      {shown && demo.controls}
       {shown && (
         <PlanScene
           label="The plan in 3D"
@@ -117,6 +120,8 @@ function Scene3D({
           countNoun="devices"
           onMarkerPress={onPress}
           callouts={callouts}
+          scan={demo.scan}
+          onScanFallback={demo.onScanFallback}
           fallback={
             <PlanView
               label="The plan, flat"

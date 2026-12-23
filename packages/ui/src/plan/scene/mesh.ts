@@ -24,6 +24,9 @@ export interface SceneView {
   stack: 'focus' | 'all';
   /** Walls stop at CUT_HEIGHT, so rooms can be seen into. */
   cut: boolean;
+  /** A scan of this floor is drawn under the plan: leave out its floor, walls and stairs, and
+      every other floor. */
+  scanned?: boolean;
 }
 
 export interface MeshRange {
@@ -50,6 +53,7 @@ export const STACK_GAP = 1500;
 export const STEPS = 8;
 const FADED = 0.45;
 const PANE = 0.35;
+const SCANNED_WASH = 0.4;
 /** Lines on the floor and the window frames, mm across. */
 const LINE = 40;
 
@@ -190,17 +194,18 @@ function fill(out: Builder, area: PlanArea, z: number, lift: number, colour: num
 
 /** A floor area and the line round it. Floor roles may be see-through, so each goes over an
     opaque base, in its own layer. */
-function slab(out: Builder, washes: Builder, area: PlanArea, lift: number) {
+function slab(out: Builder, washes: Builder, area: PlanArea, lift: number, bare = false) {
   // stairs lie inside another area: a hair higher, so the two do not fight
   const z = area.kind === 'stairs' ? 4 : 0;
   const tone = slot(TONE_SLOTS[area.tone ?? 'neutral']);
-  const indices = triangulate(area.outline);
+  // over a scan only a wash that says something is drawn: no floor of our own
+  const indices = bare && (area.tone ?? 'neutral') === 'neutral' ? [] : triangulate(area.outline);
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = indices.slice(i, i + 3).map((index) => {
       const p = area.outline[index] as PlanPoint;
       return toWorld(p.x, p.y, z, lift);
     }) as [Vec3, Vec3, Vec3];
-    out.triangle(a, b, c, [0, 1, 0], slot(PLAN_PAINT.under));
+    if (!bare) out.triangle(a, b, c, [0, 1, 0], slot(PLAN_PAINT.under));
     // the very same triangle: equal depth passes, so the wash lands on its base
     washes.triangle(a, b, c, [0, 1, 0], tone);
   }
@@ -283,11 +288,19 @@ function stairs(out: Builder, area: PlanArea, rise: number, lift: number) {
   }
 }
 
-function walls(out: Builder, panes: Builder, floor: PlanFloor, lift: number, cut: boolean) {
+function walls(
+  out: Builder,
+  panes: Builder,
+  floor: PlanFloor,
+  lift: number,
+  cut: boolean,
+  /** Only the windows: a scan shows the walls. */
+  bare = false,
+) {
   const limit = cut ? CUT_HEIGHT : Number.POSITIVE_INFINITY;
   for (const wall of floor.walls) {
     const length = wallLength(wall);
-    for (const part of wallSegments(wall, floor.openings, floor.height)) {
+    for (const part of bare ? [] : wallSegments(wall, floor.openings, floor.height)) {
       const top = Math.min(part.top, limit);
       if (top <= part.bottom) continue;
       // past its ends by half its thickness, so corners close
@@ -355,16 +368,19 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
   const glowRoles = glowHues(model.markers).slice(0, GLOW_SLOTS);
   const highest = Math.max(...model.floors.map((f) => f.elevation));
 
-  for (const { floor, lift, faded: below } of shownFloors(model, view)) {
+  const { scanned = false } = view;
+  const drawn = shownFloors(model, view).filter((s) => !scanned || s.floor.id === view.floorId);
+  for (const { floor, lift, faded: below } of drawn) {
     const out = below ? faded : solid;
     for (const area of floor.areas) {
-      slab(out, below ? fadedWashes : washes, area, lift);
+      slab(out, below ? fadedWashes : washes, area, lift, scanned);
       // steps go somewhere: none rise from the top floor of several
-      if (area.kind === 'stairs' && (floor.elevation < highest || model.floors.length === 1)) {
+      const climbs = floor.elevation < highest || model.floors.length === 1;
+      if (area.kind === 'stairs' && climbs && !scanned) {
         stairs(out, area, view.cut ? Math.min(floor.height, CUT_HEIGHT) : floor.height, lift);
       }
     }
-    walls(out, below ? fadedPanes : panes, floor, lift, view.cut);
+    walls(out, below ? fadedPanes : panes, floor, lift, view.cut, scanned);
     if (below) continue;
     for (const area of floor.areas) {
       const alpha = highlightAlpha(area.highlight);
@@ -388,7 +404,8 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     [faded, FADED],
     [fadedWashes, FADED],
     [fadedPanes, PANE * FADED],
-    [washes, 1],
+    // thinner over a scan, which must still be seen through them
+    [washes, scanned ? SCANNED_WASH : 1],
     ...lit.map(({ wash, alpha }): [Builder, number] => [wash, alpha]),
     [panes, PANE],
     [cones, CONE_WASH],

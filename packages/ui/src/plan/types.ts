@@ -91,4 +91,14 @@ export interface PlanModel {
   floors: PlanFloor[];
   markers: PlanMarker[];
 }
+/** A packed splat scan of one floor and where it sits on the plan. */
+export interface PlanScan {
+  floorId: string;
+  /** The packed format (scene/splat-format.ts). Not changed or transferred. */
+  data: ArrayBuffer;
+  /** 4×4, column-major: scan coordinates to plan millimetres, z up. Uniform scale only. */
+  matrix: Float32Array;
+}
+/** Why a scan is not drawn. The plan is drawn as usual. */
+export type PlanScanFallback = 'no_webgl2' | 'too_big' | 'bad_data' | 'context_lost' | 'no_worker';
 export type PlanTraces = PlanPoint[][];
