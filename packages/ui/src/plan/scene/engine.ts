@@ -393,8 +393,15 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
   canvas.addEventListener('webglcontextlost', contextLost);
   canvas.addEventListener('webglcontextrestored', contextRestored);
 
+  /* the scene as last handed over */
+  let drawn = '';
+
   return {
     setScene(nextModel, nextView) {
+      // a new object that says the same draws nothing
+      const said = JSON.stringify([nextModel, nextView]);
+      if (mesh !== null && said === drawn) return;
+      drawn = said;
       const refit =
         mesh !== null && (nextView.floorId !== view.floorId || nextView.stack !== view.stack);
       model = nextModel;

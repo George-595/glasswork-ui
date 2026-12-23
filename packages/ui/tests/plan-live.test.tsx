@@ -200,6 +200,10 @@ describe('live states in 3D', () => {
         expect(seen.frames - before).toBe(1);
         expect(seen.pending).toBe(0);
       }
+      // a new object that says the same draws nothing
+      const before = seen.frames;
+      await scene(still());
+      expect(seen.frames - before).toBe(0);
     },
   );
 });
