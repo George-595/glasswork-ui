@@ -5,6 +5,7 @@ import type { AppAuthLevel, AppRole } from '../register.ts';
 import type { ObjectSchema, Schema } from '../schema.ts';
 import type { FinishedSpan, Span, Tracer } from '../trace/types.ts';
 import type { LogQueryRule } from './log-path.ts';
+import type { SecurityDefaults } from './security-headers.ts';
 
 /* The HTTP framework's types. The framework knows routes, auth levels and the
    signed-in principal; it knows nothing about the app's services, which the
@@ -129,6 +130,9 @@ export interface ApiDeps {
   /** Bot and agent protection, run first on every request (shield.ts). Returns true if it
       answered. */
   shield?: (req: IncomingMessage, res: ServerResponse, url: URL) => boolean;
+  /** The security headers on every response, not only the page (`applySecurityDefaults`). Off
+      without it. `hsts` only where the app is behind TLS. */
+  securityDefaults?: SecurityDefaults;
   startedAt?: number;
   /** Tracing and error capture for the HTTP layer (README, "Wiring tracing and error alerts").
       Without it nothing here changes: no span, no new log field, no capture. */

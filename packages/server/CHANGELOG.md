@@ -3,6 +3,13 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.70
+
+`createApiServer` takes `securityDefaults: { hsts }`: the security headers on every response (API JSON,
+errors, redirects, static files), not only the page, with a minimal policy where there is nothing to
+load. A header a response sets itself wins. Off unless given, so nothing changes until an app opts in.
+The base app gives it in production.
+
 ## 1.0.69
 
 No server change. In `@apps/ui`, floor plans for any building: `PlanView` (read, pick, zoom and

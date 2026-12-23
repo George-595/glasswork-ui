@@ -20,8 +20,9 @@ fill it in. **Keys go in `.env` or your shell only, never in a tracked file.**
 
 Docker or a home server runs `server/main.ts`; Vercel runs `api/index.ts` and migrates once in the build.
 Both build the app with `server/app.ts`. See [`docs/DEPLOY.md`](docs/DEPLOY.md): the migration lock and
-the read-only cold-start schema check, the database timeouts, the security headers (`vercel.json` is
-generated from `@apps/server/http` (`security-headers.ts`)) and how a deploy while the app is open recovers.
+the read-only cold-start schema check, the database timeouts, the security headers (the Node server
+sends them on every response in production; `vercel.json` is generated from `@apps/server/http`
+(`security-headers.ts`)) and how a deploy while the app is open recovers.
 
 ## Server rendering
 
