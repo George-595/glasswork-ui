@@ -1,9 +1,11 @@
 /* What a plan shows of things as they are now: a light's glow, a locked door, an area that just
-   saw something. Pure, shared by the flat plan and the 3D scene. Every field it reads is optional,
-   and a plan with none of them is drawn as it always was. */
+   saw something. Pure, shared by the flat plan and the 3D scene. Every field it reads is optional.
+   A plan with none of them is drawn as it always was, but for one thing: on the flat plan a door
+   with no state is drawn dashed with a question mark, and called unknown, on purpose, so that it
+   is never taken to be shut. */
 import type { Role } from '@apps/colors';
 import { projectOnSegment, wallDirection } from './geometry';
-import type { PlanMarker, PlanOpening, PlanPoint, PlanWall } from './types';
+import type { PlanArea, PlanMarker, PlanOpening, PlanPoint, PlanWall } from './types';
 
 /** A glow's strength at its middle; it fades to nothing at its rim. */
 export const GLOW_ALPHA = 0.55;
@@ -32,6 +34,15 @@ export const glowHue = (role: Role): Role =>
 export const glowHues = (markers: readonly PlanMarker[]): Role[] => [
   ...new Set(markers.flatMap((m) => (m.glow ? [glowHue(m.glow.role)] : []))),
 ];
+
+/** What an area shows by colour or an edge, in words, where its note does not already say. */
+export const areaWords = (a: PlanArea): string[] =>
+  a.note
+    ? []
+    : [
+        ...(highlightAlpha(a.highlight) > 0 ? ['highlighted'] : []),
+        ...(a.outlined ? ['outlined'] : []),
+      ];
 
 /** "locked", "unlocked" or nothing, for an opening. */
 export const lockWord = (o: PlanOpening): 'locked' | 'unlocked' | null =>

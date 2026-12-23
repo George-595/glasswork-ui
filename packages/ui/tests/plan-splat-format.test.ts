@@ -50,6 +50,8 @@ describe('the packed format', () => {
     ['no splats', () => readScan(bytes(`${VECTOR.slice(0, 16)}00000000${VECTOR.slice(24, 96)}`))],
     ['a NaN', () => altered((v) => v.setFloat32(12, Number.NaN, true))],
     ['an infinite scale', () => altered((v) => v.setFloat32(40, Number.POSITIVE_INFINITY, true))],
+    ['a splat the size of a town', () => altered((v) => v.setFloat32(40, 40, true))],
+    ['a splat too small to be one', () => altered((v) => v.setFloat32(36, -90, true))],
     ['min not under max', () => altered((v) => v.setFloat32(12, 3, true))],
   ])('refuses %s', (_name, read) => {
     expect(read()).toBe('bad_data');

@@ -133,6 +133,9 @@ const settle = async () => {
   for (let round = 0; round < 3; round++)
     await act(async () => {
       await import('../src/plan/scene/engine');
+      // the splat layer is fetched when first asked for, which on a busy machine takes longer
+      // than any fixed wait
+      await vi.dynamicImportSettled();
       await new Promise((done) => setTimeout(done, 30));
     });
 };
@@ -303,6 +306,41 @@ it('falls back when the context is lost and says why', async () => {
   expect(onFallback.mock.calls).toEqual([['context_lost']]);
   expect(worker().ended).toBe(true);
   expect(host.textContent).toContain('Flat');
+});
+
+it('does not load the same scan again by itself after the context was lost', async () => {
+  withWebGl();
+  await render({ scan });
+  worker().answer();
+  const canvas = host.querySelector('canvas') as HTMLCanvasElement;
+  act(() => {
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+  });
+  act(() => {
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+  });
+  await settle();
+  expect(FakeWorker.all).toHaveLength(1);
+  // new data is another scan, and is tried
+  await render({ scan: { ...scan, data: scan.data.slice(0) } });
+  expect(FakeWorker.all).toHaveLength(2);
+});
+
+it('says so when building the scan throws', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+    const gl = fakeGl(true) as unknown as Record<string, unknown>;
+    return Object.assign(gl, {
+      texStorage2D: () => {
+        throw new Error('driver');
+      },
+    }) as unknown as null;
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+  const onScanFallback = vi.fn<(why: string) => void>();
+  await render({ scan, onScanFallback });
+  expect(onScanFallback.mock.calls).toEqual([['bad_data']]);
+  expect(host.textContent).not.toContain('Flat');
 });
 
 it.each([

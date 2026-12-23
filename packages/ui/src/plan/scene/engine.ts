@@ -466,19 +466,27 @@ export function mountPlanScene(options: EngineOptions): PlanSceneEngine | null {
         ({ createSplatLayer }) => {
           if (request !== asked || lost) return;
           let first = true;
-          const made = createSplatLayer({
-            gl,
-            scan: next,
-            coarse,
-            lowPower,
-            onOrder: () => {
-              // the first order: the plan gives way to the scan
-              if (first) build();
-              else schedule.invalidate();
-              first = false;
-            },
-            onFail: drop,
-          });
+          const start = () =>
+            createSplatLayer({
+              gl,
+              scan: next,
+              coarse,
+              lowPower,
+              onOrder: () => {
+                // the first order: the plan gives way to the scan
+                if (first) build();
+                else schedule.invalidate();
+                first = false;
+              },
+              onFail: drop,
+            });
+          let made: ReturnType<typeof createSplatLayer>;
+          try {
+            made = start();
+          } catch {
+            // a driver or a browser that throws where it should answer
+            made = 'bad_data';
+          }
           if (typeof made === 'string') {
             drop(made);
             return;

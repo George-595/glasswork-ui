@@ -278,25 +278,36 @@ function clearNames(
   }
 }
 
+/* Spots to try round a point, nearest first: rings 4 px apart, 16 to a ring. */
+const RINGS = 160;
+const SPOKES = Array.from({ length: 16 }, (_, k) => {
+  // straight and diagonal first
+  const turn = ([0, 8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15][k] as number) / 16;
+  return { x: Math.cos(turn * Math.PI * 2), y: Math.sin(turn * Math.PI * 2) };
+});
+
 /** The nearest spot to `from`, within `far` px of it, that passes. */
 export function nearest(
   from: PlanPoint,
   far: number,
   passes: (p: PlanPoint) => boolean,
 ): PlanPoint | null {
-  for (let r = 2; r <= far; r += 2)
-    for (let k = 0; k < 32; k++) {
-      const turn = (k / 32) * Math.PI * 2;
-      const to = rounded({ x: from.x + r * Math.cos(turn), y: from.y + r * Math.sin(turn) });
-      if (passes(to)) return to;
+  const rings = Math.min(RINGS, Math.floor(far / 4));
+  const to = { x: 0, y: 0 };
+  for (let ring = 1; ring <= rings; ring++)
+    for (const spoke of SPOKES) {
+      to.x = Math.round((from.x + ring * 4 * spoke.x) * 100) / 100;
+      to.y = Math.round((from.y + ring * 4 * spoke.y) * 100) / 100;
+      if (passes(to)) return { x: to.x, y: to.y };
     }
   return null;
 }
 
 /** No button left mostly under another, or over the box's edge. The chosen, then the urgent and
     the focused, are placed first and never counted; each of the rest that would lie on one placed
-    before it takes, in this order: a free spot its rules allow; a count with a neighbour of its
-    own area; a free spot past a wall; a count with any neighbour; any free spot at all. */
+    before it takes, in this order: a free spot its rules allow; a count of its own room; a free
+    spot past a wall; a count with a neighbour's. One with no spot at all, urgent or not, joins
+    the nearest ordinary count: better counted than not to be pressed. */
 function settle(
   buttons: readonly MarkerButton[],
   items: readonly ClusterItem[],
@@ -308,10 +319,14 @@ function settle(
   const byIds = new Map(items.map((i) => [i.id, i]));
   const membersOf = (b: MarkerButton) => b.ids.map((id) => byIds.get(id) as ClusterItem);
   const half = size / 2;
-  const inside = (n: number, length: number) =>
-    Math.min(Math.max(half, length - half), Math.max(half, n));
-  const boxed = (p: PlanPoint) =>
-    within ? { x: inside(p.x, within.width), y: inside(p.y, within.height) } : p;
+  const least = clearance(size) - 0.01;
+  const maxX = within ? Math.max(half, within.width - half) : Number.POSITIVE_INFINITY;
+  const maxY = within ? Math.max(half, within.height - half) : Number.POSITIVE_INFINITY;
+  const min = within ? half : Number.NEGATIVE_INFINITY;
+  const boxed = (p: PlanPoint) => ({
+    x: Math.min(maxX, Math.max(min, p.x)),
+    y: Math.min(maxY, Math.max(min, p.y)),
+  });
   const rank = (b: MarkerButton) => {
     const m = membersOf(b);
     return m.some((i) => i.fixed) ? 0 : m.some((i) => i.solo) ? 1 : 2;
@@ -322,23 +337,41 @@ function settle(
     const area = membersOf(b)[0]?.area ?? '';
     inArea.set(area, (inArea.get(area) ?? 0) + 1);
   }
-  const crowding = (b: MarkerButton) => inArea.get(membersOf(b)[0]?.area ?? '') ?? 0;
+  const order = buttons
+    .map((button) => {
+      const area = membersOf(button)[0]?.area ?? '';
+      return { button, rank: rank(button), crowd: inArea.get(area) ?? 0 };
+    })
+    .toSorted((a, b) => a.rank - b.rank || a.crowd - b.crowd);
+
   const placed: MarkerButton[] = [];
-  for (const button of buttons.toSorted((a, b) => rank(a) - rank(b) || crowding(a) - crowding(b))) {
+  const left: MarkerButton[] = [];
+  /* what is taken, as numbers: this is asked thousands of times a frame */
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const free = (p: PlanPoint) => {
+    if (p.x < min || p.x > maxX || p.y < min || p.y > maxY) return false;
+    for (let i = 0; i < xs.length; i++)
+      if (Math.abs(p.x - (xs[i] as number)) < least && Math.abs(p.y - (ys[i] as number)) < least)
+        return false;
+    for (const k of keepOff)
+      if (Math.abs(p.x - k.x) < half + k.width / 2 && Math.abs(p.y - k.y) < half + k.height / 2)
+        return false;
+    return true;
+  };
+  const take = (button: MarkerButton) => {
+    placed.push(button);
+    xs.push(button.at.x);
+    ys.push(button.at.y);
+  };
+  for (const { button } of order) {
     const members = membersOf(button);
     // the chosen stays where it is, whatever is there
     if (members.some((m) => m.fixed)) {
-      placed.push(button);
+      take(button);
       continue;
     }
     const at = boxed(button.at);
-    const free = (p: PlanPoint) =>
-      placed.every((other) => clear(p, other.at, size)) &&
-      !keepOff.some(
-        (k) =>
-          Math.abs(p.x - k.x) < half + k.width / 2 && Math.abs(p.y - k.y) < half + k.height / 2,
-      ) &&
-      apart(p, boxed(p)) < 0.01;
     const off = (p: PlanPoint) => !names.some((n) => covers(p, n));
     const near = (p: PlanPoint) => members.every((m) => apart(p, m.at) <= reach + 0.01);
     const join = (sameArea: boolean, inReach = true): boolean => {
@@ -346,7 +379,8 @@ function settle(
       const host = placed
         .filter(
           (other) =>
-            !clear(at, other.at, size) &&
+            Math.abs(at.x - other.at.x) < least &&
+            Math.abs(at.y - other.at.y) < least &&
             (!inReach || members.every((m) => apart(other.at, m.at) <= reach + 0.01)) &&
             membersOf(other).every(
               (m) => !m.solo && (!sameArea || members.every((mine) => mine.area === m.area)),
@@ -366,8 +400,20 @@ function settle(
     to ??= nearest(at, reach * 2, (p) => free(p) && near(p));
     // a count with a neighbour's, which is still better than a button nobody can press
     if (!to && (join(false) || join(false, false))) continue;
-    button.at = to ?? nearest(at, size * 24, free) ?? at;
-    placed.push(button);
+    to ??= nearest(at, size * 6, free);
+    if (to) {
+      button.at = to;
+      take(button);
+    } else left.push(button);
+  }
+  for (const button of left) {
+    const open = placed.filter((other) => membersOf(other).every((m) => !m.fixed));
+    const counts = open.filter((other) => membersOf(other).every((m) => !m.solo));
+    const host = (counts.length ? counts : open).toSorted(
+      (a, b) => apart(button.at, a.at) - apart(button.at, b.at),
+    )[0];
+    if (host) host.ids = [...host.ids, ...button.ids].toSorted();
+    else placed.push(button);
   }
   return placed;
 }

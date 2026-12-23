@@ -1,6 +1,8 @@
 /* The plan as triangles: wall boxes between openings, area slabs, window panes, stairs as eight
    steps, view cones as fans. Pure. A vertex carries a palette slot, never a colour. Opaque
    triangles come first; what is see-through follows in ranges, each with its opacity. */
+
+import { areaOfMarker } from '../cluster';
 import { coneArc } from '../cone';
 import { floorBounds, pointInPolygon, wallLength, wallQuad, wallSegments } from '../geometry';
 import { edgeCover, GLOW_ALPHA, glowHue, glowHues, glowRadius, highlightAlpha } from '../live';
@@ -15,7 +17,7 @@ import type {
   PlanTone,
 } from '../types';
 import { type Bounds3, toWorld, type Vec3 } from './math';
-import { GLOW_SLOTS, PALETTE_ROLES, type PaletteRole, RIM, slot } from './palette';
+import { GLOW_SLOTS, PALETTE_ROLES, type PaletteRole, slot } from './palette';
 import { triangulate } from './triangulate';
 
 export interface SceneView {
@@ -240,22 +242,70 @@ function inset(out: Builder, floor: PlanFloor, area: PlanArea, lift: number) {
 
 const DISC = 24;
 
-/** A glow: a disc on the floor, its colour fading to nothing at the rim. */
-function disc(out: Builder, marker: PlanMarker, radius: number, colour: number, lift: number) {
-  const middle = toWorld(marker.x, marker.y, 20, lift);
+/** A point of a glow: where it is, and how far it has faded (0 at the lamp, 1 at the rim). */
+interface Lit {
+  x: number;
+  y: number;
+  fade: number;
+}
+
+/** The part of a convex polygon inside an anticlockwise triangle. */
+function within(polygon: readonly Lit[], triangle: readonly PlanPoint[]): Lit[] {
+  let out = [...polygon];
+  for (let e = 0; e < 3 && out.length; e++) {
+    const a = triangle[e] as PlanPoint;
+    const b = triangle[(e + 1) % 3] as PlanPoint;
+    const side = (p: Lit) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    out = out.flatMap((p, i) => {
+      const q = out[(i + 1) % out.length] as Lit;
+      const [s, t] = [side(p), side(q)];
+      const kept = s >= 0 ? [p] : [];
+      if (s >= 0 === t >= 0) return kept;
+      const f = s / (s - t);
+      const mix = (from: number, to: number) => from + (to - from) * f;
+      return [...kept, { x: mix(p.x, q.x), y: mix(p.y, q.y), fade: mix(p.fade, q.fade) }];
+    });
+  }
+  return out;
+}
+
+/** A glow: a disc on the floor, its colour fading to nothing at the rim, cut to the lamp's room as
+    the flat plan cuts it: light does not pass a wall. */
+function disc(
+  out: Builder,
+  marker: PlanMarker,
+  room: PlanArea | undefined,
+  radius: number,
+  colour: number,
+  lift: number,
+) {
+  const middle = { x: marker.x, y: marker.y, fade: 0 };
   const rim = (i: number) => {
     const turn = (i / DISC) * Math.PI * 2;
-    return toWorld(
-      marker.x + Math.cos(turn) * radius,
-      marker.y + Math.sin(turn) * radius,
-      20,
-      lift,
-    );
+    return {
+      x: marker.x + Math.cos(turn) * radius,
+      y: marker.y + Math.sin(turn) * radius,
+      fade: 1,
+    };
+  };
+  const pieces = room ? triangulate(room.outline).map((i) => room.outline[i] as PlanPoint) : null;
+  const add = (polygon: readonly Lit[]) => {
+    for (let k = 1; k + 1 < polygon.length; k++) {
+      const corners = [polygon[0], polygon[k], polygon[k + 1]] as Lit[];
+      const [a, b, c] = corners as [Lit, Lit, Lit];
+      // a piece that only touched the room has no area
+      if (Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) < 1) continue;
+      for (const p of corners) {
+        out.positions.push(...toWorld(p.x, p.y, 20, lift));
+        out.normals.push(p.fade, 1, 0);
+        out.colours.push(colour);
+      }
+    }
   };
   for (let i = 0; i < DISC; i++) {
-    out.positions.push(...middle, ...rim(i), ...rim(i + 1));
-    out.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-    out.colours.push(colour, colour + RIM, colour + RIM);
+    const slice = [middle, rim(i), rim(i + 1)];
+    if (!pieces) add(slice);
+    else for (let t = 0; t < pieces.length; t += 3) add(within(slice, pieces.slice(t, t + 3)));
   }
 }
 
@@ -394,7 +444,14 @@ export function buildMesh(model: PlanModel, view: SceneView): Mesh {
     for (const marker of model.markers) {
       const hue = marker.glow && glowRoles.indexOf(glowHue(marker.glow.role));
       if (marker.floorId === floor.id && marker.glow && hue !== undefined && hue >= 0)
-        disc(glows, marker, glowRadius(marker.glow.level), PALETTE_ROLES.length + hue, lift);
+        disc(
+          glows,
+          marker,
+          areaOfMarker(marker, floor.areas),
+          glowRadius(marker.glow.level),
+          PALETTE_ROLES.length + hue,
+          lift,
+        );
       if (marker.floorId === floor.id && floor.id === view.floorId)
         cone(cones, edges, marker, lift);
     }

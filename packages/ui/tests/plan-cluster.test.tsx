@@ -564,3 +564,32 @@ describe('a locked door', () => {
       );
   });
 });
+
+describe('seeded random layouts, locked doors and a phone box', () => {
+  it.each([
+    ['a phone', 390, phone, 0],
+    ['a phone, a fifth urgent', 390, phone, 0.2],
+    ['a desktop, a fifth urgent', 1280, desktop, 0.2],
+  ] as const)('leaves no button under another on %s', (_n, width, sizes, urgent) => {
+    const box = { width, height: Math.min(width * 0.75, 720) };
+    const failures: string[] = [];
+    for (let seed = 1; seed <= 150; seed++) {
+      const next = random(seed * 977);
+      const items = onScreen(crowd(40, seed), width).map((i) => ({
+        ...i,
+        solo: next() < urgent,
+      }));
+      const doors = [{ x: next() * box.width, y: next() * box.height, width: 20, height: 20 }];
+      const { buttons } = clusterMarkers(items, sizes, new Map(), [], box, doors);
+      const bad = [
+        ...covered(buttons, sizes.size),
+        ...(buttons.flatMap((b) => b.ids).length === items.length ? [] : ['lost or doubled']),
+        ...buttons
+          .filter((b) => b.at.x < sizes.size / 2 - 0.05 || b.at.y < sizes.size / 2 - 0.05)
+          .map((b) => `${b.ids.join()} off the box`),
+      ];
+      if (bad.length) failures.push(`seed ${seed}: ${bad.join('; ')}`);
+    }
+    expect(failures).toEqual([]);
+  });
+});

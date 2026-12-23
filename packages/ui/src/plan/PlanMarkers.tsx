@@ -119,9 +119,11 @@ function countName(
   area: string | undefined,
 ): string {
   const many = `${members.length} ${noun}${area ? ` in ${area}` : ''}`;
-  if (tone !== 'warning') return many;
-  const warned = members.filter((m) => m.tone === tone).length;
-  return `${many}, ${warned} ${warned === 1 ? 'warning' : 'warnings'}`;
+  // an urgent one is counted only where it had nowhere of its own to be pressed
+  if (tone !== 'warning' && tone !== 'danger') return many;
+  const loud = members.filter((m) => m.tone === tone).length;
+  const word = tone === 'danger' ? 'alert' : 'warning';
+  return `${many}, ${loud} ${word}${loud === 1 ? '' : 's'}`;
 }
 
 /* a wheel over the list scrolls the list, not the plan under it */

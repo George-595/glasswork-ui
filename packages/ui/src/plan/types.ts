@@ -38,9 +38,11 @@ export interface PlanArea {
   link?: string | null;
   tone?: PlanTone;
   note?: string;
-  /** A wash over the area, 0 to 1. The caller lowers it in steps; the plan never animates it. */
+  /** A wash over the area, 0 to 1. The caller lowers it in steps; the plan never animates it.
+      A wash is colour alone: say what it means in `note` (without one the area is only said to be
+      "highlighted"). */
   highlight?: number;
-  /** An edge round the area, just inside its walls. */
+  /** An edge round the area, just inside its walls. Say what it means in `note`, as above. */
   outlined?: boolean;
 }
 export interface PlanFloor {
@@ -100,5 +102,12 @@ export interface PlanScan {
   matrix: Float32Array;
 }
 /** Why a scan is not drawn. The plan is drawn as usual. */
-export type PlanScanFallback = 'no_webgl2' | 'too_big' | 'bad_data' | 'context_lost' | 'no_worker';
+export type PlanScanFallback =
+  | 'no_webgl2'
+  | 'too_big'
+  | 'bad_data'
+  | 'context_lost'
+  | 'context_busy'
+  | 'no_colours'
+  | 'no_worker';
 export type PlanTraces = PlanPoint[][];

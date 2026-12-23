@@ -11,6 +11,9 @@
 
 export const HEADER_BYTES = 48;
 export const SPLAT_BYTES = 16;
+/** The natural logs of the smallest and largest splat a scan may hold, in its own units: from
+    two billionths to some twenty thousand. Beyond them a file is broken, or made to choke the GPU. */
+const SANE_LOG = [-20, 10] as const;
 /** More splats than this in one file are not read. */
 export const MOST_IN_A_FILE = 2_000_000;
 
@@ -44,6 +47,7 @@ export function readScan(data: ArrayBuffer): Splats | 'bad_data' | 'too_big' {
   const [logMin, logMax] = [f(36), f(40)];
   if (![...min, ...max, logMin, logMax].every(Number.isFinite)) return 'bad_data';
   if (min.some((low, i) => !(low < (max[i] as number))) || !(logMin < logMax)) return 'bad_data';
+  if (logMin < SANE_LOG[0] || logMax > SANE_LOG[1]) return 'bad_data';
   return {
     count,
     min,

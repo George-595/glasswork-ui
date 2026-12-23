@@ -18,7 +18,7 @@ import { useWebGlClaim, useWebGlOwner } from '../effects/webglGuard';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
 import { screenArea } from './cluster';
-import { glowHues } from './live';
+import { areaWords, glowHues } from './live';
 import { lockDoors, placeLocks, solidOver } from './locks';
 import { PlanCallouts } from './PlanCallouts';
 import { PlanLocks } from './PlanDrawing';
@@ -179,6 +179,9 @@ export function PlanScene({
   const [project, setProject] = useState<Frame | null>(null);
   const [epoch, setEpoch] = useState(0);
   const description = useId();
+  // the scan in hand, and one that was in hand when the context was lost
+  const scanData = useRef<ArrayBuffer | null>(null);
+  const spent = useRef<ArrayBuffer | null>(null);
 
   const visible = useVisible(root);
   const drawable = useMemo(() => drawableModel(model), [model]);
@@ -213,8 +216,8 @@ export function PlanScene({
   const scanned = scan !== null;
   useEffect(() => {
     if (!scanned) return;
-    if (why === 'context_lost') scanReport.current?.('context_lost');
-    else if (why === 'no_webgl') scanReport.current?.('no_webgl2');
+    if (why === 'no_webgl') scanReport.current?.('no_webgl2');
+    else if (why && why !== 'nothing_to_draw') scanReport.current?.(why);
   }, [why, scanned]);
 
   // the glows' hues, and a way for a theme switch to read them again
@@ -243,7 +246,11 @@ export function PlanScene({
           reducedMotion: () => reducedRef.current,
           orbit: kept.current.view === viewRef.current ? kept.current.orbit : null,
           onFrame: (project, locate) => setProject({ project, locate }),
-          onLost: () => setFailure('context_lost'),
+          onLost: () => {
+            // the scan may be what cost the context: it is not tried again by itself
+            spent.current = scanData.current;
+            setFailure('context_lost');
+          },
           onScanFallback: (why) => scanReport.current?.(why),
           onRestored: () => {
             setFailure(null);
@@ -307,10 +314,20 @@ export function PlanScene({
 
   // after the scene, which the scan's floor is part of
   useEffect(() => {
-    engine?.setScan(scan);
+    scanData.current = scan?.data ?? null;
+    engine?.setScan(scan && scan.data !== spent.current ? scan : null);
   }, [engine, scan]);
 
   const floor = drawable.floors.find((f) => f.id === floorId);
+  // what the picture shows by colour or an edge
+  const said = (floor?.areas ?? [])
+    .flatMap((a) => {
+      const words = [a.highlight || a.outlined ? a.note : undefined, ...areaWords(a)].filter(
+        Boolean,
+      );
+      return words.length ? [` ${a.label}: ${words.join(', ')}.`] : [];
+    })
+    .join('');
   const onDoor = (o: PlanOpening, p: PlanPoint) =>
     project?.locate({
       id: o.id,
@@ -337,8 +354,8 @@ export function PlanScene({
           }
         >
           <span id={description} className="sr-only">
-            3D view{floor ? ` of ${floor.label}` : ''}. Turn, tilt, pan and zoom with the buttons
-            below, or drag the picture.
+            3D view{floor ? ` of ${floor.label}` : ''}.{said} Turn, tilt, pan and zoom with the
+            buttons below, or drag the picture.
           </span>
           {/* a finger on the picture turns it, so on a touch screen the box leaves page to scroll by */}
           <div className="relative aspect-4/3 max-h-[70dvh] min-h-40 w-full pointer-coarse:max-h-[60dvh] overflow-hidden rounded-lg border border-solid border-border-subtle bg-surface">

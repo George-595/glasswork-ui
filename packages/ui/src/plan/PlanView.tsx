@@ -11,7 +11,7 @@ import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
 import { screenArea } from './cluster';
 import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
-import { openingName } from './live';
+import { areaWords, openingName } from './live';
 import { lockDoors, placeLocks, solidOver } from './locks';
 import { PlanCallouts } from './PlanCallouts';
 import { areaName, PlanDrawing, PlanLabels, PlanLocks, placeAreaNames } from './PlanDrawing';
@@ -238,6 +238,7 @@ export function PlanView({
               a.kind === 'stairs' && a.label !== 'Stairs' && 'stairs',
               a.kind === 'outdoor' && 'outdoor',
               a.note,
+              ...areaWords(a),
             ]
               .filter(Boolean)
               .join(', ')}

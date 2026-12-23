@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildMesh, type Mesh, type SceneView, viewBounds } from '../src/plan/scene/mesh';
-import { PALETTE_ROLES, RIM, slot } from '../src/plan/scene/palette';
+import { PALETTE_ROLES, slot } from '../src/plan/scene/palette';
 import type { PlanFloor, PlanModel, PlanOpeningKind } from '../src/plan/types';
 
 const floor = (over: Partial<PlanFloor> = {}): PlanFloor => ({
@@ -277,16 +277,39 @@ describe('live states as triangles', () => {
     expect(Math.max(...xs)).toBeLessThanOrEqual(4);
   });
 
+  it("cuts a glow to the lamp's room: light does not pass a wall", () => {
+    const lit = (over: object) =>
+      buildMesh(
+        { floors: [floor({ areas: [room({})] })], markers: [{ ...lamp(), ...over }] },
+        view(),
+      );
+    // a lamp a step inside the corner: most of its disc would be in the neighbours
+    const mesh = lit({ x: 100, y: 100, glow: { role: 'warning-soft', level: 1 } });
+    const last = mesh.transparentRanges.at(-1) as Mesh['transparentRanges'][number];
+    for (let v = last.start; v < last.start + last.count; v++) {
+      expect(mesh.positions[v * 3]).toBeGreaterThanOrEqual(-0.001);
+      expect(mesh.positions[v * 3]).toBeLessThanOrEqual(4.001);
+      // plan y runs the other way in the world
+      expect(Math.abs(mesh.positions[v * 3 + 2] as number)).toBeLessThanOrEqual(3.001);
+      expect(mesh.normals[v * 3]).toBeGreaterThanOrEqual(0);
+      expect(mesh.normals[v * 3]).toBeLessThanOrEqual(1);
+    }
+    expect(last.count).toBeGreaterThan(0);
+  });
+
   it('lays a glow last, in its hue, fading to its rim and reaching as far as its level', () => {
     const mesh = built({}, { role: 'warning-soft', level: 1 });
     expect(mesh.glowRoles).toEqual(['plan-glow']);
     const last = mesh.transparentRanges.at(-1) as Mesh['transparentRanges'][number];
     expect(last.glow).toBe(true);
-    const colours = mesh.colours.slice(last.start, last.start + 3);
     const own = PALETTE_ROLES.length;
-    expect([...colours]).toEqual([own, own + RIM, own + RIM]);
-    const x = (vertex: number) => mesh.positions[vertex * 3] as number;
-    // 0.6 m and 1.2 m more at full
-    expect(x(last.start + 1) - x(last.start)).toBeCloseTo(1.8);
+    const vertices = Array.from({ length: last.count }, (_, i) => last.start + i);
+    expect(new Set(vertices.map((v) => mesh.colours[v]))).toEqual(new Set([own]));
+    // the fade: none at the lamp, all at the rim
+    const fades = vertices.map((v) => mesh.normals[v * 3] as number);
+    expect([Math.min(...fades), Math.max(...fades)]).toEqual([0, 1]);
+    // 0.6 m and 1.2 m more at full, from the lamp at 2 m
+    const xs = vertices.map((v) => mesh.positions[v * 3] as number);
+    expect(Math.max(...xs) - 2).toBeCloseTo(1.8);
   });
 });
