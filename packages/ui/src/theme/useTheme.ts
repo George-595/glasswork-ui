@@ -13,6 +13,7 @@ import {
   updateThemeCookie,
 } from './themeCookie';
 import { ThemeSeedContext } from './themeSeed';
+import { holdTransitions, watchThemeSwitch } from './themeSwitch';
 
 /* useTheme — the light/dark mode and the skin, written to <html> as
    data-theme and data-skin (the attributes tokens.css and glass.css key on)
@@ -127,7 +128,12 @@ export function useTheme(seedProp?: ThemePrefs) {
 
   useEffect(() => {
     if (mode === 'system' && !checked) return;
-    document.documentElement.setAttribute('data-theme', theme);
+    watchThemeSwitch();
+    const root = document.documentElement;
+    const before = root.getAttribute('data-theme');
+    // now, not in the observer: syncThemeColor reads styles, which would start the transitions first
+    if (before !== null && before !== theme) holdTransitions();
+    root.setAttribute('data-theme', theme);
     syncThemeColor(); // the phone's status bar follows the page (lib/theme-color.ts)
   }, [theme, mode, checked]);
   useEffect(() => {
