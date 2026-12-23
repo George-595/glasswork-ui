@@ -63,6 +63,25 @@ async function open(touch: boolean, run: (page: Page) => Promise<void>) {
   }
 }
 
+/** The largest difference between two screenshots in any channel of any pixel, 0 to 255. */
+const furthest = (page: Page, one: Buffer, other: Buffer) =>
+  page.evaluate(
+    async (shots) => {
+      const pixels = async (png: string) => {
+        const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [a, b] = await Promise.all(shots.map(pixels));
+      if (!a || !b || a.length !== b.length) return 255;
+      return a.reduce((most, v, i) => Math.max(most, Math.abs(v - (b[i] ?? 0))), 0);
+    },
+    [one.toString('base64'), other.toString('base64')],
+  );
+
 const show = (page: Page) => page.getByRole('button', { name: 'Show picture' });
 const hide = (page: Page) => page.getByRole('button', { name: 'Hide picture' });
 
@@ -104,8 +123,13 @@ describe('FrostReveal under a real pointer', () => {
       expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
       const glass = page.locator('.ui-frost-glass');
       expect(await glass.evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const looks = ['enterprise', 'glass'].flatMap((skin) => [
+        { skin, theme: 'light' },
+        { skin, theme: 'dark' },
+      ]);
+      for (const look of looks) {
+        // on the element, after the page has set its own: glass is the skin whose surfaces let light through
+        await page.evaluate((l) => Object.assign(document.documentElement.dataset, l), look);
         // the covered picture painted two very different ways: the pixels on screen must not differ
         const shot = async (paint: string) => {
           await page.evaluate((p) => {
@@ -116,12 +140,13 @@ describe('FrostReveal under a real pointer', () => {
         };
         const one = await shot('white');
         const other = await shot('repeating-linear-gradient(90deg, black 0 12px, lime 12px 24px)');
-        expect(one.equals(other)).toBe(true);
+        // one step of 255 is the browser rounding a repaint: it covers whole rows, never the stripes
+        expect(await furthest(page, one, other)).toBeLessThanOrEqual(1);
         // the control: with the cover taken away the same two do differ
         await glass.evaluate((el) => {
           (el as HTMLElement).style.visibility = 'hidden';
         });
-        expect((await shot('white')).equals(await shot('black'))).toBe(false);
+        expect(await furthest(page, await shot('white'), await shot('black'))).toBeGreaterThan(200);
         await glass.evaluate((el) => {
           (el as HTMLElement).style.visibility = '';
         });
