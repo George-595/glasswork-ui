@@ -202,12 +202,12 @@ This folder builds from its own files, so it can leave `apps/` without breaking:
   rules, plus a general block MIRRORED from
   `apps/.oxlintrc.json`) and `biome.json` live here, not in `apps/`.
   `scripts/check-release-age.mjs` reads the app's own `package-lock.json`, or the repo root's.
-- The two things it needs from outside are `@apps/ui` and `@apps/colors` (the kit's colour
-  source). In this repo they are the `packages/ui` and `packages/colors` workspaces. Outside,
-  they are copied to `vendor/ui` and `vendor/colors`, which this `package.json`'s
+- The three things it needs from outside are `@apps/ui`, `@apps/colors` (the kit's colour source)
+  and `@apps/server` (the server core). In this repo they are the workspaces in `packages/`.
+  Outside, every package there is copied to `vendor/<name>`, which this `package.json`'s
   `"workspaces": ["vendor/*"]` turns into a workspace of the copy. (npm ignores that field while
-  the app is a member of the root workspace.) The `"@apps/ui": "0.1.0"` pin (and ui's own
-  `@apps/colors` pin) resolves to them either way, and nothing imports it by path. `@apps/ui`
+  the app is a member of the root workspace.) The exact `@apps/*` pins resolve to them either
+  way, and nothing imports them by path. `@apps/ui`
   declares the Tailwind packages its `build:css` script needs, so the copy in `vendor/ui` builds
   its CSS too.
 - The browser checks (`scripts/a11y-browser.mjs`, `scripts/backdrop-contrast.mjs`,
@@ -228,9 +228,9 @@ npm run build
 ```
 
 `scripts/export.mjs` copies this folder (without `node_modules`, `dist`, `.env` or local
-databases), `packages/ui` to `vendor/ui`, `packages/colors` to `vendor/colors`. It also writes a `.dockerignore` and rewrites the `Dockerfile` so its build
+databases) and every package in `packages/` to `vendor/`. It also writes a `.dockerignore` and rewrites the `Dockerfile` so its build
 context is the new folder. Then rename the package in `package.json`. To take a newer kit later,
-replace `vendor/ui` and `vendor/colors` with fresh copies. Read the licence first (`LICENSE.md`
+replace the folders in `vendor/` with fresh copies. Read the licence first (`LICENSE.md`
 at the repo root): build your own apps on it, but do not publish it, or anything made from it,
 as a UI kit, template or starter of your own.
 

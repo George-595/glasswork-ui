@@ -3,9 +3,9 @@
 //   npm run export -- <dest>          # from base-app; <dest> must be new or empty
 //
 // <dest> gets this folder (minus node_modules, dist, .env and local databases),
-// @apps/ui and @apps/colors (ui's colour source) copied to <dest>/vendor/ui and
-// <dest>/vendor/colors (package.json's "workspaces": ["vendor/*"] makes both workspaces
-// there, so the "@apps/ui" / "@apps/colors": "0.1.0" pins resolve to them),
+// every package in packages/ (@apps/ui, @apps/colors, @apps/server) copied to
+// <dest>/vendor/<name> (package.json's "workspaces": ["vendor/*"] makes them workspaces
+// there, so the exact "@apps/*" pins resolve to them),
 // a .dockerignore, and the Dockerfile rewritten for a build
 // context of <dest> instead of apps/. Then, in <dest>:
 //
@@ -38,14 +38,12 @@ const fail = (msg) => {
   console.error(`export: ${msg}`);
   process.exit(2);
 };
-if (
-  !existsSync(join(apps, 'packages/ui/package.json')) ||
-  !existsSync(join(apps, 'packages/colors/package.json')) ||
-  !existsSync(join(apps, '.dockerignore'))
-)
-  fail(
-    `${apps} is not the workspace root (no packages/ui or packages/colors); run export from base-app.`,
-  );
+if (!existsSync(join(apps, 'packages/ui/package.json')) || !existsSync(join(apps, '.dockerignore')))
+  fail(`${apps} is not the workspace root (no packages/ui); run export from base-app.`);
+// Read from the folder, so a package added later is exported without anyone remembering to
+const packages = readdirSync(join(apps, 'packages')).filter((name) =>
+  existsSync(join(apps, 'packages', name, 'package.json')),
+);
 if (existsSync(dest)) {
   if (!statSync(dest).isDirectory()) fail(`${dest} is a file; pick a new folder.`);
   if (readdirSync(dest).length > 0) fail(`${dest} is not empty; pick a new folder.`);
@@ -65,65 +63,71 @@ const SKIP = new Set([
   '.a11y',
   '.data',
   '.env',
+  '.vercel',
   'package-lock.json',
 ]);
+// Nobody's own data leaves with the code: uploads (data/), databases and their -wal and -shm files
 const keep = (src) => {
+  if (src === join(app, 'data')) return false;
   const name = basename(src);
   if (SKIP.has(name)) return false;
   if (name.startsWith('.env.') && name !== '.env.example') return false;
-  return !/\.(sqlite3?|db)$|\.sqlite-/.test(name);
+  return !/\.(sqlite3?|db)($|-)|\.tsbuildinfo$/.test(name);
 };
-
-mkdirSync(dest, { recursive: true });
-cpSync(app, dest, { recursive: true, filter: keep });
-cpSync(join(apps, 'packages/ui'), join(dest, 'vendor/ui'), { recursive: true, filter: keep });
-cpSync(join(apps, 'packages/colors'), join(dest, 'vendor/colors'), {
-  recursive: true,
-  filter: keep,
-});
 
 // .dockerignore: apps/'s, which ignores the same things in the same context shape
 const ignore = readFileSync(join(apps, '.dockerignore'), 'utf8')
   .replace(/^# Build context.*$/m, '# Build context for Dockerfile (the context is this folder).')
   .replace(/^portfolio\n/m, '');
-writeFileSync(join(dest, '.dockerignore'), ignore);
 
 // Dockerfile: the build context is the app's own folder, not apps/
 let docker = readFileSync(join(app, 'Dockerfile'), 'utf8');
 const swap = (from, to, times) => {
   const n = docker.split(from).length - 1;
   if (n !== times) {
-    console.error(`export: Dockerfile has ${n} of ${JSON.stringify(from)}, expected ${times}.`);
-    process.exit(1);
+    fail(
+      `Dockerfile has ${n} of ${JSON.stringify(from)}, expected ${times}. Change the swap in scripts/export.mjs to match it.`,
+    );
   }
   docker = docker.replaceAll(from, to);
 };
 swap(
   '# Build context is apps/ (the npm workspace root), so the lockfile, .npmrc and\n# the shared packages are all visible. From apps/:\n#   docker build -f base-app/Dockerfile -t base-app .\n#   docker run -p 8787:8787 --env-file base-app/.env base-app\n',
-  '# Build context is this folder (exported from the glasswork-ui base-app, with\n# @apps/ui and @apps/colors in vendor/). Run `npm install` once first so package-lock.json\n# exists. From this folder:\n#   docker build -t base-app .\n#   docker run -p 8787:8787 --env-file .env base-app\n',
+  '# Build context is this folder (exported from the glasswork-ui base-app, with\n# the @apps/* packages in vendor/). Run `npm install` once first so package-lock.json\n# exists. From this folder:\n#   docker build -t base-app .\n#   docker run -p 8787:8787 --env-file .env base-app\n',
   1,
 );
-swap(
-  'COPY packages/colors/package.json packages/colors/\n',
-  'COPY vendor/colors/package.json vendor/colors/\n',
-  2,
-);
-swap('COPY packages/ui/package.json packages/ui/\n', 'COPY vendor/ui/package.json vendor/ui/\n', 2);
+for (const name of packages)
+  swap(
+    `COPY packages/${name}/package.json packages/${name}/\n`,
+    `COPY vendor/${name}/package.json vendor/${name}/\n`,
+    2,
+  );
 swap('COPY base-app/package.json base-app/\n', '', 2);
 swap('RUN npm run build -w @apps/base-app\n', 'RUN npm run build\n', 1);
 swap('COPY --from=build /app/base-app/', 'COPY --from=build /app/', 5);
 swap(' ./base-app/', ' ./', 5);
 swap('WORKDIR /app/base-app\n', '', 1);
 // the export keeps the shared packages in vendor/, and the app sits at /app, not /app/base-app
-swap(
-  'COPY --from=build /app/packages/colors/src ./packages/colors/src\n',
-  'COPY --from=build /app/vendor/colors/src ./vendor/colors/src\n',
-  1,
-);
-swap('VOLUME /app/base-app/data/uploads\n', 'VOLUME /app/data/uploads\n', 1);
+for (const name of ['colors', 'server'])
+  swap(
+    `COPY --from=build /app/packages/${name}/src ./packages/${name}/src\n`,
+    `COPY --from=build /app/vendor/${name}/src ./vendor/${name}/src\n`,
+    1,
+  );
+swap('filtered by apps/.dockerignore', 'filtered by .dockerignore', 1);
+swap('/app/base-app/data/uploads', '/app/data/uploads', 1);
+// Everything above can fail, so nothing is written until here
+mkdirSync(dest, { recursive: true });
+cpSync(app, dest, { recursive: true, filter: keep });
+for (const name of packages)
+  cpSync(join(apps, 'packages', name), join(dest, 'vendor', name), {
+    recursive: true,
+    filter: keep,
+  });
+writeFileSync(join(dest, '.dockerignore'), ignore);
 writeFileSync(join(dest, 'Dockerfile'), docker);
 
 console.log(
-  `Exported base-app to ${dest} (with @apps/ui and @apps/colors in vendor/). Next, in ${dest}:`,
+  `Exported base-app to ${dest} (with the @apps/* packages in vendor/). Next, in ${dest}:`,
 );
 console.log('  npm install && npm run verify && npm run build');
