@@ -3,6 +3,7 @@
    page as every kind of visitor. What a visitor is sent is checked, not how React gets there:
    status, one <h1>, the theme on <html>, the data embedded for the browser, the headers.
    (Hydration - that the browser's first render matches this HTML - is src/app/hydration.test.tsx.) */
+import { createHash } from 'node:crypto';
 import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
@@ -289,15 +290,6 @@ describe('the response', () => {
     expect(res.headers.get('x-frame-options')).toBe('DENY');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('content-security-policy')).toContain("script-src 'self' 'sha256-");
-    // React's streamed inline scripts run under a fresh per-request nonce
-    const nonce = /'nonce-([^']+)'/.exec(res.headers.get('content-security-policy') ?? '')?.[1];
-    expect(nonce).toBeTruthy();
-    for (const tag of res.html.match(/<script(?![^>]*\bsrc=)(?![^>]*application\/json)[^>]*>/g) ??
-      []) {
-      if (!tag.includes('nonce=') && !tag.startsWith('<script>'))
-        throw new Error(`script without nonce: ${tag}`);
-    }
-    // (a page drawn in place streams no inline scripts; the ones a late section brings carry the nonce)
   });
 
   it('has the page itself in the markup: no loading fallback and no swap script for it', async () => {
@@ -451,4 +443,25 @@ describe('DEFAULT_SKIN=glass', () => {
     expect(htmlTag(await res.text())).toContain('data-skin="enterprise"');
     expect(res.headers.get('set-cookie')).toBeNull();
   });
+});
+
+// last: it throws away the loaded modules, and the next page pays for loading them again
+describe('the content security policy', () => {
+  it('lets every inline script run: the template one by its hash, the streamed ones by the nonce', async () => {
+    // modules loaded again: the lazy sections are not ready, so React streams them in with scripts
+    vite.moduleGraph.invalidateAll();
+    const res = await page('/', admin);
+    const csp = res.headers.get('content-security-policy') ?? '';
+    const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+    expect(nonce).toBeTruthy();
+    const inline = [...res.html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+      .map((m) => ({ attrs: m[1] ?? '', body: m[2] ?? '' }))
+      .filter(({ attrs }) => !/\bsrc=|application\/json/.test(attrs));
+    const streamed = inline.filter(
+      ({ body }) => !csp.includes(`'sha256-${createHash('sha256').update(body).digest('base64')}'`),
+    );
+    expect(inline.length - streamed.length).toBe(1);
+    expect(streamed.length).toBeGreaterThan(0);
+    for (const { attrs } of streamed) expect(attrs).toBe(` nonce="${nonce}"`);
+  }, 60_000);
 });

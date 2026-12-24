@@ -87,11 +87,13 @@ describe('fields grow to a thumb target on a touch screen', () => {
     }
   });
 
-  it('NumberField grows its box, its text and its steppers', () => {
+  it('NumberField grows its box, its text and its steppers, and makes room for them', () => {
     render(<NumberField aria-label="n" value={1} onValueChange={() => {}} />);
     expect($('.ui-number-field').className).toContain('pointer-coarse:min-h-12');
+    expect($('.ui-number-field').className).toContain('pointer-coarse:p-0');
     expect($('[role="spinbutton"]').className).toContain('pointer-coarse:text-[16px]');
-    expect($('button[aria-label="Increase"]').className).toContain('pointer-coarse:size-12');
+    for (const label of ['Increase', 'Decrease'])
+      expect($(`button[aria-label="${label}"]`).className).toContain('pointer-coarse:size-12');
   });
 
   it('Toggle sizes grow to 48px', () => {
@@ -204,13 +206,6 @@ describe('every control is at least 48px on a touch screen', () => {
     const items = document.querySelectorAll('.ui-segmented-item');
     expect(items).toHaveLength(4);
     for (const i of items) expect(i.className).toContain('pointer-coarse:min-h-12');
-  });
-
-  it('NumberField steppers are 48px and the field makes room for them', () => {
-    render(<NumberField aria-label="n" value={1} onValueChange={() => {}} />);
-    for (const label of ['Increase', 'Decrease'])
-      expect($(`button[aria-label="${label}"]`).className).toContain('pointer-coarse:size-12');
-    expect($('.ui-number-field').className).toContain('pointer-coarse:p-0');
   });
 
   it('Switch: the label row is the 48px target', () => {

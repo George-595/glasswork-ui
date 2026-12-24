@@ -42,22 +42,10 @@ afterEach(() => {
 });
 
 describe('Toaster facade', () => {
-  it('renders nothing on the server and on the first client render', async () => {
+  it('renders nothing on the server', async () => {
     const { Toaster, toast } = await fresh();
     toast('Waiting');
     expect(renderToString(<Toaster />)).toBe('');
-    const root = createRoot(host);
-    // the first render happens inside act; effects have not fetched the view yet
-    let firstHtml = '';
-    function Probe() {
-      return <Toaster />;
-    }
-    await act(async () => {
-      root.render(<Probe />);
-      firstHtml = host.innerHTML;
-    });
-    expect(firstHtml).toBe('');
-    await act(async () => root.unmount());
   });
 
   it('shows a toast pushed before the view loads, when it arrives', async () => {

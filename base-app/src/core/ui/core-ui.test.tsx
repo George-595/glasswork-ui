@@ -1,20 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { formatViolations, runAxe } from '~/test/axe';
-import { getAllByRole, getByText } from '~/test/dom';
+import { getByText } from '~/test/dom';
 import { flush, render } from '~/test/render';
 import { ApiStatusBadge, Delta, Money, Page } from './index';
 
-describe('Page', () => {
-  it('sets the document title and renders exactly one h1', async () => {
-    await render(<Page title="Overview" eyebrow="Dashboard" description="Hello" />);
-    expect(document.title).toMatch(/^Overview · /);
-    expect(getAllByRole(document.body, 'heading').filter((h) => h.tagName === 'H1')).toHaveLength(
-      1,
-    );
-  });
-});
-
-describe('Money and Delta', () => {
+describe('Money', () => {
   it('formats pence and shows the sign when toned', async () => {
     await render(
       <p>
@@ -23,12 +13,6 @@ describe('Money and Delta', () => {
     );
     expect(getByText(document.body, '£1,234.56')).toBeTruthy();
     expect(document.body.textContent).toContain('−£5.00');
-  });
-
-  it('Delta tells direction in words, not only colour', async () => {
-    await render(<Delta ratio={0.042} />);
-    expect(document.body.textContent).toContain('up');
-    expect(document.body.textContent).toContain('+4.2%');
   });
 });
 

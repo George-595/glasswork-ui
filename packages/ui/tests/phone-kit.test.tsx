@@ -114,7 +114,7 @@ describe('BottomTabBar and the AppShell slot (K1)', () => {
   });
 
   it('hands a plain click to the router, but not a modified one', () => {
-    const onNavigate = vi.fn<(tab: (typeof TABS)[number]) => void>();
+    const onNavigate = vi.fn<(tab: BottomTab) => void>();
     render(<BottomTabBar tabs={TABS} current={null} onNavigate={onNavigate} />);
     act(() => $('a[data-tab="packs"]').click());
     expect(onNavigate).toHaveBeenCalledWith(TABS[2]);
@@ -271,8 +271,8 @@ describe('PhotoCapture (K4; legacy T7, T8)', () => {
   });
 
   it('passes an image on, refuses others and oversized ones', () => {
-    const onFile = vi.fn<(file: File) => void>();
-    const onReject = vi.fn<(reason: string) => void>();
+    const onFile = vi.fn<(f: File) => void>();
+    const onReject = vi.fn<(r: 'not_an_image' | 'too_large', f: File) => void>();
     render(<PhotoCapture onFile={onFile} onReject={onReject} maxBytes={100} />);
     const gallery = $<HTMLInputElement>('[data-capture="gallery"] input');
     choose(gallery, file('image/jpeg'));
@@ -281,6 +281,40 @@ describe('PhotoCapture (K4; legacy T7, T8)', () => {
     choose(gallery, file('image/png', 500));
     expect(onReject.mock.calls.map((c) => c[0])).toEqual(['not_an_image', 'too_large']);
     expect(onFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('with onFiles the gallery is a multi-select that sends every good picture at once; the camera never is', () => {
+    const onFile = vi.fn<(f: File) => void>();
+    const onFiles = vi.fn<(f: File[]) => void>();
+    const onReject = vi.fn<(r: 'not_an_image' | 'too_large', f: File) => void>();
+    render(<PhotoCapture onFile={onFile} onFiles={onFiles} onReject={onReject} maxBytes={100} />);
+    const gallery = $<HTMLInputElement>('[data-capture="gallery"] input');
+    const camera = $<HTMLInputElement>('[data-capture="camera"] input');
+    expect(gallery.multiple).toBe(true);
+    expect(camera.multiple).toBe(false);
+    expect(gallery.hasAttribute('capture')).toBe(false);
+    Object.defineProperty(gallery, 'files', {
+      value: [
+        file('image/jpeg'),
+        file('application/pdf'),
+        file('image/png'),
+        file('image/png', 500),
+      ],
+      configurable: true,
+    });
+    act(() => gallery.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(onFiles.mock.calls[0]?.[0]).toHaveLength(2);
+    expect(onReject.mock.calls.map((c) => c[0])).toEqual(['not_an_image', 'too_large']);
+    expect(onFile).not.toHaveBeenCalled();
+    // the camera still gives one photo through onFile
+    choose(camera, file('image/jpeg'));
+    expect(onFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('without onFiles the gallery is single, as before', () => {
+    render(<PhotoCapture onFile={() => {}} />);
+    expect($<HTMLInputElement>('[data-capture="gallery"] input').multiple).toBe(false);
   });
 
   it('while busy: both disabled, the camera button says so', () => {

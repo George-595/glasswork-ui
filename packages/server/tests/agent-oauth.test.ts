@@ -45,8 +45,6 @@ for (const target of TEST_TARGETS) {
       });
 
       it('answers a page, never a redirect, for an unknown client or a redirect off the list', async () => {
-        h.clientDoc = { raw: 'not json' };
-        const doc = h.clientDoc;
         for (const res of [
           await h.authorize({ client_id: 'https://nowhere.example/c.json' }),
           await h.authorize({ client_id: '' }),
@@ -59,13 +57,21 @@ for (const target of TEST_TARGETS) {
           expect(res.headers.get('location')).toBeNull();
           expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
         }
-        expect(doc).toEqual({ raw: 'not json' });
+      });
+
+      it('refuses a client whose document is bad, and remembers that only briefly', async () => {
+        h.clientDoc = { raw: 'not json' };
+        h.advance(25 * 3_600_000); // past any good copy kept from before
+        const refused = await h.authorize();
+        expect(refused.status).toBe(400);
+        expect(refused.headers.get('location')).toBeNull();
         h.clientDoc = {
           client_id: h.clientId,
           client_name: 'Test Agent',
           redirect_uris: ['http://127.0.0.1/callback'],
         };
-        // the bad document was refused and is remembered only briefly: a good one works again after
+        // the document is good again, but the refusal is remembered for a few minutes
+        expect((await h.authorize()).status).toBe(400);
         h.advance(5 * 60_000 + 1000);
         expect((await h.authorize()).status).toBe(302);
       });
@@ -145,8 +151,13 @@ for (const target of TEST_TARGETS) {
           expect(
             (await open.authorize({ redirect_uri: 'https://elsewhere.example/cb' })).status,
           ).toBe(400);
-          // deny by default: the same document, an app that lists nothing
-          h.clientDoc = open.clientDoc;
+          // deny by default: the same callback, in a good document, on an app that lists nothing
+          h.clientDoc = {
+            client_id: h.clientId,
+            client_name: 'Web agent',
+            redirect_uris: ['https://agent.example/cb', 'http://127.0.0.1/callback'],
+          };
+          expect((await h.authorize()).status).toBe(302);
           expect((await h.authorize({ redirect_uri: 'https://agent.example/cb' })).status).toBe(
             400,
           );
@@ -156,7 +167,7 @@ for (const target of TEST_TARGETS) {
             client_name: 'Test Agent',
             redirect_uris: ['http://127.0.0.1/callback'],
           };
-          h.advance(5 * 60_000 + 1000); // the refused document is remembered for a few minutes
+          h.advance(25 * 3_600_000); // the web document is kept for a day
           await open.close();
         }
       });

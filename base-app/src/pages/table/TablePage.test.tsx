@@ -84,7 +84,7 @@ function pageReply(q: URLSearchParams) {
 }
 
 interface Fake {
-  /** Every request the page made, as a URL. */
+  /** Every request the page made for transactions (the list, plain or paged, and one row), as a URL. */
   urls: URL[];
   /** The table-mode requests (those with a query string). */
   pages: () => URLSearchParams[];
@@ -111,8 +111,8 @@ function installApi(opts: { hold?: boolean } = {}): Fake {
       const url = new URL(String(input), 'http://127.0.0.1');
       const isList = url.pathname === '/api/transactions' && url.search !== '';
       const isDetail = url.pathname.startsWith('/api/transactions/');
+      if (url.pathname === '/api/transactions' || isDetail) urls.push(url);
       if (!isList && !isDetail) return base.fetch(input, init);
-      urls.push(url);
       if (holding) await new Promise<void>((resolve) => waiting.push(resolve));
       if (isList && failures > 0) {
         failures -= 1;
@@ -397,8 +397,8 @@ describe('TablePage, browser mode', () => {
     await changeValue(search(), customer);
     await debounced();
     expect(statusLine()).toBe(`Showing 1–${Math.min(25, expected)} of ${expected} transactions`);
-    // no further request: the table did it
-    expect(fake.urls.filter((u) => u.pathname === '/api/transactions')).toHaveLength(0);
+    // the one plain list and no further request: the table did it
+    expect(fake.urls.filter((u) => u.pathname === '/api/transactions')).toHaveLength(1);
     await view.unmount();
   });
 

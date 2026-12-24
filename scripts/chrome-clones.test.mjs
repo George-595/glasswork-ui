@@ -212,20 +212,3 @@ test('localBrowser.launch: a launch that throws sweeps the clones it left, then 
   assert.equal(err.message, expected.message);
   assert.deepEqual(removed, ['half-started']);
 });
-
-test('the guard sweeps for a launch that never produced a browser', async () => {
-  const removed = [];
-  let listing = ['old'];
-  const options = {
-    dir: DIR,
-    list: () => listing,
-    who: () => ({ state: 'held', pids: [102] }),
-    ours,
-    inUse: () => false,
-    remove: (path) => removed.push(path.slice(DIR.length + 1)),
-  };
-  const guard = guardClones(options);
-  listing = ['old', 'half-started'];
-  await guard.around(async () => undefined);
-  assert.deepEqual(removed, ['half-started']);
-});

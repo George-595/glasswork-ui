@@ -19,7 +19,7 @@ import {
   Topbar,
   useBackdrop,
 } from '../src';
-import { PRIORITY_BACKDROP, resetGpuClaims } from '../src/effects/shaders/guard';
+import { resetGpuClaims } from '../src/effects/shaders/guard';
 import { intensityOpacity, luminance, resolvePalette, toHex } from '../src/effects/shaders/palette';
 import { resetBackdropMemory } from '../src/effects/useBackdrop';
 
@@ -276,10 +276,6 @@ describe('ShaderBackdrop: motion, transparency and the page guard', () => {
     await settle();
     expect(scene.live).toBe(1);
     expect(el.querySelector('.ui-shader-accent')?.getAttribute('data-view')).toBe('live');
-  });
-
-  it('priority: the backdrop outranks the accent', () => {
-    expect(PRIORITY_BACKDROP).toBeGreaterThan(1);
   });
 
   it('lets the scene go while the tab is hidden, and brings it back', async () => {

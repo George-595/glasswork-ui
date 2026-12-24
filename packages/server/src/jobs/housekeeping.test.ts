@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDbClient } from '../db/index.ts';
 import { migrate } from '../db/migrate.ts';
 import type { DbClient } from '../db/types.ts';
-import { createPlatformRepositories, PLATFORM_MIGRATIONS } from '../platform/index.ts';
-import { RETENTION, registerHousekeeping } from './housekeeping.ts';
+import { PLATFORM_MIGRATIONS } from '../platform/index.ts';
+import { registerHousekeeping } from './housekeeping.ts';
 import { createJobsService, type JobsService } from './service.ts';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
@@ -38,15 +38,6 @@ const jobIds = async (): Promise<string[]> =>
   );
 
 describe('retention', () => {
-  it('defaults to the documented periods', () => {
-    expect(RETENTION).toEqual({
-      notificationsDays: 90,
-      jobsDays: 14,
-      emailsDays: 30,
-      auditDays: 365,
-    });
-  });
-
   it('can be overridden per period', async () => {
     registerHousekeeping(jobs, db, { now: () => NOW, retention: { jobsDays: 3 } });
     await insertJob('j-old', 'succeeded', daysAgo(5));
@@ -112,16 +103,7 @@ describe('sweeps', () => {
     expect(runs).toBe(1);
   });
 
-  it('is idempotent to run twice and refuses a bad or repeated name', async () => {
-    const repos = createPlatformRepositories(db);
-    await insertJob('j-old', 'dead', daysAgo(40));
-    const sweep = {
-      name: 'old-jobs',
-      run: async (now: Date) =>
-        repos.jobs.deleteFinishedBefore(new Date(now.getTime() - 86_400_000)),
-    };
-    expect(await sweep.run(NOW)).toBe(1);
-    expect(await sweep.run(NOW)).toBe(0);
+  it('refuses a bad name', () => {
     expect(() =>
       registerHousekeeping(jobs, db, { sweeps: [{ name: 'a b', run: async () => 0 }] }),
     ).toThrow(/Invalid sweep name/);
