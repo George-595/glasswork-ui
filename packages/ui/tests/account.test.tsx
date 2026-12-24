@@ -232,9 +232,27 @@ describe('groupNotifications', () => {
     ]);
     expect(groupNotifications([ITEMS[0] as NotificationEntry], NOW, 'UTC').length).toBe(1);
   });
+  it('yesterday is the date before, on the days the clocks change too', () => {
+    const group = (createdAt: string, now: string) =>
+      groupNotifications(
+        [{ ...(ITEMS[0] as NotificationEntry), createdAt }],
+        now,
+        'Europe/London',
+      )[0]?.name;
+    // 25 October 2026 is 25 hours long in London: 24 hours before 23:30 is still that day
+    expect(group('2026-10-24T12:00:00Z', '2026-10-25T23:30:00Z')).toBe('Yesterday');
+    // 29 March 2026 is 23 hours long: 24 hours before 00:30 on the 30th is the 28th
+    expect(group('2026-03-29T12:00:00Z', '2026-03-29T23:30:00Z')).toBe('Yesterday');
+  });
 });
 
 describe('NotificationList', () => {
+  it('draws the title of an unread item bold and a read one plain', () => {
+    render(<NotificationList items={ITEMS} now={NOW} />);
+    const bold = $$('li.ui-notification').map((li) => li.querySelector('.font-semibold') !== null);
+    expect(bold).toEqual(ITEMS.map((i) => !i.readAt));
+    expect(new Set(bold).size).toBe(2);
+  });
   it('shows an unread item with more than colour, and a read one without', () => {
     render(<NotificationList items={ITEMS} now={NOW} onMarkRead={() => {}} />);
     const rows = $$('li.ui-notification');
