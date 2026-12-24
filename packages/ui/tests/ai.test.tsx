@@ -142,6 +142,17 @@ describe('ChatThread and ChatMessage', () => {
     expect($('[role="status"]').textContent).toBe('Could not copy');
   });
 
+  it('a code block says when its copy failed', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async () => Promise.reject(new Error('denied')) },
+      configurable: true,
+    });
+    render(<ChatMessage>{'```js\nlet a;\n```'}</ChatMessage>);
+    const copy = $<HTMLButtonElement>('.ui-md-code button');
+    await act(async () => copy.click());
+    expect(copy.textContent).toContain('Could not copy');
+  });
+
   it('copies copyText for rich content and offers no copy for a system note', () => {
     render(
       <>

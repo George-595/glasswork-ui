@@ -154,7 +154,7 @@ export function inline(text: string, key = 'i'): ReactNode[] {
 }
 
 function CodeBlock({ lang, text }: { lang: string; text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'Copy' | 'Copied' | 'Could not copy'>('Copy');
   return (
     <figure className="ui-md-code m-0 w-full min-w-0 overflow-hidden rounded-md border border-solid border-border bg-sunken">
       <figcaption className="flex items-center justify-between gap-2 border-0 border-b border-solid border-border-subtle py-1 ps-3 pe-1 font-sans text-[13px] text-fg-muted">
@@ -164,16 +164,16 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(text);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
+              setCopied('Copied');
             } catch {
-              setCopied(false);
+              setCopied('Could not copy');
             }
+            setTimeout(() => setCopied('Copy'), 1600);
           }}
           className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-1.5 font-sans text-[13px] text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
         >
-          {copied ? <Icon name="check" size={13} /> : <CopyGlyph size={13} />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied === 'Copied' ? <Icon name="check" size={13} /> : <CopyGlyph size={13} />}
+          {copied}
           <span className="sr-only"> {lang || 'code'}</span>
         </button>
       </figcaption>
