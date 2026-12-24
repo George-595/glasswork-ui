@@ -75,7 +75,8 @@ describe('Kanban', () => {
     expect(card('a')?.innerHTML).toContain('90%');
   });
 
-  it('tells the app where a card carried by the arrow keys was left when focus moves away', () => {
+  it('puts a card carried by the arrow keys back when focus moves away, and tells the app nothing', () => {
+    // an app may act on a drop at once (approve a rule): only Space or Enter is a drop
     const onChange = vi.fn<(c: KanbanColumn[]) => void>();
     render(<Kanban label="Sprint" columns={COLUMNS} onChange={onChange} />);
     act(() => card('a')?.focus());
@@ -84,9 +85,9 @@ describe('Kanban', () => {
     expect(order()).toEqual(['b', 'a']);
     act(() => card('a')?.focus());
     act(() => card('a')?.blur());
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange.mock.lastCall?.[0].map((c) => c.cards.length)).toEqual([1, 1]);
-    expect(said()).toContain('Dropped Fix login');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(order()).toEqual(['ab', '']);
+    expect(said()).toContain('Put Fix login back');
   });
 
   it('says nothing to the app when a card is picked up and left where it was', () => {

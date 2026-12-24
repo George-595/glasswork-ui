@@ -21,7 +21,7 @@ import { playSound } from '../sound';
 
    Keyboard (the WAI-ARIA practice for sortable lists): each card is a button. Space or Enter
    picks it up; Up/Down move it within its column, Left/Right to the next column; Space or
-   Enter drops it, and so does moving focus away; Esc puts it back where it was. Every move is said in a polite live region
+   Enter drops it; Esc, or moving focus away, puts it back where it was. Every move is said in a polite live region
    ("Picked up Fix login. Column To do, position 2 of 4."), and the instructions are the card's
    description.
 
@@ -481,14 +481,14 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
   }, [dragging]);
 
   /* ---- keyboard ---- */
-  // focus moving away leaves a held card where it was carried to, and the app is told
-  const leaveHeld = (id: string) => {
+  // Escape, or focus moving away: back where it was, and the app hears nothing. An app may act
+  // on a drop at once, so only Space or Enter drops
+  const putBack = (id: string) => {
     if (held?.id !== id) return;
+    const back = move(cols, id, held.from);
+    setInner(back);
     setHeld(null);
-    const at = locate(cols, id);
-    if (!at) return;
-    setSaid(`Dropped ${titleOf(id)}. ${describe(at)}`);
-    if (at.col !== held.from.col || at.index !== held.from.index) onChange?.(cols);
+    setSaid(`Put ${titleOf(id)} back. ${describe(held.from, back)}`);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, id: string) => {
     const at = locate(cols, id);
@@ -515,10 +515,7 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      const back = move(cols, id, held.from);
-      setInner(back);
-      setHeld(null);
-      setSaid(`Put ${titleOf(id)} back. ${describe(held.from, back)}`);
+      putBack(id);
       return;
     }
     const to = keyMove(e.key, at, cols);
@@ -613,7 +610,7 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
                         onPointerUp={onPointerUp}
                         onPointerCancel={cancelDrag}
                         onKeyDown={(e) => onKeyDown(e, card.id)}
-                        onBlur={() => leaveHeld(card.id)}
+                        onBlur={() => putBack(card.id)}
                         className={cn(
                           'ui-kanban-card flex w-full cursor-grab touch-none flex-col gap-2 rounded-lg border border-solid border-border bg-surface p-3 text-start [box-shadow:var(--elev-1)] transition-[box-shadow,translate,border-color,rotate] duration-(--dur-fast) ease-(--ease-out) hover:-translate-y-px hover:border-border-strong hover:[box-shadow:var(--elev-2)] focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0',
                           held?.id === card.id &&
