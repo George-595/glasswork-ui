@@ -134,7 +134,9 @@ export function createClients(deps: ClientsDeps) {
   return {
     /** The client for an id, or null (not allowed, not reachable, not valid). */
     async resolve(clientId: string): Promise<ResolvedClient | null> {
-      const pre = deps.preRegistered?.[clientId];
+      // own names only: `constructor` is on every object and is nobody's client
+      const listed = deps.preRegistered;
+      const pre = listed && Object.hasOwn(listed, clientId) ? listed[clientId] : undefined;
       if (pre) return { clientId, clientName: pre.name, redirectUris: pre.redirectUris ?? null };
       const url = clientDocUrl(clientId, deps.rules);
       if (!url) return null;
