@@ -69,7 +69,7 @@ export type LoginBody = { email: string; password: string };
 export type LoginResponse = { ok: true; user: SessionUser };
 /** Development only (a production server never sends it): who to sign in as. `password` is
     the fixed, public dev credential when it is in use, or null when ADMIN_PASSWORD in
-    apps/base-app/.env overrides it (that value is never sent). */
+    base-app/.env overrides it (that value is never sent). */
 export type DevSignInHint = {
   adminEmail: string;
   password: string | null;

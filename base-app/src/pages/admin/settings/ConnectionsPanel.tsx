@@ -25,7 +25,7 @@ const DEFAULT_PROMPT = 'Say hello in five words.';
 const DEFAULT_MAX_TOKENS = 256;
 const PROVIDER_OPTIONS = PROVIDERS.map((p) => ({ value: p, label: PROVIDER_LABEL[p] }));
 const NOT_CONFIGURED =
-  'No API key configured. Add ANTHROPIC_API_KEY or GEMINI_API_KEY to apps/base-app/.env and restart `npm run dev`.';
+  'No API key configured. Add ANTHROPIC_API_KEY or GEMINI_API_KEY to base-app/.env and restart `npm run dev`.';
 
 const pingDatabase = () => api.dbPing();
 const complete = (body: LlmBody) => api.llmComplete(body);

@@ -486,7 +486,7 @@ describe('AdminSettingsPage connections', () => {
     await click(getByRole(document.body, 'button', 'Send'));
     await flush();
     expect(document.body.textContent).toContain(
-      'Add ANTHROPIC_API_KEY or GEMINI_API_KEY to apps/base-app/.env',
+      'Add ANTHROPIC_API_KEY or GEMINI_API_KEY to base-app/.env',
     );
   });
 

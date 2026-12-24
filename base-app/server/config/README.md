@@ -8,6 +8,6 @@ Reads the server's environment once, in `main.ts`, and hands the result down.
   `JOBS_SHUTDOWN_GRACE_MS`. The Resend key is described as `set`/`missing` and never printed.
 - **Account flows:** `APP_BASE_URL` (the origin of emailed links; a dev default, required in production, an http(s) origin with no path) and `UPLOADS_DIR` (the local-disk file store, default `./data/uploads`).
 - **Errors:** `EnvError` names the variable, never its value.
-- **Defaults:** the values in `apps/base-app/.env.example`. Empty strings count as unset.
+- **Defaults:** the values in `base-app/.env.example`. Empty strings count as unset.
 - **Imports:** only the `LlmProvider` type from `infra/llm/types.ts`.
 - **Imported by:** `server/main.ts` and its test (`env.test.ts`). Nothing in `infra/` may import this folder; the HTTP and LLM layers take plain structural types instead.

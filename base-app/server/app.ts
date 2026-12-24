@@ -112,7 +112,7 @@ export async function createApp(
     const lines = [
       'DEV ADMIN LOGIN (development only)',
       `email:     ${devSignIn.adminEmail}`,
-      `password:  ${devSignIn.password ?? 'ADMIN_PASSWORD from apps/base-app/.env'}`,
+      `password:  ${devSignIn.password ?? 'ADMIN_PASSWORD from base-app/.env'}`,
     ];
     const width = Math.max(...lines.map((l) => l.length));
     const bar = '═'.repeat(width + 2);
