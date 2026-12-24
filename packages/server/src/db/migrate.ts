@@ -229,12 +229,22 @@ function isMissingTable(err: unknown): boolean {
   return typeof cause?.message === 'string' && cause.message.includes('no such table');
 }
 
+/** True when `err` is the database saying a column does not exist, on any driver. */
+function isMissingColumn(err: unknown): boolean {
+  if (!(err instanceof DbQueryError)) return false;
+  const cause = err.cause as { code?: unknown; message?: unknown } | undefined;
+  if (err.driver === 'postgres') return cause?.code === '42703';
+  if (err.driver === 'mysql') return cause?.code === 'ER_BAD_FIELD_ERROR';
+  return typeof cause?.message === 'string' && cause.message.includes('no such column');
+}
+
 async function readApplied(exec: DbExecutor): Promise<Map<string, string>> {
   let rows: AppliedRow[];
   try {
     rows = await exec.query<AppliedRow>('SELECT id, checksum FROM schema_migrations');
   } catch (err) {
-    if (isMissingTable(err)) throw err;
+    // no table yet is the caller's to answer; a refused connection or a timeout is only itself
+    if (!isMissingColumn(err)) throw err;
     throw new MigrationError(
       `schema_migrations has no checksum column: this database was made by an older template. ${RESET_HINT}`,
     );
