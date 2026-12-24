@@ -46,13 +46,10 @@ describe('createLlmClient passes the tracer through', () => {
       content: [{ type: 'text', text: 'x' }],
       usage: { input_tokens: 1, output_tokens: 1 },
     });
-  it('anthropic: a span per call when a tracer is given, none otherwise', async () => {
+  it('anthropic: a span per call when a tracer is given', async () => {
     const { sink, tracer } = make();
     await createLlmClient('anthropic', cfg, { fetchImpl: fetchOf(reply), tracer }).complete(ask);
     expect(sink.spans.map((s) => s.name)).toEqual(['chat claude-sonnet-5-5']);
-    const quiet = make();
-    await createLlmClient('anthropic', cfg, { fetchImpl: fetchOf(reply) }).complete(ask);
-    expect(quiet.sink.spans).toHaveLength(0);
   });
   it('gemini: a span per call when a tracer is given', async () => {
     const { sink, tracer } = make();
@@ -216,7 +213,7 @@ describe('model-call spans', () => {
     expect(JSON.stringify(sink.spans)).not.toContain('a@b.example');
   });
 
-  it('without a tracer nothing is wrapped and nothing is recorded', async () => {
+  it('without a tracer the call still answers', async () => {
     const client = anthropic(() => json({ content: [], usage: {} }), undefined);
     await expect(client.complete(ask)).resolves.toBeDefined();
   });

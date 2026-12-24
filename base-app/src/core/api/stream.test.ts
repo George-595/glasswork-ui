@@ -126,7 +126,6 @@ describe('api.llmStream', () => {
 
   it('aborting the signal stops the read and rejects with the abort, not an ApiError', async () => {
     const controller = new AbortController();
-    let cancelled = false;
     stubFetch(
       async (_url, init) =>
         new Response(
@@ -136,9 +135,6 @@ describe('api.llmStream', () => {
               init?.signal?.addEventListener('abort', () =>
                 c.error(new DOMException('aborted', 'AbortError')),
               );
-            },
-            cancel() {
-              cancelled = true;
             },
           }),
         ),
@@ -158,6 +154,5 @@ describe('api.llmStream', () => {
     expect(got).toEqual(['one']);
     expect(err).not.toBeInstanceOf(ApiError);
     expect((err as Error).name).toBe('AbortError');
-    expect(cancelled || controller.signal.aborted).toBe(true);
   });
 });

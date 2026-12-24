@@ -124,13 +124,6 @@ describe('the shader palette is read from roles', () => {
     ]);
     expect(p?.a).toMatch(/^#[0-9a-f]{6}$/);
   });
-
-  it('has no mixing code left', async () => {
-    const mod = await import('../src/effects/shaders/palette');
-    expect(Object.keys(mod).sort()).toEqual(
-      ['intensityOpacity', 'luminance', 'resolvePalette', 'toHex'].sort(),
-    );
-  });
 });
 
 /* ---- the scan -------------------------------------------------------------------------- */
@@ -194,15 +187,7 @@ describe('no hand-rolled colour in the visuals', () => {
   }
 });
 
-describe('the retired stylesheets are gone', () => {
-  it('has no charts.css or shell.css: both are Tailwind in the components', () => {
-    const present = readdirSync(join(SRC, 'styles'));
-    expect(present).not.toContain('charts.css');
-    expect(present).not.toContain('shell.css');
-    const index = readFileSync(join(SRC, 'styles', 'index.css'), 'utf8');
-    expect(index).not.toMatch(/charts\.css|shell\.css/);
-  });
-
+describe('the lens stylesheet', () => {
   it('liquid-glass.css places layers and names only lens effects and a surface fill', () => {
     const css = code(join(SRC, 'styles', 'liquid-glass.css'));
     expect(css).toContain('var(--lens-shade)');

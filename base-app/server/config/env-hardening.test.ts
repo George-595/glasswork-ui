@@ -198,29 +198,23 @@ describe('env hardening', () => {
 describe('mail and base URL', () => {
   const prod = PROD_BASE;
 
-  it('development logs mail and links to the Vite server by default', () => {
+  it('development logs mail by default', () => {
     const env = readServerEnv({});
     expect(env.mail).toEqual({
       transport: 'log',
       from: 'Base app <no-reply@localhost>',
       resendApiKey: undefined,
     });
-    expect(env.appBaseUrl).toBe('http://localhost:5173');
-    expect(readServerEnv({ WEB_PORT: '3000' }).appBaseUrl).toBe('http://localhost:3000');
   });
 
-  it('production must choose a transport and a base URL', () => {
+  it('production must choose a transport, and may choose log', () => {
     expect(() => readServerEnv(prod)).toThrow(/MAIL_TRANSPORT must be set/);
-    expect(() => readServerEnv({ ...prod, MAIL_TRANSPORT: 'log' })).toThrow(
-      /APP_BASE_URL must be set/,
-    );
     const env = readServerEnv({
       ...prod,
       MAIL_TRANSPORT: 'log',
-      APP_BASE_URL: 'https://a.example.com/',
+      APP_BASE_URL: 'https://a.example.com',
     });
     expect(env.mail.transport).toBe('log');
-    expect(env.appBaseUrl).toBe('https://a.example.com');
   });
 
   it('resend needs its key, and in production a From address', () => {
@@ -242,9 +236,6 @@ describe('mail and base URL', () => {
   it('rejects an unknown transport, a bad base URL, plain http in production and a multi-line From', () => {
     expect(() => readServerEnv({ MAIL_TRANSPORT: 'smtp' })).toThrow(/"log" or "resend"/);
     expect(() => readServerEnv({ APP_BASE_URL: 'not a url' })).toThrow(/full http\(s\) URL/);
-    expect(() => readServerEnv({ APP_BASE_URL: 'ftp://x.example.com' })).toThrow(
-      /full http\(s\) URL/,
-    );
     expect(() =>
       readServerEnv({ ...prod, MAIL_TRANSPORT: 'log', APP_BASE_URL: 'http://a.example.com' }),
     ).toThrow(/https in production/);

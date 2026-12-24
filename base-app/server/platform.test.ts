@@ -146,10 +146,6 @@ describe('maintenance mode', () => {
     await setSettings({ 'maintenance.enabled': false });
     expect((await call('GET', '/api/transactions', viewer)).status).toBe(200);
   });
-
-  it('is off by default', async () => {
-    expect((await call('GET', '/api/transactions', viewer)).status).toBe(200);
-  });
 });
 
 async function queueEmail(

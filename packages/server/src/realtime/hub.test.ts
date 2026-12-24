@@ -147,6 +147,10 @@ describe('audiences', () => {
     hub.setRole('vic', 'editor');
     hub.publishToRoles(['editor'], 'again');
     expect(names(viewer)).toEqual(['ready', 'again']);
+    // and a demoted user stops getting what the old role was sent
+    hub.setRole('ada', 'viewer');
+    hub.publishToRoles(['admin'], 'secret');
+    expect(names(admin)).toEqual(['ready', 'editors']);
   });
 
   it('publishToAdmins and broadcast; a stream viewing as a lower role gets no admin events', () => {
@@ -283,30 +287,43 @@ describe('connections', () => {
     hub.connect(three, info('ann', 's3'));
     expect(one.closed).toBe(true);
     expect(two.closed || three.closed).toBe(false);
+    // the limit is per user: another user's stream closes none of these
+    hub.connect(fakeSink(), info('bob'));
     expect(hub.count('ann')).toBe(2);
+    expect(hub.count()).toBe(3);
   });
 
   it('disconnectSession and disconnectUser close the right streams and count them', () => {
     hub = createRealtimeHub();
     const a1 = fakeSink();
+    const a1b = fakeSink();
     const a2 = fakeSink();
     const b = fakeSink();
     hub.connect(a1, info('ann', 's1'));
+    hub.connect(a1b, info('ann', 's1'));
     hub.connect(a2, info('ann', 's2'));
     hub.connect(b, info('bob'));
-    expect(hub.disconnectSession('s1')).toBe(1);
-    expect(a1.closed).toBe(true);
+    expect(hub.disconnectSession('s1')).toBe(2);
+    expect([a1.closed, a1b.closed, a2.closed]).toEqual([true, true, false]);
     expect(hub.disconnectUser('ann')).toBe(1);
     expect(a2.closed).toBe(true);
     expect(b.closed).toBe(false);
+    expect(hub.disconnectUser('nobody')).toBe(0);
   });
 
-  it('closes a stream that is not draining, which resyncs on reconnect', () => {
+  it('closes a stream that is not draining, which resyncs on reconnect, and keeps one that is', async () => {
     hub = createRealtimeHub({ maxPending: 3 });
     const slow = fakeSink({ slow: true });
-    hub.connect(slow, info('ann'));
-    for (let i = 0; i < 5; i += 1) hub.publish('ann', 'x');
+    const fast = fakeSink();
+    hub.connect(slow, info('ann', 's1'));
+    hub.connect(fast, info('ann', 's2'));
+    for (let i = 0; i < 6; i += 1) {
+      hub.publish('ann', 'x');
+      await Promise.resolve(); // a healthy sink's send has settled by now
+    }
     expect(slow.closed).toBe(true);
+    expect(fast.closed).toBe(false);
+    expect(fast.sent).toHaveLength(7);
   });
 
   it('a failing send is reported and does not stop other streams', async () => {

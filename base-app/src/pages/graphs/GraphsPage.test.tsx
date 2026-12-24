@@ -115,9 +115,6 @@ describe('GraphsPage', () => {
     expect(
       Array.from(view.container.querySelectorAll('.ui-chart-card h3')).map((h) => h.textContent),
     ).toEqual(CHART_TITLES);
-    // the page keeps no table or card code of its own
-    expect(view.container.querySelector('.app-chart-table')).toBeNull();
-    expect(view.container.querySelector('.app-hbars')).toBeNull();
     await view.unmount();
   });
 

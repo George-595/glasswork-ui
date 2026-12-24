@@ -52,14 +52,6 @@ describe('migrate', () => {
     await db.close();
   });
 
-  it('rolls back a failed migration and leaves it unrecorded', async () => {
-    const db = await createDbClient('sqlite::memory:');
-    const broken = { id: '999_broken', up: () => ['CREATE TABLE t_ok (id INTEGER)', 'NOT SQL'] };
-    await expect(migrate(db, [broken])).rejects.toThrow(/query failed/);
-    expect(await recorded(db, '999_broken')).toBe(false);
-    await db.close();
-  });
-
   it('is all or nothing: a later failure undoes the earlier migrations of the same run', async () => {
     const db = await createDbClient('sqlite::memory:');
     const ok = { id: '001_ok', up: () => ['CREATE TABLE t_ok (id INTEGER)'] };

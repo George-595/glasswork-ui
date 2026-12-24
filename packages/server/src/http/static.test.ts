@@ -92,6 +92,7 @@ describe('createStaticHandler: serving files', () => {
     expect(res.headers['cache-control']).toBe('no-cache');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['referrer-policy']).toBe('no-referrer');
+    // blob: images are the preview of the photo just taken
     expect(res.headers['content-security-policy']).toBe(
       "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
     );
@@ -102,14 +103,6 @@ describe('createStaticHandler: serving files', () => {
     // plain http (development, tests): no HSTS
     expect(res.headers['strict-transport-security']).toBeUndefined();
     expect(res.body).toBe(INDEX_HTML);
-  });
-
-  it('lets blob: images through the policy: the preview of the photo just taken', async () => {
-    const res = await send('GET', '/');
-    const csp = String(res.headers['content-security-policy']);
-    expect(csp).toContain("img-src 'self' data: blob:");
-    expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain('manifest-src');
   });
 
   it('serves hashed /assets/ files as immutable JavaScript', async () => {

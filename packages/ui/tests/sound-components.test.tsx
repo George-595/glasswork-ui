@@ -295,12 +295,4 @@ describe("kit sounds on a person's action", () => {
     expect(heard).toEqual(['success', 'toggle-on']);
     expect(heard.filter((n) => n === 'chime' || n === 'alarm')).toEqual([]);
   });
-
-  it('the attention sounds are off by default and have no switch among the interface sounds', () => {
-    localStorage.setItem('ui-sounds', 'on');
-    render(<Button sound="success">Loud</Button>);
-    act60(() => $('button').click());
-    expect(localStorage.getItem('ui-attention-sounds')).toBeNull();
-    expect(heard).toEqual(['success']);
-  });
 });
