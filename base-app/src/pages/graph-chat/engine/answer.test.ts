@@ -77,7 +77,6 @@ describe('graph chat answers', () => {
             name: 'Unicorn cake',
             price: 1,
             blurb: '',
-            category: '',
             diets: [],
             allergens: [],
           },
@@ -92,7 +91,6 @@ describe('graph chat answers', () => {
             name: 'Flat white',
             price: 2.5,
             blurb: '',
-            category: '',
             diets: [],
             allergens: ['Milk'],
           },
@@ -116,6 +114,14 @@ describe('graph chat answers', () => {
         expect(ask(next).log.answered, `${q} -> ${next}`).toBe(true);
       }
     }
+  });
+
+  it('marks every party size the planner understands, written out too', () => {
+    const e = recognise(graph, 'Can I book a table for eight on Friday?');
+    expect(e.map((x) => [x.type, x.text])).toEqual([
+      ['people', 'eight'],
+      ['day', 'Friday'],
+    ]);
   });
 
   it('recognises the graph things in what is typed', () => {

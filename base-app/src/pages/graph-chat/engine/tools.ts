@@ -31,8 +31,8 @@ class Tracer {
     this.nodes.add(edge.to);
     this.edges.push(edge);
   }
-  done(query: string): Trace {
-    return { query, nodes: [...this.nodes], edges: this.edges };
+  done(): Trace {
+    return { nodes: [...this.nodes], edges: this.edges };
   }
 }
 
@@ -40,7 +40,6 @@ function card(g: GraphStore, id: string, t: Tracer): ItemCard {
   const node = g.node(id);
   if (node?.type !== 'item') throw new Error(`not an item: ${id}`);
   t.touch(id);
-  const cat = g.out(id, 'IN_CATEGORY')[0];
   const diets = g.out(id, 'SUITS');
   const allergens = g.out(id, 'CONTAINS');
   return {
@@ -48,7 +47,6 @@ function card(g: GraphStore, id: string, t: Tracer): ItemCard {
     name: node.label,
     price: Number(node.props.price),
     blurb: String(node.props.blurb ?? ''),
-    category: cat?.node.label ?? '',
     diets: diets.map((d) => d.node.label),
     allergens: allergens.map((a) => a.node.label),
   };
@@ -91,7 +89,7 @@ function findItems(
     : [{ kind: 'text', text: 'Nothing on the menu fits all of that today.' }];
   return {
     blocks,
-    trace: t.done(`find_items ${JSON.stringify(a)}`),
+    trace: t.done(),
   };
 }
 
@@ -128,7 +126,7 @@ function compareItems(g: GraphStore, a: { ids: string[]; focus?: string }): Tool
         ...(a.focus && rows.includes(a.focus) ? { highlight: rows.indexOf(a.focus) } : {}),
       },
     ],
-    trace: t.done(`compare_items ${JSON.stringify(a)}`),
+    trace: t.done(),
   };
 }
 
@@ -148,7 +146,7 @@ function pairsWith(g: GraphStore, a: { id: string }): ToolResult {
             text: `The team hasn't paired anything with the ${name.toLowerCase()} yet.`,
           },
         ],
-    trace: t.done(`pairs_with ${JSON.stringify(a)}`),
+    trace: t.done(),
   };
 }
 
@@ -165,7 +163,7 @@ function openingHours(g: GraphStore, a: { todayId: string }): ToolResult {
       today: node.id === a.todayId,
     };
   });
-  return { blocks: [{ kind: 'hours', days }], trace: t.done(`opening_hours ${JSON.stringify(a)}`) };
+  return { blocks: [{ kind: 'hours', days }], trace: t.done() };
 }
 
 function freeSlots(g: GraphStore, a: { dayId: string; people: number }): ToolResult {
@@ -190,7 +188,7 @@ function freeSlots(g: GraphStore, a: { dayId: string; people: number }): ToolRes
         },
         { kind: 'suggestions', items: bookable.map((d) => `Book a table for ${a.people} on ${d}`) },
       ],
-      trace: t.done(`free_slots ${JSON.stringify(a)}`),
+      trace: t.done(),
     };
   }
   const slots = all
@@ -202,14 +200,14 @@ function freeSlots(g: GraphStore, a: { dayId: string; people: number }): ToolRes
     .filter((s) => s.seats >= a.people);
   return {
     blocks: [{ kind: 'slots', dayId: day.id, day: day.label, people: a.people, slots }],
-    trace: t.done(`free_slots ${JSON.stringify(a)}`),
+    trace: t.done(),
   };
 }
 
 function location(g: GraphStore): ToolResult {
   const t = new Tracer();
   const home = g.out('larch', 'LOCATED_AT')[0];
-  if (!home) return { blocks: [], trace: t.done('location: no address') };
+  if (!home) return { blocks: [], trace: t.done() };
   t.walk(home.edge);
   const near = g.out(home.node.id, 'NEAR');
   for (const x of near) t.walk(x.edge);
@@ -218,8 +216,6 @@ function location(g: GraphStore): ToolResult {
     return {
       id,
       label: g.node(id)?.label ?? id,
-      x: Number(p.x),
-      y: Number(p.y),
       note: p.note as string | undefined,
       walk: p.walk as number | undefined,
       main,
@@ -233,7 +229,7 @@ function location(g: GraphStore): ToolResult {
         places: [place(home.node.id, true), ...near.map((x) => place(x.node.id, false))],
       },
     ],
-    trace: t.done('location {}'),
+    trace: t.done(),
   };
 }
 
@@ -244,7 +240,7 @@ function faq(g: GraphStore, a: { id: string }): ToolResult {
   for (const x of g.out(a.id, 'ANSWERS')) t.walk(x.edge);
   return {
     blocks: [{ kind: 'faq', id: node.id, title: node.label, answer: String(node.props.answer) }],
-    trace: t.done(`faq ${JSON.stringify(a)}`),
+    trace: t.done(),
   };
 }
 
