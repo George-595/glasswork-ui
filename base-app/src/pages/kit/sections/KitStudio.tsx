@@ -720,7 +720,7 @@ function ChartBlocks() {
           max={10}
         />
       </KitBlock>
-      <KitBlock title="Prism donut" note="Point at a slice to lift it out.">
+      <KitBlock title="Prism donut" note="Point at a slice to pick it out: the others dim.">
         <PrismDonut title="Monthly spend" data={SPEND} valueFormat={gbp} totalLabel="A month" />
       </KitBlock>
       <KitBlock

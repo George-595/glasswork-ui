@@ -15,7 +15,7 @@ import { defaultFormat } from './scale';
 /* PrismDonut — parts of a whole, up to eight, as a solid glass ring seen from above at an angle.
 
    The ring sweeps round into place when it arrives. Pointing at a slice (or focusing it, or its
-   row in the key) lifts it out of the ring, and the number in the middle counts to its value and
+   row in the key) dims the others, and the number in the middle counts to its value and
    share. Painted back to front from the angle, so it stays correct at any split: the inside wall
    of the far half, then the outside wall of the near half, then the top with its fill pattern,
    a frosted sheen and a lit rim.

@@ -32,7 +32,7 @@ import { cn } from '../lib/cn';
    through and labelled "was", the new one labelled "becomes", so the change is in words as
    well as style); `preview` takes any node instead (a diff, a draft email).
 
-   Keys: while focus is anywhere in the card, Y approves and N denies (aria-keyshortcuts on
+   Keys: with `shortcuts`, while focus is anywhere in the card, Y approves and N denies (aria-keyshortcuts on
    the buttons, and the keys are printed on them). They are plain letters, so they are only
    live inside the card, never page-wide.
 
@@ -67,7 +67,7 @@ export interface ApprovalCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   changes?: readonly ApprovalChange[];
   /** Any preview of the result (a diff, a draft), under the details. */
   preview?: ReactNode;
-  /** Y approves and N denies while focus is in the card. Default true. */
+  /** Y approves and N denies while focus is in the card. Default false. */
   shortcuts?: boolean;
   /** When the request lapses (epoch ms). Shows a countdown. */
   expiresAt?: number;
