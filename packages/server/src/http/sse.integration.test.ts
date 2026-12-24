@@ -2,35 +2,11 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseSse } from '../llm/sse.ts';
 import { silentLogger } from '../log/logger.ts';
 import { createApiServer } from './server.ts';
 import { openSse } from './sse.ts';
 import type { Route } from './types.ts';
-
-/** Test-only reader of an event stream (the app's client has the real parser): splits on the
-    blank line and reads `event:` and `data:` fields. */
-async function* parseSse(
-  body: ReadableStream<Uint8Array>,
-): AsyncGenerator<{ event: string; data: string }> {
-  const decoder = new TextDecoder();
-  let buf = '';
-  for await (const chunk of body) {
-    buf += decoder.decode(chunk, { stream: true });
-    let cut = buf.indexOf('\n\n');
-    while (cut >= 0) {
-      const block = buf.slice(0, cut);
-      buf = buf.slice(cut + 2);
-      cut = buf.indexOf('\n\n');
-      let event = 'message';
-      const data: string[] = [];
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) event = line.slice(6).trim();
-        else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
-      }
-      if (data.length > 0) yield { event, data: data.join('\n') };
-    }
-  }
-}
 
 let server: Server | undefined;
 afterEach(async () => {

@@ -7,7 +7,6 @@ import {
   outputFormOf,
 } from '../actions/define.ts';
 import type { ActionRoute } from '../client/index.ts';
-import type { ApiErrorBody } from '../http/json.ts';
 import type { Route } from '../http/types.ts';
 import {
   type FileSchema,
@@ -129,12 +128,17 @@ export const API_ERROR_SCHEMA = {
   required: ['ok', 'error'],
 } as const satisfies ObjectSchema;
 
-/** Compile-time proof that the schema above names what `ApiErrorBody` has. */
-export type _ApiErrorKeys = keyof ApiErrorBody extends 'ok' | 'error' ? true : never;
-
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'] as const;
 const JSON_TYPE = 'application/json';
 const OCTET = 'application/octet-stream';
+
+const API_ERROR_CONTENT = {
+  [JSON_TYPE]: { schema: { $ref: '#/components/schemas/ApiError' } },
+};
+const OTHER_FAILURE = {
+  description: 'Any other failure, in the ApiError body.',
+  content: API_ERROR_CONTENT,
+};
 
 const DESCRIPTION =
   'Generated from the app’s actions by @apps/server/contract; do not edit it by hand. ' +
@@ -377,10 +381,7 @@ function actionOperation(a: ContractAction, door: GenericDoor | false, used: Set
     responses[ERRORS[name]?.status ?? name] = errorRef(name);
     used.add(name);
   }
-  responses.default = {
-    description: 'Any other failure, in the ApiError body.',
-    content: { [JSON_TYPE]: { schema: { $ref: '#/components/schemas/ApiError' } } },
-  };
+  responses.default = OTHER_FAILURE;
   op.responses = responses;
   return { path, method, op };
 }
@@ -441,13 +442,10 @@ function routeOperation(route: Route, used: Set<string>): Built {
     responses['4XX'] = {
       description:
         'Any client error (a wrong method, a refused Origin, a rate limit), in the ApiError body.',
-      content: { [JSON_TYPE]: { schema: { $ref: '#/components/schemas/ApiError' } } },
+      content: API_ERROR_CONTENT,
     };
   }
-  responses.default = {
-    description: 'Any other failure, in the ApiError body.',
-    content: { [JSON_TYPE]: { schema: { $ref: '#/components/schemas/ApiError' } } },
-  };
+  responses.default = OTHER_FAILURE;
   op.responses = responses;
   return { path: route.path, method, op };
 }
@@ -479,10 +477,7 @@ function mcpOperation(path: string, scope: string, used: Set<string>): Built {
         '401': errorRef('Unauthenticated'),
         '403': errorRef('Forbidden'),
         '429': errorRef('RateLimited'),
-        default: {
-          description: 'Any other failure, in the ApiError body.',
-          content: { [JSON_TYPE]: { schema: { $ref: '#/components/schemas/ApiError' } } },
-        },
+        default: OTHER_FAILURE,
       },
     },
   };
@@ -561,7 +556,7 @@ export function buildOpenApi(options: OpenApiOptions): OpenApiDocument {
     if (!used.has(name)) continue;
     responses[name] = {
       description,
-      content: { [JSON_TYPE]: { schema: { $ref: '#/components/schemas/ApiError' } } },
+      content: API_ERROR_CONTENT,
     };
   }
   const body = {

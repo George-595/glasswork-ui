@@ -25,7 +25,7 @@ const TRACE_ID = /^[0-9a-f]{32}$/;
 const SPAN_ID = /^[0-9a-f]{16}$/;
 const ZERO_TRACE = '0'.repeat(32);
 const ZERO_SPAN = '0'.repeat(16);
-const MAX_LINKS = 32;
+export const MAX_LINKS = 32;
 const KINDS: ReadonlySet<string> = new Set([
   'internal',
   'server',
@@ -85,6 +85,15 @@ export const noopTracer: Tracer = {
   flush: () => Promise.resolve(),
 };
 
+/** Whether `c` is a real span context: well-formed ids, neither of them all zeros. */
+export const validContext = (c: unknown): c is SpanContext =>
+  typeof c === 'object' &&
+  c !== null &&
+  TRACE_ID.test((c as SpanContext).traceId) &&
+  SPAN_ID.test((c as SpanContext).spanId) &&
+  (c as SpanContext).traceId !== ZERO_TRACE &&
+  (c as SpanContext).spanId !== ZERO_SPAN;
+
 export function createTracer(o: TracerOptions): Tracer {
   const extra = [...(o.extraAttributes ?? [])];
   assertExtraAttributes(extra);
@@ -105,14 +114,6 @@ export function createTracer(o: TracerOptions): Tracer {
   };
   const sampledRoot = (traceId: string): boolean =>
     parseInt(traceId.slice(-8), 16) / 2 ** 32 < ratio;
-
-  const validContext = (c: unknown): c is SpanContext =>
-    typeof c === 'object' &&
-    c !== null &&
-    TRACE_ID.test((c as SpanContext).traceId) &&
-    SPAN_ID.test((c as SpanContext).spanId) &&
-    (c as SpanContext).traceId !== ZERO_TRACE &&
-    (c as SpanContext).spanId !== ZERO_SPAN;
 
   function startSpan(rawName: string, options: SpanOptions = {}): Span {
     let dropped = 0;

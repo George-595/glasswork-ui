@@ -1,6 +1,6 @@
 import type { DbExecutor, SqlParam } from '../db/types.ts';
 
-/* SQL for the job queue. A worker's loop is: dueIds -> claim (atomic) -> run -> complete /
+/* SQL for the job queue. A worker's loop is: claimNext (atomic) -> run -> complete /
    requeue / fail. The retry policy, backoff and what a job does are the service's.
 
    `claim` is the whole concurrency story: one UPDATE that only matches a row still 'queued',
@@ -247,7 +247,7 @@ export function jobsRepository(db: DbExecutor) {
       );
       return r.rowsAffected;
     },
-    /** One status's jobs, soonest first (the admin Jobs page). */
+    /** One status's jobs, latest run time first. */
     async listByStatus(status: JobStatus, limit: number): Promise<JobRecord[]> {
       const n = Math.max(1, Math.min(200, Math.floor(limit)));
       const rows = await db.query<JobRow>(

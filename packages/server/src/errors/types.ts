@@ -75,8 +75,6 @@ export interface ErrorRules {
   risingWindowMs: number; // default 3_600_000
   /** No second alert for one group within this time. Default 4 h (Alertmanager's repeat). */
   repeatMs: number; // default 14_400_000
-  /** Writes per fingerprint per second; extra occurrences are counted in memory. Default 1. */
-  writesPerSecond: number;
   /** The most open groups. A new fingerprint past it is counted into one `other` group (one
       alert for the lot), so a stream of distinct messages cannot make a group, a notification
       and an alert each. Default 200. */

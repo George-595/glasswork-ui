@@ -3,7 +3,7 @@
    the API's documented contract, and otel-adapter.test.ts proves the real API satisfies them.
    OpenTelemetry's context is the only context here, so the two never diverge. */
 import { assertExtraAttributes, cleanAttributesDetailed, cleanSpanName } from './attributes.ts';
-import { errorTypeOf } from './tracer.ts';
+import { errorTypeOf, MAX_LINKS, validContext } from './tracer.ts';
 import type {
   AttrValue,
   Span,
@@ -72,10 +72,6 @@ const KIND_NUMBER: Record<SpanKind, number> = {
   producer: 3,
   consumer: 4,
 };
-const ZERO_TRACE = '0'.repeat(32);
-const SPAN_ID = /^[0-9a-f]{16}$/;
-const TRACE_ID = /^[0-9a-f]{32}$/;
-const MAX_LINKS = 32;
 
 const toOtelContext = (c: SpanContext): OtelSpanContextLike => ({
   traceId: c.traceId,
@@ -90,13 +86,6 @@ const fromOtelContext = (c: OtelSpanContextLike): SpanContext => ({
   sampled: (c.traceFlags & 1) === 1,
   ...(c.isRemote === undefined ? {} : { isRemote: c.isRemote }),
 });
-
-const validContext = (c: unknown): c is SpanContext =>
-  typeof c === 'object' &&
-  c !== null &&
-  TRACE_ID.test((c as SpanContext).traceId) &&
-  SPAN_ID.test((c as SpanContext).spanId) &&
-  (c as SpanContext).traceId !== ZERO_TRACE;
 
 export function fromOtelApi(
   api: OtelApiLike,
@@ -210,7 +199,7 @@ export function fromOtelApi(
     const span = api.trace.getSpan(api.context.active());
     if (!span) return null;
     const c = fromOtelContext(span.spanContext());
-    return c.traceId === ZERO_TRACE ? null : c;
+    return validContext(c) ? c : null;
   };
 
   return {

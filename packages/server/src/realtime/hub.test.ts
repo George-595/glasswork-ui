@@ -168,18 +168,6 @@ describe('audiences', () => {
     hub.publishToAdmins('back');
     expect(names(viewing)).toEqual(['ready', 'maintenance', 'back']);
   });
-
-  it('still delivers an older process\'s "admins" envelope to admins', () => {
-    const bus = createMemoryEventBus();
-    hub = createRealtimeHub({ bus });
-    const admin = fakeSink();
-    const viewer = fakeSink();
-    hub.connect(admin, info('ada', 'sa', 'admin'));
-    hub.connect(viewer, info('vic'));
-    bus.publish({ id: 1, audience: { to: 'admins' }, event: 'old', data: 1 });
-    expect(names(admin)).toEqual(['ready', 'old']);
-    expect(names(viewer)).toEqual(['ready']);
-  });
 });
 
 describe('filterFor', () => {

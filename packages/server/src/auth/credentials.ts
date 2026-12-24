@@ -16,7 +16,7 @@ import type { SignedIn } from './auth.ts';
 import { type CreateAuthError, defaultCreateError } from './errors.ts';
 import { assertPasswordPolicy, type PasswordPolicyOptions } from './password-policy.ts';
 import { hashPassword } from './passwords.ts';
-import type { SessionUser } from './session-user.ts';
+import { type SessionUser, toSessionUser } from './session-user.ts';
 import { emailLink, invalidTokenError, TOKEN_TTL_WORDS, type TokenService } from './tokens.ts';
 
 /* The credential flows that start from an emailed link or a forgotten password:
@@ -168,14 +168,7 @@ export function createCredentialsService(deps: CredentialsDeps) {
           body: `${user.email} can now sign in.`,
           link: '/admin/users',
         });
-        const session: SessionUser = {
-          id: user.id,
-          name,
-          email: user.email,
-          role: user.role,
-          avatarUrl: user.avatarUrl ?? null,
-        };
-        return deps.startSession(tx, session, ip, userAgent);
+        return deps.startSession(tx, toSessionUser({ ...user, name }), ip, userAgent);
       });
     },
 
@@ -267,15 +260,8 @@ export function createCredentialsService(deps: CredentialsDeps) {
           body: 'All other sessions were signed out. If this was not you, contact an admin.',
           link: '/account',
         });
-        const session: SessionUser = {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          avatarUrl: user.avatarUrl ?? null,
-        };
         // opened AFTER the revoke above, so the fresh session is the only live one
-        return deps.startSession(tx, session, ip, userAgent);
+        return deps.startSession(tx, toSessionUser(user), ip, userAgent);
       });
       // after the commit: a rolled-back reset must not cut anyone's streams
       streams.disconnectUser(target.id);
