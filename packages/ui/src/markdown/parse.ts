@@ -367,7 +367,8 @@ function linkTarget(s: string, open: number): { url: string; end: number } | nul
   return null;
 }
 
-const BARE_URL = /^https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"*_~]/;
+// a ( ) pair inside an address is part of it (Mercury_(planet)); a lone ) after it is not
+const BARE_URL = /^https?:\/\/(?:[^\s<>()]|\([^\s<>()]*\))+(?:\([^\s<>()]*\)|[^\s<>().,;:!?'"*_~])/;
 
 export function parseInline(src: string): MdInline[] {
   const out: MdInline[] = [];
