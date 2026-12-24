@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { api, type Notification, type RealtimeNotification } from '~/core/api';
-import { toEntry, useNotificationActions, useNotificationCount } from '~/core/notifications';
+import { useUnreadCount } from '~/core/hooks/unread-store';
+import { toEntry, useNotificationActions } from '~/core/notifications';
 import { useEventStream } from '~/core/realtime';
 import { hrefFor, Link } from '~/core/router';
 import { NotificationBell } from '~/core/ui';
@@ -17,7 +18,7 @@ type Load =
   | { status: 'error'; items: Notification[]; error: unknown };
 
 export function NotificationsMenu() {
-  const { unreadCount } = useNotificationCount();
+  const unreadCount = useUnreadCount();
   const actions = useNotificationActions();
   const [open, setOpen] = useState(false);
   const [load, setLoad] = useState<Load>({ status: 'idle', items: [] });

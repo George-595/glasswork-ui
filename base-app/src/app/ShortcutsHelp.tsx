@@ -1,7 +1,9 @@
 import { Cluster, DescriptionList, Dialog, Kbd, Text, useIsMacLike } from '~/core/ui';
+import { ROUTES } from './routes';
+import { goShortcutFor } from './shortcuts';
 
-/* The `?` dialog: every keyboard shortcut in one place. The list mirrors shortcuts.ts (and the
-   palette's own ⌘K), rendered as a description list so a screen reader hears "action: keys". */
+/* The `?` dialog: every keyboard shortcut in one place. The "Go to" rows come from
+   shortcuts.ts's GO_KEYS; the single keys are written here, beside the palette's own ⌘K. Rendered as a description list so a screen reader hears "action: keys". */
 interface Row {
   action: string;
   /** The keys, in the order they are pressed. */
@@ -14,9 +16,10 @@ function rows(mac: boolean): readonly Row[] {
   const mod = mac ? '⌘' : 'Ctrl';
   return [
     { action: 'Open the command palette', keys: [mod, 'K'], join: '+' },
-    { action: 'Go to Home', keys: ['g', 'h'], join: 'then' },
-    { action: 'Go to Table', keys: ['g', 't'], join: 'then' },
-    { action: 'Go to Graphs', keys: ['g', 'g'], join: 'then' },
+    ...ROUTES.flatMap((r) => {
+      const keys = goShortcutFor(r.id);
+      return keys ? [{ action: `Go to ${r.title}`, keys, join: 'then' }] : [];
+    }),
     { action: 'Collapse or expand the sidebar', keys: ['['] },
     { action: 'Ask the assistant about this page', keys: ['a'] },
     { action: 'Show this help', keys: ['?'] },

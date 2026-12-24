@@ -1,9 +1,8 @@
 import { createElement } from 'react';
 import type { Transaction, TransactionFacets } from '~/core/api';
 import type { Column } from '~/core/ui';
-import { formatDate } from '~/core/utils';
+import { formatDate, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from '~/core/utils';
 import { AmountCell, AmountFooter, StatusCell } from './cells';
-import { CATEGORIES, STATUSES } from './query';
 import { isStatus, STATUS_LABEL } from './vocab';
 
 /* The transactions table's column definitions. The column keys are the API's sort keys
@@ -39,7 +38,7 @@ export function buildColumns({
       sortable: true,
       hideable: true,
       facet: true,
-      facetOptions: CATEGORIES.map((value) => ({
+      facetOptions: TRANSACTION_CATEGORIES.map((value) => ({
         value,
         label: value,
         count: facets?.category[value],
@@ -70,7 +69,7 @@ export function buildColumns({
       hideable: true,
       facet: true,
       facetLabel: (v) => (isStatus(v) ? STATUS_LABEL[v] : v),
-      facetOptions: STATUSES.map((value) => ({
+      facetOptions: TRANSACTION_STATUSES.map((value) => ({
         value,
         label: STATUS_LABEL[value],
         count: facets?.status[value],

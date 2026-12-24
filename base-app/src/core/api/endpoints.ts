@@ -109,10 +109,6 @@ function call<N extends ActionName>(name: N, input: ActionInput<N>): Promise<Act
 
 /* The typed call of every action, and the URL of every GET (docs/CONTRACT.md 2c). Both come from
    the generated route table, so a path is written once, in the action, and cannot drift. */
-function apiPath<N extends ActionName>(name: N, input: ActionInput<N>): `/${string}` {
-  return actionPath(name, input);
-}
-
 /* A table-mode query as the action's input. Always names `page`, because any parameter is what
    switches the server to table mode; an empty filter is left out. */
 const some = (v?: readonly string[]) => (v?.length ? [...v] : undefined);
@@ -135,15 +131,15 @@ function tableInput(params: TransactionsQuery): ActionInput<'list_transactions'>
     come from here, so they cannot drift apart. `me` is sign-in, not an action. */
 export const apiPaths = {
   me: '/auth/me',
-  settings: apiPath('get_settings', {}),
-  transactions: apiPath('list_transactions', {}),
+  settings: actionPath('get_settings', {}),
+  transactions: actionPath('list_transactions', {}),
   transactionsPage: (params: TransactionsQuery = {}): `/${string}` =>
-    apiPath('list_transactions', tableInput(params)),
-  activity: apiPath('get_activity', {}),
-  kpis: (days?: 7 | 30 | 90): `/${string}` => apiPath('get_kpis', { days }),
+    actionPath('list_transactions', tableInput(params)),
+  activity: actionPath('get_activity', {}),
+  kpis: (days?: 7 | 30 | 90): `/${string}` => actionPath('get_kpis', { days }),
   revenue: (days: 7 | 30 | 60 | 90 = 90, compare = false): `/${string}` =>
-    apiPath('get_revenue', { days, compare: compare || undefined }),
-  categories: apiPath('get_category_totals', {}),
+    actionPath('get_revenue', { days, compare: compare || undefined }),
+  categories: actionPath('get_category_totals', {}),
 } as const;
 
 /* One function per server route. Every action goes through `call`; what is left (sign-in, the

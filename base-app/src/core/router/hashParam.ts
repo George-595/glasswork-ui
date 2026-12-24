@@ -8,15 +8,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
    stays mounted.
 
    An old link (`#/reset-password?token=…`) is turned into this form at start-up
-   (legacy.ts); the reader below also understands it, for a hash it is handed directly. */
+   (index.html, then legacy.ts), before any screen reads it. */
 
-/* The parameters in a hash: '#token=x' or the legacy '#/route?token=x'. A hash that is neither
-   ('#main', a skip link) has none. */
+/* The parameters in a hash: '#token=x'. A hash with none ('#main', a skip link) gives none. */
 function paramsOf(hash: string): URLSearchParams {
-  if (hash.startsWith('#/')) {
-    const at = hash.indexOf('?');
-    return new URLSearchParams(at === -1 ? '' : hash.slice(at + 1));
-  }
   return new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
 }
 
@@ -28,23 +23,14 @@ export function readHashParam(name: string, hash: string = window.location.hash)
 
 /** Takes the parameter out of the address, replacing the history entry. Other parameters stay. */
 export function removeHashParam(name: string): void {
-  const hash = window.location.hash;
-  const legacy = hash.startsWith('#/');
-  const query = paramsOf(hash);
+  const query = paramsOf(window.location.hash);
   if (!query.has(name)) return;
   query.delete(name);
   const rest = query.toString();
-  let next = '';
-  if (legacy) {
-    const at = hash.indexOf('?');
-    next = `${hash.slice(0, at)}${rest === '' ? '' : `?${rest}`}`;
-  } else if (rest !== '') {
-    next = `#${rest}`;
-  }
   window.history.replaceState(
     window.history.state,
     '',
-    `${window.location.pathname}${window.location.search}${next}`,
+    `${window.location.pathname}${window.location.search}${rest === '' ? '' : `#${rest}`}`,
   );
 }
 

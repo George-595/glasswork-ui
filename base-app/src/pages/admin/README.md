@@ -25,9 +25,8 @@ admin-only endpoints, never local state alone.
   `DateRangePicker` (quick ranges Today / Last 7, 30 and 90 days, or two days on the calendar; "Clear" is all time;
   UK days, counting today, measured from when the page opened; it narrows the rows before the table sees them,
   so the facet counts follow it), Actor / Action / Outcome with counts, chips
-  and Clear all. *Export CSV* writes the filtered events with every field. `logic.ts` still holds the pure part
-  (day keys, the picker's quick ranges and `inDayRange`, filters, counts, grouping) and has its own tests; the page
-  uses `AUDIT_RANGE_PRESETS`, `inDayRange` and `dayKey` from it.
+  and Clear all. *Export CSV* writes the filtered events with every field. `logic.ts` holds the pure part
+  (day keys, the picker's quick ranges and `inDayRange`) and has its own tests.
 - `mail/`: **Mail**, the outbox. A `ListPage` in the table's server (manual) mode: `GET /api/admin/emails` pages it, newest
   first. A row opens a `DetailSheet` with the fields and the email's plain-text body. Ordinary links open in a
   new tab; masked invite and reset links are plain text. For recent log mail on local development, **Open local
