@@ -3,7 +3,7 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Kanban, type KanbanColumn } from '../src/index';
+import { Kanban, type KanbanColumn, type ScheduleEvent, WeekScheduler } from '../src/index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -133,5 +133,54 @@ describe('Kanban', () => {
     pointer(lift(), 'pointerup', 400, 10);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(order()).toEqual(['b', 'a']);
+  });
+});
+
+describe('WeekScheduler', () => {
+  const DAYS = [
+    { name: 'Mon', date: 1 },
+    { name: 'Tue', date: 2 },
+  ];
+  const EVENT: ScheduleEvent = { id: 'e', title: 'Review', day: 0, start: 480, end: 540 };
+  const block = () => host.querySelector('[data-event-id="e"]') as HTMLElement;
+  const week = (events: ScheduleEvent[], onChange = vi.fn<(e: ScheduleEvent[]) => void>()) => {
+    render(<WeekScheduler label="Week" days={DAYS} events={events} onChange={onChange} />);
+    return onChange;
+  };
+
+  it('shows a new place or description from the app', () => {
+    week([EVENT]);
+    week([{ ...EVENT, where: 'Room 2', detail: 'Bring notes' }]);
+    expect(block().getAttribute('aria-label')).toContain('Room 2');
+    act(() => block().click());
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Bring notes');
+  });
+
+  it('an arrow key at the edge of the board is not a change', () => {
+    const onChange = week([EVENT]);
+    key(block(), 'ArrowUp');
+    key(block(), 'ArrowLeft');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain('Undo');
+    key(block(), 'ArrowDown');
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens on the first tap after a drag that ended with no click', () => {
+    week([EVENT]);
+    const drag = () => {
+      pointer(block(), 'pointerdown', 10, 10);
+      pointer(block(), 'pointermove', 10, 90);
+      pointer(block(), 'pointerup', 10, 90);
+    };
+    drag();
+    pointer(block(), 'pointerdown', 10, 10);
+    pointer(block(), 'pointerup', 10, 10);
+    act(() => block().click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    act(() => block().click());
+    drag();
+    act(() => block().click()); // the click that ends a drag still opens nothing
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });
