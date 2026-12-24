@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDbClient } from '../db/index.ts';
 import { migrate } from '../db/migrate.ts';
-import type { DbClient } from '../db/types.ts';
+import type { DbClient, SqlParam } from '../db/types.ts';
 import { PLATFORM_MIGRATIONS } from '../platform/index.ts';
 import { createJobsService, defineJob, type JobsOptions, JobsServiceError } from './service.ts';
 
@@ -13,6 +13,8 @@ const T0 = new Date('2026-12-16T10:00:00.000Z');
 let db: DbClient;
 let polls: number;
 let gate: Promise<void> | undefined;
+/** How many of the next "what is due" reads find nothing, as before another transaction commits. */
+let blind: number;
 
 /** The db with the queue's "what is due" read counted, and optionally held open on `gate`. */
 function counting(real: DbClient): DbClient {
@@ -23,6 +25,10 @@ function counting(real: DbClient): DbClient {
         if (sql.includes("FROM jobs WHERE status = 'queued'")) {
           polls += 1;
           if (gate) await gate;
+          if (blind > 0) {
+            blind -= 1;
+            return [];
+          }
         }
         return (target.query as (s: string, p?: unknown[]) => Promise<unknown>)(sql, params);
       };
@@ -44,6 +50,7 @@ beforeEach(async () => {
   await migrate(db, [{ namespace: 'platform', migrations: PLATFORM_MIGRATIONS }]);
   polls = 0;
   gate = undefined;
+  blind = 0;
 });
 afterEach(async () => {
   vi.useRealTimers();
@@ -195,6 +202,20 @@ describe('idleAfterMs', () => {
     await jobs.stop(0);
   });
 
+  it('activity() reads nothing from the database while polling is running', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 60_000, idleAfterMs: 120_000, wakeDelayMs: 5 }, true);
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const before = polls;
+    for (let i = 0; i < 20; i++) {
+      jobs.activity(); // a request
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(polls).toBe(before);
+    await jobs.stop(0);
+  });
+
   it('does not strand a retry or a later job: idle wakes itself when the next one is due', async () => {
     vi.useFakeTimers({ now: T0 });
     const jobs = make({ pollMs: 1_000, idleAfterMs: 2_000 }, true);
@@ -224,6 +245,67 @@ describe('idleAfterMs', () => {
     await vi.advanceTimersByTimeAsync(70_000);
     await jobs.idle();
     expect(await statusOf('later')).toBe('succeeded');
+    await jobs.stop(0);
+  });
+
+  it('a far-off job does not hold back one enqueued after polling paused', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ idleAfterMs: 20_000 }, true);
+    jobs.register(noop('far'));
+    jobs.register(noop('now'));
+    jobs.start();
+    await db.transaction((tx) =>
+      jobs.enqueue(tx, 'far', {}, { runAt: new Date(T0.getTime() + 3_600_000) }),
+    );
+    await vi.advanceTimersByTimeAsync(60_000); // paused, with a timer for the far job
+    const asleep = polls;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(polls).toBe(asleep);
+    await enqueue(jobs, 'now');
+    await vi.advanceTimersByTimeAsync(100);
+    await jobs.idle();
+    expect(await statusOf('now')).toBe('succeeded');
+    await vi.advanceTimersByTimeAsync(3_500_000); // and the far one still runs at its time
+    await jobs.idle();
+    expect(await statusOf('far')).toBe('succeeded');
+    await jobs.stop(0);
+  });
+
+  it('does not pause over something that happened while it was reading the next due job', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const real = db;
+    let release: (() => void) | undefined;
+    let hold = true;
+    const slow = new Proxy(real, {
+      get(target, prop, receiver) {
+        if (prop !== 'query') return Reflect.get(target, prop, receiver);
+        return async (sql: string, params?: unknown[]) => {
+          const rows = await target.query(sql, params as SqlParam[]);
+          if (hold && sql.startsWith('SELECT run_at FROM jobs')) {
+            hold = false;
+            await new Promise<void>((r) => {
+              release = r;
+            });
+          }
+          return rows;
+        };
+      },
+    });
+    const jobs = createJobsService(slow, { random: () => 0.5, idleAfterMs: 20_000 });
+    jobs.register(noop('now'));
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(release).toBeDefined();
+    jobs.activity();
+    release?.();
+    await db.execute(
+      `INSERT INTO jobs (id, kind, payload, status, attempts, max_attempts, run_at, created_at, updated_at)
+       VALUES ('j', 'now', '{}', 'queued', 0, 5, ?, ?, ?)`,
+      [new Date(), new Date(), new Date()],
+    );
+    await vi.advanceTimersByTimeAsync(11_000); // still polling, so another process's job is found
+    await jobs.idle();
+    expect(await statusOf('now')).toBe('succeeded');
     await jobs.stop(0);
   });
 
@@ -261,6 +343,24 @@ describe('idleAfterMs', () => {
     jobs.start();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(polls).toBeGreaterThanOrEqual(59);
+    await jobs.stop(0);
+  });
+});
+
+describe('an enqueue whose transaction commits late', () => {
+  it('is found by a second look, long before the next poll', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({}, true);
+    jobs.register(noop('late'));
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(500);
+    blind = 1; // the pass right after the enqueue cannot see the row yet
+    await enqueue(jobs, 'late');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await statusOf('late')).toBe('queued');
+    await vi.advanceTimersByTimeAsync(1_100);
+    await jobs.idle();
+    expect(await statusOf('late')).toBe('succeeded');
     await jobs.stop(0);
   });
 });

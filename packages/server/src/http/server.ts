@@ -82,7 +82,9 @@ export function createApiServer(deps: ApiDeps): Server {
       if (done) return;
       done = true;
       if (finished) {
-        log.info('request', {
+        // A page brings dozens of built files with it: one that was sent is not news.
+        const built = url.pathname.startsWith('/assets/') && res.statusCode < 400;
+        log[built ? 'debug' : 'info']('request', {
           method: req.method ?? '-',
           path: loggablePath(url.pathname + url.search, deps.logQuery),
           status: res.statusCode,

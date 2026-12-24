@@ -2,8 +2,8 @@
    section 4): each row of that table is proved here or beside its module. */
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
-import { silentLogger } from '../log/logger.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type Logger, silentLogger } from '../log/logger.ts';
 import { standardPolicy } from './authorize.ts';
 import { HttpError } from './errors.ts';
 import { createInternalGet } from './internal.ts';
@@ -204,6 +204,35 @@ describe('internal GET', () => {
     );
     expect((await createInternalGet(withPolicy, real, admin, context)('/api/mine')).status).toBe(
       200,
+    );
+  });
+});
+
+describe('the request line', () => {
+  it('a built file that was sent is a debug line; a missing one and a page are info', async () => {
+    const seen: string[] = [];
+    const write = (level: string) => (msg: string, fields?: Record<string, unknown>) => {
+      if (msg === 'request') seen.push(`${level} ${fields?.path}`);
+    };
+    const log: Logger = {
+      ...silentLogger,
+      debug: write('debug'),
+      info: write('info'),
+      child: () => log,
+    };
+    const base = await start({
+      log,
+      routes: [echo('/api/x')],
+      serveStatic: async (req, res) => {
+        if (req.url !== '/assets/a.js') return false;
+        res.end('1');
+        return true;
+      },
+    });
+    for (const path of ['/assets/a.js', '/assets/gone.js', '/api/x'])
+      await (await fetch(base + path)).text();
+    await vi.waitFor(() =>
+      expect(seen).toEqual(['debug /assets/a.js', 'info /assets/gone.js', 'info /api/x']),
     );
   });
 });

@@ -45,6 +45,8 @@ RUN npm ci --omit=dev \
 COPY --from=build /app/packages/colors/src ./packages/colors/src
 # the server core (@apps/server: http, db, log, mail, storage) is imported at run time
 COPY --from=build /app/packages/server/src ./packages/server/src
+# glasswork-warm-compile-cache, run below
+COPY --from=build /app/packages/ui/scripts/checks ./packages/ui/scripts/checks
 COPY --from=build /app/base-app/server ./base-app/server
 COPY --from=build /app/base-app/shared ./base-app/shared
 COPY --from=build /app/base-app/lib ./base-app/lib
@@ -55,8 +57,14 @@ WORKDIR /app/base-app
 # uploaded files (UPLOADS_DIR, default ./data/uploads): writable by the non-root user. Mount a
 # volume here (on Railway, a Railway Volume at /app/base-app/data/uploads; Railway rejects a
 # Dockerfile VOLUME), or the files go with the container.
-RUN mkdir -p data/uploads && chown -R node:node data
+RUN mkdir -p data/uploads /app/.compile-cache && chown -R node:node data /app/.compile-cache
 USER node
+
+# An app that sleeps when idle makes a visitor wait for its start, and about a third of that is Node
+# compiling the server's modules: do it once, here. It never fails the build.
+ENV NODE_COMPILE_CACHE=/app/.compile-cache \
+    NODE_COMPILE_CACHE_PORTABLE=1
+RUN node ../node_modules/@apps/ui/scripts/checks/warm-compile-cache.mjs
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

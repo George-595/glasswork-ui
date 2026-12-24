@@ -38,6 +38,19 @@ export function distSource(dist: { client: string; server: string }): SsrSource 
   };
 }
 
+/** Loads the server render once the first reply is over, so the first page after a start does not
+    wait for it. A server that sleeps when idle is often woken by something other than a page (a
+    health check, an API call, a crawler), and the person's page follows. Not at `listen`: the load
+    blocks the event loop, and the request that woke the server would wait behind it. A failure is
+    left for the first page to meet, which tries again. */
+export function preloadAfterFirstReply(server: Server, source: SsrSource): void {
+  server.once('request', (_req, res: ServerResponse) => {
+    res.once('close', () => {
+      setImmediate(() => void source.load('/').catch(() => undefined));
+    });
+  });
+}
+
 /** The source for a Vite server in middleware mode (`appType: 'custom'`) rooted at `root`. */
 export function viteSource(vite: ViteDevServer, root: string): SsrSource {
   return {
