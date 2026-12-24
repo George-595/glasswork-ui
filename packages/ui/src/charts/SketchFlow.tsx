@@ -35,11 +35,11 @@ export interface SketchFlowProps {
 
 const LAYER_MS = 650;
 const DRAW_MS = 750;
-/* Words at full size everywhere: 14px labels, 12px details, 12px arrow labels. On a phone the
+/* Words at full size everywhere: 15px labels, 13px details, 13px arrow labels. On a phone the
    boxes shrink to fit the width instead of the whole drawing shrinking, and words wrap. */
-const LABEL_PX = 14;
-const DETAIL_PX = 12;
-const EDGE_PX = 12;
+const LABEL_PX = 15;
+const DETAIL_PX = 13;
+const EDGE_PX = 13;
 const LABEL_LH = LABEL_PX * 1.2;
 const DETAIL_LH = DETAIL_PX * 1.25;
 const LABEL_CH = LABEL_PX * 0.56;
