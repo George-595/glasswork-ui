@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import {
   type ChartCommonProps,
   ChartFigure,
@@ -8,7 +9,6 @@ import {
 } from './ChartFrame';
 import { defaultFormat } from './scale';
 import { squarify } from './squarify';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* Treemap — parts of a whole as areas, for when the sizes matter more than exact comparisons
    and there are too many parts for a donut. Adapted from Arc's treemap (MIT, (c) Elia Kuratli;

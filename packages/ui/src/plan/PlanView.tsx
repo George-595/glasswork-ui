@@ -3,12 +3,12 @@
    assistive tech; areas, notes and openings are also a list in words. A server render draws the
    same plan at a default width; the box is measured in the browser. */
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
-import { useMeasuredWidth } from '../charts/useMeasuredWidth';
 import { Button } from '../components/button';
 import { Notice } from '../components/notice';
 import { Text } from '../components/typography/Text';
 import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import { screenArea } from './cluster';
 import { finiteFloor, fitTransform, floorBounds, planToScreen, screenToPlan } from './geometry';
 import { areaWords, lockWord, openingName } from './live';

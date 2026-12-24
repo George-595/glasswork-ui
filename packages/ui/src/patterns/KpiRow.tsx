@@ -1,11 +1,4 @@
 import { useRef } from 'react';
-import {
-  KpiTile,
-  type KpiTileProps,
-  type KpiTileShape,
-  KpiTileSkeleton,
-  kpiTileShape,
-} from '../charts/KpiTile';
 import { Button } from '../components/button';
 import { ErrorState } from '../components/error-state';
 import { Grid, type GridCols } from '../components/layout/Grid';
@@ -13,6 +6,13 @@ import type { Responsive } from '../components/layout/responsive';
 import { LoadingRegion } from '../components/loading-region';
 import { useGenerate } from '../effects/generate/useGenerate';
 import { cn } from '../lib/cn';
+import {
+  KpiTile,
+  type KpiTileProps,
+  type KpiTileShape,
+  KpiTileSkeleton,
+  kpiTileShape,
+} from './KpiTile';
 import type { LoadError } from './shared';
 
 /* KpiRow — a row of key figures: one column on a phone, two from 640px, four from 1024px.

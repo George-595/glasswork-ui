@@ -12,13 +12,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useMeasuredWidth } from '../charts/useMeasuredWidth';
 import { Button } from '../components/button';
 import { SegmentedControl } from '../components/segmented-control';
 import { Switch } from '../components/switch';
 import { Text } from '../components/typography/Text';
 import { useMergedRef } from '../components/useMergedRef';
 import { cn } from '../lib/cn';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import { screenArea } from './cluster';
 import { faceAt } from './editor/faces';
 import {

@@ -3,6 +3,11 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.74
+
+No server change. In `@apps/ui`, a page with a KPI tile no longer loads the chart library with it, and a
+floor plan never does.
+
 ## 1.0.73
 
 No server change. `@apps/ui/chunk-recovery` (a new entry): the one reload after a deploy, which every app
