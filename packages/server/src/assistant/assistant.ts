@@ -609,6 +609,10 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
         if (!wroteAssistant && userMessageId && !input.decision) {
           await store.deleteMessage(userMessageId);
           if (created) await store.deleteConversation(user.id, conversation.id);
+          // an approval that was waiting waits again, with the results of the calls that ran
+          // before it: they were only in that message
+          if (conversation.pending !== null)
+            await store.touchConversation(conversation.id, conversation.pending, now());
         }
         throw err;
       }

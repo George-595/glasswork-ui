@@ -313,6 +313,41 @@ describe('the loop', () => {
     expect(t.store.conversations.size).toBe(0);
   });
 
+  it('puts a waiting approval, and what already ran, back when the next message fails', async () => {
+    let down = false;
+    let turn = 0;
+    const t = setup([], {
+      llm: {
+        stream() {
+          if (down) throw new Error('provider down');
+          const calls =
+            turn++ === 0 ? [call('c1', 'list_notes'), call('c2', 'delete_note', { id: 'n1' })] : [];
+          return {
+            events: (async function* () {
+              yield* calls;
+              yield done;
+            })(),
+          };
+        },
+      },
+    });
+    await t.run({ message: 'list, then delete n1' });
+    const id = (await t.assistant.conversations(person))[0]?.id ?? '';
+    const before = blocksOf(t.store);
+    down = true;
+    await expect(t.run({ conversationId: id, message: 'never mind' })).rejects.toThrow(
+      'provider down',
+    );
+    expect(blocksOf(t.store)).toEqual(before);
+
+    down = false;
+    await t.run({ conversationId: id, decision: { callId: 'c2', approve: false } });
+    const answers = blocksOf(t.store).at(-1)?.blocks;
+    expect(answers).toMatchObject([{ toolUseId: 'c1' }, { toolUseId: 'c2', isError: true }]);
+    expect(answers[0].isError).toBeUndefined();
+    expect(t.ran).toEqual(['list_notes']);
+  });
+
   it('stops after maxSteps model calls and says so', async () => {
     const t = setup(
       [[call('c1', 'list_notes')], [call('c2', 'list_notes')], [call('c3', 'list_notes')]],
