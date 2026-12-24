@@ -78,7 +78,7 @@ export const RULES = [
   {
     id: 'no-returning',
     why: 'MySQL has no RETURNING: write, then read back by id',
-    dirs: ['base-app/server/repositories', 'base-app/server/services'],
+    dirs: ['base-app/server/repositories', 'base-app/server/services', 'packages/server/src'],
     files: CODE,
     test: (line) => /\bRETURNING\b/.test(line),
   },

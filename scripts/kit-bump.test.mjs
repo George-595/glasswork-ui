@@ -194,3 +194,20 @@ test('supersededPulls picks only older kit bumps', () => {
     [1],
   );
 });
+
+test('a changed peer dependency needs an install too', () => {
+  const facts = (peer) => ({
+    ui: { version: '2.0.0', integrity: 'x', peerDependencies: { react: peer } },
+  });
+  const lock = () => ({
+    packages: {
+      'node_modules/@apps/ui': {
+        version: '1.0.0',
+        resolved: tarballUrl('ui', '1.0.0'),
+        peerDependencies: { react: '19.0.0' },
+      },
+    },
+  });
+  assert.equal(updateLock(lock(), facts('19.0.0')), false);
+  assert.equal(updateLock(lock(), facts('20.0.0')), true);
+});
