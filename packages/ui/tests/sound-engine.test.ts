@@ -22,18 +22,6 @@ import {
 } from '../src/sound/engine';
 import { resetDeviceSoundStore, resetSoundStore } from '../src/sound/store';
 
-// a sound whose file is missing has no URL: a test turns that on for the chime
-const missing = vi.hoisted(() => ({ chime: false }));
-vi.mock('../src/sound/sounds', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('../src/sound/sounds')>();
-  const urls = { ...orig.SOUND_URLS };
-  Object.defineProperty(urls, 'chime', {
-    get: () => (missing.chime ? '' : orig.SOUND_URLS.chime),
-    enumerable: true,
-  });
-  return { ...orig, SOUND_URLS: urls };
-});
-
 const calls = {
   contexts: 0,
   decodes: 0,
@@ -451,25 +439,7 @@ describe('soundArmed', () => {
   });
 });
 
-describe('a sound with no file, and the clock repeatSound runs on', () => {
-  it('two plays of a sound with no URL fetch nothing (never the page in its place), and still report the event', async () => {
-    missing.chime = true;
-    setAttentionSoundEnabled(true);
-    await settle();
-    heard.length = 0;
-    calls.fetches = [];
-    vi.setSystemTime(Date.now() + 100);
-    playSound('chime');
-    await settle();
-    vi.setSystemTime(Date.now() + 100);
-    playSound('chime');
-    await settle();
-    expect(calls.fetches).toEqual([]);
-    expect(calls.starts).toBe(0);
-    expect(heard).toEqual(['chime', 'chime']);
-    missing.chime = false;
-  });
-
+describe('the clock repeatSound runs on', () => {
   it('repeatSound follows the timers it is given, not the global ones', () => {
     vi.useFakeTimers();
     setAttentionSoundEnabled(true);

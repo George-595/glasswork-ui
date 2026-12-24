@@ -74,4 +74,18 @@ describe('AgentCopilot typed box', () => {
     });
     expect(onPrompt).toHaveBeenCalledTimes(2);
   });
+
+  it('says the request failed, not that the words were unclear, when onPrompt rejects', async () => {
+    const onPrompt = async () => {
+      throw new Error('offline');
+    };
+    act(() => root.render(<AgentCopilot plans={[]} onPrompt={onPrompt} />));
+    act(() => type(host.querySelector('input') as HTMLInputElement, 'dim the lights'));
+    await act(async () => {
+      host.querySelector('form')?.requestSubmit();
+    });
+    expect(host.textContent).toContain('Something went wrong with "dim the lights"');
+    expect(host.textContent).toContain('Nothing changed. Try again');
+    expect(host.textContent).not.toContain('work out');
+  });
 });

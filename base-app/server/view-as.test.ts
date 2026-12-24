@@ -10,36 +10,25 @@
    - the audit trail (real id, acting role), sign-out, a second session and a changed real role. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRoutes } from './routes/index.ts';
-import { hashPassword } from './services/index.ts';
-import { ORIGIN, startTestApp, type TestApp, VIEWER_EMAIL, VIEWER_PASSWORD } from './testing.ts';
-
-const EDITOR_EMAIL = 'editor@example.com';
-const EDITOR_PASSWORD = 'editor password 123';
+import {
+  addEditor,
+  json,
+  ORIGIN,
+  startTestApp,
+  type TestApp,
+  VIEWER_EMAIL,
+  VIEWER_PASSWORD,
+} from './testing.ts';
 
 let app: TestApp;
+let editorLogin: [email: string, password: string];
 beforeAll(async () => {
   app = await startTestApp();
-  const at = new Date().toISOString();
-  await app.db.execute(
-    `INSERT INTO users (id, name, email, role, status, team, password_hash, created_at, updated_at, last_active_at)
-     VALUES (?, ?, ?, 'editor', 'active', 'Ops', ?, ?, ?, ?)`,
-    ['usr_editor', 'Ed Editor', EDITOR_EMAIL, await hashPassword(EDITOR_PASSWORD), at, at, at],
-  );
+  editorLogin = await addEditor(app);
 });
 afterAll(() => app.close());
 
-const call = (method: string, path: string, cookie: string, body?: unknown) =>
-  fetch(`${app.base}${path}`, {
-    method,
-    headers: {
-      'content-type': 'application/json',
-      origin: ORIGIN,
-      cookie,
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+const call: TestApp['call'] = (...args) => app.call(...args);
 const viewAs = (cookie: string, role: unknown) =>
   call('POST', '/api/auth/view-as', cookie, { role });
 const me = async (cookie: string) => (await json(await call('GET', '/api/auth/me', cookie))).user;
@@ -49,7 +38,7 @@ const signIn = (role: Role) =>
   role === 'admin'
     ? app.signIn()
     : role === 'editor'
-      ? app.signIn(EDITOR_EMAIL, EDITOR_PASSWORD)
+      ? app.signIn(...editorLogin)
       : app.signIn(VIEWER_EMAIL, VIEWER_PASSWORD);
 
 describe('POST /api/auth/view-as', () => {

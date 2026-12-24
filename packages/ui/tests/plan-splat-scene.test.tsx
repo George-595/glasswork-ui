@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resetWebGlGuard } from '../src/effects/webglGuard';
 import { PlanScene, type PlanSceneProps } from '../src/plan/PlanScene';
 import type { PlanModel, PlanScan } from '../src/plan/types';
+import { fakeGl, mockWebGl } from './plan-gl';
 import { packSplats } from './splat-fixture';
 
 /* jsdom has no WebGL and no Worker: both are fakes that record what was asked of them. */
@@ -74,34 +75,18 @@ let meshes: number[];
 let instances: number[];
 let deleted: string[];
 
-function fakeGl(two: boolean) {
-  const calls: Record<string, unknown> = {
-    drawArrays: (_mode: number, _start: number, count: number) => meshes.push(count),
-    drawArraysInstanced: (_m: number, _f: number, _v: number, n: number) => instances.push(n),
-    getShaderParameter: () => true,
-    getProgramParameter: () => true,
-    getAttribLocation: () => 0,
-    getError: () => 0,
-    getExtension: () => ({ loseContext: () => {} }),
-    deleteTexture: () => deleted.push('texture'),
-    deleteBuffer: () => deleted.push('buffer'),
-  };
-  return new Proxy(two ? Object.assign(new FakeWebGl2(), calls) : calls, {
-    get: (target, name: string) =>
-      name in target
-        ? (target as Record<string, unknown>)[name]
-        : /^[A-Z0-9_]+$/.test(name)
-          ? 1
-          : () => ({}),
-  });
-}
-const withWebGl = (two = true) => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    () => fakeGl(two) as unknown as null,
+const splatGl = (two: boolean) =>
+  fakeGl(
+    {
+      drawArrays: (_mode: number, _start: number, count: number) => meshes.push(count),
+      drawArraysInstanced: (_m: number, _f: number, _v: number, n: number) => instances.push(n),
+      getError: () => 0,
+      deleteTexture: () => deleted.push('texture'),
+      deleteBuffer: () => deleted.push('buffer'),
+    },
+    two ? new FakeWebGl2() : {},
   );
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
-};
+const withWebGl = (two = true) => mockWebGl(() => splatGl(two));
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -327,7 +312,7 @@ it('does not load the same scan again by itself after the context was lost', asy
 
 it('says so when building the scan throws', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
-    const gl = fakeGl(true) as unknown as Record<string, unknown>;
+    const gl = splatGl(true);
     return Object.assign(gl, {
       texStorage2D: () => {
         throw new Error('driver');

@@ -30,8 +30,8 @@ import { TextShimmer } from './TextShimmer';
 
    The prompts are plans the app hands in (`plans`), and, with `onPrompt`, a box to type your
    own: the app turns the words into steps (a few rules, or a model) and the agent runs them the
-   same way. Nothing back means it says so and changes nothing. Steps name controls by their
-   label. */
+   same way. Nothing back, or a request that fails, means it says so and changes
+   nothing. Steps name controls by their label. */
 export interface CopilotStep {
   /** The control's label (or a snapshot ref). */
   ref: string;
@@ -437,12 +437,13 @@ export function AgentCopilot({
     asked.current += 1;
     const id = `typed-${asked.current}`;
     let steps: readonly CopilotStep[] | null = null;
+    let broke = false;
     try {
       const answer = onPrompt(words);
       setThinking(answer instanceof Promise);
       steps = await answer;
     } catch {
-      steps = null;
+      broke = true;
     }
     taken.current = false;
     setThinking(false);
@@ -451,9 +452,9 @@ export function AgentCopilot({
       setLines([
         {
           id,
-          text: `I couldn't work out "${words}"`,
+          text: broke ? `Something went wrong with "${words}"` : `I couldn't work out "${words}"`,
           state: 'failed',
-          note: 'Nothing changed',
+          note: broke ? 'Nothing changed. Try again' : 'Nothing changed',
         },
       ]);
       return;

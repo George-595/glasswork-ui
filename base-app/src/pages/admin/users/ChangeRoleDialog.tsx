@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import type { Role, User } from '~/core/api';
 import { Button, Dialog, Notice, RadioCards, Stack } from '~/core/ui';
-import { ROLE_HINT, ROLE_LABEL, ROLES } from './labels';
+import { asRole, ROLE_OPTIONS } from './labels';
 
 /* "Change role…": a small dialog with the roles as cards (each says what it can do). The page owns the request
    and passes it as `onSave`; while it runs the dialog cannot be dismissed, and
@@ -14,15 +14,6 @@ export interface ChangeRoleDialogProps {
 }
 
 const FORM_ID = 'change-role-form';
-const ROLE_OPTIONS = ROLES.map((r) => ({
-  value: r,
-  label: ROLE_LABEL[r],
-  description: ROLE_HINT[r],
-}));
-
-function asRole(value: string): Role {
-  return ROLES.find((r) => r === value) ?? 'viewer';
-}
 
 export function ChangeRoleDialog({ user, onClose, onSave }: ChangeRoleDialogProps) {
   const [role, setRole] = useState<Role>(user?.role ?? 'viewer');

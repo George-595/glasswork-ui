@@ -7,7 +7,6 @@ export interface ItemCard {
   name: string;
   price: number;
   blurb: string;
-  category: string;
   diets: string[];
   allergens: string[];
 }
@@ -48,8 +47,6 @@ export type Block =
       places: {
         id: string;
         label: string;
-        x: number;
-        y: number;
         note?: string;
         walk?: number;
         main: boolean;

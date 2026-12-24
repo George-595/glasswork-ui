@@ -6,8 +6,6 @@ import {
   apiPaths,
   type CategoriesResponse,
   fromServer,
-  type Kpi,
-  type KpisResponse,
   type MetricPoint,
   type RevenueResponse,
   type TransactionsResponse,
@@ -28,7 +26,6 @@ import {
   FeedList,
   Gauge,
   Icon,
-  KpiRow,
   Panel,
   QueryView,
   Section,
@@ -52,6 +49,9 @@ import type { Range } from './range';
    the page it sends; the browser fetches this file while it hydrates the rest. Each panel loads
    its own data, so one slow or failed request never blanks the rest. */
 
+// the key figures, shared with the Graphs page, arrive with this file (panels.ts)
+export { KpiSection } from '~/core/ui';
+
 const compactMoney = (n: number) => formatMoney(n, 'GBP', { compact: true });
 
 const dayLabel = new Intl.DateTimeFormat('en-GB', {
@@ -63,43 +63,6 @@ const dayLabel = new Intl.DateTimeFormat('en-GB', {
 function xFormat(x: string): string {
   const d = new Date(`${x}T00:00:00Z`);
   return Number.isNaN(d.getTime()) ? x : dayLabel.format(d);
-}
-
-function kpiFormat(unit: Kpi['unit']): (n: number) => string {
-  if (unit === 'money') return (n) => formatMoney(Math.round(n));
-  if (unit === 'percent') return (n) => formatPercent(n);
-  return (n) => formatNumber(Math.round(n));
-}
-
-export function KpiSection({ days }: { days: Range }) {
-  const q = useApiQuery(
-    () => api.kpis(days).then((r) => r.kpis),
-    days,
-    fromServer(apiPaths.kpis(days), (r: KpisResponse) => r.kpis),
-  );
-  const items =
-    q.status === 'success'
-      ? q.data.map((k) => ({
-          id: k.id,
-          label: k.label,
-          value: k.value,
-          format: kpiFormat(k.unit),
-          previous: k.previous,
-          trend: k.trend,
-          footnote: `vs previous ${days} days`,
-        }))
-      : [];
-  return (
-    <KpiRow
-      label="key figures"
-      items={items}
-      loading={q.status === 'loading'}
-      skeletonShape={{ foot: true, trend: true, footnote: true }}
-      error={
-        q.status === 'error' ? { what: 'key figures', error: q.error, onRetry: q.reload } : null
-      }
-    />
-  );
 }
 
 /* The days before the range, drawn on the same x positions as the range itself: day n of

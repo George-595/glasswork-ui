@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ApiError, api, useApiQuery } from '~/core/api';
+import { type AgentRequestResponse, ApiError, api, useApiQuery } from '~/core/api';
 import { useAuth } from '~/core/auth';
 import { Link, leaveApp, useSearch } from '~/core/router';
 import {
@@ -86,18 +86,7 @@ function Request({ req }: { req: string }) {
   );
 }
 
-function Decision({
-  request,
-}: {
-  request: {
-    requestId: string;
-    clientName: string;
-    clientHost: string;
-    redirectHost: string;
-    loopback: boolean;
-    defaultLabel: string;
-  };
-}) {
+function Decision({ request }: { request: AgentRequestResponse['request'] }) {
   const { user } = useAuth();
   const [phase, setPhase] = useState<Phase>('ready');
   const [label, setLabel] = useState(request.defaultLabel);

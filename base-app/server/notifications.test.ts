@@ -9,7 +9,7 @@ import { parseSse, type SseEvent } from '../lib/sse.ts';
 import { createNotificationsService, type EmailMessage } from './services/notifications.ts';
 import {
   ADMIN_EMAIL,
-  ORIGIN,
+  json,
   startTestApp,
   type TestApp,
   VIEWER_EMAIL,
@@ -41,18 +41,7 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-const call = (method: string, path: string, cookie?: string, body?: unknown) =>
-  fetch(`${app.base}${path}`, {
-    method,
-    headers: {
-      origin: ORIGIN,
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(cookie ? { cookie } : {}),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+const call: TestApp['call'] = (...args) => app.call(...args);
 
 async function insertFor(
   userId: string,

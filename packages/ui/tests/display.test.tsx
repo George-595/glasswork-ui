@@ -5,7 +5,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contrast, flatten, type Role, runGate, THEMES } from '@apps/colors';
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -21,19 +20,13 @@ import {
   type SwatchOption,
   SwatchPicker,
 } from '../src/display';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-class FakeResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
 
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', FakeResizeObserver);
   document.documentElement.removeAttribute('data-theme');
   document.documentElement.removeAttribute('data-skin');
   host = document.createElement('div');
@@ -1284,20 +1277,6 @@ describe('Screensaver', () => {
 
 /* ---------------------------------------------------------------- axe */
 
-const AXE = {
-  runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-  // jsdom has no layout: contrast is the colour gate's job and the browser pass's
-  rules: { 'color-contrast': { enabled: false } },
-  resultTypes: ['violations'],
-} as Parameters<typeof axe.run>[1];
-
-async function violations() {
-  const results = await axe.run(document.body, AXE);
-  return results.violations
-    .map((x) => `${x.id}: ${x.help}\n${x.nodes.map((n) => `  ${n.target.join(' ')}`).join('\n')}`)
-    .join('\n');
-}
-
 describe('axe: every display component, every skin x mode', () => {
   for (const skin of ['enterprise', 'glass'] as const) {
     for (const mode of ['light', 'dark'] as const) {
@@ -1309,7 +1288,7 @@ describe('axe: every display component, every skin x mode', () => {
             <ShowcaseDisplay />
           </main>,
         );
-        expect(await violations()).toBe('');
+        expect(await axeReport()).toBe('');
       });
 
       it(`${skin} · ${mode} · the screensaver, shown`, async () => {
@@ -1330,7 +1309,7 @@ describe('axe: every display component, every skin x mode', () => {
           await new Promise((r) => setTimeout(r, 40));
         });
         expect(layer()).toBeTruthy();
-        expect(await violations()).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { locationNow } from '~/test/location';
 import { render } from '~/test/render';
 import { usePath } from './location';
-import { buildSearch, param, queryOf, readParams } from './urlParams';
+import { buildSearch, param, readParams } from './urlParams';
 import { type SetUrlState, useUrlState } from './useUrlState';
 
 const STATUSES = ['paid', 'pending', 'failed'] as const;
@@ -63,10 +63,6 @@ describe('readParams and buildSearch', () => {
     });
     expect(readParams(schema, '').page).toBe(1);
     expect(readParams(schema, '').q).toBe('');
-  });
-
-  it('no query string is no parameters', () => {
-    expect(queryOf('').toString()).toBe('');
   });
 
   it('omits defaults and keeps foreign parameters', () => {

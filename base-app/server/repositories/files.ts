@@ -62,15 +62,6 @@ export function filesRepository(db: DbExecutor) {
       const [row] = await db.query<FileRow>(`SELECT ${COLUMNS} FROM files WHERE id = ?`, [id]);
       return row ? toFile(row) : null;
     },
-    /** A user's files, newest first. */
-    async listForOwner(ownerUserId: string, limit: number): Promise<FileRecord[]> {
-      const n = Math.max(1, Math.min(200, Math.floor(limit)));
-      const rows = await db.query<FileRow>(
-        `SELECT ${COLUMNS} FROM files WHERE owner_user_id = ? ORDER BY created_at DESC, id DESC LIMIT ${n}`,
-        [ownerUserId],
-      );
-      return rows.map(toFile);
-    },
     async delete(id: string): Promise<boolean> {
       const r = await db.execute('DELETE FROM files WHERE id = ?', [id]);
       return r.rowsAffected > 0;

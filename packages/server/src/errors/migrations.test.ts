@@ -7,9 +7,7 @@ describe('error migrations', () => {
     expect(ERROR_MIGRATIONS.map((m) => m.id)).toEqual(['001_error_groups', '002_error_alerts']);
     for (const driver of ['sqlite', 'postgres', 'mysql'] as const) {
       const [groups, alerts] = ERROR_MIGRATIONS.map((m) =>
-        (typeof m.up === 'function' ? m.up(driver) : m.up).filter((s: string) =>
-          s.startsWith('CREATE TABLE'),
-        ),
+        m.up(driver).filter((s) => s.startsWith('CREATE TABLE')),
       );
       expect(groups).toHaveLength(1);
       expect(groups?.[0]).toContain('CREATE TABLE error_groups');

@@ -4,7 +4,7 @@ import { createRng } from './rng.ts';
 
 describe('createId', () => {
   it('uses the prefix and a six-character suffix', () => {
-    expect(createId('usr')).toMatch(/^usr_[a-z0-9]{6}$/);
+    expect(createId('usr', createRng(1))).toMatch(/^usr_[a-z0-9]{6}$/);
   });
 
   it('is reproducible with a seeded rng', () => {

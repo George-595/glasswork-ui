@@ -5,7 +5,7 @@ The client side of notifications, apart from the pages and the bell (those are `
 
 - `NotificationsProvider`: loads the count on mount and on `resync`; on a live `notification` event takes the
   server's count and shows a kit toast (polite, no focus change); on `notifications.read` (another tab) takes the
-  count. `useNotificationCount()` gives `{ unreadCount, refresh }`.
+  count. Read it with `useUnreadCount()` from `core/hooks/unread-store`.
 - `useNotificationActions()`: `markRead(id)`, `markAllRead()` (the answer's count goes to the store) and
   `open(notification)` (follows an in-app `link`, then marks it read). `isInternalLink` is the client's second
   check that a link is an in-app path.

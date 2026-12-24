@@ -2,12 +2,12 @@
 /* Liquid Glass: the lens maths (src/glass/engine/lens.ts) and the Liquid controls
    (src/glass/controls): what each promises, keyboard and screen reader included, and axe in
    every skin and mode. */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bendProfile, renderLens, rimHeight, roundedBox } from '../src/glass/engine/lens';
 import { Liquid } from '../src/index';
+import { axeReport } from './axe';
 
 describe('the lens', () => {
   it('rises along a squircle from the edge to the flat top', () => {
@@ -155,15 +155,7 @@ describe('axe: the Liquid controls, every skin and mode', () => {
         document.documentElement.setAttribute('data-skin', skin);
         document.documentElement.setAttribute('data-theme', mode);
         render(<Demo />);
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        expect(results.violations.map((v) => v.id)).toEqual([]);
+        expect(await axeReport()).toBe('');
       });
     }
   }

@@ -173,7 +173,6 @@ try {
   await page.evaluate(() => {
     localStorage.setItem('ui-skin', 'glass');
     localStorage.setItem('ui-theme', 'dark');
-    localStorage.removeItem('ui:lowpower:lag');
     localStorage.removeItem('ui:seaglass:verdict');
   });
   await page.reload();

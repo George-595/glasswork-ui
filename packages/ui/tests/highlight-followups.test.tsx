@@ -2,11 +2,11 @@
 /* HighlightedText, RecognisedTerms and FollowUps: the "what I understood" marks and the next
    questions under an answer (after highlight-input.vercel.app). Behaviour, and axe in every skin
    and mode (colour-contrast is off in jsdom; the colour gate holds it). */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FollowUps, HighlightedText, marksFrom, RecognisedTerms } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -156,15 +156,7 @@ describe('axe: marks and follow-ups, every skin and mode', () => {
             <FollowUps items={['Disabled one']} onPick={() => {}} disabled label="Later" />
           </main>,
         );
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        expect(results.violations.map((v) => v.id)).toEqual([]);
+        expect(await axeReport()).toBe('');
       });
     }
   }

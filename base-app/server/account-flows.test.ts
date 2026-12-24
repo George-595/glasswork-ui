@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRepositories } from './repositories/index.ts';
 import { hashPassword } from './services/index.ts';
-import { ORIGIN, startTestApp, type TestApp } from './testing.ts';
+import { json, ORIGIN, startTestApp, type TestApp } from './testing.ts';
 
 let app: TestApp;
 let admin = '';
@@ -31,8 +31,6 @@ const send = (method: string, path: string, body?: unknown, cookie?: string, ua?
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
 const cookieOf = (res: Response) => (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
 let counter = 0;

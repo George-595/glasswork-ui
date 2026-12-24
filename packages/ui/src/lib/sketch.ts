@@ -75,34 +75,6 @@ export function sketchRect(x: number, y: number, w: number, h: number, seed: num
   ].join(' ');
 }
 
-/** Hachure: diagonal strokes filling a rectangle, a little loose at the edges. */
-export function sketchHachure(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  seed: number,
-  gap = 9,
-): string {
-  const rnd = seeded(seed);
-  const out: string[] = [];
-  const inset = 4;
-  const x0 = x + inset;
-  const y0 = y + inset;
-  const ww = w - 2 * inset;
-  const hh = h - 2 * inset;
-  // lines x - y = k at 45 degrees, from the bottom-left corner across
-  for (let k = -hh + gap / 2; k < ww; k += gap) {
-    const a = { x: x0 + Math.max(k, 0), y: y0 + hh - Math.max(0, -k) };
-    const runX = ww - Math.max(k, 0);
-    const runY = hh - Math.max(0, -k);
-    const run = Math.min(runX, runY);
-    const b = { x: a.x + run, y: a.y - run };
-    out.push(stroke(a, b, rnd, 0.9));
-  }
-  return out.join(' ');
-}
-
 function cubicAt(c: readonly [Pt, Pt, Pt, Pt], t: number): Pt {
   const u = 1 - t;
   const [p0, p1, p2, p3] = c;

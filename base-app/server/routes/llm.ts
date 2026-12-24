@@ -154,7 +154,7 @@ export function toStreamError(err: unknown, errorId: string): LlmStreamError {
   };
 }
 
-function toHttpError(err: unknown): unknown {
+export function toHttpError(err: unknown): unknown {
   if (!(err instanceof LlmError)) return err;
   switch (err.code) {
     case 'aborted':

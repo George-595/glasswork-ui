@@ -46,12 +46,7 @@ import { createViewsService } from './views.ts';
 
 export { LlmError, type LlmMessage, type LlmProvider } from '../infra/llm/types.ts';
 export { ServiceError, type ServiceErrorKind } from './errors.ts';
-export type { RealtimeHub } from './events.ts';
-export { AVATAR_MAX_BYTES, IMAGE_TYPES } from './files.ts';
-export type { EmailMessage, EmailTemplate } from './outbox.ts';
-export type { Notifier, Outbox, StreamDisconnector } from './platform-deps.ts';
-export { type SeedReport, seedIfEmpty } from './seed.ts';
-export type { Publish } from './settings.ts';
+export { seedIfEmpty } from './seed.ts';
 export { hashPassword, verifyPassword };
 
 /* Every service over one database and one LLM factory. main.ts builds this
@@ -310,8 +305,6 @@ export function createServices(deps: {
     observe: tracing
       ? { tracer: tracing.tracer, recent: tracing.recent, errors: alerts.store }
       : undefined,
-    /** The error groups (the Errors actions read them). */
-    errors: alerts.store,
     /** Shutdown, in this order and each bounded: queued captures, then buffered spans. Never
         throws; call it before `db.close()`. */
     async flushObservability(timeoutMs = 2000): Promise<void> {

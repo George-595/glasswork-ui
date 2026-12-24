@@ -1,10 +1,11 @@
-import { DAY_WORDS, ITEM_WORDS } from './planner';
+import { COUNT, DAY_WORDS, DIET_WORDS, ITEM_WORDS } from './planner';
 import type { GraphStore } from './store';
 import type { NodeType } from './types';
 
 /* Finds the graph's own things in what the customer types (menu items, days, diets, allergens,
    party size), so the input can show them as they type and the question can be echoed with them
-   marked. It uses the same words the planner reads, so what is highlighted is what is understood. */
+   marked. It uses the planner's own words, so what is highlighted is what is understood; only the
+   allergens differ, as any mention of one is marked. */
 export interface Entity {
   start: number;
   end: number;
@@ -14,12 +15,6 @@ export interface Entity {
   label: string;
 }
 
-const DIET_WORDS: [RegExp, string][] = [
-  [/vegan|plant[- ]based/i, 'vegan'],
-  [/vegetarian|veggie/i, 'vegetarian'],
-  [/gluten[- ]free|coeliac|celiac/i, 'gluten-free'],
-  [/dairy[- ]free|lactose/i, 'dairy-free'],
-];
 const ALLERGEN_WORDS: [RegExp, string][] = [
   [/nut[- ]free|\bnuts?\b/i, 'nuts'],
   [/\beggs?\b/i, 'egg'],
@@ -47,7 +42,7 @@ export function recognise(g: GraphStore, text: string): Entity[] {
   for (const [re, id] of DAY_WORDS) add(re, id, 'day');
   for (const [re, id] of DIET_WORDS) add(re, id, 'diet');
   for (const [re, id] of ALLERGEN_WORDS) add(re, id, 'allergen');
-  const people = /\b(?:for|of)\s+(\d+|two|three|four|five|six)\b/i.exec(text);
+  const people = new RegExp(`\\b(?:for|of)\\s+(${COUNT})\\b`, 'i').exec(text);
   const count = people?.[1];
   if (people && count) {
     const start = people.index + people[0].length - count.length;

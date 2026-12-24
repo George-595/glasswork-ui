@@ -39,7 +39,8 @@ export function readBaseline(root, file = BASELINE) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
 }
 
-function countsOf(found) {
+/** The findings counted as the baseline counts them: per rule, then per file. */
+export function countsOf(found) {
   const counts = {};
   for (const f of found) {
     counts[f.rule] ??= {};
@@ -47,6 +48,12 @@ function countsOf(found) {
   }
   return counts;
 }
+
+/** How many breaks a baseline lists. */
+export const listedIn = (baseline) =>
+  Object.values(baseline)
+    .flatMap((files) => Object.values(files))
+    .reduce((a, b) => a + b, 0);
 
 /**
  * Splits findings into `fresh` (more than the baseline allows: these fail) and `stale` (the
@@ -306,10 +313,7 @@ export function guard({
     );
   if (problems.length)
     return { code: 1, out: [...problems, `check-rules: ${problems.length} problem(s)`] };
-  const listed = Object.values(baseline).reduce(
-    (n, files) => n + Object.values(files).reduce((a, b) => a + b, 0),
-    0,
-  );
+  const listed = listedIn(baseline);
   return {
     code: 0,
     out: [

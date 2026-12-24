@@ -3,15 +3,13 @@
    check:a11y` runs this file. */
 import { act } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AuthProvider } from '~/core/auth';
 import { hrefFor } from '~/core/router';
-import { ThemeProvider } from '~/core/ui';
+import { app } from '~/test/app';
 import { formatViolations, runAxe } from '~/test/axe';
 import { getByRole, press } from '~/test/dom';
 import { setLocation } from '~/test/location';
 import { mockApi, VIEWER } from '~/test/mockApi';
 import { flush, render } from '~/test/render';
-import { App } from './App';
 import { loadSignedIn } from './loadSignedIn';
 import { NOT_FOUND_ROUTE, ROUTES, type RouteDef } from './routes';
 
@@ -24,16 +22,6 @@ const PAGES: readonly RouteDef[] = [...ROUTES, NOT_FOUND_ROUTE];
 // The signed-in app is its own chunk (SignedInGate.tsx). The browser has it fetched before it hydrates;
 // load it once up front so a test's first render finds it, instead of racing its first transform.
 beforeAll(loadSignedIn);
-
-function app() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
 
 function isLoading(): boolean {
   return Array.from(document.querySelectorAll('[role="status"]')).some(

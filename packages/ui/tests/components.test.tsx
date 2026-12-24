@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Textarea } from '../src/components/input';
 import { Skeleton, SkeletonTable, SkeletonText } from '../src/components/skeleton';
-import { clearMaterialMaps } from '../src/glass';
 import {
   Badge,
   Button,
@@ -41,7 +40,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  clearMaterialMaps();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);

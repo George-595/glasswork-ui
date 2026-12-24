@@ -58,11 +58,6 @@ export function useGpuClaim(priority: number, wanted: boolean): boolean {
   return wanted && current === id;
 }
 
-/** Whether the page holds a claim right now (any instance). For tests and diagnostics. */
-export function gpuClaimCount(): number {
-  return claims.length;
-}
-
 /** Ask the browser for a WebGPU adapter. False when there is no `navigator.gpu`,
     or the request rejects or returns nothing: the cases the package cannot render. */
 export async function probeWebGpu(): Promise<boolean> {

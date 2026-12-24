@@ -1,4 +1,4 @@
-import { quietLagMonitor, revealIsPlain } from '../lowPower';
+import { revealIsPlain } from '../lowPower';
 import { type AsciiIcon, type AsciiInput, type AsciiPart, buildAscii } from './ascii';
 
 /* generate() — "an agent is building this": the element is drawn in from its own structure,
@@ -727,7 +727,6 @@ function buildDraft({ el, M, layer, prev, texts, steps, done, room }: DraftInput
 interface Saved {
   opacity: string;
   clipPath: string;
-  filter: string;
   mask: string;
   webkitMask: string;
   transition: string;
@@ -866,7 +865,6 @@ function build(run: Run, now: number) {
   run.state = 'live';
   run.start = now;
   run.lastFrame = -Infinity;
-  quietLagMonitor(performance.now() + run.D * END + 200);
   tick(run, now);
 }
 
@@ -894,7 +892,6 @@ function restore(el: HTMLElement, s: Saved) {
   const es = el.style;
   es.opacity = s.opacity;
   es.clipPath = s.clipPath;
-  es.filter = s.filter;
   es.maskImage = s.mask;
   es.setProperty('-webkit-mask-image', s.webkitMask);
   es.transition = s.transition;
@@ -942,7 +939,6 @@ export function generate(el: HTMLElement, options: GenerateOptions = {}): Genera
   const saved: Saved = {
     opacity: es.opacity,
     clipPath: es.clipPath,
-    filter: es.filter,
     mask: es.maskImage,
     webkitMask: es.getPropertyValue('-webkit-mask-image'),
     transition: es.transition,

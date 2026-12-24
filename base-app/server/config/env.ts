@@ -342,14 +342,11 @@ function ssrMode(
 export function describeEnv(env: ServerEnv): Record<string, string> {
   return {
     NODE_ENV: env.production ? 'production' : 'development',
-    API_HOST: setOrMissing(env.apiHost !== ''),
-    ADMIN_EMAIL: setOrMissing(true),
     ADMIN_PASSWORD: env.production
       ? 'set'
       : env.auth.adminPassword === DEV_ADMIN_PASSWORD
         ? 'dev default'
         : 'set',
-    API_PORT: setOrMissing(true),
     DATABASE_URL: redactDatabaseUrl(env.databaseUrl),
     ALLOWED_ORIGINS: setOrMissing(env.allowedOrigins.length > 0),
     APP_BASE_URL: env.appBaseUrl,
@@ -357,17 +354,11 @@ export function describeEnv(env: ServerEnv): Record<string, string> {
       ? { VERCEL: 'yes', CRON_SECRET: setOrMissing(env.cronSecret !== undefined) }
       : {}),
     UPLOADS_DIR: env.uploadsDir,
-    LLM_PROVIDER: setOrMissing(true),
-    LLM_TIMEOUT_MS: setOrMissing(true),
     ANTHROPIC_API_KEY: setOrMissing(env.llm.anthropic.apiKey !== undefined),
-    ANTHROPIC_MODEL: setOrMissing(true),
-    ANTHROPIC_FALLBACKS: setOrMissing(true),
     GEMINI_API_KEY: setOrMissing(env.llm.gemini.apiKey !== undefined),
-    GEMINI_MODEL: setOrMissing(true),
     TRACING: env.tracing.mode,
     APP_RELEASE: env.release ?? 'missing',
     MAIL_TRANSPORT: env.mail.transport,
-    MAIL_FROM: setOrMissing(true),
     RESEND_API_KEY: setOrMissing(env.mail.resendApiKey !== undefined),
   };
 }
@@ -525,10 +516,6 @@ function adminPassword(production: boolean, raw: string | undefined): string {
     throw new EnvError('ADMIN_PASSWORD must be at least 12 characters in production');
   return raw;
 }
-
-/* The origin emailed links point at. Development defaults to the Vite dev server; production
-   must say (a link to localhost in a real email is a bug). Must be an http(s) origin: a path,
-   query or credentials would end up inside every link. */
 
 function skinSetting(raw: string | undefined): 'enterprise' | 'glass' {
   if (raw === undefined || raw === 'enterprise' || raw === 'glass') return raw ?? 'enterprise';

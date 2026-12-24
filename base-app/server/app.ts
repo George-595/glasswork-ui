@@ -15,6 +15,7 @@ import {
   startViteDev,
   type ViteDev,
 } from '@apps/server/http';
+import { createLlmClient } from '@apps/server/llm';
 import { createLogger, errorFields, type Logger } from '@apps/server/log';
 import { createMailTransport } from '@apps/server/mail';
 import { createLocalFileStorage } from '@apps/server/storage';
@@ -26,7 +27,6 @@ import {
   type ServerEnv,
 } from './config/env.ts';
 import { MIGRATION_SETS } from './infra/db/migrations/index.ts';
-import { createLlmClient } from './infra/llm/index.ts';
 import { clientIp, sessionToken, setTrustProxy } from './routes/auth.ts';
 import { createDemoGate } from './routes/demo.ts';
 import { createRoutes } from './routes/index.ts';

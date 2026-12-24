@@ -6,7 +6,6 @@ import type {
   ActionOutput,
   Forms,
 } from './fixtures/contract.fixture.gen.ts';
-import type { actions } from './fixtures/contract-actions.ts';
 import type { FORMS } from './fixtures/contract-forms.ts';
 
 /* `tsc -p .` checks these: what the emitter writes equals `Infer`, form by form. */
@@ -33,7 +32,6 @@ describe('emitted types equal Infer', () => {
   });
 
   it('for the fixture actions: the input as Infer has it, the reply with ok: true', () => {
-    type Out<N extends string> = Extract<(typeof actions)[number], { name: N }>;
     expectTypeOf<ActionInput<'rename_note'>>().toEqualTypeOf<{ id: string; title: string }>();
     expectTypeOf<ActionInput<'list_notes'>>().toEqualTypeOf<{
       tag?: string[];
@@ -53,6 +51,5 @@ describe('emitted types equal Infer', () => {
       result: number;
     }>();
     expectTypeOf<ActionOutput<'rename_note'>>().toMatchTypeOf<{ ok: true; note: unknown }>();
-    void (undefined as unknown as Out<'get_note'>);
   });
 });

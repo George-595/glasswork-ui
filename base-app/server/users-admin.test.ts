@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDataService } from './services/data.ts';
 import {
   ADMIN_EMAIL,
-  ORIGIN,
+  json,
   startTestApp,
   type TestApp,
   VIEWER_EMAIL,
@@ -29,17 +29,7 @@ beforeAll(async () => {
 afterAll(() => app.close());
 
 const send = (method: string, path: string, body: unknown, cookie?: string) =>
-  fetch(`${app.base}${path}`, {
-    method,
-    headers: {
-      'content-type': 'application/json',
-      origin: ORIGIN,
-      ...(cookie ? { cookie } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+  app.call(method, path, cookie, body);
 
 async function invite(email: string): Promise<string> {
   const res = await send(

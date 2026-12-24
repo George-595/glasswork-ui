@@ -1,7 +1,6 @@
-import { Generate } from '@apps/ui';
+import { ErrorState, Generate, LoadingRegion } from '@apps/ui';
 import { type ReactNode, useState } from 'react';
 import type { QueryState } from '~/core/api';
-import { ErrorState, LoadingRegion } from './Loading';
 
 /* QueryView renders the four states of a useApiQuery so a page does not
    repeat the same switch:

@@ -22,7 +22,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { browserKind, defaultChrome, localBrowser, Stagehand } from './browser.mjs';
+import { browserKind, defaultChrome, localBrowser } from './browser.mjs';
 import { LINK_TARGET, TARGET, touchTargets } from './touch-targets.mjs';
 
 const pkg = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -91,20 +91,11 @@ const browser = await localBrowser.launch({
   ...(exe ? { executablePath: exe } : {}),
   viewport: { width: 1280, height: 900 },
 });
-const sh = await Stagehand.create({
-  browser,
-  model: {
-    generate: async () => {
-      throw new Error('no model in a11y-check');
-    },
-  },
-  logging: { level: 'off', format: 'json' },
-});
 
 let violations = 0;
 const report = [];
 try {
-  const tab = (await sh.browser.context.pages())[0] ?? (await sh.browser.context.newPage());
+  const tab = await browser.context.newPage();
   await tab.goto(pathToFileURL(page).href);
   await tab.waitForLoadState('load');
   await tab.evaluate(axeSource);
@@ -142,8 +133,7 @@ try {
     }
   }
 } finally {
-  await sh.close().catch(() => {});
-  await browser.close?.().catch?.(() => {});
+  await browser.close().catch(() => {});
 }
 
 for (const r of report) {
@@ -164,7 +154,7 @@ console.log(
 );
 
 // 4. touch targets: every control is 48px on a phone (a second Chrome, reporting pointer: coarse)
-const small = await touchTargets({ Stagehand, localBrowser, exe, page });
+const small = await touchTargets({ localBrowser, exe, page });
 for (const t of small) {
   console.log(`FAIL touch target ${t.name.padEnd(48)} ${t.w} x ${t.h}px, needs ${t.floor}`);
 }

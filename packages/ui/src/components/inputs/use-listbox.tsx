@@ -270,9 +270,6 @@ export function useListbox({
   return {
     open,
     setOpen,
-    close,
-    query,
-    setQuery,
     inputProps,
     onBlurWithin,
     popup,

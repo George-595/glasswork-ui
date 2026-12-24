@@ -1,7 +1,6 @@
 /* What the editor's tools do to a floor, as pure functions: each takes a floor and gives a new
    one. Lengths are whole millimetres. */
 import {
-  pointAlong,
   pointInPolygon,
   polygonArea,
   projectOnSegment,
@@ -319,12 +318,6 @@ export function hitTest(floor: PlanFloor, p: PlanPoint, tolerance: number): Plan
     .filter((a) => pointInPolygon(p, a.outline))
     .toSorted((a, b) => Math.abs(polygonArea(a.outline)) - Math.abs(polygonArea(b.outline)))[0];
   return inside ? { kind: 'area', id: inside.id } : null;
-}
-
-/** The middle of an opening, in plan space. */
-export function openingCentre(floor: PlanFloor, o: PlanOpening): PlanPoint | null {
-  const wall = floor.walls.find((w) => w.id === o.wallId);
-  return wall ? pointAlong(wall, o.offset) : null;
 }
 
 /** Is the selected item itself under `p`? Only it may then be dragged by a finger. */

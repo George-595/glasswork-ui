@@ -18,18 +18,6 @@ float valueNoise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-float octaves(vec2 p) {
-  float sum = 0.0;
-  float amp = 0.5;
-  mat2 turn = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < 5; i++) {
-    sum += amp * valueNoise(p);
-    p = turn * p;
-    amp *= 0.5;
-  }
-  return sum;
-}
-
 // three octaves: broad shapes only, for fields that must stay calm behind text
 float softOctaves(vec2 p) {
   float sum = 0.0;

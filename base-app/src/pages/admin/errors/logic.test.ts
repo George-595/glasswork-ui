@@ -5,7 +5,6 @@ import {
   alertStatusText,
   branchIds,
   fingerprintFromHash,
-  phaseOf,
   shortRelease,
   spanTree,
   transitionsFrom,
@@ -32,15 +31,6 @@ describe('fingerprintFromHash', () => {
       expect(fingerprintFromHash(h)).toBeNull();
     }
     expect(fingerprintFromHash(`#${'g'.repeat(32)}`)).toBeNull();
-  });
-});
-
-describe('phaseOf', () => {
-  it('names one phase', () => {
-    expect(phaseOf(null)).toBe('idle');
-    expect(phaseOf('loading')).toBe('loading');
-    expect(phaseOf('success')).toBe('ready');
-    expect(phaseOf('error')).toBe('error');
   });
 });
 

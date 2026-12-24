@@ -5,7 +5,7 @@ import {
   Toolbar as ToolbarRoot,
   ToolbarSeparator,
 } from '@ui-sdk/react/toolbar';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { playSound } from '../sound';
@@ -166,16 +166,15 @@ export function Toolbar({
             );
           default:
             return (
-              <Fragment key={it.id}>
-                <ToolbarButton
-                  aria-label={[it.label, it.shortcut].filter(Boolean).join(' ')}
-                  onClick={() => onAction?.(it.id)}
-                  className={tool}
-                >
-                  <Icon name={it.icon} size={17} />
-                  <Caption label={it.label} shortcut={it.shortcut} />
-                </ToolbarButton>
-              </Fragment>
+              <ToolbarButton
+                key={it.id}
+                aria-label={[it.label, it.shortcut].filter(Boolean).join(' ')}
+                onClick={() => onAction?.(it.id)}
+                className={tool}
+              >
+                <Icon name={it.icon} size={17} />
+                <Caption label={it.label} shortcut={it.shortcut} />
+              </ToolbarButton>
             );
         }
       })}

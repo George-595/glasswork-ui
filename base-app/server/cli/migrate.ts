@@ -40,6 +40,12 @@ export function databaseUrlFor(env: Record<string, string | undefined>): string 
   return undefined;
 }
 
+/** A driver error as its name and code, never its own message: that can carry a host or a user name. */
+export function failureName(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  return `${err instanceof Error ? err.name : 'error'}${typeof code === 'string' ? ` (${code})` : ''}`;
+}
+
 /** `host/database`, never credentials. */
 export function describeTarget(url: string): string {
   try {
@@ -135,11 +141,7 @@ export async function runCli(
     if (err instanceof MigrationError || err instanceof EnvError) {
       io.error(`migrate: ${err.message}`);
     } else {
-      // never the driver's own message: it can carry a host or a user name
-      const code = (err as { code?: unknown } | null)?.code;
-      io.error(
-        `migrate: failed on ${target}: ${err instanceof Error ? err.name : 'error'}${typeof code === 'string' ? ` (${code})` : ''}`,
-      );
+      io.error(`migrate: failed on ${target}: ${failureName(err)}`);
     }
     return 1;
   } finally {

@@ -70,8 +70,7 @@ cards, tiles and controls are translucent fills with no backdrop filter (`--surf
 sea glass stage draw on demand; Liquid Glass fits its lenses within a frame budget and runs no loop. One signal
 switches the rest, `useLowPower()` / `isLowPower()` (`src/effects/lowPower.ts`), true for a
 coarse pointer, `deviceMemory <= 4`, `hardwareConcurrency <= 6`, Save-Data, reduced motion or
-transparency, a remembered sea glass fallback, or a page that lagged on a recent load (three
-long animation frames over 100 ms in its first 5 s, remembered for a day). `AppRoot` mirrors it
+transparency. A slow load or a remembered sea glass fallback never sets it. `AppRoot` mirrors it
 on `<html data-power="low">` and takes `power="low" | "normal" | "auto"` to force it.
 
 | On low power | What changes |
@@ -269,7 +268,7 @@ One `primary` per view, and `FormActions` / `SaveBar` put it last.
 | `ConfirmDialog` | A Dialog for "are you sure": `destructive` uses the `danger` button level, an async `onConfirm` shows a pending state (nothing dismisses it) and a rejection stays open with the reason. |
 | `DescriptionList` | A `<dl>` of term/detail pairs in one or two columns, for detail drawers. |
 | `Calendar` | One month on an APG date grid (`role="grid"`, one tab stop). Arrows move by day and week, Page Up / Down by month (Shift: year), Home / End to the week's ends. `mode="single"` (`value`, `onValueChange`) or `mode="range"` (`range`, `onRangeChange`; a click before the start swaps them). `min` / `max`, `today` marker (`aria-current="date"`), Intl names (en-GB, Monday first). A day is an ISO string `YYYY-MM-DD`; picked days wear the selected look (`bg-selected`, brand border). |
-| `DatePicker`, `DateRangePicker` | A field-shaped button that opens a Popover holding the Calendar; focus lands on the chosen day, Esc returns to the button. `presets` are quick picks (`DateRangePicker` defaults to Last 7 / 30 / 90 days, `false` hides them); `clearable`; `size="sm"` and `fit` for a toolbar; `portal={false}` inside a modal `<dialog>`. Wrap in `FormField`. |
+| `DatePicker`, `DateRangePicker` | A field-shaped button that opens a Popover holding the Calendar; focus lands on the chosen day, Esc returns to the button. `presets` are quick picks (`DateRangePicker` defaults to Last 7 / 30 / 90 days, `false` hides them); `clearable`; `size="sm"` and `fit` for a toolbar; the panel shows above a modal `<dialog>` as it is. Wrap in `FormField`. |
 | `Combobox` | Typeahead single choice, the WAI-ARIA 1.2 combobox (`aria-activedescendant`, a listbox focus never enters, a polite match count). `options` = `{ value, label, description?, disabled? }`. The list sits in place, so it works inside a dialog. |
 | `MultiSelect`, `TagInput` | Chips in a field, each with a "Remove X" button; Backspace in the empty box removes the last. `MultiSelect` picks from a list (listbox stays open between picks); `TagInput` takes free text (Enter / comma add, paste splits, `validate`, `max`, duplicates refused with the reason). Added and removed chips are announced. |
 | `NumberField` | An ARIA spinbutton with −/+ buttons: Up / Down step, Page Up / Down `largeStep`, Home / End to `min` / `max`; formats and parses by locale (`formatOptions`: currency, percent), clamps on blur, float-safe steps (the helper `stepValue(from, direction, size, { min, max })` is exported from `components/inputs/number-field`, not from the package index; `ValueStepper` uses it). `prefix` / `suffix` are decorative units. |
@@ -587,7 +586,7 @@ npm run check:a11y --workspace @apps/ui  # axe-core WCAG 2.2 AA, every skin × m
 The package keeps no lint, format or devDependency config of its own: oxlint, biome,
 typescript, vitest, jsdom and axe-core all hoist from the `apps/` root.
 
-`check:a11y` renders `fixture/Showcase.tsx` and scans it in headless Chrome through Stagehand,
+`check:a11y` renders `fixture/Showcase.tsx` and scans it in headless Chrome through playwright-core,
 the repo's only browser tool. It runs the same axe tags as `site/e2e`, across six passes:
 
 - enterprise, dark and light;

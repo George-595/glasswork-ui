@@ -3,35 +3,23 @@
    keyboard selection, Esc returning focus, recent commands, and an axe pass in every skin x mode.
    jsdom has no layout, so axe's colour-contrast rule is off (the token gate and the browser pass
    hold contrast). */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearMaterialMaps } from '../src/glass';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type CommandItem,
   CommandPalette,
   CommandPaletteButton,
   filterCommands,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
-  Element.prototype.scrollIntoView ??= () => {};
-});
 
 let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  clearMaterialMaps();
   localStorage.clear();
   host = document.createElement('div');
   document.body.append(host);
@@ -311,21 +299,7 @@ describe('axe: WCAG 2.2 AA structure, every skin and mode', () => {
             </main>,
           );
           await flush();
-          const results = await axe.run(document.body, {
-            runOnly: {
-              type: 'tag',
-              values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-            },
-            rules: { 'color-contrast': { enabled: false } },
-            resultTypes: ['violations'],
-          });
-          const report = results.violations
-            .map(
-              (v) =>
-                `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')} ${n.failureSummary ?? ''}`).join('\n')}`,
-            )
-            .join('\n');
-          expect(report).toBe('');
+          expect(await axeReport()).toBe('');
         });
       }
     }

@@ -279,7 +279,7 @@ const avatars = (hues: readonly string[], alpha: number) =>
      alpha is how strongly the static backdrop shows: dark pages carry more colour than light
      ones before text loses contrast (26% dark, 12% light: retuned for the graphite + azure palette).
    - shader-bg: the page colour. shader-a/b/c: chart-1/2/3 already MIXED TOWARD THE PAGE by
-     MAX_TINT, the strongest tint a shader ever paints (dark 0.45, light 0.40). The `intensity`
+     MAX_TINT, the strongest tint a shader ever paints (dark 0.4, light 0.2). The `intensity`
      prop of ShaderBackdrop / ShaderAccent is the canvas opacity (0..1) on top of that, which
      over the page colour is the same blend the old runtime mix produced at that intensity.
    - shader-scrim: the page colour at 30%, laid over the live canvas so text sitting straight

@@ -2,7 +2,7 @@
    admin Jobs page. Who may call what, what each writes to the audit log, and that maintenance
    mode shuts non-admins out of everything except the way in. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ORIGIN, startTestApp, type TestApp, VIEWER_EMAIL, VIEWER_PASSWORD } from './testing.ts';
+import { json, startTestApp, type TestApp, VIEWER_EMAIL, VIEWER_PASSWORD } from './testing.ts';
 
 let app: TestApp;
 let admin = '';
@@ -20,18 +20,7 @@ beforeEach(async () => {
   await setSettings({ 'maintenance.enabled': false });
 });
 
-const call = (method: string, path: string, cookie?: string, body?: unknown) =>
-  fetch(`${app.base}${path}`, {
-    method,
-    headers: {
-      origin: ORIGIN,
-      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-      ...(cookie ? { cookie } : {}),
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+const call: TestApp['call'] = (...args) => app.call(...args);
 const setSettings = (body: Record<string, unknown>) => call('PUT', '/api/settings', admin, body);
 
 describe('GET /api/settings', () => {

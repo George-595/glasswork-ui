@@ -1,7 +1,7 @@
 import type { Role, User } from '~/core/api';
 import type { BadgeVariant } from '~/core/ui';
 
-export const ROLES: readonly Role[] = ['admin', 'editor', 'viewer'];
+const ROLES: readonly Role[] = ['admin', 'editor', 'viewer'];
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Admin',
@@ -9,17 +9,22 @@ export const ROLE_LABEL: Record<Role, string> = {
   viewer: 'Viewer',
 };
 
-export const ROLE_HINT: Record<Role, string> = {
+const ROLE_HINT: Record<Role, string> = {
   admin: 'Manages users and settings, and sees the audit log.',
   editor: 'Works with the data. Cannot manage users.',
   viewer: 'Read-only access to the data.',
 };
 
-export const STATUS_LABEL: Record<User['status'], string> = {
-  active: 'Active',
-  invited: 'Invited',
-  suspended: 'Suspended',
-};
+/** The roles as cards: each says what it can do. */
+export const ROLE_OPTIONS = ROLES.map((r) => ({
+  value: r,
+  label: ROLE_LABEL[r],
+  description: ROLE_HINT[r],
+}));
+
+export function asRole(value: string): Role {
+  return ROLES.find((r) => r === value) ?? 'viewer';
+}
 
 /** Not signed in yet: until the first time, `lastActiveAt` is the time they were added. */
 export const neverActive = (u: User): boolean =>

@@ -1,7 +1,7 @@
 import type { Route } from '@apps/server/http';
-import { HttpError, openSse } from '@apps/server/http';
+import { openSse } from '@apps/server/http';
 import type { Services } from '../services/index.ts';
-import { sessionToken } from './auth.ts';
+import { principalOf, sessionToken } from './auth.ts';
 
 /* GET /api/events: the server-sent event stream a signed-in browser keeps open (EventSource sends
    the session cookie on a same-origin GET). The handler registers the stream with the realtime hub
@@ -14,8 +14,7 @@ export function eventsRoutes(services: Services): Route[] {
       path: '/api/events',
       auth: 'user',
       handler: async (ctx) => {
-        const user = ctx.principal;
-        if (!user) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
+        const user = principalOf(ctx);
         const token = sessionToken(ctx.req.headers.cookie);
         // From here the response is a stream: a failure can no longer become a JSON envelope.
         const sse = openSse(ctx.req, ctx.res);

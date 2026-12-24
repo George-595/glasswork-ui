@@ -386,8 +386,8 @@ method and concrete path and validates the body against its schema for that stat
   property removed under `additionalProperties: false`, an enum value removed, an output property
   removed or made optional or nullable, a type changed) and **additive** (the rest). The PR body
   pastes it. Breaking changes are allowed (one deploy ships both sides) but never silent.
-- A ratchet in the same test: `CONTRACT_OUTPUT_TODO`, the frozen list of actions with no
-  `output`. It may only shrink; a new action must declare `output`.
+- The same test fails while any action has no `output` (until T2c a shrinking list,
+  `CONTRACT_OUTPUT_TODO`, named the ones still to do).
 - On a merge conflict in a generated file: take `main`'s, then `npm run contract:update`.
 
 ## 5. How each app adopts it

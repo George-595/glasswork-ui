@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /* CellGrid (src/display/CellGrid.tsx): the ARIA grid, the one tab stop, the keys, the names, the
    read-only and disabled states, the touch width, and an axe pass in every skin x mode. */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CellGrid, type CellGridProps, cellIndex } from '../src/display';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -254,12 +254,6 @@ describe('CellGrid', () => {
   });
 });
 
-const AXE = {
-  runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-  rules: { 'color-contrast': { enabled: false } },
-  resultTypes: ['violations'],
-} as Parameters<typeof axe.run>[1];
-
 describe('axe: CellGrid, every skin x mode', () => {
   for (const skin of ['enterprise', 'glass'] as const) {
     for (const mode of ['light', 'dark'] as const) {
@@ -276,8 +270,7 @@ describe('axe: CellGrid, every skin x mode', () => {
               />
             </main>,
           );
-          const r = await axe.run(document.body, AXE);
-          expect(r.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+          expect(await axeReport()).toBe('');
         });
       }
     }

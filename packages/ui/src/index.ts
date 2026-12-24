@@ -547,7 +547,6 @@ export { useDocumentSkin } from './theme/useDocumentSkin';
 export {
   initialMode,
   initialSkin,
-  initialTheme,
   SKINS,
   type Skin,
   THEMES,

@@ -168,6 +168,20 @@ export interface DataTableSpec {
   rows: readonly (readonly ReactNode[])[];
 }
 
+/** What a chart with nothing to draw says instead. */
+export function ChartEmpty({ children = 'No data to show.' }: { children?: ReactNode }) {
+  return (
+    <p
+      className={cn(
+        'ui-chart-empty m-0 grid min-h-24 place-items-center rounded-xs border border-dashed border-border p-4 text-center text-fg-muted',
+        TEXT_SMALL,
+      )}
+    >
+      {children}
+    </p>
+  );
+}
+
 export function ChartFigure({
   title,
   description,
@@ -207,14 +221,7 @@ export function ChartFigure({
         )}
       </figcaption>
       {empty ? (
-        <p
-          className={cn(
-            'ui-chart-empty m-0 grid min-h-24 place-items-center rounded-xs border border-dashed border-border p-4 text-center text-fg-muted',
-            TEXT_SMALL,
-          )}
-        >
-          {emptyMessage}
-        </p>
+        <ChartEmpty>{emptyMessage}</ChartEmpty>
       ) : (
         <>
           {children}

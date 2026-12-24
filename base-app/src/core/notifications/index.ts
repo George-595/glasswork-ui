@@ -1,5 +1,5 @@
 export { type NotificationEntryData, toEntry } from './entry';
-export { NotificationsProvider, useNotificationCount } from './NotificationsProvider';
+export { NotificationsProvider } from './NotificationsProvider';
 export {
   isInternalLink,
   type NotificationActions,

@@ -11,8 +11,7 @@ export type NodeType =
   | 'day'
   | 'slot'
   | 'place'
-  | 'faq'
-  | 'event';
+  | 'faq';
 
 export type EdgeType =
   | 'IN_CATEGORY' // item -> category
@@ -23,8 +22,7 @@ export type EdgeType =
   | 'HAS_SLOT' // day -> slot
   | 'LOCATED_AT' // business -> place
   | 'NEAR' // place -> place
-  | 'ANSWERS' // faq -> business
-  | 'HELD_ON'; // event -> day
+  | 'ANSWERS'; // faq -> business
 
 export interface GraphNode {
   id: string;
@@ -38,12 +36,10 @@ export interface GraphEdge {
   from: string;
   to: string;
   type: EdgeType;
-  props?: Readonly<Record<string, string | number | boolean>>;
 }
 
-/** What a query touched, for the "how I found this" view and the audit log. */
+/** What a query touched, for the "Behind the answer" view. */
 export interface Trace {
-  query: string;
   nodes: string[];
   edges: GraphEdge[];
 }

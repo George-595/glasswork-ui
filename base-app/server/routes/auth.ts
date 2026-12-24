@@ -39,6 +39,13 @@ export function clientIp(ctx: RequestContext): string {
   return clientAddress(ctx.req, trustProxy);
 }
 
+/** The signed-in person. The router already refuses a signed-out caller on an `auth: 'user'` route;
+    this is the second guard, and gives a type that is never null. */
+export function principalOf(ctx: RequestContext) {
+  if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
+  return ctx.principal;
+}
+
 /* The browser's User-Agent, trimmed to the column's 300 characters. */
 export function userAgentOf(ctx: RequestContext): string | undefined {
   const ua = ctx.req.headers['user-agent'];
@@ -103,7 +110,7 @@ export function authRoutes(
         back. Open to any signed-in person, whatever role they are viewing as now: the service
         holds it to the REAL role, so a viewer can only ever send null. */
     async viewAs(ctx: RequestContext): Promise<void> {
-      if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
+      const principal = principalOf(ctx);
       const raw = await readJsonBody(ctx.req, 1024);
       const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
       if (!('role' in body) || (body.role !== null && typeof body.role !== 'string')) {
@@ -112,7 +119,7 @@ export function authRoutes(
       const user = await call(() =>
         services.auth.viewAs(
           sessionToken(ctx.req.headers.cookie),
-          ctx.principal as NonNullable<typeof ctx.principal>,
+          principal,
           body.role,
           clientIp(ctx),
         ),

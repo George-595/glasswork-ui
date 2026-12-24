@@ -31,7 +31,7 @@ import {
 import { formatRelative } from '~/core/utils';
 import { ChangeRoleDialog } from './ChangeRoleDialog';
 import { type InviteInput, InviteUserDialog } from './InviteUserDialog';
-import { neverActive, ROLE_LABEL, STATUS_BADGE, STATUS_LABEL } from './labels';
+import { neverActive, ROLE_LABEL, STATUS_BADGE } from './labels';
 
 /* The user table, built on DataTable's own toolbar: search by name or email,
    Role and Status filters with counts, chips, a column picker and CSV. Row
@@ -91,12 +91,12 @@ const COLUMNS: readonly Column<User>[] = [
     header: 'Status',
     sortable: true,
     facet: true,
-    facetLabel: (v) => STATUS_LABEL[v as User['status']] ?? v,
+    facetLabel: (v) => STATUS_BADGE[v as User['status']]?.label ?? v,
     cell: (u) => {
       const s = STATUS_BADGE[u.status];
       return <Badge variant={s.variant}>{s.label}</Badge>;
     },
-    csv: (u) => STATUS_LABEL[u.status],
+    csv: (u) => STATUS_BADGE[u.status].label,
   },
   { key: 'team', header: 'Team', hideable: true },
   {
@@ -204,7 +204,7 @@ function UserDetailSheet({ user, me, now, ...actions }: UserDetailSheetProps) {
           items={[
             { term: 'Email', detail: user.email },
             { term: 'Role', detail: ROLE_LABEL[user.role] },
-            { term: 'Status', detail: STATUS_LABEL[user.status] },
+            { term: 'Status', detail: STATUS_BADGE[user.status].label },
             { term: 'Team', detail: user.team },
             {
               term: 'Last active',

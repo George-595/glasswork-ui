@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRepositories } from './repositories/index.ts';
 import {
   ADMIN_EMAIL,
+  json,
   ORIGIN,
   startTestApp,
   type TestApp,
@@ -53,8 +54,6 @@ const put = (
   });
 const get = (path: string, cookie?: string, headers: Record<string, string> = {}) =>
   fetch(`${app.base}${path}`, { headers: { ...(cookie ? { cookie } : {}), ...headers } });
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
 
 /** Every stored blob under the uploads dir (the temp area must be empty). */
 function blobs(): string[] {

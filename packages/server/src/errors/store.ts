@@ -29,7 +29,6 @@ export const DEFAULT_ERROR_RULES: Readonly<ErrorRules> = {
   risingCount: 20,
   risingWindowMs: 3_600_000,
   repeatMs: 14_400_000,
-  writesPerSecond: 1,
   maxOpenGroups: 200,
 };
 
@@ -79,6 +78,7 @@ const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
 const STATUSES: readonly GroupStatus[] = ['open', 'resolved', 'muted'];
 const MAX_SAMPLE_SPANS = 50;
 const MAX_QUEUE = 1000;
+/** One write per fingerprint per second; extra occurrences are counted in memory. */
 const FLUSH_MS = 1000;
 const DROP_LOG_MS = 60_000;
 const KEEP_MS = 30 * 86_400_000;
@@ -181,7 +181,6 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
   const rules: ErrorRules = { ...DEFAULT_ERROR_RULES, ...o.rules };
   const release = valid(o.release, RELEASE);
   const root = o.root ?? process.cwd();
-  const flushMs = Math.max(1, Math.round(FLUSH_MS / Math.max(rules.writesPerSecond, 0.001)));
 
   /* The write. Everything that could be wrong with a value is fixed before the transaction, so
      `INSERT IGNORE` has nothing to turn into a warning. */
@@ -399,7 +398,7 @@ export function createErrorStore(o: ErrorStoreOptions): ErrorStore {
 
   const arm = (): void => {
     if (timer !== null || queue.size === 0) return;
-    timer = setTimeout(flush, flushMs);
+    timer = setTimeout(flush, FLUSH_MS);
     timer.unref?.();
   };
 

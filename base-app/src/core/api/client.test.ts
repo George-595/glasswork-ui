@@ -40,6 +40,18 @@ describe('apiGet', () => {
     expect(err).toMatchObject({ status: 502, code: 'http_error' });
   });
 
+  it('a success whose body is not JSON (a sign-in page put in the way) is an ApiError, not an empty answer', async () => {
+    stubFetch(async () => new Response('<html>Sign in to the Wi-Fi</html>', { status: 200 }));
+    const err = await apiGet('/health').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 200, code: 'bad_response' });
+  });
+
+  it('a success with no body is undefined', async () => {
+    stubFetch(async () => new Response(null, { status: 204 }));
+    await expect(apiGet('/health')).resolves.toBeUndefined();
+  });
+
   it('maps a network rejection to code network with status 0', async () => {
     stubFetch(async () => {
       throw new TypeError('Failed to fetch');

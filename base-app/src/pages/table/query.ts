@@ -1,11 +1,7 @@
-import {
-  apiPaths,
-  type Category,
-  type TransactionStatus,
-  type TransactionsQuery,
-} from '~/core/api';
+import { apiPaths, type TransactionsQuery } from '~/core/api';
 import { param, readParams, type UrlValues } from '~/core/router';
 import { DENSITIES, type SortKey } from '~/core/ui';
+import { TRANSACTION_CATEGORIES, TRANSACTION_SORT_KEYS, TRANSACTION_STATUSES } from '~/core/utils';
 import { cleanDay, rangeBounds } from './range';
 
 /* The transactions table's address and the API call it makes, with no components in them. The page
@@ -13,31 +9,16 @@ import { cleanDay, rangeBounds } from './range';
    a server render should answer ahead of the browser (`prefetch`): one definition, so the server
    asks for exactly what the page will. */
 
-export const STATUSES: readonly TransactionStatus[] = ['paid', 'pending', 'failed', 'refunded'];
-export const CATEGORIES: readonly Category[] = [
-  'Software',
-  'Hardware',
-  'Services',
-  'Travel',
-  'Office',
-];
 /** The columns the API can sort by, and so the only keys a `sort=` in the URL may carry. */
-export const SORT_KEYS: readonly string[] = [
-  'date',
-  'customer',
-  'description',
-  'category',
-  'amount',
-  'status',
-];
+const SORT_KEYS: readonly string[] = TRANSACTION_SORT_KEYS;
 
 export const SCHEMA = {
   mode: param.oneOf(['server', 'browser'] as const, 'server'),
   q: param.string(),
   from: param.string(),
   to: param.string(),
-  status: param.listOf(STATUSES),
-  category: param.listOf(CATEGORIES),
+  status: param.listOf(TRANSACTION_STATUSES),
+  category: param.listOf(TRANSACTION_CATEGORIES),
   sort: param.list(['-date']),
   page: param.number(1, { min: 1, integer: true }),
   size: param.number(25, { min: 1, max: 100, integer: true }),

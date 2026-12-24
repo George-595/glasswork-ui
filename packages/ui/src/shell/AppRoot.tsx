@@ -1,10 +1,5 @@
 import { type HTMLAttributes, useEffect } from 'react';
-import {
-  bindPowerAttribute,
-  type PowerPreference,
-  setPowerPreference,
-  startLagMonitor,
-} from '../effects/lowPower';
+import { bindPowerAttribute, type PowerPreference, setPowerPreference } from '../effects/lowPower';
 import { cn } from '../lib/cn';
 import { useSoundEnabled } from '../sound';
 
@@ -13,7 +8,7 @@ import { useSoundEnabled } from '../sound';
    never writes the class itself.
 
    It also owns the low-power signal (effects/lowPower.ts): it mirrors it on
-   <html data-power="low"> for CSS and starts the page lag monitor. `power` forces it:
+   <html data-power="low"> for CSS. `power` forces it:
    "low" for the cheap path everywhere, "normal" for the full one, "auto" (default) reads the
    device. */
 export interface AppRootProps extends HTMLAttributes<HTMLDivElement> {
@@ -33,7 +28,6 @@ export function AppRoot({ className, power = 'auto', kiosk = false, ...props }: 
   useEffect(() => {
     setPowerPreference(power);
     const unbind = bindPowerAttribute();
-    startLagMonitor();
     return () => {
       unbind();
       setPowerPreference('auto');

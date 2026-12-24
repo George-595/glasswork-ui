@@ -21,12 +21,11 @@
 // the composited-frame count (a trace of DrawFrame events) is the signal, not milliseconds of
 // GPU time. Exits 1 on any miss. BASE_URL points it at another server. The browser is
 // scripts/browser.mjs (playwright-core).
-import { fullChrome, localBrowser, Stagehand } from './browser.mjs';
+import { fullChrome, localBrowser } from './browser.mjs';
 
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:5173').replace(/\/+$/, '');
 const EMAIL = process.env.A11Y_EMAIL ?? 'admin@example.test';
 const PASSWORD = process.env.A11Y_PASSWORD ?? 'adminpassword';
-const CDP_PORT = Number(process.env.PERF_CDP_PORT ?? 9341);
 const CPU_RATE = Number(process.env.PERF_CPU_RATE ?? 4);
 const MAX_BACKDROP_FILTERS = Number(process.env.PERF_MAX_BACKDROP_FILTERS ?? 3);
 const MAX_THEME_LOAF_MS = Number(process.env.PERF_MAX_THEME_LOAF_MS ?? 300);
@@ -35,67 +34,22 @@ const SETTLE_MS = 6000;
 const IDLE_MS = 2500;
 const ROUTES = ['/', '/table'];
 
-/** A minimal CDP client over the browser's debugging port (Stagehand has no raw CDP call). */
-async function cdpClient(port) {
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  const target = targets.find((t) => t.type === 'page');
-  if (!target) throw new Error('no page target on the debugging port');
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = () => reject(new Error('could not open the CDP socket'));
-  });
-  let id = 0;
-  const waiting = new Map();
-  const listeners = new Set();
-  ws.onmessage = (message) => {
-    const data = JSON.parse(message.data);
-    if (data.id && waiting.has(data.id)) {
-      const { resolve, reject } = waiting.get(data.id);
-      waiting.delete(data.id);
-      if (data.error) reject(new Error(`${data.error.message}`));
-      else resolve(data.result);
-    } else if (data.method) for (const fn of listeners) fn(data);
-  };
-  return {
-    send: (method, params = {}) =>
-      new Promise((resolve, reject) => {
-        const n = ++id;
-        waiting.set(n, { resolve, reject });
-        ws.send(JSON.stringify({ id: n, method, params }));
-      }),
-    on: (fn) => listeners.add(fn),
-    off: (fn) => listeners.delete(fn),
-    close: () => ws.close(),
-  };
-}
-
 /** Count the frames the compositor drew while `run` executes. */
 async function compositedFrames(cdp, run) {
   let frames = 0;
-  const onEvent = (data) => {
-    if (data.method === 'Tracing.dataCollected') {
-      for (const e of data.params.value) if (e.name === 'DrawFrame') frames++;
-    }
+  const onData = ({ value }) => {
+    for (const e of value) if (e.name === 'DrawFrame') frames++;
   };
-  cdp.on(onEvent);
+  cdp.on('Tracing.dataCollected', onData);
   await cdp.send('Tracing.start', {
     categories: 'devtools.timeline,disabled-by-default-devtools.timeline.frame',
     transferMode: 'ReportEvents',
   });
   await run();
-  const done = new Promise((resolve) => {
-    const fn = (data) => {
-      if (data.method === 'Tracing.tracingComplete') {
-        cdp.off(fn);
-        resolve();
-      }
-    };
-    cdp.on(fn);
-  });
+  const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
   await cdp.send('Tracing.end');
   await done;
-  cdp.off(onEvent);
+  cdp.off('Tracing.dataCollected', onData);
   return frames;
 }
 
@@ -175,25 +129,14 @@ function check(route, name, value, ok, limit) {
 const exe = fullChrome();
 const browser = await localBrowser.launch({
   headless: true,
-  port: CDP_PORT,
   ...(exe ? { executablePath: exe } : {}),
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 3,
   hasTouch: true,
 });
-const sh = await Stagehand.create({
-  browser,
-  model: {
-    generate: async () => {
-      throw new Error('no model in perf-glass');
-    },
-  },
-  logging: { level: 'off', format: 'json' },
-});
-let cdp;
 try {
-  const tab = (await sh.browser.context.pages())[0] ?? (await sh.browser.context.newPage());
-  cdp = await cdpClient(CDP_PORT);
+  const tab = await browser.context.newPage();
+  const cdp = await browser.context.newCDPSession(tab);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE });
 
@@ -205,7 +148,7 @@ try {
   }).then((r) => r.status)`);
   if (status !== 200) throw new Error(`sign-in failed: HTTP ${status}`);
   await tab.evaluate(
-    `localStorage.setItem('ui-skin', 'glass'); localStorage.setItem('ui-theme', 'light'); document.cookie = 'ui-theme=light.glass.tide.light; Path=/'; localStorage.removeItem('ui:lowpower:lag'); localStorage.removeItem('ui:seaglass:verdict');`,
+    `localStorage.setItem('ui-skin', 'glass'); localStorage.setItem('ui-theme', 'light'); document.cookie = 'ui-theme=light.glass.tide.light; Path=/'; localStorage.removeItem('ui:seaglass:verdict');`,
   );
 
   for (const route of ROUTES) {
@@ -262,9 +205,7 @@ try {
     );
   }
 } finally {
-  cdp?.close();
-  await sh.close().catch(() => {});
-  await browser.close?.().catch?.(() => {});
+  await browser.close().catch(() => {});
 }
 
 console.log(`glass performance on a 390x844 touch phone, DPR 3, CPU x${CPU_RATE}\n`);

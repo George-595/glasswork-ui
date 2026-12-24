@@ -35,10 +35,10 @@ import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tarballUrl } from './kit-bump.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASES = join(ROOT, 'releases');
-export const RAW = 'https://raw.githubusercontent.com/George-595/glasswork-ui/main/releases';
 const PACKAGES = { colors: 'packages/colors', ui: 'packages/ui', server: 'packages/server' };
 /** Packages whose every entry also ships as plain JS in node/, for Node to run from node_modules. */
 const NODE_BUILT = new Set(['colors', 'server']);
@@ -57,7 +57,7 @@ const SKIP = new Set(['node_modules', 'dist', '.turbo', '.vite', 'coverage']);
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 export const tarball = (name, version) => `apps-${name}-${version}.tgz`;
-export const url = (name, version) => `${RAW}/${tarball(name, version)}`;
+export { tarballUrl as url };
 
 function walk(dir, out = [], rel = '') {
   for (const name of readdirSync(dir)) {
@@ -79,7 +79,7 @@ export function releaseManifest(pkg, version) {
   out.license = 'SEE LICENSE IN LICENSE.md';
   out.repository = { type: 'git', url: 'git+https://github.com/George-595/glasswork-ui.git' };
   if (out.dependencies?.['@apps/colors'])
-    out.dependencies = { ...out.dependencies, '@apps/colors': url('colors', version) };
+    out.dependencies = { ...out.dependencies, '@apps/colors': tarballUrl('colors', version) };
   return out;
 }
 
@@ -327,7 +327,7 @@ function main() {
   if (check) console.log(`Kit release check passed: releases/ holds ${version}, unchanged.`);
   else
     console.log(
-      `\nIn an app's package.json:\n  "@apps/colors": "${url('colors', version)}",\n  "@apps/server": "${url('server', version)}",\n  "@apps/ui": "${url('ui', version)}"`,
+      `\nIn an app's package.json:\n  "@apps/colors": "${tarballUrl('colors', version)}",\n  "@apps/server": "${tarballUrl('server', version)}",\n  "@apps/ui": "${tarballUrl('ui', version)}"`,
     );
 }
 

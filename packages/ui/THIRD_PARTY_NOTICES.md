@@ -2,37 +2,18 @@
 
 @apps/ui ships code ported from the upstream works below, each under its own licence.
 
-## Liquid Glass — the glass skin's material and its refraction
+## Liquid Glass — the glass skin's material
 
 Source: Glass HQ's Liquid Glass (https://github.com/Glass-HQ/liquid-glass), commit
 `9f5bfc7daa7be5d20a41b94d841b8f065de655fc`, MIT (text below).
 
-`src/glass/` ports its refraction to TypeScript. The ported files are:
-
 | Ours | Ported from upstream `packages/liquid-glass/src/` |
 |---|---|
-| `src/glass/png.ts` | `dom/png.ts`: the PNG writer (CRC, Adler, stored or `CompressionStream` deflate, Sub filter, base64) |
-| `src/glass/optics.ts` | `core/materials.ts` (the regular material's numbers), `core/optics.ts` (`edgeDisplacement`), `gpu/geometry.ts` (`mapScale`), `gpu/maps.wgsl` (`fs_main`: the displacement field and the specular rim, highlight and side shade), and the tone table from `dom/material-graph.ts` |
-| `src/glass/LiquidGlass.tsx` | the filter graph of `dom/lens-layers.ts` and `dom/material-graph.ts` (`frostMarkup`, `toneMarkup`, both regular and clear): field `feImage`, frost, `feDisplacementMap`, tone, coverage |
 | `src/glass/environment.ts` | `dom/engine.ts` (`isWebKit`, the Gecko test) |
-| `src/glass/maps.ts` | the caching idea of `dom/maps.ts` (a promise per geometry, settled maps read synchronously, oldest evicted) |
+| `src/styles/glass.css` | upstream's regular material in plain CSS: the blur, the light and dark fill opacities, the tone lift, the specular rim and the `currentColor` 8% control highlight |
 
-Changes from upstream:
-
-- The maps are drawn on the CPU, not by its WebGPU shader through `vgpu`, so no dependency
-  is added.
-- The outline is the circular rounded rectangle that CSS `border-radius` clips to, not a
-  Lisse squircle.
-- The filter is applied as an SVG `backdrop-filter` on the element itself, not upstream's
-  scene and lens layers.
-- The surface fill comes from our tokens, and a third map (`body`) thins that fill only
-  across the rim band.
-
-Not ported: the WebGPU renderer, the IndexedDB map store, the worker encoder, morphing,
-springs, progressive blur and the Gecko/WebKit lens-layer paths. On those engines the CSS
-material in `src/styles/glass.css` is drawn instead. That file reproduces upstream's regular
-material in plain CSS: the blur, the light and dark fill opacities, the tone lift, the
-specular rim and the `currentColor` 8% control highlight.
+The refraction is drawn by the kit's glass engine (`src/glass/engine/`); the earlier port of
+upstream's refraction has been removed.
 
 ```
 MIT License

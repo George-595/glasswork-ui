@@ -5,9 +5,9 @@ import type { Infer } from '@apps/server/schema';
 import type { AgentAvailabilityResponse, LlmStreamError } from '../../shared/api.ts';
 import { DEMO_AI_MESSAGE, DEMO_LOGIN } from '../config/env.ts';
 import { LlmError, ServiceError, type Services } from '../services/index.ts';
-import { clientIp } from './auth.ts';
+import { clientIp, principalOf } from './auth.ts';
 import { toHttp } from './errors.ts';
-import { admit, toStreamError } from './llm.ts';
+import { admit, toHttpError, toStreamError } from './llm.ts';
 
 /* The assistant over HTTP (services/agent.ts wires @apps/server/assistant, which does the work).
 
@@ -60,11 +60,6 @@ const RUN_BODY = {
   },
   additionalProperties: false,
 } as const;
-
-function principalOf(ctx: RequestContext) {
-  if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
-  return ctx.principal;
-}
 
 function streamHandler(services: Services, gate?: RequestGate) {
   return async (ctx: RequestContext & { body: Infer<typeof RUN_BODY> }): Promise<void> => {
@@ -120,11 +115,9 @@ function streamHandler(services: Services, gate?: RequestGate) {
 
 /* Before the stream opened, a model failure (no key, say) is still a JSON answer. */
 function errOf(err: unknown): unknown {
-  if (!(err instanceof LlmError)) return err;
-  const safe = toStreamError(err, '');
-  const status =
-    { llm_not_configured: 503, aborted: 499, refusal: 422, timeout: 504 }[safe.code] ?? 502;
-  return new HttpError(status, safe.code, safe.message);
+  const http = toHttpError(err);
+  if (!(err instanceof LlmError && http instanceof HttpError)) return err;
+  return new HttpError(http.status, http.code, toStreamError(err, '').message);
 }
 
 export function agentRoutes(

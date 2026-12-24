@@ -50,10 +50,10 @@ import type { DbClient, DbExecutor } from './types.ts';
    no set for and ids that sort after a known set's last migration (a newer deployment migrated).
    It applies what is pending, leaves those rows alone and reports them through `warn`.
 
-   `verifySchema` is the read-only boot check of a deployed function. It is more forgiving in
-   exactly one way: an applied id that sorts AFTER the code's last migration is allowed, because
-   a newer deployment migrated the database and this one (still serving until promotion, or
-   after an Instant Rollback) must keep working. That is why, from 007 on, every migration
+   `verifySchema` is the read-only boot check of a deployed function. An applied id
+   that sorts AFTER the code's last migration is allowed there too, because a newer deployment
+   migrated the database and this one (still serving until promotion, or after an Instant
+   Rollback) must keep working. That is why, from 007 on, every migration
    must be backward-compatible with the previous release (migrations/README.md).
    Returns the ids applied. */
 
@@ -252,15 +252,13 @@ async function readApplied(exec: DbExecutor): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.id, r.checksum]));
 }
 
-/** Refuses a history that disagrees with the code, one namespace at a time. `allowNewer` lets
-    applied ids that sort after a namespace's last migration through, and rows of a namespace this
-    code does not know (a newer deployment migrated: verifySchema and migrate both); it returns
-    their ledger ids. */
+/** Refuses a history that disagrees with the code, one namespace at a time. Applied
+    ids that sort after a namespace's last migration, and rows of a namespace this code does not
+    know, are let through (a newer deployment migrated); it returns their ledger ids. */
 function checkHistory(
   done: Map<string, string>,
   sets: readonly IndexedSet[],
   driver: DbClient['driver'],
-  allowNewer: boolean,
 ): string[] {
   const newer: string[] = [];
   const known = new Map(sets.map((s) => [s.namespace, s]));
@@ -271,7 +269,7 @@ function checkHistory(
       const key = ledgerId(namespace, id);
       const m = set?.byId.get(id);
       if (!m) {
-        if (allowNewer && (set === undefined || (lastInCode !== undefined && id > lastInCode))) {
+        if (set === undefined || (lastInCode !== undefined && id > lastInCode)) {
           newer.push(key);
           continue;
         }
@@ -337,7 +335,7 @@ export async function migrate(
       );
 
       const done = await readApplied(tx);
-      const newer = checkHistory(done, sets, db.driver, true);
+      const newer = checkHistory(done, sets, db.driver);
       const doneBy = byNamespace(done);
       for (const set of sets) {
         const rows = doneBy.get(set.namespace) ?? new Map<string, string>();
@@ -434,7 +432,7 @@ export async function verifySchema(
     if (isMissingTable(err)) throw new SchemaBehindError(all);
     throw err;
   }
-  const newer = checkHistory(done, sets, db.driver, true);
+  const newer = checkHistory(done, sets, db.driver);
   const pending = all.filter((key) => !done.has(key));
   if (pending.length > 0) throw new SchemaBehindError(pending);
   if (newer.length > 0) {

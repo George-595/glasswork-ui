@@ -1,11 +1,4 @@
-import {
-  type AssistantSink,
-  createAssistant,
-  DEFAULT_LIMITS,
-  titleFrom,
-  toDisplay,
-  toLlmHistory,
-} from '@apps/server/assistant';
+import { type AssistantSink, createAssistant } from '@apps/server/assistant';
 import type { DbClient } from '@apps/server/db';
 import type { ErrorStore } from '@apps/server/errors';
 import type { Principal, RequestGate } from '@apps/server/http';
@@ -25,7 +18,7 @@ import { ServiceError } from './errors.ts';
 
 /* The agent, as this app wires it. The loop itself (saving the message, calling the model with
    the person's tools, gating and running each call through `dispatch`, approvals for `confirm`
-   actions, `MAX_STEPS` model calls, saved chats, `toDisplay`) is `@apps/server/assistant`,
+   actions, a set number of model calls, saved chats, `toDisplay`) is `@apps/server/assistant`,
    shared by every app (docs/ASSISTANT-AND-FILES.md). What stays here is this app's part of it:
 
      - the store: `repositories/agent.ts` over the agent_* tables;
@@ -36,11 +29,6 @@ import { ServiceError } from './errors.ts';
 
    One run is one request from the page (routes/agent.ts); GET /api/agent/conversations/:id
    derives the page's view with `toDisplay`. */
-
-export const MAX_STEPS = DEFAULT_LIMITS.maxSteps;
-export { titleFrom, toDisplay, toLlmHistory };
-
-export type AgentSink = AssistantSink;
 
 export interface AgentRunInput {
   conversationId?: string;
@@ -106,7 +94,7 @@ export function createAgentService(deps: {
     run: (
       user: SessionUser,
       input: AgentRunInput,
-      sink: AgentSink,
+      sink: AssistantSink,
       opts: { ip: string; signal?: AbortSignal; gate?: RequestGate },
     ): Promise<void> => assistant.run(user, input, sink, opts),
   };

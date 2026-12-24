@@ -29,14 +29,15 @@ import {
   globRegex,
   joinPosix,
   listFiles,
-  scanFile,
   tokenize,
 } from './import-graph.mjs';
 import {
   applyBaseline,
   baselineCommitted,
   baselineRefs,
+  countsOf,
   grownSinceHead,
+  listedIn,
   readBaseline,
   shrunk,
   writeBaseline,
@@ -300,7 +301,7 @@ export function loadConfig(configPath, { repoRoot = process.cwd() } = {}) {
   }
   const statik = rooted(cfg.manifests).split('*')[0];
   const modulesDir = norm(statik);
-  model.modulesDir = modulesDir === '' ? '' : modulesDir;
+  model.modulesDir = modulesDir;
   model.scope = modulesDir === '' ? rootDir : norm(dirname(modulesDir));
 
   // config classes
@@ -459,9 +460,11 @@ export function aiLists(model) {
     const c = classify(model, f).cls;
     return c !== 'tests' && c !== 'testing' && c !== 'ignore';
   };
-  const lists = (m, where) => {
-    const out = { safe: [], model: [] };
-    for (const key of ['safe', 'model']) {
+  for (const m of model.modules.values()) {
+    for (const [key, set] of [
+      ['safe', safe],
+      ['model', mod],
+    ]) {
       // a manifest without its lists is reported by R0, and has nothing to list here
       const globs = m.m.ai?.[key];
       for (const g of Array.isArray(globs) ? globs : []) {
@@ -476,15 +479,10 @@ export function aiLists(model) {
               ? c.cls === 'infra' && test(f)
               : c.cls === 'module' && test(innerPath(m, f) ?? '\0')
           )
-            out[key].push(f);
+            set.add(f);
         }
       }
     }
-    return where === 'safe' ? out.safe : out.model;
-  };
-  for (const m of model.modules.values()) {
-    for (const f of lists(m, 'safe')) safe.add(f);
-    for (const f of lists(m, 'model')) mod.add(f);
   }
   const ai = model.cfg.ai;
   if (ai) {
@@ -636,6 +634,13 @@ export function runRules(model) {
   }
 
   // --- the graph and its edges
+  const kernelImports = (e) =>
+    add(
+      'R6',
+      e.from,
+      e.line,
+      `The kernel and below import no module. Move ${q(e.to)} into the kernel (or lib), or keep this code in a module.`,
+    );
   const uses = new Map(); // "M>N" -> count of non-test imports
   let crossModule = 0;
   const hostedRoots = graph.files.filter(model.hostedRoots);
@@ -690,13 +695,7 @@ export function runRules(model) {
             e.line,
             `${q(e.to)} is private to module ${q(N)}. Import it from ${q(entryOf(N))} (add a named export there if it is missing), or move this code into composition.`,
           );
-      } else if (cf.cls === 'shared' || cf.cls === 'below')
-        add(
-          'R6',
-          e.from,
-          e.line,
-          `The kernel and below import no module. Move ${q(e.to)} into the kernel (or lib), or keep this code in a module.`,
-        );
+      } else if (cf.cls === 'shared' || cf.cls === 'below') kernelImports(e);
     } else if (ct.cls === 'infra') {
       const N = ct.module;
       if (M === N) continue;
@@ -711,13 +710,7 @@ export function runRules(model) {
           e.line,
           `${q(e.to)} is ${q(N)}'s adapter: import what you need from ${q(entryOf(N))} (export it there), or have composition pass it in.`,
         );
-      } else if (cf.cls === 'shared' || cf.cls === 'below')
-        add(
-          'R6',
-          e.from,
-          e.line,
-          `The kernel and below import no module. Move ${q(e.to)} into the kernel (or lib), or keep this code in a module.`,
-        );
+      } else if (cf.cls === 'shared' || cf.cls === 'below') kernelImports(e);
     } else if (ct.cls === 'open') {
       if (M !== null)
         add(
@@ -726,13 +719,7 @@ export function runRules(model) {
           e.line,
           `Modules never import composition (${q(e.to)}): take the value as an argument of create<Name>Module, or move the type to the kernel.`,
         );
-      else if (cf.cls === 'shared' || cf.cls === 'below')
-        add(
-          'R6',
-          e.from,
-          e.line,
-          `The kernel and below import no module. Move ${q(e.to)} into the kernel (or lib), or keep this code in a module.`,
-        );
+      else if (cf.cls === 'shared' || cf.cls === 'below') kernelImports(e);
     }
   }
 
@@ -910,8 +897,6 @@ export function runRules(model) {
     reach(m.file, 'infra', m.m.infra ?? [], all);
     for (const key of ['ui', 'lib'])
       for (const g of m.m[key] ?? []) {
-        const both = [g, model.rooted(g)];
-        for (const alt of both.flatMap(expandBraces)) void alt;
         const hit = expandBraces(g).every((alt) => {
           const a = globMatcher(alt);
           const b = globMatcher(model.rooted(alt));
@@ -1432,12 +1417,7 @@ export function run(argv, { cwd = process.cwd() } = {}) {
           `${baselineFile} exists: it only shrinks (use --shrink). --init-baseline writes the first one.`,
         ],
       };
-    const counts = {};
-    for (const f of baselinable) {
-      counts[f.rule] ??= {};
-      counts[f.rule][f.file] = (counts[f.rule][f.file] ?? 0) + 1;
-    }
-    writeBaseline(repo, counts, baselineFile);
+    writeBaseline(repo, countsOf(baselinable), baselineFile);
     out.push(
       `${baselineFile} written: ${baselinable.length} finding(s) listed. It only shrinks from here.`,
     );
@@ -1498,11 +1478,7 @@ export function run(argv, { cwd = process.cwd() } = {}) {
   }
   if (mapProblem) problems.push(mapProblem);
 
-  const listedNow = Object.values(baseline).reduce(
-    (n, files) => n + Object.values(files).reduce((a, b) => a + b, 0),
-    0,
-  );
-  const summary = `modules: ${stats.modules} · files ${fmt(stats.files)} · cross-module edges ${fmt(stats.edges)} · late ports ${stats.late} · fresh ${fresh.length + zero.length} · baseline ${fmt(listedNow)} → ${fmt(baselinable.length)} · tables ${stats.tables.owned}/${stats.tables.total} owned`;
+  const summary = `modules: ${stats.modules} · files ${fmt(stats.files)} · cross-module edges ${fmt(stats.edges)} · late ports ${stats.late} · fresh ${fresh.length + zero.length} · baseline ${fmt(listedIn(baseline))} → ${fmt(baselinable.length)} · tables ${stats.tables.owned}/${stats.tables.total} owned`;
   out.push(summary);
   if (problems.length) {
     err.push(...problems, `modules: ${problems.length} problem(s)`);
@@ -1520,5 +1496,3 @@ function main() {
 
 if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url)
   main();
-
-export { scanFile };

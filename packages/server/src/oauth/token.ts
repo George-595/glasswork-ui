@@ -41,6 +41,25 @@ const invalidGrant = (): HttpAnswer =>
 export const limitKey = (...parts: string[]): string =>
   `o${sha256Hex(parts.join('|')).slice(0, 35)}`;
 
+/** The limit the token and revoke endpoints share: the 429 answer, or null to go on. Counted by
+    address alone as well, so a caller cannot dodge it by varying `client_id`. */
+export async function tooMany(
+  core: OAuthCore,
+  clientId: string,
+  address: string,
+): Promise<HttpAnswer | null> {
+  if (
+    (await core.hit(limitKey('token-address', address), TOKEN_LIMIT_PER_ADDRESS)) &&
+    (await core.hit(limitKey('token', clientId, address), TOKEN_LIMIT_PER_CLIENT))
+  )
+    return null;
+  return json(
+    429,
+    { error: 'temporarily_unavailable', error_description: 'Too many requests. Wait a minute.' },
+    { ...NO_CACHE, 'retry-after': '60' },
+  );
+}
+
 export function createToken(core: OAuthCore) {
   const { db, urls } = core;
 
@@ -218,20 +237,8 @@ export function createToken(core: OAuthCore) {
   return {
     async handle(form: URLSearchParams, address: string): Promise<HttpAnswer> {
       const clientId = form.get('client_id') ?? '';
-      // by address alone as well, so a caller cannot dodge the limit by varying `client_id`
-      if (
-        !(await core.hit(limitKey('token-address', address), TOKEN_LIMIT_PER_ADDRESS)) ||
-        !(await core.hit(limitKey('token', clientId, address), TOKEN_LIMIT_PER_CLIENT))
-      ) {
-        return json(
-          429,
-          {
-            error: 'temporarily_unavailable',
-            error_description: 'Too many requests. Wait a minute.',
-          },
-          { ...NO_CACHE, 'retry-after': '60' },
-        );
-      }
+      const limited = await tooMany(core, clientId, address);
+      if (limited) return limited;
       for (const k of SINGLE) {
         if (form.getAll(k).length > 1)
           return oauthError(400, 'invalid_request', `${k} was sent twice.`);

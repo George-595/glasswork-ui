@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
+import { useBoil } from '../effects/useBoil';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { cn } from '../lib/cn';
 
@@ -27,15 +28,13 @@ export interface SketchMarkProps {
   className?: string;
 }
 
-const TAKES = 3;
-const BOIL_MS = 190;
 const DRAW_MS = 900;
 
 export function SketchMark({ strokes, accent, size = 20, className }: SketchMarkProps) {
   const reduced = useReducedMotion();
   const filter = `sketch-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [drawn, setDrawn] = useState(false);
-  const [take, setTake] = useState(0);
+  const take = useBoil(!reduced, 190);
 
   // The pen draws it in two frames after a blank has painted: once on mount, again on hover.
   const penDown = useCallback(
@@ -52,14 +51,6 @@ export function SketchMark({ strokes, accent, size = 20, className }: SketchMark
     const id = penDown();
     return () => window.cancelAnimationFrame(id);
   }, [reduced, penDown]);
-
-  useEffect(() => {
-    if (reduced) return;
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') setTake((t) => (t + 1) % TAKES);
-    }, BOIL_MS);
-    return () => window.clearInterval(id);
-  }, [reduced]);
 
   const still = reduced || drawn;
   return (

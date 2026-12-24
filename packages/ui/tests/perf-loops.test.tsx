@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
 /* The loops and caps behind "glass mode is laggy": the sea
-   glass engine stops asking for frames when nothing moves and caps its canvas, the material
-   maps are shared across sizes and themes. jsdom has no GPU: WebGL is a recording proxy. */
+   glass engine stops asking for frames when nothing moves and caps its canvas. jsdom has no GPU: WebGL is a recording proxy. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearMaterialMaps, renderMaterialPixels } from '../src/glass';
-import { bucketGeometry, getMaterialMaps, peekMaterialMaps } from '../src/glass/maps';
-import { renderFieldPixels, renderRimPixels } from '../src/glass/optics';
 import { MAX_DPR, MAX_DPR_COARSE, PIXEL_BUDGET, SeaGlassEngine } from '../src/seaglass/engine';
 import { PROBE_MS } from '../src/seaglass/perf';
 
@@ -137,52 +133,5 @@ describe('the sea glass engine loop', () => {
     const wide = make('still', [1600, 1000]);
     expect(wide.canvas.width * wide.canvas.height).toBeLessThanOrEqual(PIXEL_BUDGET * 1.01);
     wide.engine.destroy();
-  });
-});
-
-/* ---- the material maps ---- */
-
-describe('material maps', () => {
-  beforeEach(() => clearMaterialMaps());
-  const g = {
-    width: 301,
-    height: 130,
-    radius: 14,
-    dpr: 1,
-    appearance: 'light' as const,
-    band: 14,
-    rimFill: 0.65,
-  };
-
-  it('buckets big sizes to 8px and leaves small controls exact', () => {
-    expect(bucketGeometry(g)).toMatchObject({ width: 304, height: 136 });
-    expect(bucketGeometry({ ...g, width: 95, height: 40 })).toMatchObject({
-      width: 95,
-      height: 40,
-    });
-    // two cards a few pixels apart share their maps
-    expect(bucketGeometry({ ...g, width: 299 }).width).toBe(bucketGeometry(g).width);
-  });
-
-  it('the field does not depend on the theme and is half the pixels of a full map', () => {
-    const light = renderFieldPixels(g);
-    const dark = renderFieldPixels({ ...g, appearance: 'dark' });
-    expect(Buffer.from(light.field).equals(Buffer.from(dark.field))).toBe(true);
-    const full = renderMaterialPixels(g);
-    expect(light.columns * light.rows).toBeLessThan((full.columns * full.rows) / 3);
-    // the rim planes do depend on it
-    const rimLight = renderRimPixels(g);
-    const rimDark = renderRimPixels({ ...g, appearance: 'dark' });
-    expect(Buffer.from(rimLight.highlight).equals(Buffer.from(rimDark.highlight))).toBe(false);
-  });
-
-  it('serves the same maps again from the cache, and a theme switch reuses the field', async () => {
-    expect(peekMaterialMaps(g)).toBeUndefined();
-    const light = await getMaterialMaps(g);
-    expect(peekMaterialMaps(g)).toBe(light);
-    expect(light.field).toMatch(/^data:image\/png;base64,/);
-    const dark = await getMaterialMaps({ ...g, appearance: 'dark' });
-    expect(dark.field).toBe(light.field);
-    expect(dark.highlight).not.toBe(light.highlight);
   });
 });

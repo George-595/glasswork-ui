@@ -47,14 +47,7 @@ export function parseCssColor(input: string): Rgb | null {
     (for canvas 2D, which cannot read `var()`). Falls back to `currentColor`
     of the host. */
 export function computedColor(value: string, host: Element): string {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return value;
-  const probe = document.createElement('span');
-  probe.style.display = 'none';
-  probe.style.color = value;
-  host.append(probe);
-  const computed = getComputedStyle(probe).color;
-  probe.remove();
-  return computed || getComputedStyle(host).color;
+  return computedColors([value], host)[0] ?? value;
 }
 
 /** `computedColor` for several at once: all the probes go in before any is read, so the styles
