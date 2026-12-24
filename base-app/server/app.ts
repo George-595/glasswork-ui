@@ -10,6 +10,7 @@ import {
   createSsrHandler,
   createStaticHandler,
   distSource,
+  preloadAfterFirstReply,
   type SsrSource,
   startViteDev,
   type ViteDev,
@@ -263,6 +264,8 @@ export async function createApp(
       : {}),
   });
   if (ssr === 'dev') dev = await startViteDev(server, appRoot);
+  // a host that sleeps when idle: the first page after a start does not wait for the render's code
+  if (ssr === 'dist' && source) preloadAfterFirstReply(server, source);
 
   return { env, log, db, services, server, dev };
 }

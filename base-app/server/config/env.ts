@@ -256,7 +256,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
     },
     mail: mailConfig(production, read),
     jobs: {
-      pollMs: wholeNumber('JOBS_POLL_MS', read('JOBS_POLL_MS'), 1_000, 50, 3_600_000),
+      pollMs: wholeNumber('JOBS_POLL_MS', read('JOBS_POLL_MS'), 10_000, 50, 3_600_000),
       concurrency: wholeNumber('JOBS_CONCURRENCY', read('JOBS_CONCURRENCY'), 4, 1, 64),
       shutdownGraceMs: wholeNumber(
         'JOBS_SHUTDOWN_GRACE_MS',
