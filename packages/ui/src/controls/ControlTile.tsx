@@ -5,7 +5,7 @@ import { IconCircle } from '../components/icon-circle';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { playSound } from '../sound';
-import { StatusDot, type StatusTone } from './StatusDot';
+import { StatusDot } from './StatusDot';
 
 /* ControlTile — the tile a dashboard is made of: one card that is a toggle, an opener or a
    readout, with an optional corner button.
@@ -71,13 +71,6 @@ const DEFAULT_STATE_TEXT: Record<ControlTileState, string> = {
   pending: 'Working on it…',
   failed: "Couldn't do that",
   unavailable: 'Not available',
-};
-const DOT: Record<ControlTileTone, StatusTone> = {
-  neutral: 'neutral',
-  active: 'active',
-  success: 'success',
-  warning: 'warning',
-  danger: 'danger',
 };
 const STRETCH =
   'after:absolute after:inset-0 after:rounded-[inherit] after:content-[""] focus-visible:outline-none focus-visible:after:[box-shadow:var(--ring)]';
@@ -259,7 +252,7 @@ export function ControlTile({
       </div>
       {target}
       <p id={statusId} className="m-0 font-sans text-[13px] leading-tight">
-        <StatusDot tone={DOT[tone]} label={status} size="sm" />
+        <StatusDot tone={tone} label={status} size="sm" />
       </p>
       {hasState && <StateLine id={stateId} state={state} words={words} />}
       <span role="status" className="sr-only">

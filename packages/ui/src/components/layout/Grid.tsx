@@ -1,7 +1,7 @@
 import { type CSSProperties, createElement, type HTMLAttributes, type Ref } from 'react';
 import { cn } from '../../lib/cn';
 import { COLS, GAP, ROW_SPAN, SPAN } from './classes';
-import { type Responsive, responsive, type Space } from './responsive';
+import { ALIGN, type Responsive, responsive, type Space } from './responsive';
 import type { LayoutTag } from './Stack';
 
 /* Grid — equal tracks. `cols` is a number or one per breakpoint ({ base: 1, md: 2, xl: 4 });
@@ -19,13 +19,6 @@ export interface GridProps extends HTMLAttributes<HTMLElement> {
   as?: LayoutTag;
   ref?: Ref<HTMLElement>;
 }
-
-const ALIGN_ITEMS = {
-  start: 'items-start',
-  center: 'items-center',
-  end: 'items-end',
-  stretch: 'items-stretch',
-} as const;
 
 export function Grid({
   cols = 1,
@@ -47,7 +40,7 @@ export function Grid({
       'ui-grid grid min-w-0 *:min-w-0',
       !fit && responsive(cols, COLS),
       responsive(gap, GAP),
-      align && ALIGN_ITEMS[align],
+      align && ALIGN[align],
       className,
     ),
   });

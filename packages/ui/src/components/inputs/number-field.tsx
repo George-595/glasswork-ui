@@ -12,7 +12,6 @@ import {
 import { Icon } from '../../icons/Icon';
 import { cn } from '../../lib/cn';
 import { useMergedRef } from '../useMergedRef';
-import { Glyph } from './glyph';
 import { shell } from './shell';
 
 /* NumberField — a number with a unit, steppers and the locale's own format.
@@ -71,11 +70,7 @@ export function stepValue(
   limits: { min?: number; max?: number } = {},
 ): number {
   const next = from + direction * size;
-  const clamped = Math.min(
-    limits.max ?? Number.POSITIVE_INFINITY,
-    Math.max(limits.min ?? Number.NEGATIVE_INFINITY, next),
-  );
-  return round(clamped, Math.max(decimalsOf(size), decimalsOf(from)));
+  return round(clampTo(next, limits.min, limits.max), Math.max(decimalsOf(size), decimalsOf(from)));
 }
 
 const within = (n: number, min?: number, max?: number) =>
@@ -152,7 +147,7 @@ function StepButton({
         'aria-disabled:cursor-not-allowed aria-disabled:text-disabled-fg aria-disabled:hover:bg-transparent',
       )}
     >
-      {direction === 1 ? <Icon name="plus" size={14} /> : <Glyph name="minus" size={14} />}
+      {direction === 1 ? <Icon name="plus" size={14} /> : <Icon name="minus" size={14} />}
     </button>
   );
 }

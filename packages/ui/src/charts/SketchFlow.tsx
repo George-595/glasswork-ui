@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { TAKES, useBoil } from '../effects/useBoil';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { cn } from '../lib/cn';
 import { seedOf, sketchCurve, sketchRect } from '../lib/sketch';
@@ -32,8 +33,6 @@ export interface SketchFlowProps {
   className?: string;
 }
 
-const TAKES = 3;
-const BOIL_MS = 170;
 const LAYER_MS = 650;
 const DRAW_MS = 750;
 /* Words at full size everywhere: 14px labels, 12px details, 12px arrow labels. On a phone the
@@ -145,7 +144,6 @@ export function SketchFlow({
   );
   const seen = useSeen(box, reduced);
   const onScreen = useOnScreen(box, !reduced);
-  const [take, setTake] = useState(0);
   const [hover, setHover] = useState<string | null>(null);
   const [settled, setSettled] = useState(false);
 
@@ -213,14 +211,7 @@ export function SketchFlow({
     return () => window.clearTimeout(t);
   }, [seen, reduced, total]);
 
-  useEffect(() => {
-    if (!live || !onScreen) return;
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') setTake((t) => (t + 1) % TAKES);
-    }, BOIL_MS);
-    return () => window.clearInterval(id);
-  }, [live, onScreen]);
-
+  const take = useBoil(live && onScreen, 170);
   const shapes = takes[take] ?? takes[0];
   const label = new Map(nodes.map((n) => [n.id, n.label]));
   const lit = (l: { from: string; to: string }) =>

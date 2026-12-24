@@ -3,6 +3,7 @@ import { Avatar } from '../components/avatar';
 import { Button } from '../components/button';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { toDate } from '../lib/relative-time';
 import { useHydrated } from '../lib/use-hydrated';
 import { BranchGlyph, CopyGlyph } from './icons';
 import { Markdown } from './Markdown';
@@ -53,10 +54,6 @@ const TIME_UTC = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   timeZone: 'UTC',
 });
-
-function toDate(value: Date | string | number): Date {
-  return value instanceof Date ? value : new Date(value);
-}
 
 export function ChatMessage({
   from = 'assistant',

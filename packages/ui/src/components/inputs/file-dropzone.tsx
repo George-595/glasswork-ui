@@ -261,7 +261,7 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(func
                 <Thumb file={f} />
               ) : (
                 <span className="grid size-9 shrink-0 place-items-center text-fg-muted">
-                  <Glyph name="file" size={15} />
+                  <Icon name="file" size={15} />
                 </span>
               )}
               <span className="min-w-0 flex-1 truncate">{f.name}</span>

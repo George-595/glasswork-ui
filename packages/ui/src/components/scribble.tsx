@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useBoil } from '../effects/useBoil';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { cn } from '../lib/cn';
 import { seedOf, sketchUnderline } from '../lib/sketch';
@@ -12,14 +13,12 @@ export interface ScribbleProps {
   className?: string;
 }
 
-const TAKES = 3;
 const H = 14;
 
 export function Scribble({ width = 220, className }: ScribbleProps) {
   const reduced = useReducedMotion();
   const el = useRef<SVGSVGElement>(null);
   const [drawn, setDrawn] = useState(false);
-  const [take, setTake] = useState(0);
   const [on, setOn] = useState(false);
 
   useEffect(() => {
@@ -34,13 +33,7 @@ export function Scribble({ width = 220, className }: ScribbleProps) {
     return () => io.disconnect();
   }, [reduced]);
 
-  useEffect(() => {
-    if (reduced || !drawn || !on) return;
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') setTake((t) => (t + 1) % TAKES);
-    }, 190);
-    return () => window.clearInterval(id);
-  }, [reduced, drawn, on]);
+  const take = useBoil(!reduced && drawn && on, 190);
 
   return (
     <svg

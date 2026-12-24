@@ -17,6 +17,7 @@ import {
   TableRow,
 } from '../components/ui/table';
 import { cn } from '../lib/cn';
+import { isPlainClick } from '../lib/plain-click';
 import {
   type MdAlign,
   type MdBlock,
@@ -141,15 +142,7 @@ function inlineNode(n: MdInline, ctx: Ctx): ReactNode {
       const onClick =
         target.internal && ctx.onNavigate
           ? (e: MouseEvent<HTMLAnchorElement>) => {
-              if (
-                e.defaultPrevented ||
-                e.button !== 0 ||
-                e.metaKey ||
-                e.ctrlKey ||
-                e.shiftKey ||
-                e.altKey
-              )
-                return;
+              if (!isPlainClick(e)) return;
               e.preventDefault();
               ctx.onNavigate?.(target.href);
             }

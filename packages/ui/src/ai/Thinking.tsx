@@ -2,6 +2,7 @@ import { type HTMLAttributes, type ReactNode, useId, useState } from 'react';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { TextShimmer } from './TextShimmer';
+import { formatDuration } from './ToolChip';
 
 /* Adapted from BoardUI's agent-thinking (MIT, Mertcan Dundar Esmergul) and Arc Library's
    text-shimmer (MIT); see THIRD_PARTY_NOTICES.md.
@@ -127,9 +128,7 @@ export function Thinking({
                 </span>
                 {st.durationMs !== undefined && (
                   <span className="text-[13px] text-fg-subtle tabular-nums">
-                    {st.durationMs < 1000
-                      ? `${Math.round(st.durationMs)} ms`
-                      : `${(st.durationMs / 1000).toLocaleString('en-GB', { maximumFractionDigits: 1 })} s`}
+                    {formatDuration(st.durationMs)}
                   </span>
                 )}
               </li>

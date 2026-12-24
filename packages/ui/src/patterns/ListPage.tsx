@@ -187,10 +187,6 @@ export function ListPage<T>({
   );
 }
 
-function hasRightSide(columnToggle: boolean, densityToggle: boolean, toolbarActions: ReactNode) {
-  return columnToggle || densityToggle || Boolean(toolbarActions);
-}
-
 function ListBulk<T>({
   table,
   bulkActions,
@@ -245,7 +241,7 @@ function ListToolbar<T>({
   filters: ReactNode;
   toolbarLabel: string | undefined;
 }) {
-  const rightSide = hasRightSide(columnToggle, densityToggle, toolbarActions);
+  const rightSide = columnToggle || densityToggle || Boolean(toolbarActions);
   const filtering = searchOpts !== undefined || facetList.length > 0;
   if (!filtering && !filters && !rightSide) return null;
   return (

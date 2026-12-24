@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { cn } from '../../lib/cn';
 import { GAP } from './classes';
 import type { GridProps } from './Grid';
-import { type Responsive, responsive, type Space } from './responsive';
+import { ALIGN, type Responsive, responsive, type Space } from './responsive';
 
 /* PageGrid — the splits dashboards are made of. Children are the columns, in order; below
    the `stackBelow` breakpoint they stack, above it they share the width as the layout says:
@@ -78,13 +78,6 @@ const STICKY_END: Record<PageGridBreakpoint, string> = {
   xl: 'xl:*:last:sticky xl:*:last:top-20 xl:*:last:self-start',
 };
 
-const ITEMS = {
-  start: 'items-start',
-  center: 'items-center',
-  end: 'items-end',
-  stretch: 'items-stretch',
-} as const;
-
 export function PageGrid({
   layout = '2-1',
   stackBelow = 'lg',
@@ -102,7 +95,7 @@ export function PageGrid({
       'ui-page-grid grid min-w-0 grid-cols-[minmax(0,1fr)] *:min-w-0',
       SPLIT[stackBelow][layout],
       responsive(gap, GAP),
-      align && ITEMS[align],
+      align && ALIGN[align],
       stickyAside && layout === 'sidebar-start' && STICKY_START[stackBelow],
       stickyAside && layout === 'sidebar' && STICKY_END[stackBelow],
       className,
