@@ -502,6 +502,31 @@ describe('NumberField', () => {
     expect(box().getAttribute('aria-valuetext')).toBe('1,234.5');
     expect(document.querySelector(`label[for="${box().id}"]`)?.textContent).toBe('Amount');
   });
+  it('keeps the pence of a currency, and the decimals a format asks for', () => {
+    render(<Harness value={10} formatOptions={{ style: 'currency', currency: 'GBP' }} />);
+    type(box(), '12.34');
+    act(() => box().blur());
+    expect($('output').textContent).toBe('12.34');
+    expect(box().value).toBe('£12.34');
+    expect(box().inputMode).toBe('decimal');
+    key(box(), 'ArrowUp');
+    expect($('output').textContent).toBe('13.34');
+  });
+  it('a currency shown in whole pounds, or one with no pence, still rounds to whole', () => {
+    render(
+      <Harness
+        value={10}
+        formatOptions={{ style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }}
+      />,
+    );
+    type(box(), '12.34');
+    act(() => box().blur());
+    expect($('output').textContent).toBe('12');
+    render(<Harness key="yen" value={10} formatOptions={{ style: 'currency', currency: 'JPY' }} />);
+    type(box(), '12.34');
+    act(() => box().blur());
+    expect($('output').textContent).toBe('12');
+  });
   it('Up/Down step, PageUp/Down take ten, Home/End jump, all clamped; float-safe', () => {
     render(<Harness value={0.1} min={0} max={1} step={0.1} />);
     key(box(), 'ArrowUp');

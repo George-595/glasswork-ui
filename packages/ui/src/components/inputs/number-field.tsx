@@ -22,7 +22,8 @@ import { shell } from './shell';
    `max`. A native type=number would show 1234.5 in every locale and let the wheel change the
    value by accident; this shows "1,234.5" (en-GB) and parses what was typed, group separators
    and all. Typing updates the value as soon as the text is a number inside [min, max]; on
-   blur or Enter the text is tidied (clamped, rounded to the step's decimals, re-formatted).
+   blur or Enter the text is tidied (clamped, rounded to the decimals of the step or of the
+   format, whichever is finer, and re-formatted).
    The − and + buttons are for the pointer; they are outside the tab order because the keys on
    the text box do the same, and they go aria-disabled (not disabled) at a limit. Wrap it in a
    FormField for the label, help and error. */
@@ -186,7 +187,12 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
 
   const fmt = useMemo(() => new Intl.NumberFormat(locale, formatOptions), [locale, formatOptions]);
   const percent = formatOptions?.style === 'percent';
-  const places = Math.max(decimalsOf(step), formatOptions?.maximumFractionDigits ?? 0);
+  // the decimals kept are the ones shown: a currency has its own (pence) without being asked for
+  const shows =
+    formatOptions?.style === 'currency' || formatOptions?.minimumFractionDigits !== undefined
+      ? (fmt.resolvedOptions().maximumFractionDigits ?? 0)
+      : (formatOptions?.maximumFractionDigits ?? 0);
+  const places = Math.max(decimalsOf(step), shows);
   const parse = useNumberParser(locale, percent);
 
   const shown = draft ?? (value === null ? '' : fmt.format(value));
