@@ -86,7 +86,8 @@ html[data-ui-scroll-lock="gutter"] {
   -webkit-touch-callout: none;
 }
 html:has(.ui-topbar) {
-  scroll-padding-top: 4rem;
+  /* the bar's own height: 56px, the status bar strip above it on a home-screen app, a little air */
+  scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
   /* An app screen does not bounce: on a phone the pull-down overscroll dragged the sticky top
      bar away from the top edge and showed the page behind it (George, 18 Nov 2026). */
   overscroll-behavior-y: none;

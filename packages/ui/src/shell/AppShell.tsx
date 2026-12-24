@@ -671,7 +671,9 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
       style={barProps.style}
       className={cn(
         barProps.className,
-        'ui-topbar glass-chrome sticky top-0 z-20 box-border flex min-h-14 items-center gap-3 max-[359px]:gap-2 border-b border-solid border-border bg-bar pt-[calc(0.25rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-1 pl-[max(0.75rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.25rem,env(safe-area-inset-left))] [box-shadow:var(--glass-rim)]',
+        // never shrinks: in an app that scrolls a column of a fixed height, min-h-14 (which counts the
+        // safe area) let the bar shrink and the page slide under its controls (George, 24 Dec 2026)
+        'ui-topbar glass-chrome sticky top-0 z-20 box-border flex min-h-14 shrink-0 items-center gap-3 max-[359px]:gap-2 border-b border-solid border-border bg-bar pt-[calc(0.25rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-1 pl-[max(0.75rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.25rem,env(safe-area-inset-left))] [box-shadow:var(--glass-rim)]',
       )}
       data-variant={variant}
     >
