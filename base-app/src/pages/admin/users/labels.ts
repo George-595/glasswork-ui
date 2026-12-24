@@ -21,6 +21,10 @@ export const STATUS_LABEL: Record<User['status'], string> = {
   suspended: 'Suspended',
 };
 
+/** Not signed in yet: until the first time, `lastActiveAt` is the time they were added. */
+export const neverActive = (u: User): boolean =>
+  u.status === 'invited' || u.lastActiveAt === u.createdAt;
+
 export const STATUS_BADGE: Record<User['status'], { label: string; variant: BadgeVariant }> = {
   active: { label: 'Active', variant: 'up' },
   invited: { label: 'Invited', variant: 'info' },

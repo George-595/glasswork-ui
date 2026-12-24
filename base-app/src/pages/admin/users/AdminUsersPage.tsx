@@ -31,7 +31,7 @@ import {
 import { formatRelative } from '~/core/utils';
 import { ChangeRoleDialog } from './ChangeRoleDialog';
 import { type InviteInput, InviteUserDialog } from './InviteUserDialog';
-import { ROLE_LABEL, STATUS_BADGE, STATUS_LABEL } from './labels';
+import { neverActive, ROLE_LABEL, STATUS_BADGE, STATUS_LABEL } from './labels';
 
 /* The user table, built on DataTable's own toolbar: search by name or email,
    Role and Status filters with counts, chips, a column picker and CSV. Row
@@ -104,9 +104,9 @@ const COLUMNS: readonly Column<User>[] = [
     header: 'Last active',
     sortable: true,
     hideable: true,
-    sortValue: (u) => (u.status === 'invited' ? 0 : Date.parse(u.lastActiveAt)),
-    cell: (u) => (u.status === 'invited' ? 'Never' : formatRelative(u.lastActiveAt, new Date())),
-    csv: (u) => (u.status === 'invited' ? '' : u.lastActiveAt),
+    sortValue: (u) => (neverActive(u) ? 0 : Date.parse(u.lastActiveAt)),
+    cell: (u) => (neverActive(u) ? 'Never' : formatRelative(u.lastActiveAt, new Date())),
+    csv: (u) => (neverActive(u) ? '' : u.lastActiveAt),
   },
 ];
 
@@ -208,7 +208,7 @@ function UserDetailSheet({ user, me, now, ...actions }: UserDetailSheetProps) {
             { term: 'Team', detail: user.team },
             {
               term: 'Last active',
-              detail: user.status === 'invited' ? 'Never' : formatRelative(user.lastActiveAt, now),
+              detail: neverActive(user) ? 'Never' : formatRelative(user.lastActiveAt, now),
             },
             { term: 'ID', detail: <Code>{user.id}</Code> },
           ]}
@@ -363,22 +363,22 @@ export default function AdminUsersPage() {
   async function confirmSuspend() {
     if (!pending) return;
     const targets = pending.users;
-    let done = 0;
+    const done: string[] = [];
     const failures: string[] = [];
     for (const user of targets) {
       try {
         const { user: updated } = await api.updateUser(user.id, { status: 'suspended' });
         patchLocal(updated);
-        done += 1;
+        done.push(user.name);
       } catch (err) {
         failures.push(`${user.name}: ${messageOf(err)}`);
       }
     }
     refresh();
     if (pending.kind === 'bulk-suspend') table.selection.clear();
-    if (done === 0 && failures.length > 0) throw new Error(failures.join(' '));
+    if (done.length === 0 && failures.length > 0) throw new Error(failures.join(' '));
     toast.success(
-      done === 1 ? `${targets[0]?.name} was suspended.` : `${done} users were suspended.`,
+      done.length === 1 ? `${done[0]} was suspended.` : `${done.length} users were suspended.`,
     );
     if (failures.length > 0) {
       toast.error(`${failures.length} could not be suspended.`, {

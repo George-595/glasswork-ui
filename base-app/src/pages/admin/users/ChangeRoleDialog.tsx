@@ -28,13 +28,15 @@ export function ChangeRoleDialog({ user, onClose, onSave }: ChangeRoleDialogProp
   const [role, setRole] = useState<Role>(user?.role ?? 'viewer');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  // A different user starts from their own role with no old error (state adjusted in render,
-  // so the dialog is never painted with the last person's choice).
+  // Each opening starts from the user's own role with no old error, the same user too (state
+  // adjusted in render, so the dialog is never painted with the last choice).
   const [shownFor, setShownFor] = useState<User | null>(user);
-  if (user && user !== shownFor) {
+  if (user !== shownFor) {
     setShownFor(user);
-    setRole(user.role);
-    setFailure(null);
+    if (user) {
+      setRole(user.role);
+      setFailure(null);
+    }
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
