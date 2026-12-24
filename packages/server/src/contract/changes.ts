@@ -55,19 +55,21 @@ function diffSchema(
     say('breaking', `${where} changed type from ${String(a.type)} to ${String(b.type)}`);
     return;
   }
-  if (Array.isArray(a.enum) || Array.isArray(b.enum)) {
-    const oldE = (a.enum as unknown[] | undefined) ?? [];
-    const newE = (b.enum as unknown[] | undefined) ?? [];
+  const oldE = Array.isArray(a.enum) ? (a.enum as unknown[]) : null;
+  const newE = Array.isArray(b.enum) ? (b.enum as unknown[]) : null;
+  const list = (values: unknown[]) => values.map((v) => JSON.stringify(v)).join(', ');
+  if (oldE && newE) {
     for (const v of oldE) {
-      if (!newE.includes(v) && Array.isArray(b.enum)) {
-        say('breaking', `${where}: enum value ${JSON.stringify(v)} removed`);
-      }
+      if (!newE.includes(v)) say('breaking', `${where}: enum value ${JSON.stringify(v)} removed`);
     }
     for (const v of newE) {
-      if (!oldE.includes(v) && Array.isArray(a.enum)) {
-        say('additive', `${where}: enum value ${JSON.stringify(v)} added`);
-      }
+      if (!oldE.includes(v)) say('additive', `${where}: enum value ${JSON.stringify(v)} added`);
     }
+  } else if (newE) {
+    if (side === 'input') say('breaking', `${where} now only accepts ${list(newE)}`);
+    else say('additive', `${where} is now always one of ${list(newE)}`);
+  } else if (oldE) {
+    say('additive', `${where} is no longer limited to ${list(oldE)}`);
   }
   if (a.type === 'array' && isObj(a.items) && isObj(b.items)) {
     diffSchema(a.items, b.items, `${where}[]`, side, out, label);

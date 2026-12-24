@@ -257,6 +257,13 @@ describe('contractChanges', () => {
     ].schema.properties.title = { type: 'string', enum: ['a'] };
     expect(contractChanges(baseEnum, enumed).breaking.join('\n')).toMatch(/enum value "b" removed/);
 
+    // narrowing a plain string to a list, or widening a list to a plain string, says so too
+    const gained = contractChanges(base, enumed);
+    expect(gained.breaking.join('\n')).toMatch(/title now only accepts "a"/);
+    expect(contractChanges(enumed, base).additive.join('\n')).toMatch(
+      /title is no longer limited to "a"/,
+    );
+
     const strict = clone();
     const baseStrict = clone();
     const strictProps = (d: OpenApiDocument) =>
