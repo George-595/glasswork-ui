@@ -16,7 +16,7 @@
 // axe-core and playwright-core are devDependencies of this app.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { fullChrome, localBrowser, Stagehand } from './browser.mjs';
+import { fullChrome, localBrowser } from './browser.mjs';
 
 const require = createRequire(import.meta.url);
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:5173').replace(/\/+$/, '');
@@ -62,20 +62,11 @@ const browser = await localBrowser.launch({
   ...(exe ? { executablePath: exe } : {}),
   viewport: { width: 1280, height: 900 },
 });
-const sh = await Stagehand.create({
-  browser,
-  model: {
-    generate: async () => {
-      throw new Error('no model in a11y-browser');
-    },
-  },
-  logging: { level: 'off', format: 'json' },
-});
 
 let violations = 0;
 const report = [];
 try {
-  const tab = (await sh.browser.context.pages())[0] ?? (await sh.browser.context.newPage());
+  const tab = await browser.context.newPage();
   for (const route of ROUTES) {
     if (route === '/') {
       // everything after the sign-in page is scanned signed in
@@ -159,8 +150,7 @@ try {
     }
   }
 } finally {
-  await sh.close().catch(() => {});
-  await browser.close?.().catch?.(() => {});
+  await browser.close().catch(() => {});
 }
 
 for (const r of report) {

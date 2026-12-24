@@ -11,7 +11,7 @@
 // 5% of pixels nearest the text colour: the worst case). Reports the worst frame. Exits 1 if any falls below 4.5:1
 // (3:1 for large text). Pure Node: PNGs are decoded with zlib, no dependency.
 import { inflateSync } from 'node:zlib';
-import { fullChrome, localBrowser, Stagehand } from './browser.mjs';
+import { fullChrome, localBrowser } from './browser.mjs';
 
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:5173').replace(/\/+$/, '');
 // the fixed development login (server/config/env.ts); override for other servers
@@ -84,15 +84,6 @@ const browser = await localBrowser.launch({
   ...(exe ? { executablePath: exe } : {}),
   viewport: { width: 1280, height: 900 },
 });
-const sh = await Stagehand.create({
-  browser,
-  model: {
-    generate: async () => {
-      throw new Error('no model');
-    },
-  },
-  logging: { level: 'off', format: 'json' },
-});
 
 // In the page: text elements with nothing opaque or frosted beneath them.
 const FIND = `(() => {
@@ -150,7 +141,7 @@ const FIND = `(() => {
 
 let failures = 0;
 try {
-  const tab = (await sh.browser.context.pages())[0] ?? (await sh.browser.context.newPage());
+  const tab = await browser.context.newPage();
   await tab.goto(`${BASE}/`);
   await tab.waitForLoadState('load');
   const status = await tab.evaluate(
@@ -226,8 +217,7 @@ try {
     }
   }
 } finally {
-  await sh.close().catch(() => {});
-  await browser.close?.().catch?.(() => {});
+  await browser.close().catch(() => {});
 }
 console.log(
   failures

@@ -586,7 +586,7 @@ npm run check:a11y --workspace @apps/ui  # axe-core WCAG 2.2 AA, every skin × m
 The package keeps no lint, format or devDependency config of its own: oxlint, biome,
 typescript, vitest, jsdom and axe-core all hoist from the `apps/` root.
 
-`check:a11y` renders `fixture/Showcase.tsx` and scans it in headless Chrome through Stagehand,
+`check:a11y` renders `fixture/Showcase.tsx` and scans it in headless Chrome through playwright-core,
 the repo's only browser tool. It runs the same axe tags as `site/e2e`, across six passes:
 
 - enterprise, dark and light;
