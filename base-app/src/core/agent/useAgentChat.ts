@@ -113,15 +113,27 @@ export function useAgentChat(context: AgentContext, opts: { loadList?: boolean }
     };
   }, []);
 
+  // What is on screen changes by opening, clearing and running; an answer from before the last of
+  // those is dropped.
+  const turn = useRef(0);
+  async function load(id: string) {
+    const mine = ++turn.current;
+    const r = await api.conversation(id).catch((err: unknown) => {
+      if (mine === turn.current) throw err;
+      return null;
+    });
+    if (!r || mine !== turn.current) return;
+    setActiveId(id);
+    setMessages(r.messages);
+  }
+
   async function open(id: string) {
     if (busy) return;
     setFailure(off);
     setAnnounce('');
     setPins({});
     try {
-      const r = await api.conversation(id);
-      setActiveId(id);
-      setMessages(r.messages);
+      await load(id);
     } catch (err) {
       setFailure({
         kind: 'error',
@@ -135,6 +147,7 @@ export function useAgentChat(context: AgentContext, opts: { loadList?: boolean }
     clear();
   }
   function clear() {
+    turn.current += 1;
     setActiveId(null);
     setMessages([]);
     setFailure(off);
@@ -148,6 +161,7 @@ export function useAgentChat(context: AgentContext, opts: { loadList?: boolean }
     body: { message?: string; decision?: { callId: string; approve: boolean } },
     replyId: string,
   ) {
+    turn.current += 1;
     setFailure(null);
     setAnnounce('');
     setBusy(true);
@@ -240,7 +254,8 @@ export function useAgentChat(context: AgentContext, opts: { loadList?: boolean }
       ),
     );
     const ok = await run({ decision: { callId, approve } }, replyId);
-    if (ok === false && activeId) void open(activeId);
+    // back to what the server has, with the reason still on screen
+    if (ok === false && activeId) await load(activeId).catch(() => {});
   }
 
   function stop() {

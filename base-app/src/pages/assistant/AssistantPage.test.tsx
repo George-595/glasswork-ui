@@ -336,6 +336,80 @@ describe('AssistantPage', () => {
     expect(queryByText(document.body, 'Done.')).not.toBeNull();
   });
 
+  it('a decision that fails says why, and the chat comes back as the server has it', async () => {
+    const { api } = streamApi((n) =>
+      n === 0
+        ? {
+            frames: [
+              frame('conversation', CHAT),
+              frame('approval', APPROVAL),
+              frame('done', { ...DONE, pending: true }),
+            ].join(''),
+          }
+        : failure(500, 'internal_error', 'The server had a problem.'),
+    );
+    const original = api.fetch.getMockImplementation() as typeof fetch;
+    api.fetch.mockImplementation(async (input, init) =>
+      String(input).endsWith('/agent/conversations/chat-1')
+        ? new Response(
+            JSON.stringify({
+              ok: true,
+              conversation: CHAT,
+              messages: [
+                {
+                  id: 'm1',
+                  from: 'user',
+                  at: '2026-10-01T09:00:00Z',
+                  parts: [{ type: 'text', text: 'As the server has it' }],
+                },
+              ],
+            }),
+          )
+        : original(input, init),
+    );
+    await render();
+    await changeValue(field(), 'Invite Bo');
+    await click(sendButton());
+    await flush();
+    await click(getByRole(document.body, 'button', 'Approve'));
+    await flush(6);
+    expect(queryByText(document.body, 'As the server has it')).not.toBeNull();
+    expect(getByRole(document.body, 'alert').textContent).toContain('The server had a problem.');
+  });
+
+  it('two saved chats opened in a row: the last one clicked stays, whichever answers last', async () => {
+    const chat = (id: string, title: string) => ({
+      id,
+      title,
+      createdAt: '2026-10-01T09:00:00Z',
+      updatedAt: '2026-10-01T09:00:00Z',
+      pending: false,
+    });
+    const { api } = streamApi(undefined, [chat('a', 'Slow chat'), chat('b', 'Quick chat')]);
+    const original = api.fetch.getMockImplementation() as typeof fetch;
+    let land = () => {};
+    api.fetch.mockImplementation(async (input, init) => {
+      const id = /\/agent\/conversations\/(a|b)$/.exec(String(input))?.[1];
+      if (!id) return original(input, init);
+      if (id === 'a')
+        await new Promise<void>((resolve) => {
+          land = resolve;
+        });
+      const parts = [{ type: 'text', text: `Words of ${id}` }];
+      const messages = [{ id: `m-${id}`, from: 'user', at: '2026-10-01T09:00:00Z', parts }];
+      return new Response(JSON.stringify({ ok: true, conversation: chat(id, id), messages }));
+    });
+    await render();
+    await click(getByRole(document.body, 'button', /^Slow chat/));
+    await click(getByRole(document.body, 'button', /^Quick chat/));
+    await flush();
+    expect(queryByText(document.body, 'Words of b')).not.toBeNull();
+    land();
+    await flush();
+    expect(queryByText(document.body, 'Words of b')).not.toBeNull();
+    expect(queryByText(document.body, 'Words of a')).toBeNull();
+  });
+
   it('opens a saved chat from the list, and deletes one after confirming', async () => {
     const chats = [
       {
