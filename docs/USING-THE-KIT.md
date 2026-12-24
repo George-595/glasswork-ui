@@ -76,7 +76,8 @@ it never runs anyone else's code:
 
 An app that needs a piece the kit does not have, and that is not generic enough to go upstream,
 keeps it in its own small workspace package (george595.dev's `packages/site-ui`) and builds it on
-the kit's public exports only: `@apps/ui`, `@apps/ui/styles.css` and `@apps/ui/tokens.css`.
+the kit's public exports only: `@apps/ui`, `@apps/ui/chunk-recovery`, `@apps/ui/styles.css` and
+`@apps/ui/tokens.css`.
 Since 1.0.56 the package does not export `./src/*`, so a deep import fails to resolve. If an app
 needs a kit internal, export it from `packages/ui/src/index.ts` in a kit release.
 
@@ -84,6 +85,15 @@ needs a kit internal, export it from `packages/ui/src/index.ts` in a kit release
 
 The kit's `styles.css` already tells Tailwind to scan the kit's own sources, wherever it is
 installed. An app's CSS adds `@source` for its own folders only.
+
+## A deploy while the app is open
+
+An app whose pages are separate files reloads itself once when one is gone after a deploy. Take that
+from `@apps/ui/chunk-recovery` (`createChunkRecovery`), never a copy: it also knows that Safari cancels
+downloads when a link out is tapped, and does not reload over the tap. Wiring:
+`base-app/src/app/chunk-errors.ts`, and the `import()` of each page catches as `loadRoute` in
+`base-app/src/app/screens.tsx` does (held, it stays on its skeleton; without that the error screen shows
+while the person is leaving). Any other automatic reload in an app asks `isLeaving()` first.
 
 ## The app frame
 
