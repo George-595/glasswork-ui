@@ -47,13 +47,20 @@ function isApiErrorBody(payload: unknown): payload is ApiErrorBody {
   );
 }
 
+/** The body as JSON. A failure's body may be anything; a success that is not JSON came from something
+    in between (a Wi-Fi sign-in page, a proxy), so it is a failure too. */
 async function readJson(res: Response): Promise<unknown> {
   const text = await res.text();
   if (text === '') return undefined;
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    return undefined;
+    if (!res.ok) return undefined;
+    throw new ApiError(
+      res.status,
+      'bad_response',
+      'The answer could not be read. Check your connection and tap Try again.',
+    );
   }
 }
 
