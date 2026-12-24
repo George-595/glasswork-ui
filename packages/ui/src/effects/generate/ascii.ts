@@ -252,7 +252,7 @@ export function buildAscii(
   layer: HTMLDivElement,
   look: AsciiLook,
   D: number,
-  prev: { opacity: string; clipPath: string; filter: string },
+  prev: { opacity: string; clipPath: string },
   seed: number,
 ): AsciiStage {
   const { w, h } = M;

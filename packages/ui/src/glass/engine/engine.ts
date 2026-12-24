@@ -114,7 +114,6 @@ function picturesFor(
     const oldest = pictures.keys().next().value;
     if (oldest === undefined) break;
     pictures.delete(oldest);
-    dropFilter(oldest);
   }
   return made;
 }
@@ -211,14 +210,6 @@ function releaseFilter(id: string): void {
       document.getElementById(id)?.remove();
     }
     return;
-  }
-}
-
-function dropFilter(picturesKey: string): void {
-  for (const [key, entry] of filters) {
-    if (!key.startsWith(`${picturesKey}|`) || entry.uses > 0) continue;
-    filters.delete(key);
-    document.getElementById(entry.id)?.remove();
   }
 }
 

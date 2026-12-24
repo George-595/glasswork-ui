@@ -17,7 +17,10 @@ import { FRAGMENT_SHADER, MAX_PIECES, VERTEX_SHADER } from './shader';
             five seconds, judges them, and reports a verdict;
      still  no loop: one settled frame, drawn again only when `invalidate()` is called (the
             stage calls it when the layout or a piece changes). Reduced motion and the lag
-            fallback both use it. */
+            fallback both use it.
+
+   Import it only on demand (SeaGlassStage does) and never re-export it: a static import would put
+   the engine and its shader in every page's first load. */
 export interface Lighting {
   paper: Rgb;
   sun: Rgb;

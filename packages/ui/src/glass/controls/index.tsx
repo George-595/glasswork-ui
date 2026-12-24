@@ -16,11 +16,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { cx } from '../../lib/cx';
 import { type GlassMaterialName, useLiquidGlass } from '../LiquidGlass';
-
-function cx(...names: (string | false | undefined)[]): string {
-  return names.filter(Boolean).join(' ');
-}
 
 /** Held while a pointer is down on the element: the lens lifts. */
 function usePressed(): [

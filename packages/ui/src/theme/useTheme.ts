@@ -72,12 +72,6 @@ function stored(): Partial<ThemePrefs> {
   };
 }
 
-export function initialTheme(): Theme {
-  if (typeof window === 'undefined') return 'dark';
-  const mode = stored().mode;
-  return mode === 'light' || mode === 'dark' ? mode : systemTheme();
-}
-
 export function initialSkin(): Skin {
   if (typeof window === 'undefined') return DEFAULT_PREFS.skin;
   return stored().skin ?? DEFAULT_PREFS.skin;

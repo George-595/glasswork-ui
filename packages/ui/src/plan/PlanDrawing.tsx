@@ -24,10 +24,9 @@ import {
   glowHues,
   glowRadius,
   highlightAlpha,
-  lockWord,
   openingName,
 } from './live';
-import type { LockPlace } from './locks';
+import { type LockPlace, lockDoors } from './locks';
 import { CONE_WASH, PLAN_PAINT } from './paint';
 import { PLAN_TONES } from './tones';
 import type {
@@ -394,10 +393,7 @@ export function placeAreaNames(
   transform: PlanTransform,
   markers: readonly PlanMarker[],
 ) {
-  const locks = floor.openings.flatMap((o) => {
-    const wall = lockWord(o) && floor.walls.find((w) => w.id === o.wallId);
-    return wall ? [planToScreen(transform, pointAlong(wall, o.offset))] : [];
-  });
+  const locks = lockDoors(floor, (_, p) => planToScreen(transform, p));
   const taken = [...markers.map((m) => planToScreen(transform, m)), ...locks];
   return floor.areas.map((area) => {
     const stairs = area.kind === 'stairs';

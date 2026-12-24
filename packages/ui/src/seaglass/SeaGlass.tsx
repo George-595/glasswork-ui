@@ -80,18 +80,6 @@ const CIRCLE: Record<SeaGlassPad, string> = {
 
 const HEIGHT: Record<SeaGlassThickness, number> = { thin: 0.32, regular: 0.8, thick: 0.95 };
 
-const FALLBACK_STATE: PieceState = {
-  tint: 0,
-  nested: false,
-  height: HEIGHT.regular,
-  rest: 0.4,
-  wobble: 3.2,
-  density: 1,
-  frost: 0.9,
-  pulse: false,
-  glow: 0,
-};
-
 interface CommonProps {
   /** The glass colour. Default 'clear'. */
   tint?: SeaGlassTint;
@@ -233,10 +221,10 @@ export const SeaGlass = forwardRef<HTMLElement, SeaGlassProps>(function SeaGlass
   const el = useRef<HTMLElement>(null);
   const merged = useMergedRef(el, ref);
   const [isNested, setNested] = useState(false);
-  const state = useRef<PieceState | null>(null);
 
   // the props the engine reads every frame
   const next = pieceState({ tint, thickness, shape, pulse, lit }, isNested);
+  const state = useRef<PieceState>(next);
   useLayoutEffect(() => {
     state.current = next;
   });
@@ -247,10 +235,7 @@ export const SeaGlass = forwardRef<HTMLElement, SeaGlassProps>(function SeaGlass
     if (!node || !register || bare) return;
     const inside = node.parentElement?.closest('[data-seaglass]') != null;
     setNested(inside);
-    return register({
-      el: node,
-      read: () => state.current ?? { ...FALLBACK_STATE, nested: inside },
-    });
+    return register({ el: node, read: () => state.current });
   }, [register, bare]);
 
   const invalidate = stage?.invalidate;
