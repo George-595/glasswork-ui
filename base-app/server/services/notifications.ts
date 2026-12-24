@@ -24,7 +24,6 @@ import { ServiceError } from './errors.ts';
    package's errors to ServiceError. The kinds, their defaults and what may be switched off are
    in NOTIFICATION_KINDS below. */
 
-export { decodeCursor, encodeCursor } from '@apps/server/notifications';
 export type { NotificationKind } from '../../shared/api.ts';
 export type { KindInfo, NotifyContext, Publisher };
 

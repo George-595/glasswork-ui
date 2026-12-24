@@ -1,14 +1,16 @@
 import type { DbExecutor } from '@apps/server/db';
+import {
+  appSettingsRepository,
+  authTokensRepository,
+  jobsRepository,
+  notificationsRepository,
+  outboundEmailsRepository,
+  sessionsRepository,
+} from '@apps/server/platform';
 import { agentRepository, savedViewsRepository } from './agent.ts';
-import { appSettingsRepository } from './app-settings.ts';
-import { authTokensRepository } from './auth-tokens.ts';
 import { filesRepository } from './files.ts';
-import { jobsRepository } from './jobs.ts';
 import { metricsRepository } from './metrics.ts';
-import { notificationsRepository } from './notifications.ts';
-import { outboundEmailsRepository } from './outbound-emails.ts';
 import { activityRepository, auditRepository, transactionsRepository } from './records.ts';
-import { sessionsRepository } from './sessions.ts';
 import { usersRepository } from './users.ts';
 
 /* Every repository over one executor (the client, or a transaction's tx). */

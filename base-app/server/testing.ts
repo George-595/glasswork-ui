@@ -55,6 +55,23 @@ export interface TestApp {
   close(): Promise<void>;
   /** Signs in and returns the Cookie header value for later requests. */
   signIn(email?: string, password?: string): Promise<string>;
+  /** One request as a browser sends it: the app's Origin, the cookie, a JSON body if there is one. */
+  call(method: string, path: string, cookie?: string, body?: unknown): Promise<Response>;
+}
+
+// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
+export const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+
+/** Adds an active editor (the seed has none) and returns how to sign in as them. */
+export async function addEditor(app: TestApp): Promise<[email: string, password: string]> {
+  const [email, password] = ['editor@example.com', 'editor password 123'];
+  const at = new Date().toISOString();
+  await app.db.execute(
+    `INSERT INTO users (id, name, email, role, status, team, password_hash, created_at, updated_at, last_active_at)
+     VALUES (?, ?, ?, 'editor', 'active', 'Ops', ?, ?, ?, ?)`,
+    ['usr_editor', 'Ed Editor', email, await hashPassword(password), at, at, at],
+  );
+  return [email, password];
 }
 
 export async function startTestApp(
@@ -239,5 +256,15 @@ export async function startTestApp(
       if (res.status !== 200) throw new Error(`sign-in failed: ${res.status}`);
       return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
     },
+    call: (method, path, cookie, body) =>
+      fetch(`${base}${path}`, {
+        method,
+        headers: {
+          origin: ORIGIN,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(cookie ? { cookie } : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
   };
 }

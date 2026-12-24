@@ -1,9 +1,9 @@
 import { actionBodyLimit } from '@apps/server/actions';
-import type { RequestContext, Route } from '@apps/server/http';
+import type { Route } from '@apps/server/http';
 import { HttpError, readJsonBody, sendJson } from '@apps/server/http';
 import type { ActionRunResponse, ActionsResponse } from '../../shared/api.ts';
 import type { Services } from '../services/index.ts';
-import { clientIp, sessionToken } from './auth.ts';
+import { clientIp, principalOf, sessionToken } from './auth.ts';
 import { call } from './errors.ts';
 
 /* Actions over HTTP: the page half of "define it once" (services/actions/define.ts). A page
@@ -13,11 +13,6 @@ import { call } from './errors.ts';
    `http` binding is also mounted at its own REST route (routes/index.ts), where the pages call it. */
 
 const MAX_BODY_BYTES = 64 * 1024;
-
-function principalOf(ctx: RequestContext) {
-  if (!ctx.principal) throw new HttpError(401, 'unauthenticated', 'Sign in to use this.');
-  return ctx.principal;
-}
 
 export function actionDoorRoutes(services: Services): Route[] {
   return [

@@ -4,10 +4,7 @@
    `tools/list`, the assistant's tools and the client's route table agree, and sends one reply of
    each output form through the web route and through MCP. */
 
-import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import {
   assertContractAgrees,
@@ -27,160 +24,28 @@ import { ACTION_ROUTES } from '../src/core/api/routes.gen.ts';
 import type { LlmCompleteRequest } from './infra/llm/types.ts';
 import { createRoutes, openApiBuild } from './routes/index.ts';
 import { ROLE_RANK } from './services/actions/define.ts';
-import {
-  ADMIN_EMAIL,
-  ORIGIN,
-  startTestApp,
-  type TestApp,
-  VIEWER_EMAIL,
-  VIEWER_PASSWORD,
-} from './testing.ts';
-
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-type Json = any; // oxlint-disable-line typescript/no-explicit-any
-
-/* The ratchet: every action that still declares no `output`. It may only shrink, and it is empty
-   since T2c: a new action must declare its output (the second test below fails until it does).
-   The reply of an action with no output (an open object) is proved in the package, where no
-   action of this app is left to show it. */
-const CONTRACT_OUTPUT_TODO: readonly string[] = [];
+import { is, type Json, startAgentRig } from './testing-agent.ts';
 
 const here = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 
-let app: TestApp;
-let docServer: Server;
-let clientId = '';
-let admin = '';
-let viewer = '';
-let document: OpenApiDocument;
+const rig = await startAgentRig();
+const { app, admin, viewer, page, pageJson } = rig;
+afterAll(rig.close);
+
 /** The route table the document describes: everything but the document's own route. */
-let table: ReturnType<typeof createRoutes>;
+const table = createRoutes(app.services, { cookieSecure: false }).filter(
+  (r) => r.path !== '/api/openapi.json',
+);
+// the top-role view of everything: the committed document's source
+const document: OpenApiDocument = buildOpenApi({
+  ...openApiBuild(app.services),
+  actions: app.services.actions.all,
+  routes: table,
+});
 
-const page = (method: string, path: string, cookie: string, body?: unknown) =>
-  fetch(`${app.base}${path}`, {
-    method,
-    headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
-const pageJson = async (method: string, path: string, cookie: string, body?: unknown) => {
-  const res = await page(method, path, cookie, body);
-  return { status: res.status, body: (await res.json()) as Json };
-};
-
-/* A step of the set-up that must go as expected (a standalone `expect` is not allowed in a hook). */
-function is<T>(actual: T, expected: T): void {
-  if (actual !== expected)
-    throw new Error(`set-up: expected ${String(expected)}, got ${String(actual)}`);
-}
-
-/* The agent: no cookie, no Origin, a bearer token. */
 let token = '';
-const rpc = async (method: string, params: object = {}) => {
-  const res = await fetch(`${app.base}/api/mcp`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
-  return { status: res.status, json: (await res.json()) as Json };
-};
-const callTool = async (name: string, args: object = {}) => {
-  const { json } = await rpc('tools/call', { name, arguments: args });
-  return json.result as Json;
-};
-
-/* The whole OAuth sign-in as `cookie`'s person (authorize, approve on the consent calls,
-   exchange the code), the way agent-access.e2e.test.ts does it. */
-async function connectAgent(cookie: string): Promise<{ access: string; connection: string }> {
-  const b64 = (buf: Buffer) => buf.toString('base64url');
-  const verifier = b64(randomBytes(32));
-  const challenge = b64(createHash('sha256').update(verifier).digest());
-  const redirect = 'http://127.0.0.1:53682/callback';
-  const resource = app.services.agentAccess.urls.resource;
-  const started = await fetch(
-    `${app.base}/oauth/authorize?${new URLSearchParams({
-      response_type: 'code',
-      client_id: clientId,
-      redirect_uri: redirect,
-      code_challenge: challenge,
-      code_challenge_method: 'S256',
-      state: 'st-1',
-      resource,
-    })}`,
-    { redirect: 'manual' },
-  );
-  if (started.status !== 302)
-    throw new Error(`authorize ${started.status} ${await started.text()}`);
-  const req = new URL(started.headers.get('location') ?? '', app.base).searchParams.get('req');
-  // reading the request binds it to this person
-  await pageJson('GET', `/api/agent-access/requests/${req}`, cookie);
-  const approved = await pageJson('POST', `/api/agent-access/requests/${req}/approve`, cookie, {});
-  if (approved.status !== 200) throw new Error(JSON.stringify(approved));
-  const code = new URL(approved.body.redirectTo).searchParams.get('code') ?? '';
-  const tokens = await fetch(`${app.base}/oauth/token`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirect,
-      client_id: clientId,
-      code_verifier: verifier,
-      resource,
-    }).toString(),
-  });
-  const body = (await tokens.json()) as { access_token: string };
-  const list = await pageJson('GET', '/api/agent-access/connections', cookie);
-  return { access: body.access_token, connection: list.body.connections[0].id };
-}
-
-beforeAll(async () => {
-  // the agent's client metadata document, served locally
-  docServer = createServer((req, res) => {
-    if (req.url !== '/client.json') return void res.writeHead(404).end();
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        client_id: clientId,
-        client_name: 'Contract Agent',
-        redirect_uris: ['http://127.0.0.1/callback'],
-      }),
-    );
-  });
-  await new Promise<void>((r) => docServer.listen(0, '127.0.0.1', r));
-  clientId = `http://127.0.0.1:${(docServer.address() as AddressInfo).port}/client.json`;
-
-  app = await startTestApp({
-    agentAccess: {
-      allowHttpClientIds: true,
-      fetchDoc: async (url) => {
-        const res = await fetch(url, { redirect: 'manual' });
-        return {
-          status: res.status,
-          contentType: res.headers.get('content-type'),
-          body: await res.text(),
-          redirected: res.status >= 300 && res.status < 400,
-        };
-      },
-    },
-  });
-  admin = await app.signIn(ADMIN_EMAIL);
-  viewer = await app.signIn(VIEWER_EMAIL, VIEWER_PASSWORD);
-  table = createRoutes(app.services, { cookieSecure: false }).filter(
-    (r) => r.path !== '/api/openapi.json',
-  );
-  // the top-role view of everything: the committed document's source
-  document = buildOpenApi({
-    ...openApiBuild(app.services),
-    actions: app.services.actions.all,
-    routes: table,
-  });
-});
-
-afterAll(async () => {
-  await app.close();
-  docServer.closeAllConnections();
-  await new Promise<void>((r) => docServer.close(() => r()));
-});
+const callTool = async (name: string, args: object = {}) =>
+  (await rig.call(token, name, args)).json.result as Json;
 
 describe('the generated files match the actions', () => {
   /* When the committed document differs from the one the code builds, say what changed first
@@ -199,14 +64,10 @@ describe('the generated files match the actions', () => {
     await expect(contractRoutes(document)).toMatchFileSnapshot(here('src/core/api/routes.gen.ts'));
   });
 
-  it('keeps the output ratchet: a new action declares its output, a finished one leaves the list', () => {
-    const without = app.services.actions.all
-      .filter((a) => a.output === undefined)
-      .map((a) => a.name)
-      .toSorted();
-    const missing = without.filter((n) => !CONTRACT_OUTPUT_TODO.includes(n));
-    const stale = CONTRACT_OUTPUT_TODO.filter((n) => !without.includes(n));
-    expect({ missing, stale }).toEqual({ missing: [], stale: [] });
+  it('every action declares its output', () => {
+    // an action with no output (an open object as its reply) is proved in the package
+    const without = app.services.actions.all.filter((a) => a.output === undefined);
+    expect(without.map((a) => a.name)).toEqual([]);
   });
 });
 
@@ -244,7 +105,7 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
 
   beforeAll(async () => {
     is((await pageJson('PUT', '/api/settings', admin, { 'agents.enabled': true })).status, 200);
-    const connected = await connectAgent(admin);
+    const connected = await rig.connect(admin);
     token = connected.access;
     // every write the person may allow is allowed: the tools are the same, the proofs can run
     const grants = await pageJson(
@@ -261,7 +122,7 @@ describe('one contract: actions, document, MCP tools, assistant tools and client
       );
       is(r.status, 200);
     }
-    tools = (await rpc('tools/list')).json.result.tools;
+    tools = (await rig.rpc(token, 'tools/list')).json.result.tools;
 
     // the tools the in-app assistant is really offered: the first model call of a run
     const seen: LlmCompleteRequest[] = [];

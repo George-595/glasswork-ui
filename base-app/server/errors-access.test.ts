@@ -3,32 +3,20 @@
    viewer or an editor is refused. (The MCP side is in agent-access.e2e.test.ts.) */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assistantRegistry } from './services/actions/define.ts';
-import { hashPassword } from './services/index.ts';
-import { ORIGIN, startTestApp, type TestApp, VIEWER_EMAIL, VIEWER_PASSWORD } from './testing.ts';
+import { addEditor, startTestApp, type TestApp, VIEWER_EMAIL, VIEWER_PASSWORD } from './testing.ts';
 
-const EDITOR_EMAIL = 'editor@example.com';
-const EDITOR_PASSWORD = 'editor password 123';
 const NAMES = ['list_errors', 'get_error', 'set_error_status'];
 const FP = 'a'.repeat(32);
 
 let app: TestApp;
+let editorLogin: [email: string, password: string];
 beforeAll(async () => {
   app = await startTestApp();
-  const at = new Date().toISOString();
-  await app.db.execute(
-    `INSERT INTO users (id, name, email, role, status, team, password_hash, created_at, updated_at, last_active_at)
-     VALUES (?, ?, ?, 'editor', 'active', 'Ops', ?, ?, ?, ?)`,
-    ['usr_editor', 'Ed Editor', EDITOR_EMAIL, await hashPassword(EDITOR_PASSWORD), at, at, at],
-  );
+  editorLogin = await addEditor(app);
 });
 afterAll(() => app.close());
 
-const call = (method: string, path: string, cookie: string, body?: unknown) =>
-  fetch(`${app.base}${path}`, {
-    method,
-    headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+const call: TestApp['call'] = (...args) => app.call(...args);
 
 describe('the Errors actions are not for models', () => {
   it('an admin has them, the assistant is offered none of them, and cannot run one', async () => {
@@ -52,7 +40,7 @@ describe('the Errors actions are not for models', () => {
 
   it('a viewer and an editor are refused on all three routes (403)', async () => {
     const viewer = await app.signIn(VIEWER_EMAIL, VIEWER_PASSWORD);
-    const editor = await app.signIn(EDITOR_EMAIL, EDITOR_PASSWORD);
+    const editor = await app.signIn(...editorLogin);
     for (const cookie of [viewer, editor]) {
       expect((await call('GET', '/api/admin/errors', cookie)).status).toBe(403);
       expect((await call('GET', `/api/admin/errors/${FP}`, cookie)).status).toBe(403);

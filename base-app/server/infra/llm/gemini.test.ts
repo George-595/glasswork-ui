@@ -1,6 +1,5 @@
+import { createGeminiClient, LlmError } from '@apps/server/llm';
 import { describe, expect, it } from 'vitest';
-import { createGeminiClient } from './gemini.ts';
-import { LlmError } from './types.ts';
 
 const KEY = 'AIza-TESTKEY-do-not-leak';
 

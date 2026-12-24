@@ -2,7 +2,7 @@
 
 Reads the server's environment once, in `main.ts`, and hands the result down.
 
-- **`env.ts`:** `readServerEnv(source = process.env)` returns a `ServerEnv`. `describeEnv(env)` returns a log-safe map: keys show `set` or `missing`, and `DATABASE_URL` shows the URL with its password replaced by `***`.
+- **`env.ts`:** `readServerEnv(source = process.env)` returns a `ServerEnv`. `describeEnv(env)` returns a log-safe map: the settings that can be missing show `set` or `missing`, and `DATABASE_URL` shows the URL with its password replaced by `***`.
 - **Mail and links:** `MAIL_TRANSPORT` (`log` | `resend`; production must set it), `RESEND_API_KEY`, `MAIL_FROM`,
   `APP_BASE_URL` (required in production, https). **Jobs:** `JOBS_POLL_MS`, `JOBS_CONCURRENCY`,
   `JOBS_SHUTDOWN_GRACE_MS`. The Resend key is described as `set`/`missing` and never printed.

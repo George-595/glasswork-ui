@@ -4,10 +4,8 @@ import {
   CORE_SETTINGS,
   createSettingsService as createPackageSettingsService,
   DEFAULT_MAINTENANCE_MESSAGE,
-  MAINTENANCE_MESSAGE_MAX,
   type SettingDef as PackageSettingDef,
   SettingError,
-  WORKSPACE_NAME_MAX,
 } from '@apps/server/settings';
 import type { SessionUser, SettingKey, SettingsValues } from '../../shared/api.ts';
 import { ServiceError } from './errors.ts';
@@ -31,7 +29,7 @@ import { ServiceError } from './errors.ts';
      this process, a `settings` event through the injected `publish` to every signed-in user
      ('*'). The event carries the public settings only. */
 
-export { DEFAULT_MAINTENANCE_MESSAGE, MAINTENANCE_MESSAGE_MAX, SettingError, WORKSPACE_NAME_MAX };
+export { DEFAULT_MAINTENANCE_MESSAGE, SettingError };
 
 export type SettingVisibility = 'public' | 'admin';
 

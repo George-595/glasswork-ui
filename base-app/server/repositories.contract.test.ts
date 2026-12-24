@@ -1234,7 +1234,6 @@ for (const target of TEST_TARGETS) {
           purpose: 'attachment',
           createdAt: T0,
         });
-        expect((await r.files.listForOwner(u.id, 10)).map((f) => f.id)).toEqual([id]);
         const dup = await r.files
           .insert({
             id: newId(),

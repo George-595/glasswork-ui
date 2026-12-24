@@ -1,6 +1,5 @@
+import { createAnthropicClient, LlmError } from '@apps/server/llm';
 import { describe, expect, it } from 'vitest';
-import { createAnthropicClient } from './anthropic.ts';
-import { LlmError } from './types.ts';
 
 const KEY = 'sk-ant-api03-TESTKEY-do-not-leak';
 

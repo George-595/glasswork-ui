@@ -1,4 +1,5 @@
 import { dateTime } from '@apps/server/schema';
+import { TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from '../../../lib/transactions.ts';
 import { AGENT_VISUAL_OR_NULL, VISUAL_TOOLS } from './visuals.ts';
 
 /* Shapes more than one action returns, written once (docs/CONTRACT.md). Each is what `run`
@@ -26,14 +27,8 @@ export const USER = {
   additionalProperties: false,
 } as const;
 
-export const CATEGORY = {
-  type: 'string',
-  enum: ['Software', 'Hardware', 'Services', 'Travel', 'Office'],
-} as const;
-export const TRANSACTION_STATUS = {
-  type: 'string',
-  enum: ['paid', 'pending', 'failed', 'refunded'],
-} as const;
+export const CATEGORY = { type: 'string', enum: TRANSACTION_CATEGORIES } as const;
+export const TRANSACTION_STATUS = { type: 'string', enum: TRANSACTION_STATUSES } as const;
 
 /** One transaction as stored (money in pence). */
 export const TRANSACTION = {
