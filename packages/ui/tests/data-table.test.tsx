@@ -772,6 +772,71 @@ describe('state', () => {
     expect($('.ui-table-status').textContent).toContain('1 selected');
   });
 
+  it('manual mode: the header checkbox names the rows it selects, not the server count', () => {
+    render(
+      rich({ rows: ORDERS.slice(0, 3), pageSize: 3, manual: { rowCount: 40 }, selectable: true }),
+    );
+    const all = $<HTMLInputElement>('thead input[type="checkbox"]');
+    expect(all.getAttribute('aria-label')).toBe('Select all 3 rows');
+    click(all);
+    expect($('.ui-table-status').textContent).toContain('3 selected');
+  });
+
+  it('rows that arrive after the first draw keep the page the table was opened on', () => {
+    const seen: number[] = [];
+    function Late({ rows }: { rows: Order[] }) {
+      const t = useDataTable({
+        columns: COLUMNS,
+        rows,
+        rowKey,
+        initialState: { pageIndex: 1, pageSize: 2 },
+      });
+      seen.push(t.pageIndex);
+      return (
+        <ol>
+          {t.pageRows.map((o) => (
+            <li key={o.id}>{o.name}</li>
+          ))}
+        </ol>
+      );
+    }
+    render(<Late rows={[]} />);
+    render(<Late rows={ORDERS} />);
+    expect($$('li').map((l) => l.textContent)).toEqual(['Cal', 'Dee']);
+    render(<Late rows={ORDERS.slice(1)} />); // other rows: back to the first page, as before
+    expect($$('li').map((l) => l.textContent)).toEqual(['Bea', 'Cal']);
+  });
+
+  it('the checkbox and details columns stay in view with a pinned column', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
+    const table = (pinned: boolean) =>
+      rich({
+        selectable: true,
+        renderExpanded: (o: Order) => o.name,
+        columns: COLUMNS.map((c) => (c.key === 'name' ? { ...c, pinned } : c)),
+      });
+    render(table(true));
+    for (const row of ['thead tr', 'tbody tr']) {
+      const [select, expand, name] = $$(`${row} > *`);
+      expect([select, expand, name].map((c) => c?.classList.contains('sticky'))).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      expect([select, expand, name].map((c) => c?.style.insetInlineStart)).toEqual([
+        '0px',
+        '40px',
+        '80px',
+      ]);
+    }
+    const foot = $('tfoot td');
+    expect([foot.classList.contains('sticky'), foot.style.insetInlineStart]).toEqual([true, '0px']);
+    vi.restoreAllMocks();
+    render(null);
+    render(table(false));
+    expect($('tbody td').classList.contains('sticky')).toBe(false);
+  });
+
   it('is usable headless: the hook plus any layout', () => {
     function Bare() {
       const t = useDataTable({

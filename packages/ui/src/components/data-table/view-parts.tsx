@@ -36,6 +36,9 @@ export interface ColumnLayout {
   drawn: Record<string, number>;
   pinned: ReadonlySet<string>;
   pinCls: (key: string, head?: boolean) => string | false;
+  /** The nth column before the row's own (checkbox, details): it stays beside the pinned ones. */
+  leadCls: (head?: boolean) => string | false;
+  leadStyle: (n: number) => CSSProperties | undefined;
   colStyle: (key: string, head?: boolean) => CSSProperties | undefined;
 }
 
@@ -49,6 +52,7 @@ export function useColumnLayout<T>(
   resizable: boolean,
 ): ColumnLayout {
   const [offsets, setOffsets] = useState<Record<string, number>>({});
+  const [leads, setLeads] = useState<readonly number[]>([]);
   const [drawn, setDrawn] = useState<Record<string, number>>({});
   const pinKey = pinned.join(',');
   const widthKey = `${JSON.stringify(widths)}|${columns.map((c) => c.key).join(',')}`;
@@ -60,6 +64,7 @@ export function useColumnLayout<T>(
     const measure = () => {
       const next: Record<string, number> = {};
       const all: Record<string, number> = {};
+      const before: number[] = [];
       let x = 0;
       let pinning = pinKey !== '';
       for (const th of Array.from(row.children) as HTMLElement[]) {
@@ -67,10 +72,12 @@ export function useColumnLayout<T>(
         const w = th.getBoundingClientRect().width;
         if (key !== undefined) all[key] = Math.round(w);
         if (key !== undefined && !pins.has(key)) pinning = false;
+        if (pinning && key === undefined) before.push(x);
         if (pinning && key !== undefined) next[key] = x;
         x += w;
       }
       setOffsets(next);
+      setLeads(before);
       setDrawn(all);
     };
     measure();
@@ -81,13 +88,13 @@ export function useColumnLayout<T>(
   }, [headRow, pinKey, widthKey, resizable]);
   const lastPin = pinned.filter((k) => columns.some((c) => c.key === k)).at(-1);
   const pinnedKeys = new Set(pinned);
+  const stuck = (head: boolean) => cn('sticky z-[2] bg-surface-solid', head && 'z-[3]');
   const pinCls = (key: string, head = false) =>
     pinnedKeys.has(key) &&
-    cn(
-      'sticky z-[2] bg-surface-solid',
-      head && 'z-[3]',
-      key === lastPin && 'border-0 border-e border-solid border-border-strong',
-    );
+    cn(stuck(head), key === lastPin && 'border-0 border-e border-solid border-border-strong');
+  const leadCls = (head = false) => lastPin !== undefined && stuck(head);
+  const leadStyle = (n: number): CSSProperties | undefined =>
+    lastPin === undefined ? undefined : { insetInlineStart: leads[n] ?? 0 };
   const colStyle = (key: string, head = false): CSSProperties | undefined => {
     const w = widths[key];
     const off = offsets[key];
@@ -98,7 +105,7 @@ export function useColumnLayout<T>(
       ...(off !== undefined ? { insetInlineStart: off } : {}),
     };
   };
-  return { drawn, pinned: pinnedKeys, pinCls, colStyle };
+  return { drawn, pinned: pinnedKeys, pinCls, colStyle, leadCls, leadStyle };
 }
 
 export interface VirtualWindow {
@@ -187,13 +194,16 @@ export function LoadingTable({
   );
 }
 
-/** The header checkbox: every row that passes the filters, or this page's rows. */
+/** The header checkbox: every row that passes the filters, or this page's rows (always this
+    page's in a server-driven table). */
 export function SelectAllHead<T>({
   table,
+  layout,
   scope,
   pageCount,
 }: {
   table: DataTableApi<T>;
+  layout: ColumnLayout;
   scope: 'filtered' | 'page';
   pageCount: number;
 }) {
@@ -201,9 +211,14 @@ export function SelectAllHead<T>({
   const page = scope === 'page';
   const allOn = page ? selection.pageAllSelected : selection.allSelected;
   const someOn = page ? selection.pageSomeSelected : selection.someSelected;
-  const count = page ? pageCount : table.rowCount;
+  // a server-driven table only holds this page's rows, so those are the ones it can select
+  const count = page || table.manual ? pageCount : table.rowCount;
   return (
-    <TableHead scope="col" className="ui-table-select w-[1%] pe-0">
+    <TableHead
+      scope="col"
+      style={layout.leadStyle(0)}
+      className={cn('ui-table-select w-[1%] pe-0', layout.leadCls(true))}
+    >
       <Checkbox
         aria-label={`Select all ${count} rows`}
         checked={allOn}
@@ -217,9 +232,13 @@ export function SelectAllHead<T>({
   );
 }
 
-export function ExpandHead() {
+export function ExpandHead({ layout, place }: { layout: ColumnLayout; place: number }) {
   return (
-    <TableHead scope="col" className="ui-table-expand w-[1%] pe-0">
+    <TableHead
+      scope="col"
+      style={layout.leadStyle(place)}
+      className={cn('ui-table-expand w-[1%] pe-0', layout.leadCls(true))}
+    >
       <span className="sr-only">Details</span>
     </TableHead>
   );
@@ -432,16 +451,23 @@ function ExpandCell({
   detailId,
   name,
   pad,
+  layout,
+  place,
   onToggle,
 }: {
   open: boolean;
   detailId: string;
   name: string;
   pad: string;
+  layout: ColumnLayout;
+  place: number;
   onToggle: () => void;
 }) {
   return (
-    <TableCell className={cn('ui-table-expand w-[1%] pe-0', pad)}>
+    <TableCell
+      style={layout.leadStyle(place)}
+      className={cn('ui-table-expand w-[1%] pe-0', pad, layout.leadCls())}
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -576,7 +602,10 @@ export function BodyRow<T>({
         onClick={onRowClick ? openRow : undefined}
       >
         {o.selectable && (
-          <TableCell className={cn('ui-table-select w-[1%] pe-0', o.pad)}>
+          <TableCell
+            style={o.layout.leadStyle(0)}
+            className={cn('ui-table-select w-[1%] pe-0', o.pad, o.layout.leadCls())}
+          >
             <Checkbox
               aria-label={`Select ${name}`}
               checked={on}
@@ -590,6 +619,8 @@ export function BodyRow<T>({
             detailId={detailId}
             name={name}
             pad={o.pad}
+            layout={o.layout}
+            place={Number(o.selectable)}
             onToggle={() => table.toggleExpanded(key)}
           />
         )}
@@ -657,7 +688,9 @@ export function TableFoot<T>({
   return (
     <tfoot className="ui-table-foot border-0 border-t border-solid border-border-strong font-semibold">
       <tr>
-        {lead > 0 && <TableCell colSpan={lead} />}
+        {lead > 0 && (
+          <TableCell colSpan={lead} style={layout.leadStyle(0)} className={cn(layout.leadCls())} />
+        )}
         {columns.map((c) => (
           <TableCell
             key={c.key}
