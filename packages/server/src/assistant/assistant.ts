@@ -292,6 +292,8 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
          second approve of the same call (a double click, another tab) is refused rather than
          running the action twice, and a run that dies after the action leaves nothing to
          approve again. */
+      // how much had been said while it waited, to put it back only if that is still all
+      const said = pending ? (await store.listMessages(conversation.id)).length : 0;
       if (
         pending &&
         conversation.pending !== null &&
@@ -299,12 +301,25 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
       ) {
         throw fail('conflict', 'nothing_pending', 'That approval was already decided.');
       }
-      await sink.send('conversation', { id: conversation.id, title: conversation.title });
-
       const usage = { inputTokens: 0, outputTokens: 0 };
       let model: string | undefined;
       let wroteAssistant = false;
       let userMessageId: string | null = null;
+      // an approved action was started: from here its approval is spent, whatever happens
+      let acted = false;
+
+      /* Waiting again: only over nothing (a newer approval stays), and only if nothing was said
+         since, by another tab for one. */
+      const waitAgain = async (held: string) => {
+        if (store.restorePending) {
+          await store.restorePending(conversation.id, held, said, now());
+          return;
+        }
+        const latest = await store.findConversation(user.id, conversation.id);
+        if (latest?.pending !== null) return;
+        if ((await store.listMessages(conversation.id)).length === said)
+          await store.touchConversation(conversation.id, held, now());
+      };
 
       const emitTool = (
         call: LlmToolCall,
@@ -449,11 +464,14 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
       };
 
       try {
+        await sink.send('conversation', { id: conversation.id, title: conversation.title });
         // 1. what the person sent: an answer to the approval, a new message, or both
         if (pending) {
           const p = pending;
           const waitingCall = p.calls[p.index] as LlmToolCall;
           if (input.decision) {
+            // approved, or declined with more calls to work through
+            acted = input.decision.approve || message === '';
             p.results.push(
               input.decision.approve
                 ? await runCall(waitingCall, p.approval)
@@ -606,13 +624,12 @@ export function createAssistant<P extends string = LlmProvider>(options: Assista
         await sink.send('done', { ...(model ? { model } : {}), usage, pending: false });
       } catch (err) {
         // nothing came of the message: take it back out, so the page can return it to the box
-        if (!wroteAssistant && userMessageId && !input.decision) {
-          await store.deleteMessage(userMessageId);
+        if (!wroteAssistant && !acted && !(userMessageId && input.decision)) {
+          if (userMessageId) await store.deleteMessage(userMessageId);
           if (created) await store.deleteConversation(user.id, conversation.id);
           // an approval that was waiting waits again, with the results of the calls that ran
           // before it: they were only in that message
-          if (conversation.pending !== null)
-            await store.touchConversation(conversation.id, conversation.pending, now());
+          if (conversation.pending !== null) await waitAgain(conversation.pending);
         }
         throw err;
       }

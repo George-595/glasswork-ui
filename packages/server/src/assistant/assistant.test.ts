@@ -348,6 +348,102 @@ describe('the loop', () => {
     expect(t.ran).toEqual(['list_notes']);
   });
 
+  describe('a waiting approval, when the next run fails', () => {
+    /* A chat waiting on delete_note, then whatever `during` does while the next model call runs. */
+    const waiting = async (store?: (s: Store) => Store) => {
+      let turn = 0;
+      const hook: { during?: () => Promise<void> } = {};
+      const own = memoryAssistantStore();
+      const t = setup([], {
+        store: store ? store(own) : own,
+        llm: {
+          stream() {
+            const first = turn++ === 0;
+            return {
+              events: (async function* () {
+                if (first) yield call('c1', 'delete_note', { id: 'n1' });
+                else {
+                  await hook.during?.();
+                  throw new Error('provider down');
+                }
+                yield done;
+              })(),
+            };
+          },
+        },
+      });
+      await t.run({ message: 'delete n1' });
+      const id = [...own.conversations.keys()][0] ?? '';
+      const held = own.conversations.get(id)?.pending ?? '';
+      expect(held).toContain('c1');
+      return { t, own, id, held, hook, now: () => own.conversations.get(id)?.pending };
+    };
+    type Store = ReturnType<typeof memoryAssistantStore>;
+    const without = (s: Store): Store => ({ ...s, restorePending: undefined });
+
+    for (const [name, wrap] of [
+      ['a store that restores in one step', undefined],
+      ['an older store', without],
+    ] as const) {
+      it(`does not come back over a newer approval, or after something newer was said: ${name}`, async () => {
+        const a = await waiting(wrap);
+        a.hook.during = () => a.own.touchConversation(a.id, '{"newer":true}', new Date());
+        await expect(a.t.run({ conversationId: a.id, message: 'no' })).rejects.toThrow('down');
+        expect(a.now()).toBe('{"newer":true}');
+
+        const b = await waiting(wrap);
+        b.hook.during = () =>
+          b.own.insertMessage({
+            id: 'x',
+            conversationId: b.id,
+            role: 'user',
+            content: '[]',
+            at: new Date(),
+          });
+        await expect(b.t.run({ conversationId: b.id, message: 'no' })).rejects.toThrow('down');
+        expect(b.now()).toBeNull();
+
+        const c = await waiting(wrap);
+        await expect(c.t.run({ conversationId: c.id, message: 'no' })).rejects.toThrow('down');
+        expect(c.now()).toBe(c.held);
+      });
+    }
+
+    it('comes back when the page has gone before the first event, whatever was sent', async () => {
+      const { t, own, id, held, now } = await waiting();
+      const gone: AssistantSink = {
+        send: async () => {
+          throw new Error('page gone');
+        },
+      };
+      const count = own.messages.length;
+      for (const input of [{ message: 'no' }, { decision: { callId: 'c1', approve: true } }]) {
+        await expect(
+          t.assistant.run(person, { conversationId: id, ...input }, gone, { ip: '127.0.0.1' }),
+        ).rejects.toThrow('page gone');
+        expect(now()).toBe(held);
+      }
+      expect(own.messages.length).toBe(count);
+      expect(t.ran).toEqual([]);
+    });
+
+    it('comes back when the message cannot be saved, but never once its action has run', async () => {
+      const { t, own, id, held, now } = await waiting();
+      const insert = own.insertMessage;
+      own.insertMessage = async () => {
+        throw new Error('disk full');
+      };
+      await expect(t.run({ conversationId: id, message: 'no' })).rejects.toThrow('disk full');
+      expect(now()).toBe(held);
+      await expect(
+        t.run({ conversationId: id, decision: { callId: 'c1', approve: true } }),
+      ).rejects.toThrow('disk full');
+      expect(t.ran).toEqual(['delete_note:n1']);
+      expect(now()).toBeNull();
+      own.insertMessage = insert;
+    });
+  });
+
   it('stops after maxSteps model calls and says so', async () => {
     const t = setup(
       [[call('c1', 'list_notes')], [call('c2', 'list_notes')], [call('c3', 'list_notes')]],

@@ -99,7 +99,7 @@ export interface MessageRecord {
   createdAt: string;
 }
 
-/** The ten calls the loop makes. Every query is scoped by the owner, so another person's
+/** The calls the loop makes. Every query is scoped by the owner, so another person's
     conversation id finds nothing. */
 export interface AssistantStore {
   insertConversation(c: { id: string; userId: string; title: string; at: Date }): Promise<void>;
@@ -128,6 +128,10 @@ export interface AssistantStore {
   /** Clears `pending` only if it still holds exactly `expected`; true for the one caller that
       wins (a double click or a second tab gets false and must not run the action again). */
   claimPending(id: string, expected: string, at: Date): Promise<boolean>;
+  /** Puts a claimed approval back, in one statement: only if nothing is pending now and the
+      conversation still has exactly `messages` messages (nothing was said since). Optional, so a
+      store written before it still works: the loop then checks and writes in two steps. */
+  restorePending?(id: string, pending: string, messages: number, at: Date): Promise<boolean>;
 }
 
 /* What is stored in a message's `content`: the neutral blocks the providers take, a result's

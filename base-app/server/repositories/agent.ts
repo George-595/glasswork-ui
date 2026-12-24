@@ -129,6 +129,22 @@ export function agentRepository(db: DbExecutor) {
       );
       return r.rowsAffected === 1;
     },
+    /** Puts a claimed approval back, unless another waits now or something was said since: the
+        conversation must still have exactly `messages` messages. */
+    async restorePending(
+      id: string,
+      pending: string,
+      messages: number,
+      at: Date,
+    ): Promise<boolean> {
+      const r = await db.execute(
+        `UPDATE agent_conversations SET pending = ?, updated_at = ?
+         WHERE id = ? AND pending IS NULL
+           AND (SELECT COUNT(*) FROM agent_messages WHERE conversation_id = ?) = ?`,
+        [pending, at, id, id, messages],
+      );
+      return r.rowsAffected === 1;
+    },
     /** Deletes the conversation and (fk ON DELETE CASCADE) its messages; false when it is
         not the user's. */
     async deleteConversation(userId: string, id: string): Promise<boolean> {
