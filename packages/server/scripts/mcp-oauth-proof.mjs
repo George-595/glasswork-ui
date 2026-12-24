@@ -32,7 +32,7 @@ export const USAGE = `glasswork-mcp-proof: prove the MCP sign-in and a granted w
   --client-id <id>       the pre-registered client (default ${DEFAULT_CLIENT_ID})
   --origin <url>         the Origin the page calls send (default: --base)
   --enable               first switch agent access on (the user must be an admin)
-  --allow-remote-base    allow a --base that is not this machine (127.0.0.1, [::1] or localhost)
+  --allow-remote-base    allow a --base that is not this machine (127.0.0.1, [::1] or localhost); https only
   --cap <role>           call set_agent_role_cap for the connection before listing tools
   --help                 this text
 `;
@@ -86,6 +86,8 @@ export function parseArgs(argv, env = {}) {
     throw new Error(
       '--base must be this machine (127.0.0.1, [::1] or localhost); pass --allow-remote-base to override',
     );
+  if (!LOOPBACK_HOSTS.includes(base.hostname) && base.protocol !== 'https:')
+    throw new Error('--base must be https: when it is not this machine');
   out.base = base.origin;
   out.origin ??= out.base;
   for (const key of ['writeInput', 'readInput']) {

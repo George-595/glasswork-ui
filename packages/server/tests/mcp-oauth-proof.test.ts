@@ -140,5 +140,7 @@ describe('glasswork-mcp-proof options', () => {
     expect(parse('https://hub.example.com', ['--allow-remote-base']).base).toBe(
       'https://hub.example.com',
     );
+    // the test user's password never crosses a network in the clear
+    expect(() => parse('http://hub.example.com', ['--allow-remote-base'])).toThrow(/https:/);
   });
 });
