@@ -96,6 +96,48 @@ describe('AccountPage', () => {
     expect(getByRole(document.body, 'button', 'Save profile').hasAttribute('disabled')).toBe(true);
   });
 
+  /* The page drawn from the session answer, with the account's own answer still on its way. */
+  async function mountAhead(account: object) {
+    const api = mockApi({
+      routes: {
+        'GET /api/account/sessions': ok({ sessions: [] }),
+        'GET /api/account': ok({ account: { ...PROFILE, ...account } }),
+      },
+    });
+    const answer = api.fetch.getMockImplementation() as typeof fetch;
+    const waiting: (() => void)[] = [];
+    api.fetch.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/api/account'))
+        await new Promise<void>((resolve) => waiting.push(resolve));
+      return answer(input, init);
+    });
+    view = await render(
+      <AuthProvider>
+        <AccountPage />
+      </AuthProvider>,
+    );
+    await flush(6);
+    return async () => {
+      for (const go of waiting) go();
+      await flush(6);
+    };
+  }
+
+  it('takes a name changed elsewhere since the session was read', async () => {
+    const land = await mountAhead({ name: 'Ada Lovelace' });
+    expect(field('name').value).toBe('Ada Admin');
+    await land();
+    expect(field('name').value).toBe('Ada Lovelace');
+    expect(getByRole(document.body, 'button', 'Save profile').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('never replaces a name being typed', async () => {
+    const land = await mountAhead({ name: 'Ada Lovelace' });
+    await changeValue(field('name'), 'Typing');
+    await land();
+    expect(field('name').value).toBe('Typing');
+  });
+
   it('saves a new name through PATCH /api/account', async () => {
     let sent: unknown;
     const api = await mount({
