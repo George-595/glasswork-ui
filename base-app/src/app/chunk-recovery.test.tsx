@@ -2,14 +2,12 @@
    automatic reload after a deploy, and the plain-words screens (online and offline). */
 import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider } from '~/core/auth';
 import { hrefFor } from '~/core/router';
-import { ThemeProvider } from '~/core/ui';
+import { app } from '~/test/app';
 import { click, getByRole, queryByText } from '~/test/dom';
 import { setLocation } from '~/test/location';
 import { mockApi } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
-import { App } from './App';
 import { installPreloadRecovery, resetChunkRecovery } from './chunk-errors';
 import { loadSignedIn } from './loadSignedIn';
 import { reloadApp } from './reload';
@@ -48,13 +46,7 @@ const route = (id: string) => {
 
 async function mount(hash: string) {
   setLocation(hrefFor(hash));
-  view = await render(
-    <ThemeProvider>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </ThemeProvider>,
-  );
+  view = await render(app());
   await flush(8);
 }
 

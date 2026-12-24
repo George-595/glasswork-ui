@@ -4,31 +4,19 @@
    closed and open, in every skin and mode. */
 import { act } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AuthProvider } from '~/core/auth';
 import { config } from '~/core/config';
 import { hrefFor, navigate } from '~/core/router';
-import { ThemeProvider } from '~/core/ui';
+import { app } from '~/test/app';
 import { formatViolations, runAxe } from '~/test/axe';
 import { changeValue, click, getAllByRole, press } from '~/test/dom';
 import { locationNow, setLocation } from '~/test/location';
 import { mockApi, VIEWER } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
-import { App } from './App';
 import { loadSignedIn } from './loadSignedIn';
 
 // The signed-in app is its own chunk (SignedInGate.tsx). The browser has it fetched before it hydrates;
 // load it once up front so a test's first render finds it, instead of racing its first transform.
 beforeAll(loadSignedIn);
-
-function app() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
 
 let view: Rendered | null = null;
 afterEach(async () => {

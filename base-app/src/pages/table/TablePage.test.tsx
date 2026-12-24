@@ -1,87 +1,22 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { setAskOpen, useAsk } from '~/core/agent';
-import type { Category, Transaction, TransactionStatus } from '~/core/api';
 import { Toaster } from '~/core/ui';
 import { formatMoney } from '~/core/utils';
 import { formatViolations, runAxe } from '~/test/axe';
 import { changeValue, click, getAllByRole, getByRole } from '~/test/dom';
 import { locationNow, setLocation } from '~/test/location';
-import { mockApi } from '~/test/mockApi';
+import { mockApi, transactionsPage } from '~/test/mockApi';
 import { flush, render } from '~/test/render';
 import { getTransactions } from '../../../fixtures/index.ts';
 import { dayEnd, dayStart } from './range';
 import TablePage from './TablePage';
 
-/* mockApi matches routes by path alone, and the table talks in query strings, so
-   this file puts a small fake of the server's table mode in front of it: it filters,
-   sorts, pages and counts facets the way GET /api/transactions does, over the same
-   fixtures. Everything else (auth, health) still goes to mockApi. */
+/* These tests read the query strings the page sends, fail one request on purpose and open a row's
+   record, so this file answers the transactions routes itself (the pages come from mockApi's own
+   `transactionsPage`). Everything else (auth, health) goes to mockApi. */
 
 const ALL = getTransactions();
-const STATUSES: readonly TransactionStatus[] = ['paid', 'pending', 'failed', 'refunded'];
-const CATEGORIES: readonly Category[] = ['Software', 'Hardware', 'Services', 'Travel', 'Office'];
-
-const listParam = (q: URLSearchParams, key: string) =>
-  q
-    .getAll(key)
-    .flatMap((v) => v.split(','))
-    .filter(Boolean);
-
-const value = (t: Transaction, key: string) =>
-  key === 'amount' ? t.amountMinor : String(t[key as keyof Transaction]);
-
-function pageReply(q: URLSearchParams) {
-  const needle = (q.get('q') ?? '').toLowerCase();
-  const statuses = listParam(q, 'status');
-  const categories = listParam(q, 'category');
-  const from = q.get('from');
-  const before = q.get('before');
-  const matches = (t: Transaction, skip?: 'status' | 'category') =>
-    (needle === '' ||
-      t.customer.toLowerCase().includes(needle) ||
-      t.description.toLowerCase().includes(needle)) &&
-    (!from || t.date >= from) &&
-    (!before || t.date < before) &&
-    (skip === 'status' || statuses.length === 0 || statuses.includes(t.status)) &&
-    (skip === 'category' || categories.length === 0 || categories.includes(t.category));
-  const rows = ALL.filter((t) => matches(t));
-  const sort = listParam(q, 'sort');
-  if (sort.length === 0) sort.push('-date');
-  rows.sort((a, b) => {
-    for (const s of sort) {
-      const desc = s.startsWith('-');
-      const key = desc ? s.slice(1) : s;
-      const x = value(a, key);
-      const y = value(b, key);
-      const d =
-        typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
-      if (d !== 0) return desc ? -d : d;
-    }
-    return a.id.localeCompare(b.id);
-  });
-  const page = Number(q.get('page') ?? 1);
-  const pageSize = Number(q.get('pageSize') ?? 25);
-  const count = <K extends string>(
-    keys: readonly K[],
-    pick: (t: Transaction) => K,
-    skip: 'status' | 'category',
-  ) =>
-    Object.fromEntries(
-      keys.map((k) => [k, ALL.filter((t) => matches(t, skip) && pick(t) === k).length]),
-    ) as Record<K, number>;
-  return {
-    ok: true,
-    transactions: rows.slice((page - 1) * pageSize, page * pageSize),
-    total: rows.length,
-    page,
-    pageSize,
-    facets: {
-      status: count(STATUSES, (t) => t.status, 'status'),
-      category: count(CATEGORIES, (t) => t.category, 'category'),
-    },
-  };
-}
 
 interface Fake {
   /** Every request the page made, as a URL. */
@@ -118,7 +53,7 @@ function installApi(opts: { hold?: boolean } = {}): Fake {
         failures -= 1;
         return json(500, { ok: false, error: { code: 'internal_error', message: 'Boom' } });
       }
-      if (isList) return json(200, pageReply(url.searchParams));
+      if (isList) return json(200, { ok: true, ...transactionsPage(url.searchParams) });
       const id = decodeURIComponent(url.pathname.slice('/api/transactions/'.length));
       const transaction = ALL.find((t) => t.id === id);
       if (!transaction) {
@@ -248,7 +183,7 @@ describe('TablePage, server mode', () => {
     expect(getAllByRole(document.body, 'button', `Remove filter Search: ${customer}`)).toHaveLength(
       1,
     );
-    const total = pageReply(new URLSearchParams({ q: customer })).total;
+    const total = transactionsPage(new URLSearchParams({ q: customer })).total;
     expect(statusLine()).toBe(`Showing 1–${Math.min(25, total)} of ${total} transactions`);
     await view.unmount();
   });
@@ -256,7 +191,7 @@ describe('TablePage, server mode', () => {
   it('shows the server’s facet counts, filters by ticking, and removes the chip', async () => {
     const fake = installApi();
     const view = await open();
-    const paid = pageReply(new URLSearchParams()).facets.status.paid;
+    const paid = transactionsPage(new URLSearchParams()).facets.status.paid;
 
     await click(button(/^Status/, filterBar()));
     await settle();
@@ -368,7 +303,7 @@ describe('TablePage, server mode', () => {
     const view = await open('/table?size=10');
     const foot = document.querySelector('.ui-table-foot');
     expect(foot?.textContent).toContain('Page total');
-    const rows = pageReply(new URLSearchParams('pageSize=10')).transactions;
+    const rows = transactionsPage(new URLSearchParams('pageSize=10')).transactions;
     const expected = formatMoney(
       rows.reduce((sum, t) => sum + t.amountMinor, 0),
       'GBP',
@@ -492,7 +427,7 @@ describe('TablePage, export, bulk actions and rows', () => {
     expect(opener).not.toBeNull();
     if (!opener) return;
     opener.focus();
-    const txId = pageReply(new URLSearchParams()).transactions[0]?.id ?? '';
+    const txId = transactionsPage(new URLSearchParams()).transactions[0]?.id ?? '';
 
     await click(opener);
     await settle();
@@ -527,7 +462,7 @@ describe('TablePage, export, bulk actions and rows', () => {
       'tbody tr:first-child button[data-row-open]',
     );
     if (!opener) throw new Error('no row');
-    const txId = pageReply(new URLSearchParams()).transactions[0]?.id ?? '';
+    const txId = transactionsPage(new URLSearchParams()).transactions[0]?.id ?? '';
     await click(opener);
     await settle();
     await click(button('Ask about this', getByRole(document.body, 'dialog')));

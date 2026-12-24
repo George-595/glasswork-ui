@@ -3,14 +3,12 @@
    before hydrating draws the shell on the very first render. This file never preloads it (the
    other App tests do), so the first test sees the module as a visitor's browser would. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider } from '~/core/auth';
 import { hrefFor } from '~/core/router';
-import { ThemeProvider } from '~/core/ui';
+import { app } from '~/test/app';
 import { changeValue, click, getByRole } from '~/test/dom';
 import { setLocation } from '~/test/location';
 import { ADMIN, mockApi } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
-import { App } from './App';
 import { loadInitialRoute } from './initial-route';
 import { loadSignedIn } from './loadSignedIn';
 
@@ -20,16 +18,6 @@ vi.mock('./SignedIn', async (importOriginal) => {
   imported.signedIn = true;
   return importOriginal();
 });
-
-function app() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
 
 let view: Rendered | null = null;
 afterEach(async () => {

@@ -28,6 +28,7 @@ import type {
   NotificationPreference,
   SessionUser,
   SettingsValues,
+  Transaction,
 } from '../../shared/api';
 
 export const ADMIN: SessionUser = {
@@ -77,46 +78,68 @@ const fail = (status: number, code: string, message: string): MockReply => ({
   body: { ok: false, error: { code, message } },
 });
 
-/* The server's table mode (any query parameter), close enough for page tests: search,
-   status and category filters, facet counts under every other filter, date-descending
-   order, paging. Sorting by other keys is the server's own tests' job. */
-function transactionsPage(q: URLSearchParams): MockReply {
-  const list = (k: string) =>
-    q
-      .getAll(k)
-      .flatMap((v) => v.split(','))
-      .filter(Boolean);
+const listParam = (q: URLSearchParams, key: string) =>
+  q
+    .getAll(key)
+    .flatMap((v) => v.split(','))
+    .filter(Boolean);
+
+const sortValue = (t: Transaction, key: string) =>
+  key === 'amount' ? t.amountMinor : String(t[key as keyof Transaction]);
+
+/* The server's table mode (any query parameter), close enough for page tests: search, dates,
+   status and category filters, facet counts under every other filter, sorting by any keys
+   (newest first by default, ties by id) and paging. */
+export function transactionsPage(q: URLSearchParams) {
+  const all = getTransactions();
   const needle = (q.get('q') ?? '').toLowerCase();
-  const status = list('status');
-  const category = list('category');
+  const statuses = listParam(q, 'status');
+  const categories = listParam(q, 'category');
   const from = q.get('from');
   const before = q.get('before');
-  const page = Number(q.get('page') ?? 1);
-  const pageSize = Number(q.get('pageSize') ?? 25);
-  const match = (t: ReturnType<typeof getTransactions>[number], skip?: 'status' | 'category') =>
+  const matches = (t: Transaction, skip?: 'status' | 'category') =>
     (needle === '' ||
       t.customer.toLowerCase().includes(needle) ||
       t.description.toLowerCase().includes(needle)) &&
     (!from || t.date >= from) &&
     (!before || t.date < before) &&
-    (skip === 'status' || status.length === 0 || status.includes(t.status)) &&
-    (skip === 'category' || category.length === 0 || category.includes(t.category));
-  const all = getTransactions().toSorted((a, b) => b.date.localeCompare(a.date));
-  const rows = all.filter((t) => match(t));
-  const count = <K extends string>(keys: readonly K[], skip: 'status' | 'category') =>
+    (skip === 'status' || statuses.length === 0 || statuses.includes(t.status)) &&
+    (skip === 'category' || categories.length === 0 || categories.includes(t.category));
+  const rows = all.filter((t) => matches(t));
+  const sort = listParam(q, 'sort');
+  if (sort.length === 0) sort.push('-date');
+  rows.sort((a, b) => {
+    for (const s of sort) {
+      const desc = s.startsWith('-');
+      const key = desc ? s.slice(1) : s;
+      const x = sortValue(a, key);
+      const y = sortValue(b, key);
+      const d =
+        typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+      if (d !== 0) return desc ? -d : d;
+    }
+    return a.id.localeCompare(b.id);
+  });
+  const page = Number(q.get('page') ?? 1);
+  const pageSize = Number(q.get('pageSize') ?? 25);
+  const count = <K extends string>(
+    keys: readonly K[],
+    pick: (t: Transaction) => K,
+    skip: 'status' | 'category',
+  ) =>
     Object.fromEntries(
-      keys.map((k) => [k, all.filter((t) => match(t, skip) && t[skip] === k).length]),
-    );
-  return ok({
+      keys.map((k) => [k, all.filter((t) => matches(t, skip) && pick(t) === k).length]),
+    ) as Record<K, number>;
+  return {
     transactions: rows.slice((page - 1) * pageSize, page * pageSize),
     total: rows.length,
     page,
     pageSize,
     facets: {
-      status: count(TRANSACTION_STATUSES, 'status'),
-      category: count(TRANSACTION_CATEGORIES, 'category'),
+      status: count(TRANSACTION_STATUSES, (t) => t.status, 'status'),
+      category: count(TRANSACTION_CATEGORIES, (t) => t.category, 'category'),
     },
-  });
+  };
 }
 
 /* The notifications the mock serves: three, two unread, newest first, anchored to FAKE_NOW. */
@@ -206,7 +229,7 @@ function defaults(user: SessionUser | null, settings: SettingsValues): Record<st
         ? fail(401, 'unauthenticated', 'Sign in first.')
         : req.query.size === 0
           ? ok({ transactions: [...getTransactions()] })
-          : transactionsPage(req.query),
+          : ok(transactionsPage(req.query)),
     'GET /api/activity': signedIn(() => ok({ activity: [...getRecentActivity()] })),
     'GET /api/metrics/kpis': signedIn(() => ok({ kpis: [...getKpis()] })),
     'GET /api/metrics/revenue': signedIn(() => {
