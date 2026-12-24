@@ -82,7 +82,12 @@ export default function AdminJobsPage() {
     `${filter}:${paging.page}:${paging.size}`,
   );
   const [kept, setKept] = useState<JobsResponse | null>(null);
-  if (query.status === 'success' && query.data !== kept) setKept(query.data);
+  if (query.status === 'success' && query.data !== kept) {
+    setKept(query.data);
+    // a retry can empty the last page: go to the page that is now the last
+    const last = Math.max(1, Math.ceil(query.data.total / paging.size));
+    if (paging.page > last) setPaging({ ...paging, page: last });
+  }
   const current = query.status === 'success' ? query.data : kept;
   const loading = query.status === 'loading';
 
