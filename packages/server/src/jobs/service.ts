@@ -62,6 +62,10 @@ const DEFAULT_CONCURRENCY = 4;
 const DEFAULT_LEASE_MS = 5 * 60_000;
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_WAKE_DELAY_MS = 25;
+/** The second look after an enqueue, for a transaction that commits after the first. */
+const LATE_WAKE_MS = 1_000;
+/** The longest a timer can wait; Node fires a longer one at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const BACKOFF_BASE_MS = 10_000;
 const BACKOFF_CAP_MS = 60 * 60_000;
 const RECOVER_EVERY_MS = 30_000;
@@ -304,6 +308,8 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
   let lastRecover = Number.NEGATIVE_INFINITY;
   let pollTimer: NodeJS.Timeout | undefined;
   let wakeTimer: NodeJS.Timeout | undefined;
+  let lateTimer: NodeJS.Timeout | undefined;
+  let idleTimer: NodeJS.Timeout | undefined;
   /** The pass in progress, so stop() can wait for a claim it may still launch. */
   let currentTick: Promise<number> = Promise.resolve(0);
 
@@ -630,6 +636,18 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     wakeTimer.unref();
   }
 
+  /** One more pass a second after the last enqueue: the first may run before the caller's
+      transaction commits, and so not see the job. */
+  function wakeLate(): void {
+    if (!started || stopping) return;
+    clearTimeout(lateTimer);
+    lateTimer = setTimeout(() => {
+      lateTimer = undefined;
+      wake();
+    }, LATE_WAKE_MS);
+    lateTimer.unref();
+  }
+
   /** Nothing has happened for `idleAfterMs`, and nothing is running. */
   function isIdle(): boolean {
     return (
@@ -653,17 +671,24 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
       return false;
     }
     if (gen !== generation || !started || stopping) return true;
+    if (!isIdle()) return false; // something happened while that was read
     const wait = next ? next.getTime() - now().getTime() : undefined;
     if (wait !== undefined && wait <= (idleAfterMs ?? 0)) return false;
     paused = true;
     log.info('job polling paused: idle', { idleAfterMs });
     if (wait !== undefined) {
-      clearTimeout(wakeTimer);
-      wakeTimer = setTimeout(() => {
-        wakeTimer = undefined;
-        if (gen === generation) touch();
-      }, wait);
-      wakeTimer.unref();
+      // its own timer: sharing the wake's would make every wake until then do nothing
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(
+        () => {
+          idleTimer = undefined;
+          if (gen !== generation) return;
+          touch();
+          wake();
+        },
+        Math.min(wait, MAX_TIMER_MS),
+      );
+      idleTimer.unref();
     }
     return true;
   }
@@ -690,6 +715,8 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     lastActivity = now().getTime();
     if (paused && started && !stopping) {
       paused = false;
+      clearTimeout(idleTimer);
+      idleTimer = undefined;
       schedulePoll(generation);
     }
   }
@@ -716,6 +743,7 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     if (added) {
       touch();
       wake();
+      wakeLate();
     }
     return added;
   }
@@ -799,6 +827,10 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
       pollTimer = undefined;
       clearTimeout(wakeTimer);
       wakeTimer = undefined;
+      clearTimeout(lateTimer);
+      lateTimer = undefined;
+      clearTimeout(idleTimer);
+      idleTimer = undefined;
       let timer: NodeJS.Timeout | undefined;
       const grace = new Promise<void>((resolve) => {
         timer = setTimeout(resolve, graceMs);

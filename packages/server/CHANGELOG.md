@@ -9,9 +9,12 @@ For apps that sleep when idle, and for any app's database:
 
 - **The job runner asks the database far less.** `activity()` reads nothing while polling runs (it used
   to start a pass on every request), and the default `pollMs` is 10 seconds, not 1. A job enqueued in this
-  process still starts at once. A retry, a `runAt` job or a job another process enqueued starts up to
-  10 seconds late: set `pollMs` lower if that matters. An app that passes its own default (`JOBS_POLL_MS`
+  process still starts at once, or within a second or so when its transaction is slow to commit. A retry,
+  a `runAt` job, a job another process enqueued or a schedule (one with `every` under 10 seconds runs every
+  10) starts up to 10 seconds late: set `pollMs` lower if that matters. An app that passes its own default (`JOBS_POLL_MS`
   in `config/env.ts`) changes it there.
+- A far-off `runAt` job no longer holds back the ones enqueued after an idle spell: they used to wait for the
+  next poll, and one enqueued at the moment polling paused could wait for the far-off job.
 - `preloadAfterFirstReply(server, source)` loads the server render after the first reply, so the page after
   the request that woke the app does not wait for it.
 - The `request` line of a built file that was sent (`/assets/…`, under 400) is logged at debug, not info.
