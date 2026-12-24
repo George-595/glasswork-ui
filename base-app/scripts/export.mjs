@@ -114,6 +114,12 @@ for (const name of ['colors', 'server'])
     `COPY --from=build /app/vendor/${name}/src ./vendor/${name}/src\n`,
     1,
   );
+swap(
+  'COPY --from=build /app/packages/ui/scripts/checks ./packages/ui/scripts/checks\n',
+  'COPY --from=build /app/vendor/ui/scripts/checks ./vendor/ui/scripts/checks\n',
+  1,
+);
+swap('RUN node ../node_modules/', 'RUN node node_modules/', 1);
 swap('filtered by apps/.dockerignore', 'filtered by .dockerignore', 1);
 swap('/app/base-app/data/uploads', '/app/data/uploads', 1);
 // Everything above can fail, so nothing is written until here
