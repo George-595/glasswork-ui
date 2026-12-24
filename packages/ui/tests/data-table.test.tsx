@@ -4,7 +4,8 @@
    mode. The older DataTable behaviour stays covered in pieces.test.tsx. */
 import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearMaterialMaps } from '../src/glass';
 import {
@@ -18,6 +19,7 @@ import {
   FacetFilter,
   facetCounts,
   filterRows,
+  SavedViews,
   sortRows,
   TablePagination,
   TableSearch,
@@ -1011,5 +1013,33 @@ describe('axe', () => {
       resultTypes: ['violations'],
     });
     expect(violations).toEqual([]);
+  });
+});
+
+describe('SavedViews', () => {
+  it('hydrates over the server markup, then shows the views this browser kept', () => {
+    const kept = [{ name: 'Mine', state: { search: 'ada' } }];
+    localStorage.setItem('views', JSON.stringify(kept));
+    function Page() {
+      const t = useDataTable({ columns: COLUMNS, rows: ORDERS, rowKey });
+      return <SavedViews table={t} storageKey="views" />;
+    }
+    const box = document.createElement('div');
+    const storage = globalThis.localStorage;
+    vi.stubGlobal('localStorage', undefined); // the server has none
+    box.innerHTML = renderToString(<Page />);
+    vi.stubGlobal('localStorage', storage);
+    const wrong = vi.fn<(e: unknown) => void>();
+    let live: Root | undefined;
+    act(() => {
+      live = hydrateRoot(box, <Page />, { onRecoverableError: wrong });
+    });
+    expect(wrong).not.toHaveBeenCalled();
+    expect(box.querySelector('.ui-view-chip')?.textContent).toBe('Mine');
+    act(() => box.querySelector<HTMLElement>('[aria-label="Delete view Mine"]')?.click());
+    expect(box.querySelector('.ui-view-chip')).toBeNull();
+    expect(localStorage.getItem('views')).toBe('[]');
+    act(() => live?.unmount());
+    vi.unstubAllGlobals();
   });
 });
