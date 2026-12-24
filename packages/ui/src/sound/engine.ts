@@ -60,12 +60,6 @@ function getContext(): AudioContext | null {
 function loadBuffer(ctx: AudioContext, name: PlayableSound): Promise<AudioBuffer | null> {
   const cached = buffers.get(name);
   if (cached) return cached;
-  // a sound with no file (an attention sound not rendered yet) is silent: never fetch the page in its place
-  if (!SOUND_URLS[name]) {
-    const none = Promise.resolve(null);
-    buffers.set(name, none);
-    return none;
-  }
   const pending = (async () => {
     try {
       const res = await fetch(SOUND_URLS[name]);
