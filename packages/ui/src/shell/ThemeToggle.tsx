@@ -4,7 +4,7 @@ import { Label } from '../components/input';
 import { NativeSelect } from '../components/native-select';
 import { SegmentedControl } from '../components/segmented-control';
 import { Icon } from '../icons/Icon';
-import type { Skin, Theme, ThemeMode } from './useTheme';
+import type { Skin, Theme, ThemeMode } from '../theme/useTheme';
 
 /* ThemeToggle — one icon button that flips light/dark. Its accessible name
    says what pressing it does ("Switch to light mode"), which changes with

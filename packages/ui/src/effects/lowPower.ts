@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { rememberedVerdict } from '../seaglass/perf';
+import { rememberedVerdict } from '../lib/gpu-verdict';
 
 /* lowPower — the kit's one "this device cannot afford the expensive effects" signal.
 
@@ -12,7 +12,7 @@ import { rememberedVerdict } from '../seaglass/perf';
      - navigator.deviceMemory <= 4, or navigator.hardwareConcurrency <= 6;
      - the reader asked for Save-Data;
      - prefers-reduced-motion, or prefers-reduced-transparency;
-     - sea glass fell back to `still` or `flat` here within the last day (seaglass/perf.ts);
+     - sea glass fell back to `still` or `flat` here within the last day (lib/gpu-verdict.ts);
      - the page lagged on a recent load: three long animation frames over 100ms in the first
        5 seconds (startLagMonitor), remembered for a day, so a device that turns out to
        struggle is switched on its NEXT load (the page it lagged on keeps its look: a switch

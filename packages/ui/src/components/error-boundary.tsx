@@ -1,5 +1,6 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 import { LiquidGlass } from '../glass/LiquidGlass';
+import { Boundary } from '../lib/boundary';
 import { Button } from './button';
 
 /* ErrorBoundary — keeps one failing subtree from blanking the page: renders an
@@ -14,27 +15,8 @@ export interface ErrorBoundaryProps {
   onError?: (error: Error, info: ErrorInfo) => void;
 }
 
-interface State {
-  error: Error | null;
-}
-
-export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
-  override state: State = { error: null };
-
-  static getDerivedStateFromError(error: unknown): State {
-    return { error: error instanceof Error ? error : new Error(String(error)) };
-  }
-
-  override componentDidCatch(error: Error, info: ErrorInfo) {
-    this.props.onError?.(error, info);
-  }
-
-  reset = () => this.setState({ error: null });
-
-  override render() {
-    const { error } = this.state;
-    if (!error) return this.props.children;
-    if (this.props.fallback) return this.props.fallback(error, this.reset);
+export class ErrorBoundary extends Boundary<ErrorBoundaryProps> {
+  protected override renderError(error: Error) {
     return (
       <LiquidGlass
         role="alert"

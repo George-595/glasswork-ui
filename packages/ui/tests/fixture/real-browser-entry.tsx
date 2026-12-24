@@ -1,8 +1,8 @@
 /* The page tests/real-browser.test.ts drives: a privacy cover over a plain colour, and a theme
    button beside elements that transition their colour. */
 import { createRoot } from 'react-dom/client';
+import { ThemeToggle } from '../../src/shell/ThemeToggle';
 import { FrostReveal } from '../../src/special/FrostReveal';
-import { ThemeToggle } from '../../src/theme/ThemeToggle';
 import { useTheme } from '../../src/theme/useTheme';
 
 function Page() {

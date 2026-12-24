@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  installIntentPrefetch,
-  prefetchWhenIdle,
-  preloadInitialRoute,
-  routesToPrefetch,
-} from './prefetch';
+import { preloadInitialRoute } from './initial-route';
+import { installIntentPrefetch, prefetchWhenIdle, routesToPrefetch } from './prefetch';
 import { ROUTES } from './routes';
 import { reloadScreen } from './screens';
 

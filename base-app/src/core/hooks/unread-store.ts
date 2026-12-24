@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 /* The unread-notification count as a tiny store, so the bell, the /notifications page and the
-   document title all read one number. It imports nothing from the app (Page in core/ui reads it for
-   the tab title, and the provider that fills it imports core/ui, so the two must not share a file). */
+   document title all read one number. It sits here, below both of its users: Page (core/ui)
+   reads it for the tab title, and the provider in core/notifications, which imports core/ui, fills it. */
 let count = 0;
 const listeners = new Set<() => void>();
 

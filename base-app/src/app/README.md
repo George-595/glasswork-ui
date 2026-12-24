@@ -26,7 +26,7 @@ The shell: the route table, the frame around every page, and the choice of which
   error boundary shows `RouteError`: plain words and a Reload button ("The app has been updated"), or "needs a
   connection the first time" with Try again when it failed offline. `PageSkeleton` and `AuthSkeleton` stand in
   while a file loads, in the layout of the screen, so nothing jumps.
-- **Prefetch** (`prefetch.ts`): the first screen is fetched while the session is read, the rest one at a time
+- **Prefetch** (`initial-route.ts`, `prefetch.ts`): the first screen is fetched while the session is read, the rest one at a time
   when the device is idle after sign-in (not on Data Saver), and a link's page from the first touch of it.
 - **Offline** (`OfflineBanner.tsx`): the one offline notice, in the shell's `banner` slot. A screen adds only
   what is true of that screen, never its own "You're offline".
@@ -70,7 +70,7 @@ The shell: the route table, the frame around every page, and the choice of which
   `/notifications`. The user menu also lists Notifications.
 - **Server rendering** (`Providers.tsx`, `../entry-server.tsx`, `../main.tsx`, `../initial-state.ts`): `Providers` is the whole tree (location, initial
   data, theme seed, auth, settings, `App`) and the one thing both the server render and the browser's `hydrateRoot` build. `App` also installs the
-  click handler that turns a plain click on any in-app anchor (the kit's sidebar, menus, tab bars) into `navigate()`. `prefetch.ts`'s
+  click handler that turns a plain click on any in-app anchor (the kit's sidebar, menus, tab bars) into `navigate()`. `initial-route.ts`'s
   `loadInitialRoute` is awaited before hydration so the first client render finds the page ready.
 - **To add a page:** a folder under `src/pages/` with `index.ts`, then one line in `ROUTES` (and an entry in `SERVER_PREFETCH` if it has data to show at once).
 - `REDIRECTS` sends old addresses (`/admin`) to a real page: the server with a 302, the browser by rewriting the address bar. Old `#/…` links are

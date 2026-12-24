@@ -1,5 +1,5 @@
 import type { BackgroundVariant } from '../effects/AnimatedBackground';
-import { isShaderPreset, type ShaderPreset } from '../effects/shaders/presets';
+import { isShaderPreset, type ShaderPreset } from './shaderPresets';
 
 /* The look the reader chose (mode, skin, glass backdrop), as one cookie, so a SERVER can paint
    the right theme into the first byte of HTML: no flash of the wrong skin, no flash of the wrong

@@ -11,8 +11,8 @@ import { setLocation } from '~/test/location';
 import { ADMIN, mockApi } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
 import { App } from './App';
+import { loadInitialRoute } from './initial-route';
 import { loadSignedIn } from './loadSignedIn';
-import { loadInitialRoute } from './prefetch';
 
 // the factory runs when something first imports the module
 const imported = vi.hoisted(() => ({ signedIn: false }));

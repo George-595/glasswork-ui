@@ -1,0 +1,14 @@
+{
+  "packages/ui/src": [
+    ["icons", "lib", "sound"],
+    ["special", "theme"],
+    ["effects"],
+    ["glass"],
+    ["components"],
+    ["account", "boards", "charts", "markdown", "nav", "seaglass"],
+    ["ai", "patterns"],
+    ["controls", "plan", "shell"],
+    ["display"],
+    ["index"]
+  ]
+}

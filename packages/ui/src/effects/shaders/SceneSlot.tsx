@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { ErrorBoundary } from '../../components/error-boundary';
+import { Boundary } from '../../lib/boundary';
 import type { ShaderPalette } from './palette';
 import type { ShaderPreset } from './presets';
 import type { ShaderStage } from './useShaderStage';
@@ -22,7 +22,7 @@ export function SceneSlot({
   palette: ShaderPalette;
 }) {
   return (
-    <ErrorBoundary fallback={() => null} onError={stage.fail}>
+    <Boundary fallback={() => null} onError={stage.fail}>
       <Suspense fallback={null}>
         <ShaderScene
           className="ui-shader-canvas"
@@ -32,6 +32,6 @@ export function SceneSlot({
           onUnavailable={stage.fail}
         />
       </Suspense>
-    </ErrorBoundary>
+    </Boundary>
   );
 }

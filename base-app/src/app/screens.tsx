@@ -23,7 +23,7 @@ function loadRoute(r: RouteDef | PublicRouteDef): Promise<PageModule> {
 
 /* One lazy component per route, made once at load: a re-render must not remount the page.
    A page's module is only fetched when its route first renders, unless the first screen's file
-   was loaded ahead (`loadScreen`, from prefetch.ts: the server before it renders, the browser
+   was loaded ahead (`loadScreen`, from initial-route.ts: the server before it renders, the browser
    before it hydrates), in which case the page is drawn in place with no Suspense fallback
    (core/lazy). */
 const makeScreen = (r: RouteDef | PublicRouteDef) => {

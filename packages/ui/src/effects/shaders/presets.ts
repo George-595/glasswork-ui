@@ -1,3 +1,4 @@
+import type { ShaderPreset } from '../../theme/shaderPresets';
 import type { BackgroundVariant } from '../AnimatedBackground';
 
 /* The four curated presets. Each names real components from the `shaders`
@@ -10,12 +11,7 @@ import type { BackgroundVariant } from '../AnimatedBackground';
      aurora-noise    SimplexNoise    soft cloud/fog of two tints
      glass-caustics  Ripples         wide, soft rings like light through glass
 */
-export const SHADER_PRESETS = ['mesh', 'liquid-metal', 'aurora-noise', 'glass-caustics'] as const;
-export type ShaderPreset = (typeof SHADER_PRESETS)[number];
-
-export function isShaderPreset(value: unknown): value is ShaderPreset {
-  return typeof value === 'string' && (SHADER_PRESETS as readonly string[]).includes(value);
-}
+export { isShaderPreset, SHADER_PRESETS, type ShaderPreset } from '../../theme/shaderPresets';
 
 /** What `fallback="animated"` shows (the kit's AnimatedBackground) for each preset. */
 export const FALLBACK_VARIANT: Record<ShaderPreset, BackgroundVariant> = {

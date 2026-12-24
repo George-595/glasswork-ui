@@ -19,6 +19,7 @@
     "glasswork-check-colours": "./scripts/checks/check-colours.mjs",
     "glasswork-check-pages": "./scripts/checks/check-pages.mjs",
     "glasswork-check-craft": "./scripts/checks/check-craft.mjs",
+    "glasswork-check-imports": "./scripts/checks/check-imports.mjs",
     "glasswork-browsers": "./scripts/checks/browsers.mjs",
     "glasswork-check-modules": "./scripts/checks/check-modules.mjs"
   },

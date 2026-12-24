@@ -6,8 +6,8 @@ import { InitialData, type MeResponse } from '~/core/api';
 import { rememberWidth } from '~/core/hooks';
 import { NAVIGATE_EVENT, upgradeLegacyHash } from '~/core/router';
 import { installPreloadRecovery } from './app/chunk-errors';
+import { loadInitialRoute, preloadInitialRoute } from './app/initial-route';
 import { Providers } from './app/Providers';
-import { loadInitialRoute, preloadInitialRoute } from './app/prefetch';
 import { readInitialState } from './initial-state';
 
 /* The browser's entry. A server render (entry-server.tsx) sends the page already drawn, with the

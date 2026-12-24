@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { api, type Notification } from '~/core/api';
+import { setUnreadCount } from '~/core/hooks/unread-store';
 import { navigate } from '~/core/router';
-import { setUnreadCount } from './unread-store';
 
 /* What a person can do with a notification, shared by the bell and the /notifications page: mark
    one or all read (the server answers with the new count, which goes to the store), and open one

@@ -8,7 +8,7 @@ import { AuthSkeleton } from './Skeletons';
 
    Someone who IS signed in needs it for the first paint. The server draws it and the browser
    hydrates it, so the browser fetches the file BEFORE it hydrates (`loadSignedIn`, loadSignedIn.ts, awaited by
-   main.tsx through prefetch.ts's `loadInitialRoute`; the server awaits it too, entry-server.tsx)
+   main.tsx through initial-route.ts's `loadInitialRoute`; the server awaits it too, entry-server.tsx)
    and the first render finds it already there and draws the shell at once, the same markup the
    server sent. When it is not there yet - someone has just signed in on the sign-in page - the
    page shows the loading screen while it arrives. */

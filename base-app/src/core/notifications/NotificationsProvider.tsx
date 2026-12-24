@@ -1,8 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react';
 import { api, type RealtimeNotification, type RealtimeNotificationsRead } from '~/core/api';
+import { setUnreadCount, useUnreadCount } from '~/core/hooks/unread-store';
 import { useEventStream } from '~/core/realtime';
 import { toast } from '~/core/ui';
-import { setUnreadCount, useUnreadCount } from './unread-store';
 
 /* NotificationsProvider — keeps the unread count true for the signed-in app.
 
@@ -11,7 +11,7 @@ import { setUnreadCount, useUnreadCount } from './unread-store';
    - On a live `notification` event: takes the count the server sent and shows a toast. The toast is
      the kit's polite, non-modal one: it does not take focus and is announced politely.
    - On `notifications.read` (read in another tab): takes the count.
-   Mount it inside <RealtimeProvider>. The count itself lives in unread-store.ts. */
+   Mount it inside <RealtimeProvider>. The count itself lives in core/hooks/unread-store.ts. */
 interface NotificationsContextValue {
   unreadCount: number;
   /** Asks the server for the count (after an action that may have changed it). */

@@ -1,3 +1,5 @@
+import type { SeaGlassVerdict } from '../lib/gpu-verdict';
+
 /* The lag fallback (George, Oct 2026: "if people's pcs start to lag because of it, 5s after page
    load kill it and make it static").
 
@@ -14,7 +16,12 @@
    `still` if that window turns slow, so a device that heats up later still gets the fallback.
    A verdict other than live is remembered for a day (per browser), so the next page load does
    not lag for five seconds first. */
-export type SeaGlassVerdict = 'live' | 'still' | 'flat';
+export {
+  forgetVerdict,
+  rememberedVerdict,
+  rememberVerdict,
+  type SeaGlassVerdict,
+} from '../lib/gpu-verdict';
 
 export const PROBE_MS = 5000;
 export const WARMUP_MS = 1500;
@@ -86,37 +93,5 @@ export class LagMonitor {
   /** Forget the window (the tab was hidden: the gap is not lag). */
   pause(): void {
     this.window = [];
-  }
-}
-
-const STORE_KEY = 'ui:seaglass:verdict';
-const REMEMBER_MS = 24 * 60 * 60 * 1000;
-
-/** A fallback this browser fell to within the last day, if any. */
-export function rememberedVerdict(now = Date.now()): Exclude<SeaGlassVerdict, 'live'> | null {
-  try {
-    const raw = globalThis.localStorage?.getItem(STORE_KEY);
-    if (!raw) return null;
-    const saved = JSON.parse(raw) as { verdict?: unknown; at?: unknown };
-    if (typeof saved.at !== 'number' || now - saved.at > REMEMBER_MS) return null;
-    return saved.verdict === 'still' || saved.verdict === 'flat' ? saved.verdict : null;
-  } catch {
-    return null;
-  }
-}
-
-export function rememberVerdict(verdict: Exclude<SeaGlassVerdict, 'live'>, now = Date.now()): void {
-  try {
-    globalThis.localStorage?.setItem(STORE_KEY, JSON.stringify({ verdict, at: now }));
-  } catch {
-    /* private mode or blocked storage: the probe simply runs again next time */
-  }
-}
-
-export function forgetVerdict(): void {
-  try {
-    globalThis.localStorage?.removeItem(STORE_KEY);
-  } catch {
-    /* nothing to forget */
   }
 }
