@@ -322,15 +322,20 @@ export function ScatterChart({
   const [focused, setFocused] = useState(false);
   const list = useRef<SVGGElement>(null);
 
-  const all = useMemo(
-    () =>
-      series.flatMap((s, si) =>
-        s.points
-          .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
-          .map((p) => ({ ...p, si, name: s.name })),
-      ),
-    [series],
-  );
+  const all = useMemo(() => {
+    // two readings can be the same dot: the second is told apart by its count
+    const met = new Map<string, number>();
+    return series.flatMap((s, si) =>
+      s.points
+        .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+        .map((p) => {
+          const dot = `${si}-${p.x}-${p.y}-${p.label ?? ''}`;
+          const n = met.get(dot) ?? 0;
+          met.set(dot, n + 1);
+          return { ...p, si, name: s.name, id: `${dot}-${n}` };
+        }),
+    );
+  }, [series]);
   const full = useMemo(() => fullDomain(all), [all]);
   const target = zooms[zooms.length - 1] ?? full;
   const [x0, x1, y0, y1] = useTweened(target) as unknown as Domain;
@@ -541,7 +546,7 @@ export function ScatterChart({
                     // biome-ignore lint/a11y/useSemanticElements: SVG has no list element
                     // biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: roving-focus dot of a read-only chart
                     <g
-                      key={`${p.si}-${p.x}-${p.y}-${p.label ?? ''}`}
+                      key={p.id}
                       role="listitem"
                       data-dot={i}
                       tabIndex={i === tabbable ? 0 : -1}

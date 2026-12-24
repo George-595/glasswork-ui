@@ -57,7 +57,10 @@ export function RadarChart({
 
   const n = axes.length;
   const top = Math.max(0, ...series.flatMap((s) => s.values.filter(Number.isFinite)));
-  const rings = niceTicks(0, max ?? top, 5).filter((t) => t > 0);
+  const ticks = niceTicks(0, max ?? top, 5).filter((t) => t > 0);
+  // a given scale ends at its own figure, with no ring past it or crowding it
+  const rings =
+    max === undefined ? ticks : [...ticks.filter((t) => t <= max - (ticks[0] ?? 0) / 2), max];
   const outer = max ?? rings[rings.length - 1] ?? 1;
   const size = Math.min(width, height);
   const cx = width / 2;
@@ -92,8 +95,13 @@ export function RadarChart({
     list.current?.querySelector<SVGElement>(`[data-axis="${to}"]`)?.focus();
   };
 
+  // of the series on show: -1 before the first of them
   const best = (i: number) =>
-    series.reduce((b, s, si) => ((s.values[i] ?? 0) > (series[b]?.values[i] ?? 0) ? si : b), 0);
+    series.reduce(
+      (b, s, si) =>
+        isShown(si) && (b < 0 || (s.values[i] ?? 0) > (series[b]?.values[i] ?? 0)) ? si : b,
+      -1,
+    );
   const summary = `${title}: ${series.length} series across ${n} measures, scale 0 to ${valueFormat(outer)}. ${series
     .map((s) => {
       const hi = s.values.indexOf(Math.max(...s.values));

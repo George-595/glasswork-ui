@@ -122,7 +122,14 @@ type Band = { from: number; to: number };
    group: the press anchors there, the release picks the other end. `track` is fed every focus
    change. */
 function useDragZoom(xs: readonly string[], canZoom: boolean) {
-  const [zoom, setZoom] = useState<readonly [number, number] | null>(null);
+  // held as the x values themselves, so the same stretch stays in view as readings come and go
+  const [ends, setEnds] = useState<readonly [string, string] | null>(null);
+  const from = ends ? xs.indexOf(ends[0]) : -1;
+  const to = ends ? xs.indexOf(ends[1]) : -1;
+  const zoom = useMemo(() => (from >= 0 && to >= from ? ([from, to] as const) : null), [from, to]);
+  // an end that is no longer in the data: show it all
+  if (ends && !zoom) setEnds(null);
+  const reset = () => setEnds(null);
   const focused = useRef<{ x: string; px: number } | null>(null);
   const anchor = useRef<{ x: string; px: number } | null>(null);
   const [band, setBand] = useState<Band | null>(null);
@@ -147,19 +154,19 @@ function useDragZoom(xs: readonly string[], canZoom: boolean) {
           const i = xs.indexOf(a.x);
           const j = xs.indexOf(b.x);
           if (i < 0 || j < 0 || Math.abs(i - j) < 2) return;
-          setZoom([Math.min(i, j), Math.max(i, j)]);
+          setEnds(i < j ? [a.x, b.x] : [b.x, a.x]);
         },
         onPointerLeave: () => {
           anchor.current = null;
           setBand(null);
         },
-        onDoubleClick: () => setZoom(null),
+        onDoubleClick: reset,
         onKeyDown: (e: { key: string }) => {
-          if (e.key === 'Escape') setZoom(null);
+          if (e.key === 'Escape') reset();
         },
       }
     : {};
-  return { zoom, setZoom, band, track, handlers };
+  return { zoom, reset, band, track, handlers };
 }
 
 function ZoomBand({ band }: { band: Band | null }) {
@@ -206,7 +213,7 @@ function LineChartPlot({
   const xs = useMemo(() => xsOf(series), [series]);
   const fmtX = useMemo(() => xFormat ?? defaultXFormat(xs), [xFormat, xs]);
   const canZoom = zoomable ?? xs.length > 8;
-  const { zoom, setZoom, band, track, handlers: zoomHandlers } = useDragZoom(xs, canZoom);
+  const { zoom, reset, band, track, handlers: zoomHandlers } = useDragZoom(xs, canZoom);
   const view = useMemo(() => (zoom ? xs.slice(zoom[0], zoom[1] + 1) : xs), [xs, zoom]);
   const lookup = useMemo(
     () => series.map((s) => new Map(s.points.map((p) => [p.x, p.y]))),
@@ -438,7 +445,7 @@ function LineChartPlot({
         <Readout state={readout} />
         {zoom && (
           <ZoomReset
-            onReset={() => setZoom(null)}
+            onReset={reset}
             from={fmtX(view[0] ?? '')}
             to={fmtX(view[view.length - 1] ?? '')}
           />
