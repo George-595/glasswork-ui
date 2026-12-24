@@ -462,7 +462,9 @@ export function aiLists(model) {
   const lists = (m, where) => {
     const out = { safe: [], model: [] };
     for (const key of ['safe', 'model']) {
-      for (const g of m.m.ai[key]) {
+      // a manifest without its lists is reported by R0, and has nothing to list here
+      const globs = m.m.ai?.[key];
+      for (const g of Array.isArray(globs) ? globs : []) {
         const repoRel = model.rootDir !== '' && g.startsWith(`${model.rootDir}/`);
         const test = globMatcher(g);
         for (const f of model.graph.files) {

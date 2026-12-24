@@ -93,7 +93,14 @@ export function scanSource(text, kind = 'js') {
   for (const [idx, run] of runs) {
     const s = STOCK.exec(run);
     if (s) push(lineAt(idx), 'stock-copy', s[0]);
-    if (VAGUE.test(run) && LABEL.test(run)) push(lineAt(idx), 'vague-label', run);
+    // one literal at a time: what is blank here but not in the source is the code between two
+    let from = 0;
+    for (let i = 0; i <= run.length; i++) {
+      if (i < run.length && (run[i] !== ' ' || text[idx + i] === ' ')) continue;
+      const one = run.slice(from, i);
+      if (VAGUE.test(one) && LABEL.test(one)) push(lineAt(idx), 'vague-label', one);
+      from = i + 1;
+    }
   }
   return out;
 }

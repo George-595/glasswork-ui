@@ -1286,3 +1286,10 @@ test('speed: a 1,800-file fixture checks well inside the budget', () => {
   assert.ok(ms < 5000, `${ms.toFixed(0)} ms`);
   console.log(`# 1,806 files: ${ms.toFixed(0)} ms`);
 });
+
+test('--ai-lists reports a manifest with no "ai" (R0) instead of crashing', () => {
+  const { ai: _ai, ...bare } = manifest('alpha', { tables: ['widgets'] });
+  const root = repo({ 'app/server/modules/alpha/module.json': bare });
+  assert.doesNotThrow(() => go(root, ['--ai-lists']));
+  assert.match(text(go(root)), /R0 module-manifest-invalid: .*ai/);
+});
