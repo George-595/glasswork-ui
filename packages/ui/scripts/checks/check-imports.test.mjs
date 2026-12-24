@@ -43,12 +43,24 @@ test('a type-only import does not run, so it closes no loop', () => {
   const back = "import { a } from './a';";
   for (const a of [
     "import type { B } from './b';",
-    "import { type B, type C } from './b';",
     "type B = typeof import('./b');",
     "let b: import('./b').B;",
     "// import './b';",
   ])
     assert.deepEqual(problems({ 'a.ts': a, 'b.ts': back }), [], a);
+});
+
+test('an inline type import still loads its file, so it counts', () => {
+  const found = problems({ 'a.ts': "import { type B } from './b';", 'b.ts': "import './a';" });
+  assert.equal(found[0], 'loop of 2 files:');
+});
+
+test('a mistake in the setup fails: no code, or a layer named twice', () => {
+  assert.match(problems({ 'a.md': '' })[0], /^no code in /);
+  assert.match(
+    problems({ 'src/a.ts': '', 'import-layers.json': { src: [['a'], ['a']] } })[0],
+    /names something twice/,
+  );
 });
 
 test('loops finds each group once, and leaves the files around it out', () => {

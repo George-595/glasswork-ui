@@ -7,7 +7,7 @@ A change in behaviour is a minor version and a line here; a change an app must a
 
 No server change. `@apps/ui` ships `glasswork-check-imports`: no file may import, directly or through
 others, something that imports it, and an app may name its layers in `import-layers.json` so a lower
-folder never imports a higher one. The kit and the base app pass it; nothing they export has moved.
+folder never imports a higher one. The kit and the base app pass it. Every name the kit exports is still there.
 
 ## 1.0.71
 

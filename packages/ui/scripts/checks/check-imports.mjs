@@ -5,7 +5,8 @@
 //   glasswork-check-imports [--root <dir>]     (default: the current folder)
 //
 // oxlint's import/no-cycle sees neither a loop closed by `import('./x')` nor a lower folder reaching
-// into a higher one; this counts both. Type-only imports are erased at run time and don't count.
+// into a higher one; this counts both. `import type` is erased at run time and doesn't count;
+// `import { type X }` still loads its file (verbatimModuleSyntax), so it does.
 //
 // The layers are in an import-layers.json, at the root or in an app's own folder, lowest first:
 //
@@ -21,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { listFiles, resolveImport, scanFile } from './import-graph.mjs';
 
 export const LAYERS = 'import-layers.json';
-const CODE = /(?<!\.d)\.(ts|tsx|mts|js|jsx|mjs|cjs)$/;
+const CODE = /(?<!\.d)\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const TEST = /\.(test|spec)\.\w+$|(^|\/)(tests?|e2e)\//;
 
 /** Every import that loads a file at run time: `{ from, to, line }[]`. `~/` is the app's own src/. */
@@ -37,7 +38,7 @@ export function runtimeImports(root, files) {
   for (const from of code) {
     const aliases = { '~/': `${appOf(from)}/src/` };
     for (const e of scanFile(readFileSync(join(root, from), 'utf8')).edges) {
-      if (e.typeOnly || e.inlineTypeOnly) continue;
+      if (e.typeOnly) continue;
       const to = resolveImport(root, from, e.spec, aliases).file;
       if (to && to !== from && code.has(to)) out.push({ from, to, line: e.line });
     }
@@ -87,6 +88,7 @@ export function climbs(layers, files, edges, at = '') {
   for (const [folder, order] of Object.entries(layers)) {
     const top = at + folder;
     const rank = new Map(order.flatMap((names, i) => names.map((n) => [n, i])));
+    if (rank.size < order.flat().length) out.push(`${at}${LAYERS}: ${top} names something twice`);
     const nameOf = (file) =>
       file.startsWith(`${top}/`) && !TEST.test(file.slice(top.length))
         ? file
@@ -108,6 +110,7 @@ export function climbs(layers, files, edges, at = '') {
 
 export function checkImports(root) {
   const files = listFiles(root);
+  if (!files.some((f) => CODE.test(f))) return { problems: [`no code in ${root}`], imports: 0 };
   const edges = runtimeImports(root, files);
   const problems = files
     .filter((f) => basename(f) === LAYERS)
