@@ -17,7 +17,6 @@ import {
   startLagMonitor,
 } from '../src/effects/lowPower';
 import { resetWebGlGuard } from '../src/effects/webglGuard';
-import { clearMaterialMaps } from '../src/glass';
 import { LiquidGlass } from '../src/glass/LiquidGlass';
 import { AnimatedBackground, AppRoot, generate } from '../src/index';
 import { forgetVerdict, rememberVerdict } from '../src/seaglass/perf';
@@ -76,7 +75,6 @@ beforeEach(() => {
   media = {};
   resetLowPower();
   resetWebGlGuard();
-  clearMaterialMaps();
   forgetVerdict();
   localStorage.clear();
   stubBrowser();

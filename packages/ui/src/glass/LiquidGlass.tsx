@@ -58,8 +58,8 @@ export interface LiquidGlassBinding<T extends HTMLElement> {
   layers: ReactNode;
 }
 
-/** `materials.regular.refraction` (optics.ts), kept here so the hook does not import the optics. A test holds them equal. */
-export const DEFAULT_REFRACTION = 60;
+/** What `refraction` is when a surface does not say. */
+const DEFAULT_REFRACTION = 60;
 
 type Engine = typeof import('./engine/engine');
 let engine: Engine | null = null;

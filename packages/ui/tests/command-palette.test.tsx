@@ -7,7 +7,6 @@ import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearMaterialMaps } from '../src/glass';
 import {
   type CommandItem,
   CommandPalette,
@@ -31,7 +30,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  clearMaterialMaps();
   localStorage.clear();
   host = document.createElement('div');
   document.body.append(host);

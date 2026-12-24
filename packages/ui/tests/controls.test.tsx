@@ -9,7 +9,6 @@ import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stepValue } from '../src/components/inputs/number-field';
-import { clearMaterialMaps } from '../src/glass';
 import {
   ControlTile,
   Countdown,
@@ -52,7 +51,6 @@ let sounds: string[];
 const onSound = (e: Event) => sounds.push((e as CustomEvent<{ name: string }>).detail.name);
 
 beforeEach(() => {
-  clearMaterialMaps();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);

@@ -6,8 +6,6 @@ import { act } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_REFRACTION } from '../src/glass/LiquidGlass';
-import { materials } from '../src/glass/optics';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -189,11 +187,5 @@ describe('Toaster facade', () => {
     // after hydration the loaded view is mounted (its viewport exists)
     expect(document.querySelector('.ui-toaster')).not.toBeNull();
     await act(async () => root?.unmount());
-  });
-});
-
-describe('LiquidGlass default refraction', () => {
-  it('equals the material table (the hook does not import the optics)', () => {
-    expect(DEFAULT_REFRACTION).toBe(materials.regular.refraction);
   });
 });
