@@ -1,6 +1,8 @@
 /* The page tests/real-browser.test.ts drives: a privacy cover over a plain colour, and a theme
-   button beside elements that transition their colour. */
+   button beside elements that transition their colour. At #shell, an app frame held at the screen's
+   height whose column scrolls instead of the page. */
 import { createRoot } from 'react-dom/client';
+import { AppShell, Topbar } from '../../src/shell/AppShell';
 import { ThemeToggle } from '../../src/shell/ThemeToggle';
 import { FrostReveal } from '../../src/special/FrostReveal';
 import { useTheme } from '../../src/theme/useTheme';
@@ -22,4 +24,25 @@ function Page() {
   );
 }
 
-createRoot(document.getElementById('root') as HTMLElement).render(<Page />);
+function ScrolledColumn() {
+  return (
+    <div className="ui-app">
+      <style>
+        {'.ui-shell{height:100dvh;overflow:hidden}.ui-shell-column{height:100dvh;overflow-y:auto}'}
+      </style>
+      <AppShell
+        brand="App"
+        sidebar={<a href="#shell">Home</a>}
+        topbar={<Topbar title="Page" brand="App" />}
+        breadcrumbs={[{ label: 'App', href: '#shell' }, { label: 'Page' }]}
+        background={false}
+      >
+        <div style={{ height: 3000 }} />
+      </AppShell>
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root') as HTMLElement).render(
+  location.hash === '#shell' ? <ScrolledColumn /> : <Page />,
+);

@@ -3,6 +3,18 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.72
+
+No server change. `@apps/ui` ships `glasswork-check-imports`: no file may import, directly or through
+others, something that imports it, and an app may name its layers in `import-layers.json` so a lower
+folder never imports a higher one. The kit and the base app pass it; nothing they export has moved.
+
+## 1.0.71
+
+No server change. In `@apps/ui`, the phone's top bar never shrinks: in a home-screen app that scrolls a
+column instead of the page, the breadcrumbs slid under it by most of the status bar's height. A jump to
+a heading, and a focused control, now also stop clear of the status bar.
+
 ## 1.0.70
 
 `createApiServer` takes `securityDefaults: { hsts }`: the security headers on every response (API JSON,
