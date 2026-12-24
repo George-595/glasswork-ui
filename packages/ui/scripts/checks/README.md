@@ -13,6 +13,7 @@ Every app runs these from the kit, through bins (`glasswork-check-*`) or imports
 | `check-modules.mjs` | `glasswork-check-modules`: fenced modules (below) |
 | `types.d.mts`, `module-manifest.schema.json` | the manifest and config types and schema |
 | `browsers.mjs` | the browser installer |
+| `warm-compile-cache.mjs` | `glasswork-warm-compile-cache`: run once in an app's Dockerfile, so a sleeping app wakes sooner |
 
 ## `glasswork-check-modules`
 

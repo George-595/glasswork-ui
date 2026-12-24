@@ -72,7 +72,7 @@ Background work is part of the template, not an afterthought:
 
 - **Job queue** (`server/services/jobs.ts`). Durable jobs in the `jobs` table. `enqueue(tx, kind,
   payload, { runAt?, dedupeKey?, maxAttempts? })` writes the job in *your* transaction, so it exists
-  exactly when your change committed. A runner in `main.ts` polls (`JOBS_POLL_MS`, default 1 s; an
+  exactly when your change committed. A runner in `main.ts` polls (`JOBS_POLL_MS`, default 10 s; an
   enqueue wakes it), claims with one atomic UPDATE (any number of instances is safe), runs the
   handler with a timeout, retries with exponential backoff and jitter, dead-letters after
   `maxAttempts`, takes back jobs a crashed process left running, and on SIGTERM stops claiming and

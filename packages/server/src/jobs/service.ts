@@ -17,7 +17,7 @@ import { errorTypeOf, type FinishedSpan, type Span, type Tracer } from '../trace
    committed one). `dedupeKey` makes a second enqueue with the same key a no-op; it returns
    false then. The key is unique for as long as the row lives, which is the retention below.
 
-   RUNNING. A runner polls (default every second; an enqueue in this process wakes it after a
+   RUNNING. A runner polls (default every 10 seconds; an enqueue in this process wakes it after a
    beat, which is after the caller's commit on every driver). Each tick it (1) returns jobs a
    crashed process left `running` past the lease to the queue, (2) asks which jobs are due,
    (3) claims each with one atomic UPDATE (so any number of processes can run this and a job
@@ -57,7 +57,7 @@ import { errorTypeOf, type FinishedSpan, type Span, type Tracer } from '../trace
    Time and randomness are injected (`now`, `random`) so tests drive a fake clock. */
 
 export const DEFAULT_MAX_ATTEMPTS = 5;
-const DEFAULT_POLL_MS = 1_000;
+const DEFAULT_POLL_MS = 10_000;
 const DEFAULT_CONCURRENCY = 4;
 const DEFAULT_LEASE_MS = 5 * 60_000;
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -768,10 +768,12 @@ export function createJobsService(db: DbClient, opts: JobsOptions = {}) {
     idle,
 
     /** Tells the service something is going on (a request arrived): if idling had stopped
-        polling, it starts again. Cheap; call it as often as you like. */
+        polling, it starts again, with a pass at once for whatever fell due meanwhile. While
+        polling runs it only notes the time, so a call per request costs no database read. */
     activity(): void {
+      const resuming = paused;
       touch();
-      wake();
+      if (resuming) wake();
     },
 
     /** Starts polling. Safe to call once (a second call while started does nothing). With

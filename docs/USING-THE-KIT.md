@@ -95,6 +95,22 @@ downloads when a link out is tapped, and does not reload over the tap. Wiring:
 `base-app/src/app/screens.tsx` does (held, it stays on its skeleton; without that the error screen shows
 while the person is leaving). Any other automatic reload in an app asks `isLeaving()` first.
 
+## An app that sleeps when idle
+
+The person who wakes it waits for the whole start. Two things from the kit shorten it (1.0.75):
+
+- **A compile cache in the image.** In the Dockerfile's last stage, once the app's files are in place and
+  after `USER node`:
+
+  ```dockerfile
+  ENV NODE_COMPILE_CACHE=/app/.compile-cache NODE_COMPILE_CACHE_PORTABLE=1
+  RUN node node_modules/@apps/ui/scripts/checks/warm-compile-cache.mjs /
+  ```
+
+  Make `/app/.compile-cache` writable by that user first, and name the pages people open. It never
+  fails a build: look for `compile cache: filled` in the build log.
+- **`preloadAfterFirstReply(server, source)`** from `@apps/server/http`, in production.
+
 ## The app frame
 
 Apps do not build their own layout pieces. `AppShell` carries them:

@@ -195,6 +195,20 @@ describe('idleAfterMs', () => {
     await jobs.stop(0);
   });
 
+  it('activity() reads nothing from the database while polling is running', async () => {
+    vi.useFakeTimers({ now: T0 });
+    const jobs = make({ pollMs: 60_000, idleAfterMs: 120_000, wakeDelayMs: 5 }, true);
+    jobs.start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const before = polls;
+    for (let i = 0; i < 20; i++) {
+      jobs.activity(); // a request
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(polls).toBe(before);
+    await jobs.stop(0);
+  });
+
   it('does not strand a retry or a later job: idle wakes itself when the next one is due', async () => {
     vi.useFakeTimers({ now: T0 });
     const jobs = make({ pollMs: 1_000, idleAfterMs: 2_000 }, true);
