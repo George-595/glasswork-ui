@@ -15,6 +15,17 @@ import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
 import { SegmentedControl } from './segmented-control';
 
+const SIDE = {
+  nw: 'top left corner',
+  n: 'top edge',
+  ne: 'top right corner',
+  e: 'right edge',
+  se: 'bottom right corner',
+  s: 'bottom edge',
+  sw: 'bottom left corner',
+  w: 'left edge',
+} as const;
+
 /* PhotoCropper — choose the part of a photo to keep, on Vercel's UI SDK image cropper
    (@ui-sdk/react/image-cropper): drag the selection or its corners, or Tab to it and use the
    arrow keys (Shift for bigger steps); zoom, a quarter turn and a mirror flip are real buttons
@@ -110,7 +121,7 @@ export function PhotoCropper({
               <ImageCropperHandle
                 key={p}
                 position={p}
-                aria-label={`Resize from the ${p.toUpperCase()} corner`}
+                aria-label={`Resize from the ${SIDE[p]}`}
                 className={handle}
               />
             ))}

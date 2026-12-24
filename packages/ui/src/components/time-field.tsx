@@ -31,11 +31,23 @@ const toMin = (t?: string | null) => {
   return Number.isFinite(h) && Number.isFinite(m) ? (h ?? 0) * 60 + (m ?? 0) : null;
 };
 
+const HOUR_HAND = (m: number) => ((m / 60) % 12) * 30;
+const MINUTE_HAND = (m: number) => (m % 60) * 6;
+
+/* The angle to turn to from `from`, the shorter way round: past 360 or below 0, never back. */
+const turnTo = (from: number, face: number) => from + ((((face - from) % 360) + 540) % 360) - 180;
+
 function Clock({ minutes }: { minutes: number | null }) {
   const m = minutes ?? 0;
-  // degrees only grow, so a hand passing 12 keeps turning the short way
-  const hour = ((m / 60) % 12) * 30;
-  const minute = (m % 60) * 6;
+  // the angles run on past 360, so a hand passing 12 keeps turning the short way
+  const [at, setAt] = useState({ m, hour: HOUR_HAND(m), minute: MINUTE_HAND(m) });
+  if (at.m !== m)
+    setAt({
+      m,
+      hour: turnTo(at.hour, HOUR_HAND(m)),
+      minute: turnTo(at.minute, MINUTE_HAND(m)),
+    });
+  const { hour, minute } = at;
   return (
     <svg viewBox="0 0 40 40" className="ui-clock size-11 shrink-0" aria-hidden="true">
       <circle cx="20" cy="20" r="18.5" className="fill-sunken stroke-border" strokeWidth={1} />

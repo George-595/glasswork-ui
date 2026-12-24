@@ -97,8 +97,9 @@ export function Tabs({
             ? prev
             : { x: on.offsetLeft, w: on.offsetWidth },
       );
-      const start = list.scrollLeft > 1;
-      const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      const gone = Math.abs(list.scrollLeft); // negative in a right-to-left page
+      const start = gone > 1;
+      const end = gone + list.clientWidth < list.scrollWidth - 1;
       setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
     };
     measure();
@@ -115,7 +116,8 @@ export function Tabs({
     const list = listRef.current;
     if (!list) return;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    list.scrollBy({ left: dir * list.clientWidth * 0.7, behavior: reduce ? 'auto' : 'smooth' });
+    const onward = getComputedStyle(list).direction === 'rtl' ? -dir : dir;
+    list.scrollBy({ left: onward * list.clientWidth * 0.7, behavior: reduce ? 'auto' : 'smooth' });
   };
 
   const select = (id: string) => {

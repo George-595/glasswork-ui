@@ -144,6 +144,7 @@ export function Toolbar({
               <ToolbarGroup key={it.id} className="contents">
                 <ToggleGroupRoot
                   aria-label={it.label}
+                  deselectable={false}
                   defaultValue={[it.defaultValue]}
                   onValueChange={(next: string[]) => {
                     const v = next[0];
