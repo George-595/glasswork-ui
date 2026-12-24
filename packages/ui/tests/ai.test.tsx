@@ -299,6 +299,29 @@ describe('ApprovalCard', () => {
     render(<Harness decided="denied" />);
     expect($('[role="status"]').textContent).toContain('Denied');
   });
+
+  it('Y and N do nothing once the time to answer has run out, like the buttons', () => {
+    const onApprove = vi.fn<() => void>();
+    const onDeny = vi.fn<() => void>();
+    const card = (expiresAt: number) => (
+      <ApprovalCard
+        title="Send it?"
+        shortcuts
+        expiresAt={expiresAt}
+        onApprove={onApprove}
+        onDeny={onDeny}
+      />
+    );
+    render(card(Date.now() + 60_000));
+    key($('.ui-approval-card'), 'y');
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    render(null);
+    render(card(Date.now() - 1000));
+    key($('.ui-approval-card'), 'y');
+    key($('.ui-approval-card'), 'n');
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    expect(onDeny).not.toHaveBeenCalled();
+  });
 });
 
 describe('Composer', () => {

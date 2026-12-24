@@ -126,7 +126,7 @@ export function ApprovalCard({
   // Y and N are shortcuts for the two buttons inside (which stay the real controls), heard
   // while focus is anywhere in the card
   const card = useCardKeys((key) => {
-    if (!shortcuts || readOnly || decision) return false;
+    if (!shortcuts || readOnly || decision || left === 0) return false;
     if (key === 'y') decide(onApprove)();
     else if (key === 'n') decide(onDeny)();
     else return false;
