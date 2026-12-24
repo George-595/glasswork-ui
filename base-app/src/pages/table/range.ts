@@ -11,7 +11,9 @@ export const ukDay = (at: Date): string => dayFormat.format(at);
 /** `value` if it is a real `YYYY-MM-DD` day, else ''. (A URL can carry anything.) */
 export function cleanDay(value: string): string {
   if (!DAY.test(value)) return '';
-  return Number.isNaN(Date.parse(`${value}T12:00:00Z`)) ? '' : value;
+  const at = Date.parse(`${value}T12:00:00Z`);
+  // it must round-trip: 30 February parses, as 2 March
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(value) ? value : '';
 }
 
 /** The instant a UK day starts, as ISO text. */
