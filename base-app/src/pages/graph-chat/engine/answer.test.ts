@@ -60,6 +60,17 @@ describe('graph chat answers', () => {
     expect(ids?.sort()).toEqual(['chai', 'flat-white']);
   });
 
+  it('finds an FAQ whatever the hyphens and punctuation', () => {
+    for (const q of ['Do you have Wi-Fi?', 'Is there wifi.', 'wifi, please'])
+      expect([q, block(ask(q).blocks, 'faq')?.id]).toEqual([q, 'faq-wifi']);
+  });
+
+  it('never takes a word inside another word for an answer', () => {
+    for (const q of ['Do you have outdoor seating?', 'Do you sell sparkling water?'])
+      expect([q, ask(q).log.answered]).toEqual([q, false]);
+    expect(block(ask('What can I eat?').blocks, 'items')).toBeTruthy();
+  });
+
   it('hands a question the graph cannot answer to staff instead of guessing', () => {
     const a = ask('Do you sell gift cards?');
     expect(block(a.blocks, 'handoff')).toBeTruthy();

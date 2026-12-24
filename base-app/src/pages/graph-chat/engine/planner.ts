@@ -101,13 +101,14 @@ export class KeywordPlanner implements Planner {
     if (/\bopen|clos(e|ed|ing)|hours|what time/.test(q)) {
       return { tool: 'opening_hours', args: { todayId: ctx.todayId } };
     }
+    const words = q.replace(/[^\p{L}\p{N}]+/gu, ' ');
     for (const f of this.g.ofType('faq')) {
-      const words = String(f.props.keywords).split(' ');
-      if (words.some((w) => q.includes(` ${w} `) || q.includes(` ${w}?`))) {
+      const keywords = String(f.props.keywords).split(' ');
+      if (keywords.some((k) => words.includes(` ${k.replace(/-/g, ' ')} `))) {
         return { tool: 'faq', args: { id: f.id } };
       }
     }
-    if (/where|park|parking|station|directions|address|find you|get there/.test(q)) {
+    if (/where|\bpark|station|directions|address|find you|get there/.test(q)) {
       return { tool: 'location', args: {} };
     }
 
@@ -123,7 +124,7 @@ export class KeywordPlanner implements Planner {
     if (/sesame/.test(q)) without.push('sesame');
     let category: string | undefined;
     if (/cake|bake|sweet|treat|pastr/.test(q)) category = 'bakes';
-    else if (/brunch|lunch|breakfast|eat|food|hungry/.test(q)) category = 'brunch';
+    else if (/brunch|lunch|breakfast|\beat|food|hungry/.test(q)) category = 'brunch';
     else if (/coffee|drink|tea\b/.test(q)) category = 'coffee';
     if (diets.length || without.length || category || /menu/.test(q)) {
       return { tool: 'find_items', args: { diets, without, category } };
