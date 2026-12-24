@@ -49,5 +49,6 @@ the single-page fallback (`/index.html`) and render in the browser; server rende
 ## A deploy while the app is open
 
 Every deploy renames every page's file. A tab left open then asks for a file that is gone:
-`src/app/chunk-errors.ts` reloads the app once (never twice inside a minute, never offline) and
+`src/app/chunk-errors.ts` (the kit's `@apps/ui/chunk-recovery`) reloads the app once (never twice inside
+a minute, never offline, never over a tap that is taking the person to another page) and
 otherwise shows plain words with a Reload button (`RouteError`).

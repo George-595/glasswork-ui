@@ -10,10 +10,11 @@ import { setLocation } from '~/test/location';
 import { mockApi } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
 import { App } from './App';
-import { resetChunkRecovery } from './chunk-errors';
+import { installPreloadRecovery, resetChunkRecovery } from './chunk-errors';
 import { loadSignedIn } from './loadSignedIn';
 import { reloadApp } from './reload';
-import { PUBLIC_ROUTES, ROUTES } from './routes';
+import { PUBLIC_ROUTES, ROUTES, type RouteDef } from './routes';
+import { reloadScreen } from './screens';
 
 vi.mock('./reload', () => ({ reloadApp: vi.fn<() => void>() }));
 
@@ -98,6 +99,21 @@ describe('a page file that is gone (a new version was deployed)', () => {
     expect(queryByText(document.body, 'This page could not be shown.')).toBeNull();
     expect(queryByText(document.body, 'The app has been updated.')).toBeNull();
     expect(getByRole(document.body, 'group', 'Loading the page')).toBeTruthy();
+  });
+
+  it('while the person is leaving for another page: no reload and no error, until Back', async () => {
+    const remove = installPreloadRecovery();
+    window.dispatchEvent(new Event('beforeunload'));
+    vi.spyOn(route('graphs'), 'load').mockRejectedValue(new TypeError(GONE));
+    mockApi();
+    reloadScreen(route('graphs') as RouteDef);
+    await mount('/graphs');
+    expect(reloadApp).not.toHaveBeenCalled();
+    expect(queryByText(document.body, 'The app has been updated.')).toBeNull();
+    expect(getByRole(document.body, 'group', 'Loading the page')).toBeTruthy();
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(reloadApp).toHaveBeenCalledTimes(1);
+    remove();
   });
 
   it('after a reload that did not help, says so in plain words with a big Reload button', async () => {

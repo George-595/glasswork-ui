@@ -3,6 +3,13 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.73
+
+No server change. `@apps/ui/chunk-recovery` (a new entry): the one reload after a deploy, which every app
+had its own copy of. It no longer reloads over a tap on a link out: Safari cancels the page files still
+downloading on that tap, which looked like a deploy, and the reload cancelled the tap. An app takes it
+in `app/chunk-errors.ts` (`docs/USING-THE-KIT.md`).
+
 ## 1.0.72
 
 No server change. `@apps/ui` ships `glasswork-check-imports`: no file may import, directly or through
