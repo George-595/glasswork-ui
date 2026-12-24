@@ -117,6 +117,8 @@ export function InboxTab() {
   async function loadMore() {
     if (!state.next || state.more) return;
     const cursor = state.next;
+    // its page belongs to this list: a reload or another filter since then drops it
+    const turn = latest.current;
     setState((s) => ({ ...s, more: true }));
     try {
       const page = await api.notifications({
@@ -124,6 +126,7 @@ export function InboxTab() {
         unreadOnly: filter === 'unread',
         limit: PAGE_SIZE,
       });
+      if (turn !== latest.current) return;
       setState((s) => ({
         ...s,
         more: false,
@@ -134,6 +137,7 @@ export function InboxTab() {
         ],
       }));
     } catch {
+      if (turn !== latest.current) return;
       setState((s) => ({ ...s, more: false }));
       toast.error('Could not load more notifications.');
     }
