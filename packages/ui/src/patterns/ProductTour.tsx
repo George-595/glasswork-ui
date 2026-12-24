@@ -172,14 +172,14 @@ export function ProductTour({
     target.current = step?.target;
   });
   const measure = useCallback(() => {
-    setView({ w: window.innerWidth, h: window.innerHeight });
-    const el = find(target.current);
-    if (!el) return setHole(null);
-    const r = el.getBoundingClientRect();
-    setHole(
-      r.width || r.height
-        ? { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD }
-        : null,
+    const { innerWidth: w, innerHeight: h } = window;
+    setView((v) => (v.w === w && v.h === h ? v : { w, h }));
+    const r = find(target.current)?.getBoundingClientRect();
+    if (!r || !(r.width || r.height)) return setHole(null);
+    const next = { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD };
+    // the same box again is not a change, or measuring after each render would never end
+    setHole((o) =>
+      o && o.x === next.x && o.y === next.y && o.w === next.w && o.h === next.h ? o : next,
     );
   }, []);
 
@@ -210,6 +210,11 @@ export function ProductTour({
       window.removeEventListener('scroll', soon, { capture: true });
     };
   }, [open, stop, reduced, measure]);
+
+  // a target can arrive, move or go when the page behind re-renders: the light follows it
+  useIsoLayoutEffect(() => {
+    if (open) measure();
+  });
 
   // the card's own size, for placing it
   useIsoLayoutEffect(() => {

@@ -308,6 +308,32 @@ describe('LiveIsland', () => {
 });
 
 describe('ProductTour', () => {
+  it('lights a target that arrives after its step opened, without taking focus', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(10, 20, 100, 30),
+    );
+    const into = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    const tour = (ready: boolean) => (
+      <>
+        {ready && <p id="late">Here</p>}
+        <ProductTour
+          open
+          onClose={() => {}}
+          steps={[{ title: 'One', target: '#late' }, { title: 'Two' }]}
+        />
+      </>
+    );
+    const scrim = () => $('.ui-tour path')?.getAttribute('d') ?? '';
+    render(tour(false));
+    const whole = scrim();
+    const next = $$('button').find((b) => b.textContent === 'Next') as HTMLElement;
+    act(() => next.focus());
+    render(tour(true));
+    expect(scrim()).not.toBe(whole);
+    expect(document.activeElement).toBe(next);
+    expect(into).not.toHaveBeenCalled();
+  });
+
   it('leaves focus and the page alone when its parent re-renders with the same steps', () => {
     const into = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
     const tour = () => (
