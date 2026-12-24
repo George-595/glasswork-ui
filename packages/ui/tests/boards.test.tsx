@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+/* The boards a person moves things on: Kanban by pointer and keyboard, and the week scheduler. */
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Kanban, type KanbanColumn } from '../src/index';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('min-width'),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
+  Element.prototype.setPointerCapture = () => {};
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.restoreAllMocks();
+});
+
+const render = (node: ReactNode) => act(() => root.render(node));
+const key = (el: Element, k: string) =>
+  act(() => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  });
+const pointer = (el: Element, type: string, x: number, y: number) =>
+  act(() => {
+    el.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }),
+    );
+  });
+const said = () => host.querySelector('[aria-live]')?.textContent ?? '';
+
+describe('Kanban', () => {
+  const COLUMNS: KanbanColumn[] = [
+    {
+      id: 'todo',
+      title: 'To do',
+      cards: [
+        { id: 'a', title: 'Fix login', due: 'Mon', progress: 0.2 },
+        { id: 'b', title: 'Write notes' },
+      ],
+    },
+    { id: 'done', title: 'Done', cards: [] },
+  ];
+  const card = (id: string) => host.querySelector<HTMLElement>(`[data-card-id="${id}"]`);
+  const order = () =>
+    [...host.querySelectorAll('[data-kanban-list]')].map((l) =>
+      [...l.querySelectorAll<HTMLElement>('[data-card-id]')].map((c) => c.dataset.cardId).join(''),
+    );
+
+  it('shows a card changed by the app without a new title: its date, tag, person and progress', () => {
+    render(<Kanban label="Sprint" columns={COLUMNS} />);
+    const change = (patch: object) =>
+      COLUMNS.map((c) => ({
+        ...c,
+        cards: c.cards.map((k) => (k.id === 'a' ? { ...k, ...patch } : k)),
+      }));
+    render(<Kanban label="Sprint" columns={change({ due: 'Fri' })} />);
+    expect(card('a')?.textContent).toContain('Fri');
+    render(<Kanban label="Sprint" columns={change({ tag: { label: 'Bug', tone: 1 } })} />);
+    expect(card('a')?.textContent).toContain('Bug');
+    render(<Kanban label="Sprint" columns={change({ assignee: { initials: 'ZQ' } })} />);
+    expect(card('a')?.textContent).toContain('ZQ');
+    render(<Kanban label="Sprint" columns={change({ progress: 0.9 })} />);
+    expect(card('a')?.innerHTML).toContain('90%');
+  });
+
+  it('tells the app where a card carried by the arrow keys was left when focus moves away', () => {
+    const onChange = vi.fn<(c: KanbanColumn[]) => void>();
+    render(<Kanban label="Sprint" columns={COLUMNS} onChange={onChange} />);
+    act(() => card('a')?.focus());
+    key(card('a') as Element, ' ');
+    key(card('a') as Element, 'ArrowRight');
+    expect(order()).toEqual(['b', 'a']);
+    act(() => card('a')?.focus());
+    act(() => card('a')?.blur());
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.lastCall?.[0].map((c) => c.cards.length)).toEqual([1, 1]);
+    expect(said()).toContain('Dropped Fix login');
+  });
+
+  it('says nothing to the app when a card is picked up and left where it was', () => {
+    const onChange = vi.fn<(c: KanbanColumn[]) => void>();
+    render(<Kanban label="Sprint" columns={COLUMNS} onChange={onChange} />);
+    act(() => card('a')?.focus());
+    key(card('a') as Element, ' ');
+    act(() => card('a')?.blur());
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  const lift = () => {
+    // the lists have no layout in jsdom: "Done" is where x is over 300
+    host.querySelectorAll('[data-kanban-list]').forEach((l, i) => {
+      vi.spyOn(l, 'getBoundingClientRect').mockReturnValue(new DOMRect(i * 300, 0, 290, 400));
+    });
+    const el = card('a') as Element;
+    pointer(el, 'pointerdown', 10, 10);
+    pointer(el, 'pointermove', 20, 10);
+    pointer(el, 'pointermove', 400, 10);
+    expect(host.querySelector('.ui-kanban-ghost')).not.toBeNull();
+    return el;
+  };
+
+  it('Escape puts a card being dragged back', () => {
+    const onChange = vi.fn<(c: KanbanColumn[]) => void>();
+    render(<Kanban label="Sprint" columns={COLUMNS} onChange={onChange} />);
+    const el = lift();
+    key(document.body, 'Escape');
+    expect(host.querySelector('.ui-kanban-ghost')).toBeNull();
+    pointer(el, 'pointermove', 410, 10);
+    pointer(el, 'pointerup', 410, 10);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(order()).toEqual(['ab', '']);
+    expect(said()).toContain('Put Fix login back');
+  });
+
+  it('a drag the browser takes away puts the card back, and a real drop still lands', () => {
+    const onChange = vi.fn<(c: KanbanColumn[]) => void>();
+    render(<Kanban label="Sprint" columns={COLUMNS} onChange={onChange} />);
+    pointer(lift(), 'pointercancel', 0, 0);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(order()).toEqual(['ab', '']);
+    pointer(lift(), 'pointerup', 400, 10);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(order()).toEqual(['b', 'a']);
+  });
+});

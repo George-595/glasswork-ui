@@ -2,6 +2,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -20,7 +21,7 @@ import { playSound } from '../sound';
 
    Keyboard (the WAI-ARIA practice for sortable lists): each card is a button. Space or Enter
    picks it up; Up/Down move it within its column, Left/Right to the next column; Space or
-   Enter drops it; Esc puts it back where it was. Every move is said in a polite live region
+   Enter drops it, and so does moving focus away; Esc puts it back where it was. Every move is said in a polite live region
    ("Picked up Fix login. Column To do, position 2 of 4."), and the instructions are the card's
    description.
 
@@ -103,6 +104,18 @@ function locate(cols: readonly KanbanColumn[], id: string): Where | null {
   }
   return null;
 }
+
+/* Everything a card shows (CardBody). An app's card may carry more, which is not drawn. */
+const drawnOf = (k: KanbanCard) => [
+  k.id,
+  k.title,
+  k.tag?.label,
+  k.tag?.tone,
+  k.assignee?.initials,
+  k.assignee?.tone,
+  k.due,
+  k.progress,
+];
 
 function CardBody({ card }: { card: KanbanCard }) {
   return (
@@ -331,12 +344,9 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
   const [inner, setInner] = useState<KanbanColumn[]>(() => [...columns]);
   // new columns from the app (a card added, a save) replace the board; compared by content, since
   // an app may build a fresh array on every render
-  const signature = columns
-    .map(
-      (c) =>
-        `${c.id}:${c.title}:${c.limit ?? ''}[${c.cards.map((k) => `${k.id}=${k.title}`).join(',')}]`,
-    )
-    .join('|');
+  const signature = JSON.stringify(
+    columns.map((c) => [c.id, c.title, c.limit, c.cards.map(drawnOf)]),
+  );
   const [seen, setSeen] = useState(signature);
   if (seen !== signature) {
     setSeen(signature);
@@ -444,7 +454,42 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
     }
   };
 
+  const cancelDrag = () => {
+    const d = drag;
+    press.current = null;
+    if (!d) return;
+    setDrag(null);
+    const at = locate(cols, d.id);
+    setSaid(`Put ${titleOf(d.id)} back.${at ? ` ${describe(at)}` : ''}`);
+  };
+  // Escape is for the card in hand, wherever focus is, and not for a dialog the board sits in
+  const cancel = useRef(cancelDrag);
+  useEffect(() => {
+    cancel.current = cancelDrag;
+  });
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancel.current();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [dragging]);
+
   /* ---- keyboard ---- */
+  // focus moving away leaves a held card where it was carried to, and the app is told
+  const leaveHeld = (id: string) => {
+    if (held?.id !== id) return;
+    setHeld(null);
+    const at = locate(cols, id);
+    if (!at) return;
+    setSaid(`Dropped ${titleOf(id)}. ${describe(at)}`);
+    if (at.col !== held.from.col || at.index !== held.from.index) onChange?.(cols);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, id: string) => {
     const at = locate(cols, id);
     if (!at) return;
@@ -566,9 +611,9 @@ export function Kanban({ columns, onChange, label, columnFooter, className }: Ka
                         onPointerDown={(e) => onPointerDown(e, card.id)}
                         onPointerMove={onPointerMove}
                         onPointerUp={onPointerUp}
-                        onPointerCancel={onPointerUp}
+                        onPointerCancel={cancelDrag}
                         onKeyDown={(e) => onKeyDown(e, card.id)}
-                        onBlur={() => held?.id === card.id && setHeld(null)}
+                        onBlur={() => leaveHeld(card.id)}
                         className={cn(
                           'ui-kanban-card flex w-full cursor-grab touch-none flex-col gap-2 rounded-lg border border-solid border-border bg-surface p-3 text-start [box-shadow:var(--elev-1)] transition-[box-shadow,translate,border-color,rotate] duration-(--dur-fast) ease-(--ease-out) hover:-translate-y-px hover:border-border-strong hover:[box-shadow:var(--elev-2)] focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0',
                           held?.id === card.id &&
