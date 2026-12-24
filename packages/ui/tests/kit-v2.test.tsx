@@ -8,7 +8,6 @@
    jsdom has no layout, so axe's colour-contrast rule is off here (as in
    base-app's runAxe); contrast is held by the token gate and the browser pass
    of `npm run check:a11y`, which renders the same components from the Showcase. */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,28 +36,12 @@ import {
   toast,
   toneOf,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /* What the UI SDK needs from a browser that jsdom lacks. */
 beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
   // jsdom has no modal <dialog>: open/close it and fire `close`, as a browser does
   const dlg = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
   dlg.showModal = function (this: HTMLDialogElement) {
@@ -1010,21 +993,7 @@ describe('axe: WCAG 2.2 AA structure, every skin and mode', () => {
           toast.success('Saved');
         });
         await flush();
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        const report = results.violations
-          .map(
-            (v) =>
-              `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')} ${n.failureSummary ?? ''}`).join('\n')}`,
-          )
-          .join('\n');
-        expect(report).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }

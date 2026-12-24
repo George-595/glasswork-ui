@@ -2,10 +2,9 @@
 /* The composable table system: the pure helpers, the headless hook through
    DataTable and through the parts on their own, and axe in every skin and
    mode. The older DataTable behaviour stays covered in pieces.test.tsx. */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BulkActionBar,
   type Column,
@@ -23,29 +22,9 @@ import {
   toCsv,
   useDataTable,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-/* What the UI SDK needs from a browser that jsdom lacks. */
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
-});
 
 let host: HTMLDivElement;
 let root: Root;
@@ -909,25 +888,13 @@ describe('axe', () => {
     );
     click($('tbody button[aria-expanded]'));
     await flush();
-    const run = async () =>
-      (
-        await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          // jsdom has no layout or cascade, so contrast is the browser gate's job
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        })
-      ).violations;
-    expect(await run()).toEqual([]);
+    expect(await axeReport()).toBe('');
 
     // with a facet popover open
     click(button(/^Status/, host));
     await flush();
     expect($doc('[role="dialog"]')).not.toBeNull();
-    expect(await run()).toEqual([]);
+    expect(await axeReport()).toBe('');
   });
 
   it('the loading and empty states have no violations', async () => {
@@ -938,11 +905,6 @@ describe('axe', () => {
         <DataTable caption="Empty" columns={COLUMNS} rows={[]} rowKey={rowKey} search />
       </main>,
     );
-    const { violations } = await axe.run(document.body, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
-      rules: { 'color-contrast': { enabled: false } },
-      resultTypes: ['violations'],
-    });
-    expect(violations).toEqual([]);
+    expect(await axeReport()).toBe('');
   });
 });

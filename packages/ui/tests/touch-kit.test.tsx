@@ -429,18 +429,9 @@ describe('48px targets on a touch screen', () => {
   });
 
   it('the Slider thumb is its own 48px target under a coarse pointer', () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
     render(<Slider label="Volume" defaultValue={0.5} min={0} max={1} step={0.1} />);
     // the thumb stays 24px but gains a 52px invisible press area (24 + 2 x 14)
     expect($('.ui-slider-thumb').className).toContain('pointer-coarse:before:-inset-3.5');
-    vi.unstubAllGlobals();
   });
 
   it('the Composer field reaches 48px', () => {

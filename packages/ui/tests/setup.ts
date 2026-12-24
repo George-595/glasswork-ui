@@ -25,7 +25,7 @@ beforeAll(async () => {
 });
 
 /* What the UI SDK (@ui-sdk/react) needs from a browser that jsdom lacks: the popover API (its popups sit in the top
-   layer), animations, layout reads and ResizeObserver. Assigned rather than `??=`: jsdom has some of them without the
+   layer), animations, layout reads and ResizeObserver and pointer capture. Assigned rather than `??=`: jsdom has some of them without the
    parts that matter. */
 if (typeof document !== 'undefined') {
   HTMLElement.prototype.showPopover = function showPopover() {};
@@ -41,6 +41,9 @@ if (typeof document !== 'undefined') {
     unobserve() {}
     disconnect() {}
   };
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.setPointerCapture ??= () => {};
   document.head.append(
     Object.assign(document.createElement('style'), {
       textContent: '[popover] { display: block !important }',

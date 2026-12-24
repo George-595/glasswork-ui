@@ -4,7 +4,6 @@
    `shaders` package is replaced by a counting stub (ShaderScene is the only
    file that imports it); what is under test is the component around it: the
    feature detection, the fallbacks, the guard, the pauses and the preference. */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -22,6 +21,7 @@ import {
 import { PRIORITY_BACKDROP, resetGpuClaims } from '../src/effects/shaders/guard';
 import { intensityOpacity, luminance, resolvePalette, toHex } from '../src/effects/shaders/palette';
 import { resetBackdropMemory } from '../src/effects/useBackdrop';
+import { axeReport } from './axe';
 
 /* jsdom cannot resolve a role's var() to numbers (a browser does): stand in for the role
    resolver. `roles.readable = false` is the "role not defined" case. */
@@ -526,11 +526,7 @@ describe('axe: enterprise and glass, light and dark', () => {
       );
       await settle();
       // jsdom computes no layout, so contrast is the browser gate's job (check:a11y)
-      const results = await axe.run(el, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
-        rules: { 'color-contrast': { enabled: false } },
-      });
-      expect(results.violations.map((v) => v.id)).toEqual([]);
+      expect(await axeReport(el)).toBe('');
     });
   }
 });

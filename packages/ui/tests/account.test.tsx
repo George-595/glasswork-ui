@@ -4,7 +4,6 @@
    parsing, password scoring, avatar validation, notification grouping). Behaviour and keyboard
    for each, then an axe pass over all of them in every skin x mode. jsdom has no layout, so
    colour-contrast is off here (the token gate and `npm run check:a11y` hold contrast). */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,27 +24,11 @@ import {
   scorePassword,
   validateAvatarFile,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
   const dlg = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
   dlg.showModal = function (this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -653,19 +636,6 @@ describe('Banner', () => {
   });
 });
 
-const AXE = {
-  runOnly: {
-    type: 'tag' as const,
-    values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-  },
-  rules: { 'color-contrast': { enabled: false } },
-  resultTypes: ['violations' as const],
-};
-const describeViolations = (r: axe.AxeResults) =>
-  r.violations
-    .map((x) => `${x.id}: ${x.help}\n${x.nodes.map((nd) => `  ${nd.target.join(' ')}`).join('\n')}`)
-    .join('\n');
-
 describe('axe: every account part, every skin x mode', () => {
   for (const skin of ['enterprise', 'glass'] as const) {
     for (const mode of ['light', 'dark'] as const) {
@@ -679,7 +649,7 @@ describe('axe: every account part, every skin x mode', () => {
           </main>,
         );
         await flush();
-        expect(describeViolations(await axe.run(document.body, AXE))).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }
@@ -693,11 +663,11 @@ describe('axe: every account part, every skin x mode', () => {
     );
     click($('button.ui-bell'));
     await flush();
-    expect(describeViolations(await axe.run(document.body, AXE))).toBe('');
+    expect(await axeReport()).toBe('');
     key(active(), 'Escape');
     await flush();
     click($('[aria-label^="Sign out"]'));
     await flush();
-    expect(describeViolations(await axe.run(document.body, AXE))).toBe('');
+    expect(await axeReport()).toBe('');
   });
 });

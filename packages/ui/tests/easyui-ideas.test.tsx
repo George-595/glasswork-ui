@@ -3,7 +3,6 @@
    LiveLineChart, toast.undo, OtpField, PullToRefresh and ProductTour. Behaviour and keyboard for
    each, the pure helpers, then an axe pass over all of them in every skin x mode (contrast is
    held by the token gate and the browser pass of `npm run check:a11y`). */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,19 +25,11 @@ import {
   Toaster,
   toast,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{ scrollIntoView: () => void }>;
-  proto.scrollIntoView ??= () => {};
   // jsdom's <dialog> has no showModal/close in some versions
   const dlg = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
   if (!dlg.showModal)
@@ -436,19 +427,6 @@ function Everything() {
   );
 }
 
-const AXE = {
-  runOnly: {
-    type: 'tag' as const,
-    values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-  },
-  rules: { 'color-contrast': { enabled: false } },
-  resultTypes: ['violations' as const],
-};
-const report = (r: axe.AxeResults) =>
-  r.violations
-    .map((x) => `${x.id}: ${x.help}\n${x.nodes.map((nd) => `  ${nd.target.join(' ')}`).join('\n')}`)
-    .join('\n');
-
 describe('axe: the additions, every skin x mode', () => {
   for (const skin of ['enterprise', 'glass'] as const) {
     for (const mode of ['light', 'dark'] as const) {
@@ -460,7 +438,7 @@ describe('axe: the additions, every skin x mode', () => {
           toast.undo('Deleted "Bed frame"', { onUndo: () => {} });
         });
         await wait();
-        expect(report(await axe.run(document.body, AXE))).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }
@@ -478,6 +456,6 @@ describe('axe: the additions, every skin x mode', () => {
         />
       </main>,
     );
-    expect(report(await axe.run(document.body, AXE))).toBe('');
+    expect(await axeReport()).toBe('');
   });
 });
