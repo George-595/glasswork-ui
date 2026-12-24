@@ -50,13 +50,17 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function open(touch: boolean, run: (page: Page) => Promise<void>) {
+async function open(
+  touch: boolean,
+  run: (page: Page) => Promise<void>,
+  { hash = '', ready = '.ui-frost-glass' } = {},
+) {
   const exe = headlessShell();
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 700 }, hasTouch: touch });
-    await page.goto(url);
-    await page.locator('.ui-frost-glass').waitFor();
+    await page.goto(url + hash);
+    await page.locator(ready).waitFor();
     await run(page);
   } finally {
     await browser.close();
@@ -186,5 +190,33 @@ describe('a light/dark switch in a browser', () => {
       });
       expect(other).toBeGreaterThan(0);
     });
+  });
+});
+
+/* George, 24 Dec 2026, on his iPhone's home screen: the breadcrumbs sat under the top bar. The app
+   scrolled a column of a fixed height, and there the bar shrank by most of the safe area. */
+describe('the phone top bar in an app that scrolls a column', () => {
+  it('keeps its height, so the breadcrumbs start below its controls', async () => {
+    await open(
+      true,
+      async (page) => {
+        const cdp = await page.context().newCDPSession(page);
+        for (const top of [0, 59]) {
+          await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top } });
+          const at = await page.evaluate(() => {
+            const box = (q: string) =>
+              (document.querySelector(q) as Element).getBoundingClientRect();
+            return {
+              menu: box('.ui-topbar-menu').top,
+              controls: box('.ui-topbar-menu').bottom,
+              crumbs: box('.ui-shell-crumbs').top,
+            };
+          });
+          expect(at.menu).toBeGreaterThanOrEqual(top);
+          expect(at.crumbs).toBeGreaterThanOrEqual(at.controls);
+        }
+      },
+      { hash: '#shell', ready: '.ui-shell-crumbs' },
+    );
   });
 });
