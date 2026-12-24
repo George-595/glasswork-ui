@@ -288,6 +288,31 @@ describe('DateRangePicker', () => {
     expect(trigger.textContent).toBe('6 Oct 2026 – 12 Oct 2026');
     expect($('[role=dialog]')).toBeNull();
   });
+  it('turns its two months together, and opens on the month of the range', async () => {
+    render(<Harness />);
+    const trigger = $<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+    const months = () =>
+      $$('.ui-calendar [aria-live]')
+        .map((t) => t.textContent)
+        .join(' | ');
+    click(trigger);
+    await flush();
+    expect(months()).toBe('September 2026 | October 2026');
+    const step = (name: string, n: number) =>
+      click($$(`button[aria-label="${name} month"]`)[n] as HTMLElement);
+    step('Next', 0);
+    expect(months()).toBe('October 2026 | November 2026');
+    step('Previous', 1);
+    step('Previous', 1);
+    expect(months()).toBe('August 2026 | September 2026');
+    click(day('2026-08-05'));
+    expect(months()).toBe('August 2026 | September 2026');
+    click(day('2026-08-09'));
+    await flush();
+    click(trigger);
+    await flush();
+    expect(months()).toBe('August 2026 | September 2026');
+  });
   it('picks two days on the calendar and closes on the second', async () => {
     render(<Harness />);
     click($<HTMLButtonElement>('button[aria-haspopup="dialog"]'));
