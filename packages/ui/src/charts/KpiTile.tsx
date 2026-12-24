@@ -1,16 +1,16 @@
 import { type HTMLAttributes, lazy, type ReactNode, Suspense } from 'react';
+import { Delta } from '../components/delta';
+import { Skeleton } from '../components/skeleton';
 import { PointerLight } from '../effects/PointerLight';
 import { RollingNumber } from '../effects/RollingNumber';
 import { LiquidGlass } from '../glass/LiquidGlass';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
-import { Delta } from './delta';
-import { Skeleton } from './skeleton';
 
 /* The sparkline is the chart library (about 60 kB gzip). Most tiles have no trend, so it is its own
    file, fetched the first time a tile with one is drawn; until it arrives the tile holds the
    space it will take (the same size, so nothing jumps). */
-const Sparkline = lazy(() => import('../charts/Sparkline').then((m) => ({ default: m.Sparkline })));
+const Sparkline = lazy(() => import('./Sparkline').then((m) => ({ default: m.Sparkline })));
 const SPARKLINE_WIDTH = 240;
 const SPARKLINE_HEIGHT = 48;
 

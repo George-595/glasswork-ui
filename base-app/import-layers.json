@@ -1,0 +1,16 @@
+{
+  "src": [["core", "initial-state"], ["pages"], ["app"], ["entry-server", "main"]],
+  "src/core": [
+    ["config", "lazy", "router", "utils"],
+    ["api", "hooks", "realtime"],
+    ["auth", "ui"],
+    ["agent", "notifications", "settings"]
+  ],
+  "server": [
+    ["config", "infra", "register", "repositories"],
+    ["services"],
+    ["cli", "routes"],
+    ["app", "testing"],
+    ["main"]
+  ]
+}

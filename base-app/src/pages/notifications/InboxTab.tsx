@@ -6,7 +6,8 @@ import {
   type RealtimeNotification,
 } from '~/core/api';
 import { useAuth } from '~/core/auth';
-import { toEntry, useNotificationActions, useUnreadCount } from '~/core/notifications';
+import { useUnreadCount } from '~/core/hooks';
+import { toEntry, useNotificationActions } from '~/core/notifications';
 import { useEventStream } from '~/core/realtime';
 import {
   Button,

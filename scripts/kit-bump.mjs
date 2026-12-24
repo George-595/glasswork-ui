@@ -65,6 +65,10 @@ export function releaseFacts(releasesDir, name, version) {
       license: pkg.license,
       dependencies: pkg.dependencies,
       peerDependencies: pkg.peerDependencies,
+      // npm links only the commands the lockfile names, and writes their paths without ./
+      bin:
+        pkg.bin &&
+        Object.fromEntries(Object.entries(pkg.bin).map(([k, v]) => [k, v.replace(/^\.\//, '')])),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -100,6 +104,8 @@ export function updateLock(lock, facts) {
     if (f.dependencies) entry.dependencies = f.dependencies;
     else delete entry.dependencies;
     if (f.peerDependencies) entry.peerDependencies = f.peerDependencies;
+    if (f.bin) entry.bin = f.bin;
+    else delete entry.bin;
   }
   return changed;
 }

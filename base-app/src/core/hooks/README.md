@@ -15,6 +15,8 @@ Small, UI-free React hooks that more than one page needs. Import them as `~/core
   rather than two hidden by CSS. A window with no `matchMedia` (jsdom) is a phone.
 - `useHydrated()`: false on a server and while the browser hydrates its HTML, true after; for what only the browser knows (the time zone). `useLocalStorage`
   and `useMediaQuery` are hydration-safe the same way (the server's value first).
+- `unread-store.ts`: the unread-notification count (`useUnreadCount`, `setUnreadCount`), filled by `core/notifications`
+  and read by `Page` for the tab title.
 - `useUnsavedGuard(dirty)`: asks before a tab close, a reload or an in-app link throws edits away.
 
 URL-backed state is `useUrlState` in `core/router`, not here.

@@ -3,8 +3,8 @@
    height whose column scrolls instead of the page. */
 import { createRoot } from 'react-dom/client';
 import { AppShell, Topbar } from '../../src/shell/AppShell';
+import { ThemeToggle } from '../../src/shell/ThemeToggle';
 import { FrostReveal } from '../../src/special/FrostReveal';
-import { ThemeToggle } from '../../src/theme/ThemeToggle';
 import { useTheme } from '../../src/theme/useTheme';
 
 function Page() {

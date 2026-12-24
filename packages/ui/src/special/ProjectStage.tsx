@@ -8,8 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { type Pt, seedOf, sketchLine } from '../charts/sketch';
 import { cn } from '../lib/cn';
+import { type Pt, seedOf, sketchLine } from '../lib/sketch';
 import { HudLabel } from './Hud';
 
 /* One stage, many projects. Instead of a long scroll of cards, one framed stage shows a single

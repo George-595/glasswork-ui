@@ -9,6 +9,7 @@ Every app runs these from the kit, through bins (`glasswork-check-*`) or imports
 | `check-colours.mjs`, `check-pages.mjs`, `check-craft.mjs` | colours, pages and craft habits |
 | `rule-guard.mjs` | the shrink-only baseline (rename-aware) and the rule-reach checks |
 | `import-graph.mjs` | a static import walker with no dependency |
+| `check-imports.mjs` | `glasswork-check-imports`: no circular import, and none up through the layers in `import-layers.json` |
 | `check-modules.mjs` | `glasswork-check-modules`: fenced modules (below) |
 | `types.d.mts`, `module-manifest.schema.json` | the manifest and config types and schema |
 | `browsers.mjs` | the browser installer |

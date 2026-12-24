@@ -1,13 +1,13 @@
 import { useRef } from 'react';
-import { Button } from '../components/button';
-import { ErrorState } from '../components/error-state';
 import {
   KpiTile,
   type KpiTileProps,
   type KpiTileShape,
   KpiTileSkeleton,
   kpiTileShape,
-} from '../components/kpi-tile';
+} from '../charts/KpiTile';
+import { Button } from '../components/button';
+import { ErrorState } from '../components/error-state';
 import { Grid, type GridCols } from '../components/layout/Grid';
 import type { Responsive } from '../components/layout/responsive';
 import { LoadingRegion } from '../components/loading-region';

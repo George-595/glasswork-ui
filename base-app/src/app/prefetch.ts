@@ -1,11 +1,9 @@
 import { isAppHref } from '~/core/router';
-import { loadSignedIn } from './loadSignedIn';
 import {
   NOT_FOUND_ROUTE,
   type PublicRouteDef,
   ROUTES,
   type RouteDef,
-  resolvePublicRoute,
   resolveRoute,
 } from './routes';
 import { loadScreen } from './screens';
@@ -13,7 +11,7 @@ import { loadScreen } from './screens';
 /* Fetching a page's file before the person asks for it. Every page is its own file (so the first
    screen is small), which on a slow connection means a wait for each new screen. Three ways to
    hide it:
-   - `preloadInitialRoute`: the page the address names, fetched while the session is still read;
+   - `preloadInitialRoute` (initial-route.ts): the page the address names, fetched while the session is still read;
    - `prefetchWhenIdle`: after sign-in, the rest, one at a time when the device is idle, so
      navigating works offline once they are cached;
    - `installIntentPrefetch`: the page behind a link, from the first touch of it.
@@ -22,32 +20,11 @@ import { loadScreen } from './screens';
    the person gets there, with no skeleton (lazyResolved). */
 type Loadable = Pick<RouteDef | PublicRouteDef, 'id' | 'load'>;
 
-function fetchPage(route: Loadable): Promise<void> {
+export function fetchPage(route: Loadable): Promise<void> {
   return loadScreen(route).then(
     () => undefined,
     () => undefined,
   );
-}
-
-/** Fetches what the first screen is drawn from and settles when it has arrived (never rejects): the
-    page the address names and, for someone signed in, the signed-in app around it (SignedInGate.tsx).
-    A browser that hydrates server HTML awaits this before it hydrates, so the first client render
-    finds both ready instead of their loading screens, and matches the server's markup. The server
-    awaits it before rendering too, so the page is sent drawn rather than as a fallback and a swap.
-    A signed-out viewer is shown the sign-in page, which is not a lazy file, unless the address is a
-    public page, and needs neither. */
-export function loadInitialRoute(path: string, signedIn: boolean): Promise<unknown> {
-  const publicRoute = resolvePublicRoute(path);
-  const route = publicRoute ?? (signedIn ? resolveRoute(path) : undefined);
-  return Promise.all([
-    route ? loadScreen(route).catch(() => undefined) : undefined,
-    signedIn && !publicRoute ? loadSignedIn() : undefined,
-  ]);
-}
-
-/** Starts fetching the page for the first address, in parallel with the session read. */
-export function preloadInitialRoute(path: string): void {
-  void fetchPage(resolvePublicRoute(path) ?? resolveRoute(path));
 }
 
 /** The pages worth fetching after sign-in: those this person may open, in route-table order. */

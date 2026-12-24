@@ -11,6 +11,7 @@
 // are edges too, marked `typeOnly` (a module fence counts them; a run-time check filters them out). Only
 // `import type` and `export type` are erased by Node's type stripping; `import { type A }` still loads the module,
 // so it is `inlineTypeOnly` and a run-time filter keeps it.
+// `typeof import('x')` and `import('x').Thing` are types written in place, so they are `typeOnly`.
 // Comments, strings, template literals and regular expression literals never produce edges.
 //
 // Not followed, on purpose: `import.meta.glob(...)` (Vite only), `module.require(...)`,
@@ -271,14 +272,19 @@ export function scanFile(source) {
   };
   const edges = [];
   const opaque = [];
-  const call = (arg, what, index) => {
+  // a type written in place, erased at run time: `typeof import('./b')`, `import('./b').Thing`
+  const isType = (what, index, end) =>
+    what === 'import' &&
+    (/\btypeof\s+$/.test(code.slice(Math.max(0, index - 16), index)) ||
+      /^\s*\.\s*[A-Z]/.test(code.slice(end, end + 16)));
+  const call = (arg, what, index, end = index) => {
     if (inText(index)) return;
     const r = classifyArg(arg.trim());
     const line = lineAt(index);
     if (r.spec !== undefined)
       edges.push({
         spec: r.spec,
-        typeOnly: false,
+        typeOnly: isType(what, index, end),
         inlineTypeOnly: false,
         dynamic: true,
         reexport: false,
@@ -337,7 +343,7 @@ export function scanFile(source) {
     });
   }
   for (const m of all(/(?<![.\w$])import\s*\(\s*([^)]*?)\s*\)/g, 'import'))
-    call(m[1], 'import', m.index);
+    call(m[1], 'import', m.index, m.index + m[0].length);
   for (const m of all(/(?<![.\w$])require\s*\(\s*([^)]*?)\s*\)/g, 'require'))
     call(m[1], 'require', m.index);
   for (const m of all(

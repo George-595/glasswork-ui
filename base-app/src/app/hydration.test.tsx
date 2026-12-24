@@ -12,8 +12,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InitialData, type MeResponse } from '~/core/api';
 import { readInitialState } from '~/initial-state';
 import { type PageCase, serverPages } from '~/test/ssr-pages.node';
+import { loadInitialRoute } from './initial-route';
 import { Providers } from './Providers';
-import { loadInitialRoute } from './prefetch';
 
 type Case = PageCase;
 

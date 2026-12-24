@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { bumpApp, exportClashes, releaseFacts, rewritePins, tarballUrl } from './kit-bump.mjs';
+import {
+  bumpApp,
+  exportClashes,
+  releaseFacts,
+  rewritePins,
+  tarballUrl,
+  updateLock,
+} from './kit-bump.mjs';
 import { mergeWithRetry, supersededPulls } from './kit-bump-prs.mjs';
 
 const RELEASES = new URL('../releases/', import.meta.url).pathname;
@@ -84,6 +91,14 @@ test('bumpApp rewrites manifests and the lockfile from the release tarballs', ()
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('the lockfile learns the commands a release adds, or npm never links them', () => {
+  const ui = releaseFacts(RELEASES, 'ui', '1.0.72');
+  const entry = { version: '1.0.71', resolved: tarballUrl('ui', '1.0.71'), bin: { gone: 'x' } };
+  updateLock({ packages: { 'node_modules/@apps/ui': entry } }, { ui });
+  assert.equal(entry.bin['glasswork-check-imports'], 'scripts/checks/check-imports.mjs');
+  assert.equal(entry.bin.gone, undefined);
 });
 
 test('an app without the kit is left alone', () => {

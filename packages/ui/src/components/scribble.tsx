@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { seedOf, sketchUnderline } from '../charts/sketch';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { cn } from '../lib/cn';
+import { seedOf, sketchUnderline } from '../lib/sketch';
 
 /* Scribble — a hand-drawn underline in the brand colour, put under a heading. A pen draws it
    in when it first shows, then it boils gently (three takes, redrawn a few times a second)

@@ -38,6 +38,14 @@ export {
 export { biggestDrop, FunnelChart, type FunnelChartProps } from './charts/FunnelChart';
 export { Gauge, type GaugeProps } from './charts/Gauge';
 export { GlassHeatmap, type GlassHeatmapProps } from './charts/GlassHeatmap';
+export {
+  KpiTile,
+  type KpiTileProps,
+  type KpiTileShape,
+  KpiTileSkeleton,
+  type KpiTileSkeletonProps,
+  kpiTileShape,
+} from './charts/KpiTile';
 export { AreaChart, LineChart, type LineChartProps, type LineSeries } from './charts/LineChart';
 export {
   agoLabel,
@@ -63,7 +71,6 @@ export {
 /* ---- Documents, sketch figures and pointer effects (moved up from george595.dev) ---- */
 export { SketchFlow, type SketchFlowProps } from './charts/SketchFlow';
 export { Sparkline, type SparklineProps } from './charts/Sparkline';
-export { type Pt, seedOf, sketchLine } from './charts/sketch';
 export { type Rect, squarify } from './charts/squarify';
 export { fitLabel, Treemap, type TreemapProps } from './charts/Treemap';
 export { UsageMeter, type UsageMeterProps, type UsageSegment } from './charts/UsageMeter';
@@ -281,14 +288,6 @@ export {
 export { Select, type SelectProps } from './components/inputs/select';
 export { type ComboOption, filterOptions } from './components/inputs/use-listbox';
 export { Kbd, type KbdProps } from './components/kbd';
-export {
-  KpiTile,
-  type KpiTileProps,
-  type KpiTileShape,
-  KpiTileSkeleton,
-  type KpiTileSkeletonProps,
-  kpiTileShape,
-} from './components/kpi-tile';
 /* ---- Core components: layout and type (tests/core-components.test.tsx) ---- */
 export { Cluster, type ClusterProps } from './components/layout/Cluster';
 export { FillHeight, type FillHeightProps } from './components/layout/FillHeight';
@@ -462,6 +461,7 @@ export {
   formatRelativeTime,
   type TimeInput,
 } from './lib/relative-time';
+export { type Pt, seedOf, sketchLine } from './lib/sketch';
 export { COARSE_POINTER, prefersTouch, useInitialFocus } from './lib/touch';
 export { useHydrated } from './lib/use-hydrated';
 export { type OptimisticState, useOptimisticState } from './lib/use-optimistic-state';
@@ -521,9 +521,6 @@ export {
   type FloatingStackProps,
 } from './shell/Floating';
 export { PageEnter } from './shell/PageEnter';
-/* ---- Interface sounds (tests/sound.test.tsx) ---- */
-export * from './sound';
-export * from './special';
 export {
   AppearanceControls,
   type AppearanceControlsProps,
@@ -531,7 +528,10 @@ export {
   type SkinSelectProps,
   ThemeToggle,
   type ThemeToggleProps,
-} from './theme/ThemeToggle';
+} from './shell/ThemeToggle';
+/* ---- Interface sounds (tests/sound.test.tsx) ---- */
+export * from './sound';
+export * from './special';
 export {
   DEFAULT_PREFS,
   parseThemeCookie,

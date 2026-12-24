@@ -3,6 +3,12 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.72
+
+No server change. `@apps/ui` ships `glasswork-check-imports`: no file may import, directly or through
+others, something that imports it, and an app may name its layers in `import-layers.json` so a lower
+folder never imports a higher one. The kit and the base app pass it. Every name the kit exports is still there.
+
 ## 1.0.71
 
 No server change. In `@apps/ui`, the phone's top bar never shrinks: in a home-screen app that scrolls a

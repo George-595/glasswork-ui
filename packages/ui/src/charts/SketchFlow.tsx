@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { cn } from '../lib/cn';
+import { seedOf, sketchCurve, sketchRect } from '../lib/sketch';
 import { useSafeId } from './ChartFrame';
 import { FLOW_H, FLOW_W, type FlowEdge, type FlowNode, layoutFlow } from './flowLayout';
-import { seedOf, sketchCurve, sketchRect } from './sketch';
 import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* SketchFlow — FlowDiagram drawn by hand, and alive. The same layout (steps in layers, arrows
    from edge to edge, a phone turns it top to bottom), but every box and arrow is a pencil
-   stroke (charts/sketch.ts): drawn twice, bowed, overshooting the corners; a start is drawn in
+   stroke (lib/sketch.ts): drawn twice, bowed, overshooting the corners; a start is drawn in
    the brand colour on a soft brand wash (no hatched edge strip: George, 16 Nov 2026).
 
    Motion, all of it off under reduced motion:
