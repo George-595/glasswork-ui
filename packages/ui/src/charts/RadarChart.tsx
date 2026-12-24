@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import {
   type ChartCommonProps,
   ChartFigure,
@@ -11,7 +12,6 @@ import {
 } from './ChartFrame';
 import { HIDDEN, rovingIndex, useEntrance } from './motion';
 import { defaultFormat, niceTicks } from './scale';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* RadarChart — a profile across five to ten measures on the same scale, for comparing the shape
    of two or three things (two candidates' skills, three plans' strengths).

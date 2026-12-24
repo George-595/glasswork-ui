@@ -3,6 +3,7 @@ import { Button } from '../components/button';
 import { Delta } from '../components/delta';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { cn } from '../lib/cn';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import {
   type ChartCommonProps,
   ChartFigure,
@@ -12,7 +13,6 @@ import {
   useSafeId,
 } from './ChartFrame';
 import { defaultFormat, monotoneX, niceTicks } from './scale';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* LiveLineChart — one value as it changes, the last minute (or `windowMs`) of it, sliding left as
    new readings arrive: a queue length, a sensor, requests a second. The idea is EasyUI's live line

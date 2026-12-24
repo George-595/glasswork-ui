@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '../effects/useReducedMotion';
 import { cn } from '../lib/cn';
 import { seedOf, sketchCurve, sketchRect } from '../lib/sketch';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import { useSafeId } from './ChartFrame';
 import { FLOW_H, FLOW_W, type FlowEdge, type FlowNode, layoutFlow } from './flowLayout';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* SketchFlow — FlowDiagram drawn by hand, and alive. The same layout (steps in layers, arrows
    from edge to edge, a phone turns it top to bottom), but every box and arrow is a pencil

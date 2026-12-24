@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/button';
 import { Icon } from '../icons/Icon';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import {
   type ChartCommonProps,
   ChartFigure,
@@ -14,7 +15,6 @@ import {
 } from './ChartFrame';
 import { HIDDEN, rovingIndex, useTweened } from './motion';
 import { defaultFormat, niceTicks } from './scale';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* ScatterChart — two measures per thing, one dot per thing, for "is there a pattern?" questions
    (price against size, time against effort).

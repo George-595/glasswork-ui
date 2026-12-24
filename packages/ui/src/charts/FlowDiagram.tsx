@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { cn } from '../lib/cn';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import { useSafeId } from './ChartFrame';
 import { FLOW_H, FLOW_W, type FlowEdge, type FlowNode, layerNodes, layoutFlow } from './flowLayout';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 export { type FlowEdge, type FlowNode, layerNodes };
 

@@ -1,8 +1,8 @@
 import type { HTMLAttributes } from 'react';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import { PatternDefs, patternFill, seriesColor, useSafeId } from './ChartFrame';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* UsageMeter — a fixed allowance (storage, seats, a budget) filled by several parts, so people
    see what takes the room and how close they are to the limit. Adapted from Arc's usage-meter

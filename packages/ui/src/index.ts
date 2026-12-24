@@ -38,14 +38,6 @@ export {
 export { biggestDrop, FunnelChart, type FunnelChartProps } from './charts/FunnelChart';
 export { Gauge, type GaugeProps } from './charts/Gauge';
 export { GlassHeatmap, type GlassHeatmapProps } from './charts/GlassHeatmap';
-export {
-  KpiTile,
-  type KpiTileProps,
-  type KpiTileShape,
-  KpiTileSkeleton,
-  type KpiTileSkeletonProps,
-  kpiTileShape,
-} from './charts/KpiTile';
 export { AreaChart, LineChart, type LineChartProps, type LineSeries } from './charts/LineChart';
 export {
   agoLabel,
@@ -482,6 +474,14 @@ export { type BottomTab, BottomTabBar, type BottomTabBarProps } from './nav/Bott
 export { matchSection, type SectionDef, SectionNav, type SectionNavProps } from './nav/SectionNav';
 /* ---- Patterns: page-level compositions (tests/patterns.test.tsx) ---- */
 export * from './patterns';
+export {
+  KpiTile,
+  type KpiTileProps,
+  type KpiTileShape,
+  KpiTileSkeleton,
+  type KpiTileSkeletonProps,
+  kpiTileShape,
+} from './patterns/KpiTile';
 export * from './plan';
 /* ---- Sea glass: frosted glass pebbles on paper, with the lag fallback (tests/seaglass.test.tsx) ---- */
 export {

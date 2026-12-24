@@ -10,8 +10,8 @@ import {
 import { SegmentedControl } from '../components/segmented-control';
 import { cn } from '../lib/cn';
 import { COARSE_POINTER } from '../lib/touch';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import { type ChartCommonProps, ChartFigure } from './ChartFrame';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* ActivityHeatmap — a calendar of counts: one square per day, a column per week, five
    steps of one hue (the `heat-0..4` roles). Adapted from Arc's activity-heatmap (MIT,

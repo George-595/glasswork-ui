@@ -8,10 +8,10 @@ import {
   useState,
 } from 'react';
 import { useReducedMotion } from '../effects/useReducedMotion';
+import { useMeasuredWidth } from '../lib/useMeasuredWidth';
 import { type ChartCommonProps, ChartFigure, PAINT, seriesColor } from './ChartFrame';
 import { markerPath, strokedMarker } from './markers';
 import { easeOut, HIDDEN, rovingIndex } from './motion';
-import { useMeasuredWidth } from './useMeasuredWidth';
 
 /* NetworkGraph — who is connected to whom: people and teams, services and their callers, notes
    and their links. Up to about sixty nodes.
