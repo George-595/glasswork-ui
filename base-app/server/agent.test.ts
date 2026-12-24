@@ -98,6 +98,40 @@ describe('/api/actions', () => {
     }
   });
 
+  it('a revenue query answers for the days asked, not only the last 30', async () => {
+    const draw = async (query: object) =>
+      (
+        await json(
+          req('POST', '/api/actions/show_chart', viewer, {
+            input: { title: 'Revenue', chart: 'line', query: { dataset: 'revenue', ...query } },
+          }),
+        )
+      ).visual.series[0].points as { x: string }[];
+    const recent = await draw({ days: 90 });
+    const from = recent[0]?.x ?? '';
+    const before = recent[20]?.x ?? '';
+    expect((await draw({ from, before })).map((p) => p.x)).toEqual(
+      recent.slice(0, 20).map((p) => p.x),
+    );
+    expect(await draw({})).toHaveLength(30);
+  });
+
+  it('a table of more than 100 days keeps the newest and says so', async () => {
+    const v = await json(
+      req('POST', '/api/actions/show_table', viewer, {
+        input: { title: 'By day', query: { dataset: 'revenue', from: '2000-01-01' } },
+      }),
+    );
+    const last = await json(
+      req('POST', '/api/actions/show_table', viewer, {
+        input: { title: 'By day', query: { dataset: 'revenue', days: 7 } },
+      }),
+    );
+    expect(v.visual.rows).toHaveLength(100);
+    expect(v.visual.rows.at(-1)).toEqual(last.visual.rows.at(-1));
+    expect(v.visual.description).toMatch(/newest 100 of \d+/);
+  });
+
   it('saves, draws and deletes a view', async () => {
     const saved = await req('POST', '/api/actions/save_view', viewer, {
       input: { title: 'Mine', tool: 'show_chart', spec: CHART },

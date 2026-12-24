@@ -394,6 +394,9 @@ const GROUP_LABEL: Record<string, string> = {
   month: 'Month',
 };
 
+/** The most rows a drawn table holds. */
+const TABLE_ROWS = 100;
+
 async function table(data: DataService, input: Infer<typeof SHOW_TABLE>): Promise<AgentVisual> {
   const head = {
     kind: 'table' as const,
@@ -413,12 +416,18 @@ async function table(data: DataService, input: Infer<typeof SHOW_TABLE>): Promis
             format: by === 'day' || by === 'week' ? ('date' as const) : ('text' as const),
           };
     const xs = r.series[0]?.points.map((p) => p.x) ?? [];
+    // a long table keeps the newest days (time runs oldest first) or the largest groups, and says so
+    const cut = xs.length - TABLE_ROWS;
+    const newest = cut > 0 && ['day', 'week', 'month'].includes(by);
+    const start = newest ? cut : 0;
+    const note = `The ${newest ? 'newest' : 'first'} ${TABLE_ROWS} of ${xs.length} rows.`;
     return {
       ...head,
+      ...(cut > 0 ? { description: [input.description, note].filter(Boolean).join(' ') } : {}),
       columns: [first, ...r.series.map((s) => ({ key: s.name, label: s.name, format: r.format }))],
-      rows: xs.slice(0, 100).map((x, i) => ({
+      rows: xs.slice(start, start + TABLE_ROWS).map((x, i) => ({
         x,
-        ...Object.fromEntries(r.series.map((s) => [s.name, s.points[i]?.y ?? null])),
+        ...Object.fromEntries(r.series.map((s) => [s.name, s.points[start + i]?.y ?? null])),
       })),
     };
   }

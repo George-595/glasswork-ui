@@ -7,7 +7,7 @@ import {
   aggregateFormat,
 } from '../../../lib/aggregate.ts';
 import { TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from '../../../lib/transactions.ts';
-import type { ValueFormat, VisualSeries } from '../../../shared/api.ts';
+import type { MetricPoint, ValueFormat, VisualSeries } from '../../../shared/api.ts';
 import type { DataService } from '../data.ts';
 import { ServiceError } from '../errors.ts';
 
@@ -51,8 +51,16 @@ export const DATA_QUERY = {
       items: { type: 'string', enum: TRANSACTION_CATEGORIES },
       maxItems: 5,
     },
-    from: { type: 'string', format: 'date', description: 'transactions on or after this UTC day' },
-    before: { type: 'string', format: 'date', description: 'transactions before this UTC day' },
+    from: {
+      type: 'string',
+      format: 'date',
+      description: 'transactions, revenue: on or after this UTC day',
+    },
+    before: {
+      type: 'string',
+      format: 'date',
+      description: 'transactions, revenue: before this UTC day',
+    },
     search: { type: 'string', maxLength: 100, description: 'text in the customer or description' },
     limit: {
       type: 'integer',
@@ -114,26 +122,17 @@ export async function resolveQuery(data: DataService, q: DataQuery): Promise<Que
       for (const f of ['groupBy', 'metric', 'splitBy', 'status', 'category', 'search'] as const) {
         if (q[f] !== undefined) throw misfit(f, 'revenue');
       }
-      const r = await data.revenue(q.days ?? 30);
-      const after = q.from;
-      const keep = (date: string) =>
-        (after ? date >= after : true) && (q.before ? date < q.before : true);
-      const series: VisualSeries[] = [
-        {
-          name: 'Revenue',
-          points: r.revenue
-            .filter((p) => keep(p.date))
-            .map((p) => ({ x: p.date, y: toPounds(p.value) })),
-        },
-      ];
-      if (q.includeCosts) {
-        series.push({
-          name: 'Costs',
-          points: r.costs
-            .filter((p) => keep(p.date))
-            .map((p) => ({ x: p.date, y: toPounds(p.value) })),
-        });
-      }
+      // the days asked for first, then the last `days` of those (30 when nothing says which)
+      const { from, before } = q;
+      const days = q.days ?? (from || before ? undefined : 30);
+      const r = await data.revenue(from || before ? Number.MAX_SAFE_INTEGER : (days ?? 30));
+      const pick = (points: readonly MetricPoint[]) =>
+        points
+          .filter((p) => (!from || p.date >= from) && (!before || p.date < before))
+          .slice(days === undefined ? 0 : -days)
+          .map((p) => ({ x: p.date, y: toPounds(p.value) }));
+      const series: VisualSeries[] = [{ name: 'Revenue', points: pick(r.revenue) }];
+      if (q.includeCosts) series.push({ name: 'Costs', points: pick(r.costs) });
       return { series, format: 'gbp' };
     }
     case 'signups': {

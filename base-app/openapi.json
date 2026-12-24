@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Base app API",
-    "version": "7417ae859998",
+    "version": "35faf92ae6d3",
     "description": "Generated from the app’s actions by @apps/server/contract; do not edit it by hand. A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s cross-site check). A failed request answers with the ApiError body."
   },
   "servers": [
@@ -1325,12 +1325,12 @@
                           "from": {
                             "type": "string",
                             "format": "date",
-                            "description": "transactions on or after this UTC day"
+                            "description": "transactions, revenue: on or after this UTC day"
                           },
                           "before": {
                             "type": "string",
                             "format": "date",
-                            "description": "transactions before this UTC day"
+                            "description": "transactions, revenue: before this UTC day"
                           },
                           "search": {
                             "type": "string",
@@ -2261,12 +2261,12 @@
                           "from": {
                             "type": "string",
                             "format": "date",
-                            "description": "transactions on or after this UTC day"
+                            "description": "transactions, revenue: on or after this UTC day"
                           },
                           "before": {
                             "type": "string",
                             "format": "date",
-                            "description": "transactions before this UTC day"
+                            "description": "transactions, revenue: before this UTC day"
                           },
                           "search": {
                             "type": "string",
@@ -3012,12 +3012,12 @@
                           "from": {
                             "type": "string",
                             "format": "date",
-                            "description": "transactions on or after this UTC day"
+                            "description": "transactions, revenue: on or after this UTC day"
                           },
                           "before": {
                             "type": "string",
                             "format": "date",
-                            "description": "transactions before this UTC day"
+                            "description": "transactions, revenue: before this UTC day"
                           },
                           "search": {
                             "type": "string",
@@ -8427,7 +8427,7 @@
       "get": {
         "operationId": "list_notifications",
         "summary": "List notifications",
-        "description": "The person’s notifications, newest first, one page at a time. Pass nextCursor back as cursor for the next page. limit is 1 to 100.",
+        "description": "The person’s notifications, newest first, one page at a time. Pass nextCursor back as cursor for the next page. limit is 1 to 50.",
         "tags": [
           "notifications"
         ],
