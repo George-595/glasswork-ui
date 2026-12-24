@@ -180,6 +180,24 @@ describe('by keyboard alone', () => {
     expect(says()).toContain('Room added.');
   });
 
+  it('says why a corner cannot go, and does not say it went', () => {
+    const outline = [
+      { x: 0, y: 0 },
+      { x: 4000, y: 0 },
+      { x: 8000, y: 0 },
+      { x: 4000, y: 4000 },
+    ];
+    mount(
+      {},
+      { ...twoRooms(), walls: [], openings: [], areas: [{ id: 'r1', label: 'Kitchen', outline }] },
+    );
+    tap(outline[3] as PlanPoint);
+    key('Delete');
+    expect(now.areas[0]?.outline).toHaveLength(4);
+    expect(says()).toContain('no space in it');
+    expect(says()).not.toContain('deleted');
+  });
+
   it('moves a device from its button', () => {
     const moved = vi.fn<(id: string, p: PlanPoint) => void>();
     mount({ markers: [lamp], onMarkerMove: moved });
