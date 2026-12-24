@@ -59,6 +59,8 @@ export function FrostReveal({
       if (prev && Math.hypot(prev.x - x, prev.y - y) < BRUSH * 0.45) return h;
       return [...h, { x, y }].slice(-160);
     });
+    // the pointer is captured, so a wipe can run off the glass: only the glass counts
+    if (x < 0 || y < 0 || x > box.width || y > box.height) return;
     const cell =
       Math.min(GRID - 1, Math.floor((x / box.width) * GRID)) * GRID +
       Math.min(GRID - 1, Math.floor((y / box.height) * GRID));
