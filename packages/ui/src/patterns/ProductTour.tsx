@@ -167,9 +167,13 @@ export function ProductTour({
   }, [open]);
 
   // measure the target and the screen; again on resize and scroll, at most once a frame
+  const target = useRef(step?.target);
+  useIsoLayoutEffect(() => {
+    target.current = step?.target;
+  });
   const measure = useCallback(() => {
     setView({ w: window.innerWidth, h: window.innerHeight });
-    const el = find(step?.target);
+    const el = find(target.current);
     if (!el) return setHole(null);
     const r = el.getBoundingClientRect();
     setHole(
@@ -177,11 +181,15 @@ export function ProductTour({
         ? { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD }
         : null,
     );
-  }, [step]);
+  }, []);
+
+  // a parent that re-renders hands over new step objects: only another step moves the page and focus
+  const stop = `${at}:${typeof step?.target === 'string' ? step.target : ''}`;
 
   useIsoLayoutEffect(() => {
+    void stop;
     if (!open) return;
-    const el = find(step?.target);
+    const el = find(target.current);
     el?.scrollIntoView?.({
       block: 'center',
       inline: 'nearest',
@@ -201,7 +209,7 @@ export function ProductTour({
       window.removeEventListener('resize', soon);
       window.removeEventListener('scroll', soon, { capture: true });
     };
-  }, [open, at, measure, reduced, step]);
+  }, [open, stop, reduced, measure]);
 
   // the card's own size, for placing it
   useIsoLayoutEffect(() => {
