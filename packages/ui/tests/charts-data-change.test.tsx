@@ -69,6 +69,15 @@ describe('LineChart zoom', () => {
     expect(reset()).toBe('Show all (d14 to d18 shown)');
   });
 
+  it('keeps what is left of the stretch as a rolling feed drops its first days', () => {
+    render(chart(10));
+    zoomTo('d14', 'd18');
+    render(chart(16));
+    expect(reset()).toBe('Show all (d16 to d18 shown)');
+    render(chart(18)); // one reading is not a stretch
+    expect(reset()).toBeUndefined();
+  });
+
   it('shows everything again when the days zoomed to are gone', () => {
     render(chart(10));
     zoomTo('d14', 'd18');
