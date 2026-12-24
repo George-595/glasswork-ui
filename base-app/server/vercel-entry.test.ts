@@ -124,8 +124,26 @@ describe('api/index.ts', () => {
   });
 
   it('takes the client address from X-Forwarded-For (TRUST_PROXY is on)', async () => {
-    const res = await call('/api/health', { headers: { 'x-forwarded-for': '203.0.113.9' } });
-    expect(res.status).toBe(200);
+    const email = 'forwarded@example.test';
+    const res = await call('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: `https://${HOST}`,
+        'x-forwarded-for': '198.51.100.7, 203.0.113.9',
+      },
+      body: JSON.stringify({ email, password: 'wrong-password-123' }),
+    });
+    expect(res.status).toBe(401);
+    // the audit log keeps the address the app took: the last hop, not the socket's
+    const db = await createDbClient(mainUrl);
+    try {
+      expect(await db.query('SELECT ip FROM audit_events WHERE target = ?', [email])).toEqual([
+        { ip: '203.0.113.9' },
+      ]);
+    } finally {
+      await db.close();
+    }
   });
 
   it('routes a POST from the deployment own origin', async () => {

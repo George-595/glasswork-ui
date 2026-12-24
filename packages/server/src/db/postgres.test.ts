@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DbQueryError } from './errors.ts';
 import { POSTGRES_TIMEOUTS, postgresPoolConfig } from './postgres.ts';
 import { openTestDb, TEST_TARGETS } from './test-databases.ts';
 
@@ -26,19 +27,15 @@ describe('the Postgres pool configuration', () => {
 
 const pg = TEST_TARGETS.find((t) => t.driver === 'postgres');
 describe.skipIf(!pg?.available)('the Postgres pool against a real server', () => {
-  it('cancels a statement that runs past statement_timeout', async () => {
+  it('gives a failed statement its SQLSTATE, inside a transaction too (retries read it)', async () => {
     if (!pg) throw new Error('unreachable');
     const t = await openTestDb(pg);
     try {
-      // the throwaway database's client has the 30 s limit; ask the server to apply 1 s for one
-      // transaction to prove the server side is what cancels (pg_sleep(3) > 1 s)
       const err = await t.db
-        .transaction(async (tx) => {
-          await tx.execute("SET LOCAL statement_timeout = '1s'");
-          await tx.query('SELECT pg_sleep(3)');
-        })
+        .transaction((tx) => tx.query('SELECT * FROM missing_table'))
         .catch((e: unknown) => e);
-      expect((err as { code?: string }).code).toBe('57014'); // query_canceled
+      expect(err).toBeInstanceOf(DbQueryError);
+      expect((err as DbQueryError).code).toBe('42P01'); // undefined_table
     } finally {
       await t.close();
     }

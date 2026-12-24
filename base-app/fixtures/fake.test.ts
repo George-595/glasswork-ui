@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sum } from '../lib/numbers.ts';
 import { getRecentActivity } from './activity.ts';
 import { getAuditLog } from './audit.ts';
@@ -10,13 +10,24 @@ import { getUsers } from './users.ts';
 const NOW_MS = Date.parse(FAKE_NOW);
 
 describe('fake data: determinism', () => {
-  it('returns deep-equal results on repeated calls', () => {
-    expect(getUsers()).toEqual(getUsers());
-    expect(getTransactions()).toEqual(getTransactions());
-    expect(getRevenueSeries()).toEqual(getRevenueSeries());
-    expect(getKpis()).toEqual(getKpis());
-    expect(getAuditLog()).toEqual(getAuditLog());
-    expect(getRecentActivity()).toEqual(getRecentActivity());
+  it('builds the same data in a fresh process', async () => {
+    // every getter keeps its first result, so only modules loaded again build the data again
+    const build = async () => {
+      vi.resetModules();
+      const metrics = await import('./metrics.ts');
+      return {
+        users: (await import('./users.ts')).getUsers(),
+        transactions: (await import('./transactions.ts')).getTransactions(),
+        revenue: metrics.getRevenueSeries(),
+        kpis: metrics.getKpis(),
+        audit: (await import('./audit.ts')).getAuditLog(),
+        activity: (await import('./activity.ts')).getRecentActivity(),
+      };
+    };
+    const first = await build();
+    const second = await build();
+    expect(second.users).not.toBe(first.users);
+    expect(second).toEqual(first);
   });
 });
 

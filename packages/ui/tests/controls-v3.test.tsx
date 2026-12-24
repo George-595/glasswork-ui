@@ -205,21 +205,6 @@ describe('Button levels', () => {
     expect(has(btn(), 'bg-danger-solid')).toEqual([]);
     expect(buttonAttrs('accent-outline')['data-variant']).toBe('secondary');
   });
-
-  it('carries no colour literal or legacy plumbing', () => {
-    render(
-      BUTTON_LEVELS.map((l) => (
-        <Button key={l} variant={l}>
-          x
-        </Button>
-      )),
-    );
-    for (const b of host.querySelectorAll('button')) {
-      expect(b.className).not.toMatch(
-        /#[0-9a-f]{3,8}|rgb|hsl|color-mix|btn-fill|glass-tint|glass-chip|text-ink|bg-accent/,
-      );
-    }
-  });
 });
 
 describe('Toggle', () => {

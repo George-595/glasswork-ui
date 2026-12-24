@@ -1,7 +1,7 @@
 /* The shell through the real App: the command palette, the collapsible sidebar and mobile drawer,
    the keyboard shortcuts and their help, the document title, the appearance controls and the one
-   Toaster. Tests whose names start with "a11y" are the axe pass over the shell with the palette
-   closed and open, in every skin and mode. */
+   Toaster. Tests whose names start with "a11y" are the axe pass over the shell with the palette or
+   the help open, in every skin and mode (a11y.test.tsx has every page with both closed). */
 import { act } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '~/core/auth';
@@ -399,12 +399,6 @@ describe('top bar and page', () => {
 describe('a11y shell with the command palette', () => {
   for (const skin of ['enterprise', 'glass'] as const) {
     for (const mode of ['light', 'dark'] as const) {
-      it(`closed · ${skin} · ${mode}`, async () => {
-        mockApi();
-        await mount('/', { skin, mode });
-        expect(formatViolations(await runAxe(document.body))).toBe('');
-      });
-
       // a whole-page axe pass is slow on a busy machine: allow it
       it(`open · ${skin} · ${mode}`, async () => {
         mockApi();

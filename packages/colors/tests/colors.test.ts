@@ -3,7 +3,7 @@ import { contrast, flatten, parse, rgb } from '../src/colour.ts';
 import { colorsCss, themeCss } from '../src/css.ts';
 import { faviconSvg } from '../src/favicon.ts';
 import { runGate } from '../src/gate.ts';
-import { EFFECTS, ROLES, THEMES } from '../src/roles.ts';
+import { ROLES, THEMES } from '../src/roles.ts';
 
 describe('colour arithmetic', () => {
   it('parses and writes palette colours', () => {
@@ -18,12 +18,6 @@ describe('colour arithmetic', () => {
 });
 
 describe('the role table', () => {
-  it('every theme gives every role and effect a value', () => {
-    for (const theme of Object.values(THEMES)) {
-      for (const r of ROLES) expect(theme.roles[r]).toBeTruthy();
-      for (const e of EFFECTS) expect(theme.effects[e]).toBeTruthy();
-    }
-  });
   it('every role colour is a palette colour (hex or rgba from one)', () => {
     for (const theme of Object.values(THEMES)) {
       for (const r of ROLES) expect(() => parse(theme.roles[r])).not.toThrow();

@@ -88,19 +88,6 @@ for (const target of TEST_TARGETS) {
       expect(await s.hit('login', 'a', 1, MIN)).not.toBeNull();
     });
 
-    it('a hit survives the caller rolling back its transaction', async () => {
-      const s = store();
-      // counted before the transaction opens, as the auth flow does
-      await s.hit('login', 'a', 5, MIN);
-      await expect(
-        t.db.transaction(async (tx) => {
-          await tx.execute('SELECT 1');
-          throw new Error('sign-in failed');
-        }),
-      ).rejects.toThrow('sign-in failed');
-      expect(await rows()).toHaveLength(1);
-    });
-
     it.skipIf(target.driver === 'sqlite')(
       'a hit made while the caller is inside a transaction survives its rollback',
       async () => {

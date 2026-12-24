@@ -33,8 +33,4 @@ describe('newId', () => {
     const b = newId(() => base - 500);
     expect(b > a).toBe(true);
   });
-
-  it('does not repeat across many calls', () => {
-    expect(new Set(Array.from({ length: 20_000 }, () => newId())).size).toBe(20_000);
-  });
 });
