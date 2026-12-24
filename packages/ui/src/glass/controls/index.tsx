@@ -11,6 +11,7 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
   useCallback,
   useRef,
@@ -35,6 +36,15 @@ function usePressed(): [
     { onPointerDown: down, onPointerUp: up, onPointerCancel: up, onPointerLeave: up },
   ];
 }
+
+type PressEvent = PointerEvent<HTMLButtonElement>;
+
+/** Which item is the row's one tab stop: the chosen one, or the first when none is. */
+const tabStop = (items: Choice[], value: string) =>
+  Math.max(
+    0,
+    items.findIndex((item) => item.value === value),
+  );
 
 /* ---- Backdrop and Pane ------------------------------------------------------------------- */
 
@@ -148,6 +158,11 @@ export function Button({
   className,
   children,
   type = 'button',
+  style,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onPointerLeave,
   ...rest
 }: LiquidButtonProps) {
   const {
@@ -165,14 +180,29 @@ export function Button({
   return (
     <button
       {...rest}
-      {...press}
+      onPointerDown={(e: PressEvent) => {
+        press.onPointerDown();
+        onPointerDown?.(e);
+      }}
+      onPointerUp={(e: PressEvent) => {
+        press.onPointerUp();
+        onPointerUp?.(e);
+      }}
+      onPointerCancel={(e: PressEvent) => {
+        press.onPointerCancel();
+        onPointerCancel?.(e);
+      }}
+      onPointerLeave={(e: PressEvent) => {
+        press.onPointerLeave();
+        onPointerLeave?.(e);
+      }}
       type={type}
       ref={bind}
       data-lg={lg['data-lg']}
       data-pressed={pressed ? '' : undefined}
       data-variant={variant}
       className={cx(lg.className, 'ui-lq-button', className)}
-      style={lg.style}
+      style={style ? { ...style, ...lg.style } : lg.style}
     >
       {layers}
       <span className="ui-lq-label">{children}</span>
@@ -289,7 +319,9 @@ function useRovingKeys(items: Choice[], value: string, onValueChange: (value: st
     if (step === undefined && edge < 0) return;
     event.preventDefault();
     const now = items.findIndex((item) => item.value === value);
-    const next = edge >= 0 ? edge : (now + (step ?? 0) + items.length) % items.length;
+    // with nothing chosen, on goes to the first and back to the last
+    const from = now < 0 && step === -1 ? 0 : now;
+    const next = edge >= 0 ? edge : (from + (step ?? 0) + items.length) % items.length;
     const item = items[next];
     if (!item) return;
     onValueChange(item.value);
@@ -314,10 +346,7 @@ export function SegmentedControl({
   className,
   ...aria
 }: SegmentedControlProps) {
-  const index = Math.max(
-    0,
-    items.findIndex((item) => item.value === value),
-  );
+  const index = tabStop(items, value);
   const [pressed, press] = usePressed();
   const { setRow, onKeyDown } = useRovingKeys(items, value, onValueChange);
   const {
@@ -353,14 +382,14 @@ export function SegmentedControl({
     >
       {layers}
       <Lens className="ui-lq-chosen" />
-      {items.map((item) => (
+      {items.map((item, i) => (
         // biome-ignore lint/a11y/useSemanticElements: a radio drawn as a button, so the lens can slide under it; arrow keys move the choice
         <button
           key={item.value}
           type="button"
           role="radio"
           aria-checked={item.value === value}
-          tabIndex={item.value === value ? 0 : -1}
+          tabIndex={i === index ? 0 : -1}
           className="ui-lq-choice"
           onClick={() => onValueChange(item.value)}
         >
@@ -382,10 +411,7 @@ export interface TabBarProps {
 
 /** The floating bar of a phone app: icons with labels, the current one under a lens. */
 export function TabBar({ items, value, onValueChange, className, ...aria }: TabBarProps) {
-  const index = Math.max(
-    0,
-    items.findIndex((item) => item.value === value),
-  );
+  const index = tabStop(items, value);
   const [pressed, press] = usePressed();
   const { setRow, onKeyDown } = useRovingKeys(items, value, onValueChange);
   const {
@@ -420,12 +446,12 @@ export function TabBar({ items, value, onValueChange, className, ...aria }: TabB
       >
         {layers}
         <Lens className="ui-lq-chosen" />
-        {items.map((item) => (
+        {items.map((item, i) => (
           <button
             key={item.value}
             type="button"
             aria-current={item.value === value ? 'page' : undefined}
-            tabIndex={item.value === value ? 0 : -1}
+            tabIndex={i === index ? 0 : -1}
             className="ui-lq-tab"
             onClick={() => onValueChange(item.value)}
           >
