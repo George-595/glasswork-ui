@@ -328,6 +328,12 @@ function cardPlace(ev: ScheduleEvent, h0: number, h1: number) {
     : { bottom: (h1 * 60 - ev.start) * px + 4 };
 }
 
+/* Everything the board shows of its events, to tell a change from the same events again. */
+const drawnOf = (events: readonly ScheduleEvent[]) =>
+  JSON.stringify(
+    events.map((e) => [e.id, e.day, e.start, e.end, e.title, e.tone, e.where, e.detail]),
+  );
+
 /** The board's own copy of the events, with undo and a spoken summary of the last change. */
 function useBoard(
   events: readonly ScheduleEvent[],
@@ -339,14 +345,14 @@ function useBoard(
   const [said, setSaid] = useState('');
   // new events from the app (a filter, a save) replace the board; compared by content, since an
   // app may build a fresh array on every render
-  const signature = JSON.stringify(
-    events.map((e) => [e.id, e.day, e.start, e.end, e.title, e.tone, e.where, e.detail]),
-  );
+  const signature = drawnOf(events);
   const [seen, setSeen] = useState(signature);
   if (seen !== signature) {
     setSeen(signature);
     setList([...events]);
-    setHistory([]);
+    // an app that keeps the events hands each change straight back: that is not news, and what
+    // came before it can still be undone
+    if (signature !== drawnOf(list)) setHistory([]);
   }
   const commit = (next: ScheduleEvent[], e?: ScheduleEvent) => {
     setHistory((h) => [...h.slice(-19), list]);

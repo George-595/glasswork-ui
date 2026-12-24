@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* The boards a person moves things on: Kanban by pointer and keyboard, and the week scheduler. */
-import { act, type ReactNode } from 'react';
+import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Kanban, type KanbanColumn, type ScheduleEvent, WeekScheduler } from '../src/index';
@@ -165,6 +165,30 @@ describe('WeekScheduler', () => {
     expect(host.textContent).not.toContain('Undo');
     key(block(), 'ArrowDown');
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Undo when the app hands the change straight back, and drops it for other events', () => {
+    function App({ from }: { from: ScheduleEvent[] }) {
+      const [events, setEvents] = useState(from);
+      return <WeekScheduler label="Week" days={DAYS} events={events} onChange={setEvents} />;
+    }
+    render(<App from={[EVENT]} />);
+    const undo = () =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Undo'));
+    key(block(), 'ArrowDown');
+    key(block(), 'ArrowDown');
+    expect(block().getAttribute('aria-label')).toContain('08:30');
+    act(() => undo()?.click());
+    expect(block().getAttribute('aria-label')).toContain('08:15');
+    act(() => undo()?.click());
+    expect(block().getAttribute('aria-label')).toContain('08:00');
+    expect(undo()).toBeUndefined();
+
+    week([EVENT]);
+    key(block(), 'ArrowDown');
+    expect(undo()).toBeDefined();
+    week([{ ...EVENT, title: 'Another' }]);
+    expect(undo()).toBeUndefined();
   });
 
   it('opens on the first tap after a drag that ended with no click', () => {
