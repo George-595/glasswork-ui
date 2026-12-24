@@ -13,6 +13,8 @@ import {
   ChatThread,
   Composer,
   ConversationList,
+  formatDuration,
+  Markdown,
   TextShimmer,
   Thinking,
   ToolChip,
@@ -547,4 +549,40 @@ describe('axe: the AI primitives, every skin and mode', () => {
       });
     }
   }
+});
+
+describe('Markdown in a reply', () => {
+  it('leaves underscores inside a word alone, and still reads _marks_ around words', () => {
+    render(
+      <Markdown>{'Set door_front_lock and é_x_é, but _really_ mind _snake_case too_.'}</Markdown>,
+    );
+    expect($$('em').map((e) => e.textContent)).toEqual(['really', 'snake_case too']);
+    expect($('p').textContent).toBe(
+      'Set door_front_lock and é_x_é, but really mind snake_case too.',
+    );
+  });
+
+  it('keeps the numbers of a list that has gaps or does not start at 1', () => {
+    render(
+      <Markdown>{'1. One\n\n2. Two\n\nThen:\n\n3. Three\n4. Four\n\n- dot\n\n- dot'}</Markdown>,
+    );
+    const lists = [...host.querySelectorAll('ol')];
+    expect(lists.map((l) => [l.start, l.children.length])).toEqual([
+      [1, 2],
+      [3, 2],
+    ]);
+    expect(host.querySelectorAll('ul').length).toBe(2);
+  });
+});
+
+describe('formatDuration', () => {
+  it('never says 60 seconds', () => {
+    expect([59_900, 59_970, 60_000, 119_700, 125_000].map(formatDuration)).toEqual([
+      '59.9 s',
+      '1 min 0 s',
+      '1 min 0 s',
+      '2 min 0 s',
+      '2 min 5 s',
+    ]);
+  });
 });

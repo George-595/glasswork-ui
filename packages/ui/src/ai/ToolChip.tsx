@@ -34,9 +34,10 @@ export interface ToolChipProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chi
 /** "840 ms", "1.2 s", "1 min 4 s". */
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toLocaleString('en-GB', { maximumFractionDigits: 1 })} s`;
-  const m = Math.floor(ms / 60_000);
-  return `${m} min ${Math.round((ms % 60_000) / 1000)} s`;
+  // 59.95 s and up would round to "60 s": from there it is minutes
+  if (ms < 59_950) return `${(ms / 1000).toLocaleString('en-GB', { maximumFractionDigits: 1 })} s`;
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
 const argText = (v: unknown) =>

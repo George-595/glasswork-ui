@@ -20,11 +20,15 @@ export interface MarkdownProps {
 type Block =
   | { t: 'h'; level: number; text: string }
   | { t: 'p'; text: string }
-  | { t: 'ul' | 'ol'; items: string[] }
+  | { t: 'ul'; items: string[] }
+  /** `start` when the list does not begin at 1. */
+  | { t: 'ol'; items: string[]; start?: number }
   | { t: 'quote'; text: string }
   | { t: 'code'; lang: string; text: string }
   | { t: 'table'; head: string[]; rows: string[][] }
   | { t: 'hr' };
+
+const NUMBERED = /^\s*\d+[.)]\s+/;
 
 const cells = (line: string) =>
   line
@@ -79,11 +83,20 @@ export function parseMarkdown(src: string): Block[] {
       const items: string[] = [];
       while (i < lines.length) {
         const m = /^\s*([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i] ?? '');
-        if (!m) break;
-        items.push(m[2] ?? '');
-        i++;
+        if (m) {
+          items.push(m[2] ?? '');
+          i++;
+          continue;
+        }
+        // blank lines between numbered items do not end the list
+        let next = i;
+        while (next < lines.length && (lines[next] ?? '').trim() === '') next++;
+        if (!ordered || next === i || !NUMBERED.test(lines[next] ?? '')) break;
+        i = next;
       }
-      out.push({ t: ordered ? 'ol' : 'ul', items });
+      const start = Number.parseInt(list[1] ?? '', 10);
+      if (!ordered) out.push({ t: 'ul', items });
+      else out.push({ t: 'ol', items, ...(start === 1 ? {} : { start }) });
       continue;
     }
     if (/^>\s?/.test(line)) {
@@ -108,13 +121,21 @@ export function parseMarkdown(src: string): Block[] {
 
 const SAFE_URL = /^(https?:|mailto:)/i;
 
+const WORD = /[\p{L}\p{N}_]/u;
+
 /** Inline marks: `code`, **bold**, *italic*, [text](url). */
 export function inline(text: string, key = 'i'): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(\[[^\]]+\]\([^)\s]+\))/g;
+  const re =
+    /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s](?:[^_]|_(?=[\p{L}\p{N}]))*_(?![\p{L}\p{N}_]))|(\[[^\]]+\]\([^)\s]+\))/gu;
   let last = 0;
   let n = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
+    // an underscore inside a word is part of it (door_front_lock), not a mark
+    if (m[3]?.startsWith('_') && WORD.test(text[m.index - 1] ?? '')) {
+      re.lastIndex = m.index + 1;
+      continue;
+    }
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0];
     const k = `${key}-${n++}`;
@@ -246,6 +267,7 @@ export function Markdown({ children, streaming = false, className }: MarkdownPro
             return (
               <L
                 key={k}
+                {...(b.t === 'ol' && b.start !== undefined ? { start: b.start } : {})}
                 className={cn(
                   'm-0 flex flex-col gap-1 ps-5',
                   L === 'ul' ? 'list-disc' : 'list-decimal',
