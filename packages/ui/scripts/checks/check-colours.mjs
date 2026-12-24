@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // check-colours — fails when a colour is written anywhere except @apps/colors.
 //
-//   glasswork-check-colours [--no-legacy] [--all] [--limit N] [root]
+//   glasswork-check-colours [--all] [--limit N] [root]
 //
 // The rule: every colour in apps/ is a role from @apps/colors,
 // used through its Tailwind utility (`bg-surface`, `text-fg-muted`) or `cssVar('role')`.
@@ -14,10 +14,9 @@
 //                  transparent, currentColor, inherit, initial, unset and none are allowed
 //   tw-palette     Tailwind stock palette utilities (bg-red-500, text-white, border-black/10…)
 //   arbitrary      a bracket that holds a role's var(--role) (bg-[var(--surface)], [--x:var(--fg)])
-// and, with --no-legacy (which `npm run check:colours` always passes):
 //   legacy         the old colour names (--ink, text-ink, border-edge, bg-elevated, --accent,
 //                  text-muted-foreground, --glass-tint-*, --glass-chip, --btn-fill…)
-// Without the flag the legacy count is printed as information only.
+// (`--no-legacy`, which used to switch the last one on, is accepted and changes nothing.)
 //
 // Skipped: packages/colors and vendor/colors (the one place colours live), portfolio/,
 // node_modules, dist, coverage. Anything else that must hold a colour goes in ALLOW below
@@ -420,7 +419,7 @@ export function readRoles(root) {
   return new Set();
 }
 
-export function run(root, { noLegacy = false } = {}) {
+export function run(root) {
   const roles = readRoles(root);
   const allow = [...ALLOW, ...readConfig(root).colours.allow];
   const found = [];
@@ -434,9 +433,7 @@ export function run(root, { noLegacy = false } = {}) {
       found.push({ ...f, file: rel, snippet: (lines[f.line - 1] ?? '').trim().slice(0, 110) });
     }
   }
-  const hard = found.filter((f) => !f.legacy);
-  const legacy = found.filter((f) => f.legacy);
-  return { files, hard, legacy, failing: noLegacy ? [...hard, ...legacy] : hard };
+  return { files, failing: found };
 }
 
 const count = (list) => {
@@ -456,8 +453,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const limit = flag('--all') ? Number.POSITIVE_INFINITY : li >= 0 ? Number(args[li + 1]) : 60;
   const rootArg = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--limit');
   const root = rootArg ?? process.cwd();
-  const noLegacy = flag('--no-legacy') || process.env.COLOURS_NO_LEGACY === '1';
-  const r = run(root, { noLegacy });
+  const r = run(root);
   for (const f of r.failing.slice(0, limit)) {
     console.error(`${f.file}:${f.line}  ${f.cat} ${JSON.stringify(f.text)}  | ${f.snippet}`);
   }
@@ -467,13 +463,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const head = `colours: ${r.files} files scanned`;
   if (r.failing.length) {
     console.error(`${head}; FAILED with ${r.failing.length} (${count(r.failing)}).`);
-    if (!noLegacy && r.legacy.length)
-      console.error(`  (plus ${r.legacy.length} old-name uses, not enforced yet)`);
     process.exit(1);
   }
-  const note =
-    r.legacy.length && !noLegacy
-      ? ` Old names still in use (not enforced yet, --no-legacy enforces): ${r.legacy.length}.`
-      : '';
-  console.log(`${head}; no hand-rolled colours.${note}`);
+  console.log(`${head}; no hand-rolled colours.`);
 }
