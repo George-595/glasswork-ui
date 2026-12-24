@@ -42,8 +42,6 @@ interface PickerCommon extends Pick<CalendarBaseProps, 'min' | 'max' | 'locale' 
   size?: 'sm' | 'md';
   /** Size to the content instead of filling the container. */
   fit?: boolean;
-  /** @deprecated Ignored: the panel always renders in place, in the top layer. */
-  portal?: boolean;
   className?: string;
   id?: string;
   name?: string;
@@ -82,7 +80,6 @@ export function DatePicker({
   placeholder = 'Select a date',
   clearable,
   panelLabel = 'Choose a date',
-  portal: _portal,
   min,
   max,
   locale = 'en-GB',
@@ -186,7 +183,6 @@ export function DateRangePicker({
   placeholder = 'Select a date range',
   clearable,
   panelLabel = 'Choose a date range',
-  portal: _portal,
   min,
   max,
   locale = 'en-GB',
