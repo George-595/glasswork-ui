@@ -70,8 +70,7 @@ cards, tiles and controls are translucent fills with no backdrop filter (`--surf
 sea glass stage draw on demand; Liquid Glass fits its lenses within a frame budget and runs no loop. One signal
 switches the rest, `useLowPower()` / `isLowPower()` (`src/effects/lowPower.ts`), true for a
 coarse pointer, `deviceMemory <= 4`, `hardwareConcurrency <= 6`, Save-Data, reduced motion or
-transparency, a remembered sea glass fallback, or a page that lagged on a recent load (three
-long animation frames over 100 ms in its first 5 s, remembered for a day). `AppRoot` mirrors it
+transparency. A slow load or a remembered sea glass fallback never sets it. `AppRoot` mirrors it
 on `<html data-power="low">` and takes `power="low" | "normal" | "auto"` to force it.
 
 | On low power | What changes |

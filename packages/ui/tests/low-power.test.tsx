@@ -3,18 +3,16 @@
    environment (a phone never refracts), the animated background (one frame, no loop), the
    generate reveal (a fade), the sea glass stage (still, no lag probe). The engine's own loop is
    in perf-loops.test.ts. */
-import { act, type ReactNode } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isLowPower,
   judgePower,
-  LAG_KEY,
   type PowerSignals,
   readPowerSignals,
   resetLowPower,
   setPowerPreference,
-  startLagMonitor,
 } from '../src/effects/lowPower';
 import { resetWebGlGuard } from '../src/effects/webglGuard';
 import { LiquidGlass } from '../src/glass/LiquidGlass';
@@ -101,15 +99,13 @@ const calm: PowerSignals = {
   saveData: false,
   reducedMotion: false,
   reducedTransparency: false,
-  struggled: false,
 };
 
 describe('the low-power signal', () => {
   it('is off on a capable desktop and on for each signal alone', () => {
     expect(judgePower(calm)).toBe(false);
     for (const key of Object.keys(calm) as (keyof PowerSignals)[]) {
-      // a remembered lag is reported but never obeyed: it must not strip the next day's effects
-      expect(judgePower({ ...calm, [key]: true })).toBe(key !== 'struggled');
+      expect(judgePower({ ...calm, [key]: true })).toBe(true);
     }
   });
 
@@ -140,17 +136,8 @@ describe('the low-power signal', () => {
     expect(isLowPower()).toBe(true);
   });
 
-  it('does not turn a remembered sea glass fallback or page lag into low power', () => {
+  it('does not turn a remembered sea glass fallback into low power', () => {
     rememberVerdict('still');
-    resetLowPower();
-    expect(isLowPower()).toBe(false);
-    forgetVerdict();
-    resetLowPower();
-    expect(isLowPower()).toBe(false);
-    localStorage.setItem(LAG_KEY, String(Date.now()));
-    resetLowPower();
-    expect(isLowPower()).toBe(false);
-    localStorage.setItem(LAG_KEY, String(Date.now() - 25 * 60 * 60 * 1000));
     resetLowPower();
     expect(isLowPower()).toBe(false);
   });
@@ -163,27 +150,6 @@ describe('the low-power signal', () => {
     expect(isLowPower()).toBe(false);
     setPowerPreference('auto');
     expect(isLowPower()).toBe(true);
-  });
-
-  it('remembers a lag after three long animation frames over 100ms', () => {
-    const observers: { cb: (l: { getEntries: () => { duration: number }[] }) => void }[] = [];
-    class FakeObserver {
-      static supportedEntryTypes = ['long-animation-frame'];
-      constructor(cb: (l: { getEntries: () => { duration: number }[] }) => void) {
-        observers.push({ cb });
-      }
-      observe() {}
-      disconnect() {}
-    }
-    vi.stubGlobal('PerformanceObserver', FakeObserver);
-    startLagMonitor();
-    const frames = (...d: number[]) => ({ getEntries: () => d.map((duration) => ({ duration })) });
-    observers[0]?.cb(frames(90, 120, 130));
-    expect(localStorage.getItem(LAG_KEY)).toBeNull();
-    observers[0]?.cb(frames(101));
-    expect(localStorage.getItem(LAG_KEY)).not.toBeNull();
-    // the lag is remembered, but it never takes effects away
-    expect(isLowPower()).toBe(false);
   });
 });
 
@@ -452,8 +418,3 @@ describe('every reveal draws, on one shared scheduler', () => {
     vi.unstubAllGlobals();
   });
 });
-
-function Probe({ children }: { children?: ReactNode }) {
-  return <>{children}</>;
-}
-void Probe;
