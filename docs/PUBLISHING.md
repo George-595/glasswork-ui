@@ -29,7 +29,7 @@ npm run public:check -- --fresh --pm pnpm   # the same with pnpm
 npm stage publish ./dist/glassyard-colors-1.3.0.tgz --access public
 npm stage publish ./dist/glassyard-server-1.3.0.tgz --access public
 npm stage publish ./dist/glassyard-ui-1.3.0.tgz --access public
-npm stage publish ./dist/glassyard-1.3.0.tgz --access public     
+npm stage publish ./dist/glassyard-1.3.0.tgz --access public
 
 node scripts/release-notes.mjs --print        # the text for the GitHub release, tagged v1.3.0
 ```
