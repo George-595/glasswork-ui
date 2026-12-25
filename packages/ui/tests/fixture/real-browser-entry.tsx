@@ -1,7 +1,8 @@
 /* The page tests/real-browser.test.ts drives: a privacy cover over a plain colour, and a theme
    button beside elements that transition their colour. At #shell, an app frame held at the screen's
-   height whose column scrolls instead of the page. */
+   height whose column scrolls instead of the page. At #tabs, a tab list wider than a phone. */
 import { createRoot } from 'react-dom/client';
+import { Tabs } from '../../src/components/tabs';
 import { AppShell, Topbar } from '../../src/shell/AppShell';
 import { ThemeToggle } from '../../src/shell/ThemeToggle';
 import { FrostReveal } from '../../src/special/FrostReveal';
@@ -43,6 +44,22 @@ function ScrolledColumn() {
   );
 }
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  location.hash === '#shell' ? <ScrolledColumn /> : <Page />,
-);
+function WideTabs() {
+  return (
+    <div className="ui-app p-4">
+      <Tabs
+        label="People"
+        tabs={['Household and guests', 'Known people', 'Strangers', 'Emergency contacts'].map(
+          (label) => ({ id: label, label, content: label }),
+        )}
+      />
+    </div>
+  );
+}
+
+const PAGES: Record<string, () => React.JSX.Element> = {
+  '#shell': ScrolledColumn,
+  '#tabs': WideTabs,
+};
+const Shown = PAGES[location.hash] ?? Page;
+createRoot(document.getElementById('root') as HTMLElement).render(<Shown />);

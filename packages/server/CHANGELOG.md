@@ -3,6 +3,11 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.77
+
+Nothing here changed. In `@apps/ui`, tabs wider than a phone keep room for their names and scroll,
+instead of squeezing until the names run over each other.
+
 ## 1.0.76
 
 Bug fixes, and code no app used is gone. Most of it is in `@apps/ui`.
