@@ -35,7 +35,8 @@ npm install @glassyard/ui react react-dom     # the components
 npm install @glassyard/server                 # the server (Node 24)
 ```
 
-Each is plain JavaScript with its own types and CSS, so there is nothing to set up. Start with the
+On npm: [ui](https://www.npmjs.com/package/@glassyard/ui), [server](https://www.npmjs.com/package/@glassyard/server)
+and [colors](https://www.npmjs.com/package/@glassyard/colors). Each is plain JavaScript with its own types and CSS, so there is nothing to set up. Start with the
 [components](packages/ui/README.npm.md) or the [server](packages/server/README.npm.md), or copy the
 whole [starter app](#run-it).
 
