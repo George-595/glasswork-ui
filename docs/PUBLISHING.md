@@ -26,16 +26,21 @@ Then:
 npm run public:check -- --fresh             # installs the files in a new app and uses them
 npm run public:check -- --fresh --pm pnpm   # the same with pnpm
 
-npm publish ./dist/glassyard-colors-1.3.0.tgz
-npm publish ./dist/glassyard-server-1.3.0.tgz
-npm publish ./dist/glassyard-ui-1.3.0.tgz
-npm publish ./dist/glassyard-1.3.0.tgz        # last: it installs the other three
+npm stage publish ./dist/glassyard-colors-1.3.0.tgz --access public
+npm stage publish ./dist/glassyard-server-1.3.0.tgz --access public
+npm stage publish ./dist/glassyard-ui-1.3.0.tgz --access public
+npm stage publish ./dist/glassyard-1.3.0.tgz --access public
 
 node scripts/release-notes.mjs --print        # the text for the GitHub release, tagged v1.3.0
 ```
 
-Keep the `./`: without it npm takes `dist/…` for a GitHub repository. Each publish asks for its own two-factor
-approval in the browser. Add `--dry-run` to see what one would send.
+Keep the `./`: without it npm takes `dist/…` for a GitHub repository. `npm stage publish` puts a package
+in npm's waiting area and asks for nothing. Add `--dry-run` to see what one would send.
+
+Then the owner opens the staged packages on [npmjs.com](https://docs.npmjs.com/staged-publishing), selects all
+four and approves them together, with one two-factor check. Nobody can install a version before that. npm is
+still rolling out approving several at once: if the page only takes one at a time, approve `glassyard` last, as
+it installs the other three.
 
 A published version can never be changed, and can be taken back only in its first 72 hours. To fix one,
 raise the version in the three packages, write its notes and publish again.
