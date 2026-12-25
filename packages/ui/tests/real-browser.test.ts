@@ -461,4 +461,40 @@ describe("the phone's menu, opened far down a long page", () => {
       { hash: '#app', ready: '.ui-topbar' },
     );
   });
+
+  it('starts at its top again when it was left scrolled down', async () => {
+    await open(
+      true,
+      async (page) => {
+        const top = () =>
+          page.evaluate(() => document.querySelector('.ui-sidebar-body')?.scrollTop ?? -1);
+        await page.touchscreen.tap(30, 28);
+        await page.waitForTimeout(500);
+        await page.evaluate(() => document.querySelector('.ui-sidebar-body')?.scrollTo(0, 9999));
+        expect(await top()).toBeGreaterThan(300);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
+        await page.touchscreen.tap(30, 28);
+        await page.waitForTimeout(500);
+        expect(await top()).toBe(0); // the first link has the focus: it must be in view
+      },
+      { hash: '#app', ready: '.ui-topbar' },
+    );
+  });
+
+  it('lets the wheel carry on from the end of the sidebar to the page on a desktop', async () => {
+    await open(
+      false,
+      async (page) => {
+        await page.setViewportSize({ width: 1200, height: 700 });
+        await page.evaluate(() => document.querySelector('.ui-sidebar-body')?.scrollTo(0, 9999));
+        await page.mouse.move(80, 300);
+        await page.waitForTimeout(300);
+        await page.mouse.wheel(0, 500);
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+      },
+      { hash: '#app', ready: '.ui-topbar' },
+    );
+  });
 });

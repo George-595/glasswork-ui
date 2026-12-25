@@ -167,7 +167,11 @@ function LongListApp() {
     <div className="ui-app">
       <AppShell
         brand="App"
-        sidebar={<a href="#app">Home</a>}
+        sidebar={Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
+          <a key={n} href="#app" className="block h-12">
+            Section {n}
+          </a>
+        ))}
         topbar={<Topbar title="Page" brand="App" />}
         background={false}
       >

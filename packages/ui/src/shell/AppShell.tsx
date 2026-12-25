@@ -211,6 +211,9 @@ function useDrawer() {
   useEffect(() => {
     const el = aside.current;
     if (!drawerOpen || !el) return;
+    // the focus below scrolls nothing, so start a menu left scrolled down at its top again
+    const body = el.querySelector('.ui-sidebar-body');
+    if (body) body.scrollTop = 0;
     (
       el.querySelector<HTMLElement>('.ui-sidebar-body a[href]') ??
       el.querySelector<HTMLElement>('.ui-sidebar-close')
@@ -359,7 +362,7 @@ function SidebarPane({
           <Icon name="x" size={16} />
         </Button>
       </div>
-      <div className="ui-sidebar-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pt-2 pb-4 group-data-[collapsed]/shell:md:px-2">
+      <div className="ui-sidebar-body min-h-0 flex-1 overflow-y-auto max-md:overscroll-contain px-2.5 pt-2 pb-4 group-data-[collapsed]/shell:md:px-2">
         {children}
       </div>
       {home && (
