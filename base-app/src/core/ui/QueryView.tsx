@@ -1,4 +1,4 @@
-import { ErrorState, Generate, LoadingRegion } from '@apps/ui';
+import { ErrorState, Generate, LoadingRegion } from '@glassyard/ui';
 import { type ReactNode, useState } from 'react';
 import type { QueryState } from '~/core/api';
 

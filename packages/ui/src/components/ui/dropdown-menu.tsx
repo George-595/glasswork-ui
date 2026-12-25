@@ -23,10 +23,9 @@ const DropdownMenuTrigger = MenuTrigger;
 const menuSurface =
   'z-50 m-0 min-w-[8rem] overflow-hidden rounded-md border border-solid border-border bg-overlay p-1 text-fg [box-shadow:var(--elev-2)] glass-chrome forced-colors:border-[CanvasText]';
 
-const DropdownMenuContent = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof MenuContent>
->(({ className, sideOffset = 4, ...props }, ref) => (
+const DropdownMenuContent: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof MenuContent> & React.RefAttributes<HTMLDivElement>
+> = React.forwardRef(({ className, sideOffset = 4, ...props }, ref) => (
   <MenuContent
     ref={ref}
     sideOffset={sideOffset}
@@ -36,10 +35,9 @@ const DropdownMenuContent = React.forwardRef<
 ));
 DropdownMenuContent.displayName = 'DropdownMenuContent';
 
-const DropdownMenuItem = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof MenuItem>
->(({ className, ...props }, ref) => (
+const DropdownMenuItem: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof MenuItem> & React.RefAttributes<HTMLDivElement>
+> = React.forwardRef(({ className, ...props }, ref) => (
   <MenuItem
     ref={ref}
     className={cn(
@@ -51,10 +49,9 @@ const DropdownMenuItem = React.forwardRef<
 ));
 DropdownMenuItem.displayName = 'DropdownMenuItem';
 
-const DropdownMenuSeparator = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof MenuSeparator>
->(({ className, ...props }, ref) => (
+const DropdownMenuSeparator: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof MenuSeparator> & React.RefAttributes<HTMLDivElement>
+> = React.forwardRef(({ className, ...props }, ref) => (
   <MenuSeparator
     ref={ref}
     className={cn('-mx-1 my-1 h-px bg-border-strong', className)}

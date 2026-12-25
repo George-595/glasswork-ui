@@ -1,4 +1,4 @@
-/* @apps/server/http: the HTTP layer. One entry, every module (README.md says what each holds). */
+/* @glassyard/server/http: the HTTP layer. One entry, every module (README.md says what each holds). */
 export * from './authorize.ts';
 export * from './cookies.ts';
 export * from './encoding.ts';

@@ -1,4 +1,4 @@
-import type { Role } from '@apps/colors';
+import type { Role } from '@glassyard/colors';
 import type { ReactNode } from 'react';
 import type { IconName } from '../icons/Icon';
 

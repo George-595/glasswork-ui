@@ -8,7 +8,7 @@ one shows.
 - Every page renders through `<Page title=…>` from `~/core/ui`, which owns the single `<h1>`.
 - **May import:** `~/core/*` (UI from `~/core/ui`, routing from `~/core/router`, formatting from
   `~/core/utils`, API from `~/core/api`) and `~/data/fake`.
-- **Never imports:** `app/`, another page, `@apps/ui` directly, or anything under `server/`.
+- **Never imports:** `app/`, another page, `@glassyard/ui` directly, or anything under `server/`.
 - **Imported by:** `src/app/routes.ts` through lazy `import()`. The one exception is a page's `query.ts` (or similar): a small module with no components that builds the
   API call the page makes first, which the route's `prefetch` imports so a server render asks for exactly what the page will.
 - Pages render on a server too: no `window`, `document` or storage while rendering.

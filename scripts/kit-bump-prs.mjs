@@ -83,7 +83,7 @@ async function closeSuperseded(token, repo, version) {
   const closed = [];
   for (const p of supersededPulls(open, version)) {
     await api(token, 'POST', `/repos/${repo}/issues/${p.number}/comments`, {
-      body: `Superseded by Glasswork kit ${version}. Closed by the kit-bump workflow so no bump is left behind.`,
+      body: `Superseded by Glassyard kit ${version}. Closed by the kit-bump workflow so no bump is left behind.`,
     });
     await api(token, 'PATCH', `/repos/${repo}/pulls/${p.number}`, { state: 'closed' });
     await api(token, 'DELETE', `/repos/${repo}/git/refs/heads/${p.head.ref}`).catch(() => {});
@@ -99,7 +99,7 @@ async function api(token, method, path, body) {
       authorization: `Bearer ${token}`,
       accept: 'application/vnd.github+json',
       'x-github-api-version': '2022-11-28',
-      'user-agent': 'glasswork-kit-bump',
+      'user-agent': 'glassyard-kit-bump',
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -110,9 +110,9 @@ async function api(token, method, path, body) {
 
 function prBody(app, report, version) {
   const lines = [
-    `Moves this app onto Glasswork kit **${version}** (from ${report.from.join(', ')}).`,
+    `Moves this app onto Glassyard kit **${version}** (from ${report.from.join(', ')}).`,
     '',
-    `Release notes: https://github.com/George-595/glasswork-ui/commits/main/releases`,
+    `Release notes: https://github.com/George-595/glassyard/commits/main/releases`,
     '',
     `Changed: ${report.files.map((f) => `\`${f}\``).join(', ')}. The lockfile's sha512 is taken from the release tarball itself.`,
   ];
@@ -129,8 +129,8 @@ function prBody(app, report, version) {
   lines.push(
     '',
     report.needsInstall || report.clashes.length
-      ? 'Opened by the kit-bump workflow in glasswork-ui and left open until that is done.'
-      : 'Opened and merged automatically by the kit-bump workflow in glasswork-ui.',
+      ? 'Opened by the kit-bump workflow in glassyard and left open until that is done.'
+      : 'Opened and merged automatically by the kit-bump workflow in glassyard.',
   );
   if (app.note) lines.push('', app.note);
   return lines.join('\n');
@@ -181,17 +181,17 @@ export async function run({ version, token, dryRun = false, log = console.log })
       git('add', '--', ...before.files);
       git(
         '-c',
-        'user.name=glasswork-kit-bump',
+        'user.name=glassyard-kit-bump',
         '-c',
         'user.email=41898282+github-actions[bot]@users.noreply.github.com',
         'commit',
         '-q',
         '-m',
-        `Glasswork kit ${version}`,
+        `Glassyard kit ${version}`,
       );
       git('push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
       const pr = await api(token, 'POST', `/repos/${app.repo}/pulls`, {
-        title: `Glasswork kit ${version}`,
+        title: `Glassyard kit ${version}`,
         head: branch,
         base: app.base,
         body: prBody(app, before, version),
@@ -240,7 +240,7 @@ async function main() {
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Glasswork kit ${version}\n\n${results.map((r) => `- ${r.repo}: ${r.outcome}`).join('\n')}\n`,
+      `### Glassyard kit ${version}\n\n${results.map((r) => `- ${r.repo}: ${r.outcome}`).join('\n')}\n`,
     );
   if (results.some((r) => r.outcome.startsWith('FAILED'))) process.exit(1);
 }

@@ -1,6 +1,12 @@
-import type { RequestContext } from '@apps/server/http';
-import { HttpError, openSse, readJsonBody, recordUnexpected, sendJson } from '@apps/server/http';
-import { errorFields } from '@apps/server/log';
+import type { RequestContext } from '@glassyard/server/http';
+import {
+  HttpError,
+  openSse,
+  readJsonBody,
+  recordUnexpected,
+  sendJson,
+} from '@glassyard/server/http';
+import { errorFields } from '@glassyard/server/log';
 import type {
   LlmCompleteResponse,
   LlmStreamDelta,

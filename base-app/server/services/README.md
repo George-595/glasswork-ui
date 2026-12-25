@@ -10,13 +10,13 @@ the inbox row, the email through the Outbox, and the push queued with `afterComm
 paging, the preferences and the admin test and broadcast), `events.ts` (the in-process `RealtimeHub`, the
 `EventBus` seam for more than one process, and the service that attaches `GET /api/events` streams).
 
-- **From the package (`index.ts` wires them):** `@apps/server/llm` (`createLlmService`: provider choice, tools passed
-  through), `@apps/server/auth` (`hashPassword`, `verifyPassword`), `@apps/server/jobs` (`registerHousekeeping`) and
-  `@apps/server/limits`. A file here that only re-exported one of them was deleted in M3 J10 (`rate-limit.ts`,
+- **From the package (`index.ts` wires them):** `@glassyard/server/llm` (`createLlmService`: provider choice, tools passed
+  through), `@glassyard/server/auth` (`hashPassword`, `verifyPassword`), `@glassyard/server/jobs` (`registerHousekeeping`) and
+  `@glassyard/server/limits`. A file here that only re-exported one of them was deleted in M3 J10 (`rate-limit.ts`,
   `passwords.ts`, `session-user.ts`, `llm.ts`, `housekeeping.ts`); the files that remain add the template's names,
   its `ServiceError`, its registries or its colours (`docs/SERVER-PLATFORM.md`).
 - **`actions/`:** everything the app can do, defined once with `defineAction` (`define.ts`): a name,
-  a JSON-Schema input (`@apps/server/schema`, which also types `run`), an `effect` (read, visual,
+  a JSON-Schema input (`@glassyard/server/schema`, which also types `run`), an `effect` (read, visual,
   write), the least `role`, and `confirm`/`destructive` for writes the assistant must ask about.
   Pages run one with `POST /api/actions/:name`; the assistant gets the same list as tools. The
   registry checks the role (an action the caller may not run is a 404, like an unknown one) and the
@@ -32,7 +32,7 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   credential or sign-in link, sessions, password, roles and invites, settings, broadcasts); the in-app
   assistant sees only what `assistantRegistry` (`define.ts`) offers: not a sensitive action that needs
   no approval card, not an `agent: false` one.
-- **`agent.ts`:** the assistant, wired. The loop is `@apps/server/assistant` (`createAssistant`, shared by every
+- **`agent.ts`:** the assistant, wired. The loop is `@glassyard/server/assistant` (`createAssistant`, shared by every
   app): one run saves the message, calls the model with the registry's actions as tools, gates and runs each call
   as the caller through `dispatch`, stops at a `confirm` action (the waiting call lives in
   `agent_conversations.pending` until the person decides), and goes round again, up to the package's `DEFAULT_LIMITS.maxSteps` model calls.
@@ -45,7 +45,7 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   caller's transaction; `register(defineJob({ kind, parse, run }))`; `tick()` / `idle()` for tests;
   `start()` / `stop(graceMs)` for `main.ts`. Failures: throw to retry with backoff, `PermanentJobError` to stop.
 - **`outbox.ts`:** `Outbox.sendEmail(tx, { to, template, data })`, the only way to send mail. Registers the
-  `send_email` job. **`mail-templates.ts`:** the four emails (pure; values escaped; colours read from `@apps/colors`).
+  `send_email` job. **`mail-templates.ts`:** the four emails (pure; values escaped; colours read from `@glassyard/colors`).
 - **`settings.ts`:** the typed settings registry, `GET`/`PUT /api/settings`, the maintenance flag (cached 2 s).
   `Publish` is the injected `(target | '*', event, data)` for realtime events.
 - **`agent-access.ts`:** agent access (`docs/AGENT-ACCESS.md`): the package's agent store and OAuth sign-in wired to this
@@ -55,7 +55,7 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
   could run, capped at `AGENT_ROLE_CAP` (editor), minus sensitive, `confirm` and `agent: false`), the `sweep_agent_access`
   daily job, and the `AgentRevoker` the account, credentials and data services call after a password change, "sign out
   others", a reset or a suspension. Its actions are `actions/agent-access.ts`.
-- **Housekeeping** is `registerHousekeeping` from `@apps/server/jobs`, called in `index.ts` (sessions, tokens, read
+- **Housekeeping** is `registerHousekeeping` from `@glassyard/server/jobs`, called in `index.ts` (sessions, tokens, read
   notifications 90 d, finished jobs 14 d, emails 30 d; `prune_jobs` is also the retention of job dedupe keys). The one
   app sweep, `rate_limit_hits`, is the database rate store's `sweep`, passed in `sweeps`.
 - **Inside a transaction, pass the `tx`.** SQLite has one connection and a transaction holds it, so a read
@@ -69,7 +69,7 @@ The account and sign-in flows:
   invite 7 days / reset 1 hour, a new token voids the older unused ones of its purpose, and `consume`
   is one conditional UPDATE inside the transaction of the action it unlocks (two concurrent uses: one
   wins). A bad token is always `invalid_token`, "This link is invalid or has expired."
-- `password-policy.ts` (the list is `@apps/server/auth`'s `COMMON_PASSWORDS`, plus `baseapp`): the one password policy, applied wherever a password
+- `password-policy.ts` (the list is `@glassyard/server/auth`'s `COMMON_PASSWORDS`, plus `baseapp`): the one password policy, applied wherever a password
   is set: 10 to 256 characters, not a common password (also with a tail of digits or symbols), not one
   repeated character, not containing the email or its local part (3+ characters).
 - `credentials.ts`: accept an invitation, forgot password, reset password. Forgot-password answers the
@@ -81,7 +81,7 @@ The account and sign-in flows:
 - `files.ts`: avatar upload and file access. A hard 2 MB limit enforced while streaming, a SHA-256 on the
   way, and a magic-byte sniff that must agree with the declared type. An avatar is readable by any
   signed-in user, an attachment only by its owner; anyone else gets the same 404 as a missing file.
-- **Rate limits** are `@apps/server/limits`. `createServices` builds one `databaseRateStore` (table `rate_limit_hits`) and
+- **Rate limits** are `@glassyard/server/limits`. `createServices` builds one `databaseRateStore` (table `rate_limit_hits`) and
   hands it to `auth.ts`, `credentials.ts` and `account.ts` (each requires a `rateStore`), so every instance of a
   serverless host shares one budget; when the database cannot count, sign-in and every other limit refuses (no
   `failOpen` name). A test may pass `rateStore: memoryRateStore({ now })`. The upload limit in `files.ts` is the
@@ -92,4 +92,4 @@ The account and sign-in flows:
 - A failure the caller should see is a `ServiceError` (kind + code + message); routes map it.
 - Writes that must happen together use `db.transaction` and the repositories over `tx`.
 - **May import:** `repositories/`, `infra/db` types, `infra/llm`, `lib/`, `shared/`, and
-  `fixtures/` (seed only). **Never:** `routes/`, `@apps/server/http`.
+  `fixtures/` (seed only). **Never:** `routes/`, `@glassyard/server/http`.

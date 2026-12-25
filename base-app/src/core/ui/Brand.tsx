@@ -1,4 +1,4 @@
-import { Cluster, Icon, Text } from '@apps/ui';
+import { Cluster, Icon, Text } from '@glassyard/ui';
 import { config } from '~/core/config';
 
 /* The app's name with its mark beside it. The name is real text, not part of a picture, so it

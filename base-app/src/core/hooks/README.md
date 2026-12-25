@@ -24,5 +24,5 @@ URL-backed state is `useUrlState` in `core/router`, not here.
 **May import:** `react`, and `core/router`'s `isAppHref` and `navigate` (the guard). **May be imported by:** pages, `core/ui` and `app/`.
 
 Rules:
-- No `@apps/ui`, no `fetch`, no app knowledge; a hook that needs one belongs in the page.
+- No `@glassyard/ui`, no `fetch`, no app knowledge; a hook that needs one belongs in the page.
 - Each hook has a `*.test.tsx` beside it (fake timers for anything timed).

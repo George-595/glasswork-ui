@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { vercelHeadersBlock } from '@apps/server/http';
+import { vercelHeadersBlock } from '@glassyard/server/http';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const vercelPath = join(root, 'vercel.json');

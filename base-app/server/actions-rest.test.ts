@@ -2,8 +2,8 @@
    per-area tests (which still check each route's behaviour end to end). */
 
 import { readFileSync } from 'node:fs';
-import { assertAgentComplete } from '@apps/server/actions';
-import { assertRouteInputs } from '@apps/server/http';
+import { assertAgentComplete } from '@glassyard/server/actions';
+import { assertRouteInputs } from '@glassyard/server/http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENT_EXEMPT_ROUTES, VERCEL_FRONT_ROUTES } from './routes/exempt.ts';
 import { createRoutes } from './routes/index.ts';

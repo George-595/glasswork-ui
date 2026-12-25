@@ -141,7 +141,7 @@ const OTHER_FAILURE = {
 };
 
 const DESCRIPTION =
-  'Generated from the app’s actions by @apps/server/contract; do not edit it by hand. ' +
+  'Generated from the app’s actions by @glassyard/server/contract; do not edit it by hand. ' +
   'A POST, PUT, PATCH or DELETE must carry an Origin header the server allows (the router’s ' +
   'cross-site check). A failed request answers with the ApiError body.';
 

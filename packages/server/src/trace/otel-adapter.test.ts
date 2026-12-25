@@ -1,5 +1,5 @@
 /* The only file under packages/server/src that imports @opentelemetry/*: a root devDependency of
-   glasswork-ui, never of the package. Typecheck is half the test: the real API must be assignable
+   glassyard, never of the package. Typecheck is half the test: the real API must be assignable
    to OtelApiLike. */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import * as api from '@opentelemetry/api';

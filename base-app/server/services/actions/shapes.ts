@@ -1,4 +1,4 @@
-import { dateTime } from '@apps/server/schema';
+import { dateTime } from '@glassyard/server/schema';
 import { TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from '../../../lib/transactions.ts';
 import { AGENT_VISUAL_OR_NULL, VISUAL_TOOLS } from './visuals.ts';
 

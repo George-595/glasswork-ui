@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDbClient } from '@apps/server/db';
-import { checkPlatformSchema } from '@apps/server/platform';
+import { createDbClient } from '@glassyard/server/db';
+import { checkPlatformSchema } from '@glassyard/server/platform';
 import { databaseUrlFor, describeTarget, failureName, type Io } from './migrate.ts';
 
 /* Does this database hold the platform tables the package declares?

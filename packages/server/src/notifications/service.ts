@@ -4,7 +4,7 @@ import { newId } from '../ids.ts';
 import { createPlatformRepositories } from '../platform/index.ts';
 import type { Notifier, NotifyInput, Outbox } from '../platform/types.ts';
 
-/* @apps/server/notifications: the in-app inbox, each user's choices about how to be told, and
+/* @glassyard/server/notifications: the in-app inbox, each user's choices about how to be told, and
    the one door (`Notifier`) the rest of the server uses to tell someone something.
 
    notify(tx, input), called inside the caller's transaction:

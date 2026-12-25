@@ -1,7 +1,7 @@
 import type { Rng } from './rng.ts';
 
 /* The fake data's short ids: "<prefix>_<6 characters>", the same for the same rng. Records the
-   server creates get a UUIDv7 (`newId`, @apps/server/ids) instead. */
+   server creates get a UUIDv7 (`newId`, @glassyard/server/ids) instead. */
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const SUFFIX_LENGTH = 6;
 

@@ -5,12 +5,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { DbClient } from '@apps/server/db';
-import { createDbClient, migrate } from '@apps/server/db';
-import type { Route } from '@apps/server/http';
-import { createApiServer, createSsrHandler, type SsrSource } from '@apps/server/http';
-import { silentLogger } from '@apps/server/log';
-import { createLocalFileStorage } from '@apps/server/storage';
+import type { DbClient } from '@glassyard/server/db';
+import { createDbClient, migrate } from '@glassyard/server/db';
+import type { Route } from '@glassyard/server/http';
+import { createApiServer, createSsrHandler, type SsrSource } from '@glassyard/server/http';
+import { silentLogger } from '@glassyard/server/log';
+import { createLocalFileStorage } from '@glassyard/server/storage';
 import { MIGRATION_SETS } from './infra/db/migrations/index.ts';
 import type {
   LlmClient,

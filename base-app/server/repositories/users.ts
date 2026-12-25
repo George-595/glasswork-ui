@@ -2,12 +2,12 @@ import type {
   AuditEvent as PlatformAuditEvent,
   PlatformRole,
   User as PlatformUser,
-} from '@apps/server/platform';
+} from '@glassyard/server/platform';
 import type { AuditEvent, Role, User } from '../../shared/api.ts';
 
-/* The SQL lives in @apps/server/platform (the package owns these tables); this file keeps the
+/* The SQL lives in @glassyard/server/platform (the package owns these tables); this file keeps the
    template's import path. */
-export { type UsersRepository, usersRepository } from '@apps/server/platform';
+export { type UsersRepository, usersRepository } from '@glassyard/server/platform';
 
 /* The package declares its own copy of the wire types its repositories return, and shared/api.ts
    keeps its own (it imports nothing). This fails the typecheck the moment the two drift: the

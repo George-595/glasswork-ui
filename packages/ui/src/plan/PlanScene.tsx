@@ -8,7 +8,7 @@
        fallback={<PlanView model={model} floorId="ground" label="Ground floor" />} />
 
    The engine (scene/) is fetched when the scene first draws, never on the server. */
-import { cssVar, type Role } from '@apps/colors';
+import { cssVar, type Role } from '@glassyard/colors';
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Toolbar, type ToolbarItem } from '../components/toolbar';
 import { computedColors, parseCssColor } from '../effects/cssColor';

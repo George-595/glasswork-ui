@@ -30,7 +30,7 @@ import { SoundsSection } from './sections/KitSounds';
 import { StudioSection } from './sections/KitStudio';
 import { VizSection } from './sections/KitViz';
 
-/* The kit page: a living reference of every @apps/ui component in its states, for signed-in
+/* The kit page: a living reference of every @glassyard/ui component in its states, for signed-in
    users. It is where the look of both skins and both modes is judged, so a skin and mode switcher
    sits at the top (the same shared theme state as the topbar). Fifteen sections, an in-page nav.
 
@@ -115,7 +115,7 @@ export default function KitPage() {
     <Page
       eyebrow="Design system"
       title="Kit"
-      description={<>Every component in @apps/ui, in the states you will meet it.</>}
+      description={<>Every component in @glassyard/ui, in the states you will meet it.</>}
       actions={
         <Cluster gap={3}>
           <SegmentedControl

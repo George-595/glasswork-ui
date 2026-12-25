@@ -1,16 +1,27 @@
-# @apps/server changelog
+# Changelog
 
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
-**Breaking** with the one-line fix. The three kit packages share one version.
+**Breaking** with the one-line fix. `@glassyard/ui`, `@glassyard/server`
+and `@glassyard/colors` share one version.
+
+## 1.1.0
+
+Glasswork UI is now Glassyard, open source under the MIT licence.
+
+- **Breaking**: `@apps/ui`, `@apps/server` and `@apps/colors` are now `@glassyard/ui`, `@glassyard/server` and
+  `@glassyard/colors`. Every `glasswork-*` command is `glassyard-*`, and `glasswork-checks.json` is
+  `glassyard-checks.json`. Nothing else in the code changed, so renaming them is the whole move.
+- The packages can be published to npm as compiled JavaScript with types and finished CSS, for plain CSS,
+  Tailwind CSS 4, Vite and Next.js.
 
 ## 1.0.77
 
-Nothing here changed. In `@apps/ui`, tabs wider than a phone keep room for their names and scroll,
+Nothing here changed. In `@glassyard/ui`, tabs wider than a phone keep room for their names and scroll,
 instead of squeezing until the names run over each other.
 
 ## 1.0.76
 
-Bug fixes, and code no app used is gone. Most of it is in `@apps/ui`.
+Bug fixes, and code no app used is gone. Most of it is in `@glassyard/ui`.
 
 - The site shield keeps only as many request times per address as its limit needs: a busy address used
   to grow the list without end.
@@ -22,10 +33,10 @@ Bug fixes, and code no app used is gone. Most of it is in `@apps/ui`.
 - Gemini's thinking tokens are counted in its use.
 - **Breaking**, though no app of ours used them: `ErrorRules.writesPerSecond`, `RequestContext.span` and the
   `Audience` value `{ to: 'admins' }` (call `publishToAdmins`) are removed. All-zero span ids are refused.
-- **Breaking** in `@apps/ui`: `initialTheme`, the date pickers' `portal` (they always draw in place where it
+- **Breaking** in `@glassyard/ui`: `initialTheme`, the date pickers' `portal` (they always draw in place where it
   matters) and the old material-map glass (`clearMaterialMaps` and its helpers) are removed; the glass the
   kit draws is unchanged.
-- `glasswork-check-colours` always refuses the old colour names (`--no-legacy` is accepted and does nothing).
+- `glassyard-check-colours` always refuses the old colour names (`--no-legacy` is accepted and does nothing).
 
 ## 1.0.75
 
@@ -42,30 +53,30 @@ For apps that sleep when idle, and for any app's database:
 - `preloadAfterFirstReply(server, source)` loads the server render after the first reply, so the page after
   the request that woke the app does not wait for it.
 - The `request` line of a built file that was sent (`/assets/…`, under 400) is logged at debug, not info.
-- `@apps/ui` ships `glasswork-warm-compile-cache`: run once in an app's Dockerfile, it leaves Node's
+- `@glassyard/ui` ships `glassyard-warm-compile-cache`: run once in an app's Dockerfile, it leaves Node's
   compile cache in the image, and a start takes about a third less (`docs/USING-THE-KIT.md`).
 
 ## 1.0.74
 
-No server change. In `@apps/ui`, a page with a KPI tile no longer loads the chart library with it, and a
+No server change. In `@glassyard/ui`, a page with a KPI tile no longer loads the chart library with it, and a
 floor plan never does.
 
 ## 1.0.73
 
-No server change. `@apps/ui/chunk-recovery` (a new entry): the one reload after a deploy, which every app
+No server change. `@glassyard/ui/chunk-recovery` (a new entry): the one reload after a deploy, which every app
 had its own copy of. It no longer reloads over a tap on a link out: Safari cancels the page files still
 downloading on that tap, which looked like a deploy, and the reload cancelled the tap. An app takes it
 in `app/chunk-errors.ts` (`docs/USING-THE-KIT.md`).
 
 ## 1.0.72
 
-No server change. `@apps/ui` ships `glasswork-check-imports`: no file may import, directly or through
+No server change. `@glassyard/ui` ships `glassyard-check-imports`: no file may import, directly or through
 others, something that imports it, and an app may name its layers in `import-layers.json` so a lower
 folder never imports a higher one. The kit and the base app pass it. Every name the kit exports is still there.
 
 ## 1.0.71
 
-No server change. In `@apps/ui`, the phone's top bar never shrinks: in a home-screen app that scrolls a
+No server change. In `@glassyard/ui`, the phone's top bar never shrinks: in a home-screen app that scrolls a
 column instead of the page, the breadcrumbs slid under it by most of the status bar's height. A jump to
 a heading, and a focused control, now also stop clear of the status bar.
 
@@ -76,7 +87,7 @@ errors, redirects, static files), not only the page, with a minimal policy where
 load. A header a response sets itself wins. Off unless given, so nothing changes until an app opts in.
 The base app gives it in production.
 
-In `@apps/ui`, floor plans show things as they are now: a lit lamp glows in its own area (`glow` on a
+In `@glassyard/ui`, floor plans show things as they are now: a lit lamp glows in its own area (`glow` on a
 marker), a door that says `locked` wears a padlock and one with no state says so, an area that just
 changed is washed (`highlight`), and `callouts` tie a card to a marker. No button is ever mostly under
 another; what has no room joins a count. `PlanScene` takes a `scan` (Gaussian splats in the packed form `PlanScan` describes)
@@ -86,7 +97,7 @@ transitions, and a `FrostReveal` cover is opaque on touch. A mouse press on its 
 
 ## 1.0.69
 
-No server change. In `@apps/ui`, floor plans for any building: `PlanView` (read, pick, zoom and
+No server change. In `@glassyard/ui`, floor plans for any building: `PlanView` (read, pick, zoom and
 pan), `PlanEditor` (walls, doors, windows and areas, with undo), `PlanScene` (the same plan in 3D
 on bare WebGL, loaded when shown, with the flat plan as its fallback), `PlanMarkers`, `PlanIcon`
 and the plan geometry helpers. A crowd of markers is clustered inside its own area (`areaId` on a
@@ -95,7 +106,7 @@ marker names it): a few are nudged apart, more share a count that opens a list. 
 
 ## 1.0.68
 
-No server change. In `@apps/ui`, a Sheet closed while it is still opening turns round from where it is;
+No server change. In `@glassyard/ui`, a Sheet closed while it is still opening turns round from where it is;
 it used to jump fully open first. The command palette's backdrop fades the same way.
 
 ## 1.0.67
@@ -128,20 +139,20 @@ Ready for Claude Opus 5.6 and Claude Sonnet 5.6 (released 21 Dec 2026, same pric
 
 ## 1.0.65
 
-Non-breaking. The changes are in `@apps/ui`'s checks (the three packages share the version).
+Non-breaking. The changes are in `@glassyard/ui`'s checks (the three packages share the version).
 
-- **Added** `glasswork-check-modules` (`@apps/ui/checks/check-modules`): fenced modules for a repo. A
+- **Added** `glassyard-check-modules` (`@glassyard/ui/checks/check-modules`): fenced modules for a repo. A
   `module.json` per module and one config; rules R1 to R28 (deep imports, declared default-deny acyclic
   dependencies with run-time `lateDependsOn`, owned infra, table ownership read from the migrations,
   declared dynamic table names, the hosted app never reaching hub-only entries, the AI boundary lists,
   rule reach on every glob, coverage), each message saying how to fix it. A baseline for today's breaks
   that only shrinks (`--shrink`, `--init-baseline`), a generated map (`--write-map`), `--touched`,
   `--json`, `--ai-lists` and `--entry-names`. Zero dependencies. See `packages/ui/scripts/checks/README.md`.
-- **Added** `@apps/ui/checks/import-graph`: the static import walker (`scanSource`, `resolveImport`,
+- **Added** `@glassyard/ui/checks/import-graph`: the static import walker (`scanSource`, `resolveImport`,
   `buildGraph`) with type-only, dynamic and re-export flags and the imported names.
-- **Added** `@apps/ui/checks/types` (`ModuleManifest`, `ModulesConfig`) and
-  `@apps/ui/checks/module-manifest.schema.json`, as explicit export entries.
-- **Changed** `@apps/ui/checks/rule-guard`: the baseline path is a parameter (default unchanged), and
+- **Added** `@glassyard/ui/checks/types` (`ModuleManifest`, `ModulesConfig`) and
+  `@glassyard/ui/checks/module-manifest.schema.json`, as explicit export entries.
+- **Changed** `@glassyard/ui/checks/rule-guard`: the baseline path is a parameter (default unchanged), and
   `grownSinceHead` follows renamed files (`git diff -M50%`) so a moved file keeps its baseline count.
   `kit-release --check` now also imports the checker's entries under plain Node.
 
@@ -150,7 +161,7 @@ Non-breaking. The changes are in `@apps/ui`'s checks (the three packages share t
 Non-breaking and opt-in for the package: an app that passes no `tracer` and no `errors` behaves
 exactly as in 1.0.63. The template, which passes both, has the parts listed under "Template".
 
-- **Added** `@apps/server/trace`: a zero-dependency tracer (W3C `traceparent`, head sampling, an
+- **Added** `@glassyard/server/trace`: a zero-dependency tracer (W3C `traceparent`, head sampling, an
   allowlist of span attribute keys, span names from route templates only), log and in-memory
   sinks, and `fromOtelApi`, an adapter over `@opentelemetry/api` with a conformance test.
   `Tracer.withSpan(span, fn)` makes an already started span active for `fn` without ending it
@@ -158,7 +169,7 @@ exactly as in 1.0.63. The template, which passes both, has the parts listed unde
   so the queries, actions, model calls and MCP tool calls a request makes are children of its
   server span in one trace. `logSink` writes only spans the sampler kept. A custom `Tracer` must
   now provide `withSpan`.
-- **Added** `@apps/server/errors`: error groups by fingerprint (migration namespace `errors`: two
+- **Added** `@glassyard/server/errors`: error groups by fingerprint (migration namespace `errors`: two
   migrations, `001_error_groups` and `002_error_alerts`), `capture` from requests, actions, MCP
   calls, jobs and streams, alert rules (new, back, rising) with an outbox (`sending` lease,
   bucketed dedupe keys, a daily cap counted over every claimed batch, quiet hours) and
@@ -170,7 +181,7 @@ exactly as in 1.0.63. The template, which passes both, has the parts listed unde
 - **Added** spans around requests, actions, MCP calls, jobs, database queries (`tracedDb`; wrap it
   as `withAfterCommit(tracedDb(raw))`) and model calls (`createLlmClient` takes `tracer`).
   `actionRoutes` takes `recent` so a failed action is stored with its trace's spans.
-- **Added** bin `glasswork-trace-proof` (loopback `--base` only unless `--allow-remote-base`, which
+- **Added** bin `glassyard-trace-proof` (loopback `--base` only unless `--allow-remote-base`, which
   then needs https:; give the password as `PROOF_PASSWORD`, not as an argument).
 - **ui:** `Badge` takes an `icon`.
 - **Template.** On by default, with no setting: the tracer (its spans feed only an in-memory ring
@@ -238,9 +249,9 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
   `hiddenBound`). Without `strict` they warn and nothing that passed before fails.
   **Changed** `doubled` now counts only an exemption on a route whose action an agent is offered
   (a never-offered action's route may be exempt).
-- **Added** (G3) `createAgentOAuth({ devClient: true })` pre-registers `glasswork-mcp-proof` for any
+- **Added** (G3) `createAgentOAuth({ devClient: true })` pre-registers `glassyard-mcp-proof` for any
   loopback callback so a local run can sign in (throws when `NODE_ENV` is `production`); the
-  `glasswork-mcp-proof` script (`scripts/mcp-oauth-proof.mjs`, plain Node, in the server tarball)
+  `glassyard-mcp-proof` script (`scripts/mcp-oauth-proof.mjs`, plain Node, in the server tarball)
   runs the whole sign-in, a read, a refused and a granted write, the audit and a revoke against a
   running app on this machine (any other `--base` needs `--allow-remote-base`; it follows only its
   own loopback callback); and a conformance test drives the door with `@modelcontextprotocol/sdk` 1.32.2 and
@@ -260,11 +271,11 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
   `output` (a schema or `fileOutput()`) that types `run`; the web reply and MCP `structuredContent`
   follow its form (object form `{ ...result, ok: true }`, value form `{ ok: true, result }`), MCP
   lists `outputSchema` and sends the checked copy. The registry's `outputCheck` (`off`, `log`,
-  `throw`) checks web results. `@apps/server/contract` adds `buildOpenApi` (OpenAPI 3.1, `x-maxBytes`,
+  `throw`) checks web results. `@glassyard/server/contract` adds `buildOpenApi` (OpenAPI 3.1, `x-maxBytes`,
   hashed `info.version`), `openApiRoute` (rebuilt per caller, so a viewer never sees an action
   above its role), `assertContractAgrees` (document vs real MCP `tools/list`, assistant tools and
   the client route table), `assertResponseMatches`, `contractChanges` and the TypeScript emitter.
-  `@apps/server/client` adds `createActionClient`, typed from the emitted contract, and `fillPath`,
+  `@glassyard/server/client` adds `createActionClient`, typed from the emitted contract, and `fillPath`,
   the one path fill the client and the gate share (a `.`, `..` or empty part is refused). The schema gains
   `null`, `anyOf`, boolean `const`, object `oneOf` and `dateTime()` (Z only).
 - **Changed** without a declared output, a web result that has its own `ok` now gets `ok: true` last,
@@ -314,12 +325,12 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
 ## 1.0.52
 
 - **Added** `dispatch({ registry, action, ctx, raw, gate })` and `gateRequestFor(action, raw)` in
-  `@apps/server/actions`: gate, check, execute for an action a door has already found. The gate is
+  `@glassyard/server/actions`: gate, check, execute for an action a door has already found. The gate is
   asked with the action's method and its route path filled from the input (`/api/files/f_123`, not
   the pattern). It never looks an action up, so each door keeps its own refusals. The MCP door
   runs on it (its audit row and its sensitive, confirm and grant refusals still come first, with
   the same codes); a gate on an action with a `:param` route now sees the filled path.
-- **Added** `@apps/server/assistant`: `createAssistant({ registry, llm, store, instructions, gate?,
+- **Added** `@glassyard/server/assistant`: `createAssistant({ registry, llm, store, instructions, gate?,
   visuals?, messageOf?, createError?, limits?, now?, log? })`, the in-app assistant's loop that each
   app used to copy (`run`, `conversations`, `show`, `rename`, `remove`), behind an `AssistantStore`
   (`memoryAssistantStore` for tests). Every tool call goes through the registry it is given (an
@@ -336,7 +347,7 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
   `file_too_large`, `empty_body`, `unsupported_media_type`). Body limits are per action
   (`actionBodyLimit`): only an action with a file field takes more than the ordinary limit, on its own
   route, the generic door and the MCP route.
-- **Added** `fileResult(...)` and `sendFile` in `@apps/server/http` (nosniff, sandbox CSP, `vary: Cookie`,
+- **Added** `fileResult(...)` and `sendFile` in `@glassyard/server/http` (nosniff, sandbox CSP, `vary: Cookie`,
   ETag with 304, inline only for png, jpeg, webp and gif). Over MCP a file result is `image` content up to
   1 MiB, an embedded resource blob up to 256 KiB, or a text refusal above that (`McpToolOutcome.content`).
 - **Added** the action field `grant: 'always'`: a read an agent runs only once the person grants it;
@@ -363,7 +374,7 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
   sign-in stays closed when the database cannot count. `createServices` takes an optional
   `rateStore` (tests pass `memoryRateStore`) and hands the store's `sweep` to housekeeping.
   Template files that only re-exported the package are gone (`rate-limit.ts`, `passwords.ts`,
-  `session-user.ts`, `llm.ts`, `housekeeping.ts`): import from `@apps/server/limits`, `auth`,
+  `session-user.ts`, `llm.ts`, `housekeeping.ts`): import from `@glassyard/server/limits`, `auth`,
   `llm` and `jobs`.
 - **Fixed** `checkPlatformSchema` now knows `rate_limit_hits` (`platform:003_rate_limits`): a
   database that lacks the table reports it `missing`, and one whose table differs reports
@@ -375,7 +386,7 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
 
 ## 1.0.49
 
-- **Added** `@apps/server/auth`: one sign-in path whatever proves the person.
+- **Added** `@glassyard/server/auth`: one sign-in path whatever proves the person.
   `loginWithVerifiedEmail(email, ip, ua, { proven })` is counted (a `RateStore`), gated, noticed
   and audited like a password sign-in, refuses with `sign_in_refused`, and takes at least
   `verifiedMinMs` for known and unknown accounts alike. `proven` (the provider verified the email)
@@ -385,16 +396,16 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
 
 ## 1.0.48
 
-- **Added** `@apps/server/notifications`: `createNotificationsService` with a `kinds` registry, an
+- **Added** `@glassyard/server/notifications`: `createNotificationsService` with a `kinds` registry, an
   `onNotify(tx, ctx)` hook inside the caller's transaction, locked kinds. **Fixed** the preferences
   upsert caught a duplicate key (which aborts a Postgres transaction); it is `ON CONFLICT` now.
-- **Added** `@apps/server/settings`: `createSettingsService` and `CORE_SETTINGS` with ranked visibility
+- **Added** `@glassyard/server/settings`: `createSettingsService` and `CORE_SETTINGS` with ranked visibility
   levels, `writeBy`, `guard`, `validate`, `parseStored` and writes in a caller's transaction.
   **Fixed** the same caught-duplicate upsert, now `ON CONFLICT` / `ON DUPLICATE KEY UPDATE`.
-- **Added** `@apps/server/limits`: `RateStore`, `memoryRateStore`, `databaseRateStore` (insert-first
+- **Added** `@glassyard/server/limits`: `RateStore`, `memoryRateStore`, `databaseRateStore` (insert-first
   counting, hashed keys, closed unless `failOpen`), `sweep`. New platform migration
   `003_rate_limits` adds only the `rate_limit_hits` table and its indexes.
-- **Added** `@apps/server/llm`: the Anthropic and Gemini adapters and the client, with `effort`,
+- **Added** `@glassyard/server/llm`: the Anthropic and Gemini adapters and the client, with `effort`,
   `jsonSchema`, `cacheSystem`, `cache`, images, `forceTool`, cache token counts and `onUsage`; a
   stream that fails part-way keeps its billed usage; a non-loopback base is refused under
   `NODE_ENV=test` without an injected fetch; `LlmClient<P>` types an app's own providers.
@@ -406,7 +417,7 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
 
 ## 1.0.47
 
-- **Added** `@apps/server/jobs`: `createJobsService`, `defineJob`, `PermanentJobError`,
+- **Added** `@glassyard/server/jobs`: `createJobsService`, `defineJob`, `PermanentJobError`,
   `registerHousekeeping`. Options: `prefix:*` handlers, `start(kinds)` (a process that runs only some
   kinds), `idleAfterMs` with `activity()` (stop polling while idle), `createError` (the app's own
   error type for `list` and `retry`), housekeeping `retention` overrides and daily `sweeps`
@@ -417,15 +428,15 @@ Non-breaking: `kind` on an exemption is optional and the new completeness findin
 - `idleAfterMs` never strands a retry or a `runAt` job: before pausing, polling reads when the next
   queued job is due and wakes itself for it (`jobs.nextQueuedAt()`). Jobs enqueued by another
   process still need `activity()` (documented on the option).
-- **Added** `@apps/server/realtime`: the hub, event bus and events service; audiences for one
+- **Added** `@glassyard/server/realtime`: the hub, event bus and events service; audiences for one
   session or a list of roles; a per-stream `filterFor` (a throwing filter sends that stream nothing); a sink that throws is
   dropped alone, never the rest of the fan-out.
-- **Added** `@apps/server/outbox`: the outbox and mail templates; development mail masked before it
+- **Added** `@glassyard/server/outbox`: the outbox and mail templates; development mail masked before it
   is stored and dev links as before; the app passes its palette in.
 
 ## 1.0.46
 
-- **Added** `@apps/server/platform`: the platform tables (`PLATFORM_MIGRATIONS`, namespace
+- **Added** `@glassyard/server/platform`: the platform tables (`PLATFORM_MIGRATIONS`, namespace
   `platform`), `BASELINE_PROVIDED_BY`, `createPlatformRepositories(db)` (users, sessions, auth
   tokens, audit, jobs, notifications, outbound emails, app settings), `checkPlatformSchema`, the
   wire types and the collaborator interfaces with their no-ops. An app lists the set after its own

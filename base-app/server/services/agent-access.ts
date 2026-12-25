@@ -1,9 +1,9 @@
-import { type Action, type ActionRegistry, needsGrant } from '@apps/server/actions';
-import { createAgentStore, SERVER_MIGRATIONS } from '@apps/server/agents';
-import type { DbClient } from '@apps/server/db';
-import type { Principal, RequestContext } from '@apps/server/http';
-import { agentVisible } from '@apps/server/mcp';
-import { type ClientDocFetcher, createAgentOAuth } from '@apps/server/oauth';
+import { type Action, type ActionRegistry, needsGrant } from '@glassyard/server/actions';
+import { createAgentStore, SERVER_MIGRATIONS } from '@glassyard/server/agents';
+import type { DbClient } from '@glassyard/server/db';
+import type { Principal, RequestContext } from '@glassyard/server/http';
+import { agentVisible } from '@glassyard/server/mcp';
+import { type ClientDocFetcher, createAgentOAuth } from '@glassyard/server/oauth';
 import type { Role } from '../../shared/api.ts';
 import { createRepositories } from '../repositories/index.ts';
 import { defineJob, type JobsService } from './jobs.ts';

@@ -1,4 +1,4 @@
-import { createGeminiClient, LlmError } from '@apps/server/llm';
+import { createGeminiClient, LlmError } from '@glassyard/server/llm';
 import { describe, expect, it } from 'vitest';
 
 const KEY = 'AIza-TESTKEY-do-not-leak';

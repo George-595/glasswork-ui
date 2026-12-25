@@ -1,5 +1,5 @@
-import type { Route } from '@apps/server/http';
-import { openSse } from '@apps/server/http';
+import type { Route } from '@glassyard/server/http';
+import { openSse } from '@glassyard/server/http';
 import type { Services } from '../services/index.ts';
 import { principalOf, sessionToken } from './auth.ts';
 

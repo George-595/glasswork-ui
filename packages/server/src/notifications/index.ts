@@ -1,4 +1,4 @@
-/* @apps/server/notifications: the in-app inbox, per-kind delivery preferences and the notifier
+/* @glassyard/server/notifications: the in-app inbox, per-kind delivery preferences and the notifier
    (docs/SERVER-PLATFORM.md job J5). The app passes its `kinds` registry (label, description,
    defaults, `inAppLocked`) and may pass `onNotify(tx, ...)`, a push hook that runs inside the
    caller's transaction. The realtime publish waits for the commit. */

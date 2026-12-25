@@ -1,13 +1,13 @@
-# @apps/server/trace
+# @glassyard/server/trace
 
 A small tracer with no dependencies, shaped on `@opentelemetry/api` 1.x, so an app can later swap
 in the official SDK with `fromOtelApi` and no call site changes. Nothing here sends anything
 anywhere: spans go to sinks the app chooses (`memorySink`, `logSink`, `recentTraces`). The
-`@apps/server/trace` entry in `package.json` `exports` is added by the job that wires the first hook (HK1).
+`@glassyard/server/trace` entry in `package.json` `exports` is added by the job that wires the first hook (HK1).
 
 - **May import:** `node:crypto`, `node:async_hooks` and `../log/logger.ts` (type only).
 - **Never imports** `@opentelemetry/*` (only `otel-adapter.test.ts` does, against the real API, a
-  root devDependency of glasswork-ui, never of this package) and never anything from an app.
+  root devDependency of glassyard, never of this package) and never anything from an app.
 - **No timer** runs while nothing is happening: the only `setTimeout` is inside `flush`, and only
   while it waits.
 

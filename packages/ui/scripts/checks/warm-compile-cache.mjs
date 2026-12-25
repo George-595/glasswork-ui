@@ -2,7 +2,7 @@
 /* warm-compile-cache: fill Node's compile cache while an app's image is built, so a container that has been asleep
    starts without compiling every module again.
 
-     glasswork-warm-compile-cache [page ...]   (from the folder that holds server/main.ts; the page defaults to /)
+     glassyard-warm-compile-cache [page ...]   (from the folder that holds server/main.ts; the page defaults to /)
 
    Set NODE_COMPILE_CACHE to a folder in the image, and NODE_COMPILE_CACHE_PORTABLE=1 so that any user can read it, in
    the Dockerfile's last stage: after `npm ci` (npm would fill it with itself) and after the app's files are in place.

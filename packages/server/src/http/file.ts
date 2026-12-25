@@ -13,7 +13,7 @@ import { etagMatches } from './encoding.ts';
    - Cache-Control: private, max-age=3600, Vary: Cookie, and ETag = the SHA-256, with 304 on a
      matching If-None-Match (checked before the bytes are opened). */
 
-export const FILE_RESULT = Symbol.for('@apps/server/file-result');
+export const FILE_RESULT = Symbol.for('@glassyard/server/file-result');
 
 /** Media types shown inline (HTTP) and sent as `image` content (MCP). SVG is never one. */
 export const INLINE_IMAGE_TYPES: ReadonlySet<string> = new Set([

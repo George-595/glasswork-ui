@@ -1,4 +1,4 @@
-import { dateTime } from '@apps/server/schema';
+import { dateTime } from '@glassyard/server/schema';
 import type { JobsService } from '../jobs.ts';
 import type { OutboxService } from '../outbox.ts';
 import type { SettingsService } from '../settings.ts';

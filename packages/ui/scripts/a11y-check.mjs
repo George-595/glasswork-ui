@@ -1,4 +1,4 @@
-// a11y-check — the WCAG 2.2 AA gate for @apps/ui.
+// a11y-check — the WCAG 2.2 AA gate for @glassyard/ui.
 //
 //   npm run check:a11y
 //
@@ -55,7 +55,7 @@ const css = pathToFileURL(join(out, 'styles.css')).href;
 const html = `<!doctype html>
 <html lang="en-GB" data-theme="dark" data-skin="enterprise">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@apps/ui showcase</title><link rel="stylesheet" href="${css}">
+<title>@glassyard/ui showcase</title><link rel="stylesheet" href="${css}">
 <style>
   /* measure end states: a theme switch would otherwise be scanned mid-transition */
   *, *::before, *::after { transition: none !important; animation: none !important; }

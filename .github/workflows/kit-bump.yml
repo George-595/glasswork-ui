@@ -1,5 +1,5 @@
 # Opens and merges a version-bump pull request in every app that installs the kit, after a kit
-# release (a new releases/apps-ui-*.tgz) lands on main. A PR whose lockfile needs an npm install
+# release (a new releases/glassyard-ui-*.tgz) lands on main. A PR whose lockfile needs an npm install
 # is left open instead.
 #
 # Locked down on purpose (George, 27 Nov 2026):
@@ -16,7 +16,7 @@ name: Kit bump PRs
 on:
   push:
     branches: [main]
-    paths: ["releases/apps-ui-*.tgz"]
+    paths: ["releases/glassyard-ui-*.tgz"]
   workflow_dispatch:
     inputs:
       version:
@@ -33,7 +33,7 @@ concurrency:
 jobs:
   open-prs:
     if: >-
-      github.repository == 'George-595/glasswork-ui' &&
+      github.repository == 'George-595/glassyard' &&
       github.ref == 'refs/heads/main' &&
       github.actor == 'George-595' &&
       github.triggering_actor == 'George-595'

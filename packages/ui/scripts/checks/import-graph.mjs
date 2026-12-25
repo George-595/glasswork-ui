@@ -1,5 +1,5 @@
 // import-graph — a static import walker with no dependency. Ships in the kit
-// (@apps/ui/checks/import-graph) so a repo's boundary checks share one tested tokenizer instead of
+// (@glassyard/ui/checks/import-graph) so a repo's boundary checks share one tested tokenizer instead of
 // copying it. The module checker (check-modules.mjs) is built on it.
 //
 //   scanSource(source)               every import and re-export of one file, with its line and names

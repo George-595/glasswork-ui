@@ -1,4 +1,4 @@
-import { cssVar } from '@apps/colors';
+import { cssVar } from '@glassyard/colors';
 import { PLAN_PAINT } from './paint';
 import type { PlanTone } from './types';
 

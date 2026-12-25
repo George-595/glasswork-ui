@@ -1,4 +1,4 @@
-# @apps/server/http
+# @glassyard/server/http
 
 The HTTP framework, with no app knowledge: `server.ts` (request IDs, JSON request logs, the
 loopback/`PUBLIC_HOSTS` Host guard, static files first in production), `router.ts` (match,
@@ -9,7 +9,7 @@ fallback for extensionless paths unless pages are server-rendered, precompressed
 render code comes from, the in-process API call), `route-input.ts` (`defineRoute`, `assertRouteInputs`), `types.ts`.
 
 - The app's routes live in `server/routes/`; `main.ts` passes them in.
-- **May import:** `@apps/server/log`, `../register.ts` types, and for `observe` the tracer (`../trace/tracer.ts`, `traceparent.ts`, types) and the error fingerprint (`../errors/fingerprint.ts`, types), never the stores. No app code (an oxlint rule enforces it). **Never:** routes, services, repositories, config.
+- **May import:** `@glassyard/server/log`, `../register.ts` types, and for `observe` the tracer (`../trace/tracer.ts`, `traceparent.ts`, types) and the error fingerprint (`../errors/fingerprint.ts`, types), never the stores. No app code (an oxlint rule enforces it). **Never:** routes, services, repositories, config.
 
 **Security headers (`security-headers.ts`).** The page gets the full set from `static.ts` and `ssr.ts`. With
 `ApiDeps.securityDefaults` (`{ hsts }`, off unless given) every other response gets them too: HSTS when asked,

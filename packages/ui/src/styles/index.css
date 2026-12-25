@@ -1,11 +1,11 @@
-/* @apps/ui — the one stylesheet an app imports: `import '@apps/ui/styles.css'`.
+/* @glassyard/ui — the one stylesheet an app imports: `import '@glassyard/ui/styles.css'`.
    The app compiles it with Tailwind v4 (@tailwindcss/vite), which scans this
    package's sources for the shadcn components' classes. Order matters:
    Tailwind and the token theme, enterprise tokens, the glass overrides, then
    the component styles. */
 @import "tailwindcss" source(none);
-@import "@apps/colors/colors.css";
-@import "@apps/colors/theme.css";
+@import "@glassyard/colors/colors.css";
+@import "@glassyard/colors/theme.css";
 @import "./theme.css";
 @import "./tokens.css";
 @import "./glass.css";

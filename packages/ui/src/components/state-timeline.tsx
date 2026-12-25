@@ -8,7 +8,7 @@ import { useHydrated } from '../lib/use-hydrated';
    history (online/offline, open/closed).
 
    Access (WCAG 1.1.1, 1.4.1, 1.4.11): each row is a list item whose name is its whole story
-   ("Glasswork demo: asleep 89% of the time, awake 2 h 40 min"); the strip is decoration
+   ("Glassyard demo: asleep 89% of the time, awake 2 h 40 min"); the strip is decoration
    (aria-hidden). On is a solid fill and off an outlined, sunken one, so the two differ by more
    than hue, and the share is written beside every row. Consecutive slots are drawn as one run,
    so a day of ten-minute slots is a handful of elements. */

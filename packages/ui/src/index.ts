@@ -1,8 +1,8 @@
-/* @apps/ui — the shared UI package for apps/. React is the only runtime
+/* @glassyard/ui — the shared UI package for apps/. React is the only runtime
    dependency (a peer). Import the styles once, at the app root:
 
-     import '@apps/ui/styles.css';
-     import { Button, Card, useTheme } from '@apps/ui';
+     import '@glassyard/ui/styles.css';
+     import { Button, Card, useTheme } from '@glassyard/ui';
 
    Wrap the app in <div className="ui-app"> for the page colour and the
    skin's backdrop. See README.md for the theme/skin contract and the a11y

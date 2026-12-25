@@ -1,6 +1,6 @@
-# Glasswork UI
+# Glassyard
 
-**A React component kit with two skins, and a full-stack app template built on it.**
+**React components in two skins, a server your AI agents can use too, and a starter app built on both.**
 By [George Allan](https://github.com/George-595).
 
 <table>
@@ -24,15 +24,26 @@ By [George Allan](https://github.com/George-595).
 
 <a href="docs/demo/tour.mp4"><b>Watch the full tour</b></a> (93 seconds, both skins and both modes).
 
-Glasswork is the UI I build my own apps with: an enterprise skin that stays calm and a glass skin
+Glassyard is what I build my own apps with. The interface has an enterprise skin that stays calm and a glass skin
 that uses a real liquid-glass material over a living backdrop, each in light and dark, every
 colour a semantic role, every component checked against WCAG 2.2 AA in all four themes.
+
+## Install
+
+```bash
+npm install @glassyard/ui react react-dom     # the components
+npm install @glassyard/server                 # the server (Node 24)
+```
+
+Each is plain JavaScript with its own types and CSS, so there is nothing to set up. Start with the
+[components](packages/ui/README.npm.md) or the [server](packages/server/README.npm.md), or copy the
+whole [starter app](#run-it).
 
 ## What's in it
 
 - **Two skins × two modes.** Enterprise (graphite and one azure accent) and glass (refractive
   liquid-glass surfaces over the kit's own `tide` and `honeycomb` WebGL backdrops). Components never ask
-  which skin is on: they use roles (`bg-surface`, `text-fg`), and `@apps/colors` gives every role
+  which skin is on: they use roles (`bg-surface`, `text-fg`), and `@glassyard/colors` gives every role
   a value per theme, with a contrast gate.
 - **A generation reveal for data and AI.** When data arrives, a card is drawn in by a pen plotter
   (enterprise) or crystallises out of frost (glass). What an AI produced is drafted instead:
@@ -43,6 +54,9 @@ colour a semantic role, every component checked against WCAG 2.2 AA in all four 
 - **Everything an app needs.** Shell, navigation, tables with sort and filter, forms, sheets,
   dialogs, toasts, charts with a table view, an assistant interface (messages, tool calls,
   approvals) and an account area.
+- **One definition, three uses.** Describe an action once with `defineAction` and it is a REST route, a
+  line in your OpenAPI document and an MCP tool an AI agent can call, with the same permissions. An agent
+  reads as the person who connected it and writes only what that person granted.
 - **A template to start from.** `base-app` is a working app: a React + Vite client rendered on the
   server, a Node API, SQLite / MySQL / Postgres, Anthropic and Gemini, sign-in, roles, an audit
   log, jobs and mail, and an assistant that acts through the same actions as the pages.
@@ -62,27 +76,23 @@ for every component in its states. To start an app of your own: `cd base-app && 
 
 | Path | What |
 |---|---|
-| [`packages/ui/`](packages/ui/README.md) | `@apps/ui`: the components, the two skins, light and dark |
-| [`packages/colors/`](packages/colors/README.md) | `@apps/colors`: every colour, as roles per skin and mode, with the contrast gate |
+| [`packages/ui/`](packages/ui/README.md) | `@glassyard/ui`: the components, the two skins, light and dark |
+| [`packages/colors/`](packages/colors/README.md) | `@glassyard/colors`: every colour, as roles per skin and mode, with the contrast gate |
+| [`packages/server/`](packages/server/README.md) | `@glassyard/server`: actions, MCP, OpenAPI, sign-in, jobs, realtime, mail and databases |
 | [`base-app/`](base-app/README.md) | the app template |
 | [`docs/LAUNCH-CHECKLIST.md`](docs/LAUNCH-CHECKLIST.md) | the legal basics before an app built on the kit goes live: privacy notice, terms, consent, erasing accounts, cookies, licences, refunds, honest claims, AI disclosure |
-| [`docs/USING-THE-KIT.md`](docs/USING-THE-KIT.md) | how an app installs the kit (a pinned release from `releases/`, made by `scripts/kit-release.mjs`) and the app frame every app uses |
+| [`docs/USING-THE-KIT.md`](docs/USING-THE-KIT.md) | the app frame every app uses, and how my own apps pin a release from `releases/` |
+| [`docs/PUBLISHING.md`](docs/PUBLISHING.md) | how a version reaches npm |
 
-These documents were written inside my own monorepo, where this workspace is the `apps/` folder:
-wherever they say `apps/`, read the repo root. Every dependency is an exact pin at least 7 days
+Some documents were written while this was a folder of another repo: wherever they say `apps/`, read
+the repo root. Until December 2026 the project was called Glasswork UI. Every dependency is an exact pin at least 7 days
 old (`.npmrc`, `npm run check:deps`).
 
 ## Licence
 
-Source-available under the [PolyForm Shield License 1.0.0](LICENSE.md). In plain English (the
-licence text is what counts):
+[MIT](LICENSE.md): use it for anything, including things you sell. That covers every earlier version too,
+Glasswork UI releases included, whatever the licence file inside them says.
 
-- **You can** read it, run it, change it and build your own apps and products with it, commercial
-  ones included.
-- **You can't** publish or sell it, or anything made from it, as a UI kit, component library,
-  design system, template or starter of your own: that competes with it.
-
-Parts adapted from other projects keep their own MIT and ISC licences; they are listed with their
+Parts adapted from other projects keep their own MIT, ISC and Apache licences; they are listed with their
 notices in [`packages/ui/THIRD_PARTY_NOTICES.md`](packages/ui/THIRD_PARTY_NOTICES.md).
-
-Required Notice: Copyright (c) 2026 George Allan (https://github.com/George-595)
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)

@@ -1,4 +1,4 @@
-import { COMMON_PASSWORDS } from '@apps/server/auth';
+import { COMMON_PASSWORDS } from '@glassyard/server/auth';
 import { describe, expect, it } from 'vitest';
 import { ServiceError } from './errors.ts';
 import {

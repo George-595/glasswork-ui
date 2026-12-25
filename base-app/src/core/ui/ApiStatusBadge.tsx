@@ -1,4 +1,4 @@
-import { Badge } from '@apps/ui';
+import { Badge } from '@glassyard/ui';
 import { useEffect, useState } from 'react';
 import { api } from '~/core/api';
 

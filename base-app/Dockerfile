@@ -26,7 +26,7 @@ RUN npm ci
 # build: the full source (filtered by apps/.dockerignore) plus the installed deps.
 FROM deps AS build
 COPY . .
-RUN npm run build -w @apps/base-app
+RUN npm run build -w @glassyard/base-app
 
 # runtime: production dependencies only, then the server and the built client.
 FROM base AS runtime
@@ -41,11 +41,11 @@ COPY packages/server/package.json packages/server/
 COPY base-app/package.json base-app/
 RUN npm ci --omit=dev \
     && npm cache clean --force
-# the server reads the email colours from @apps/colors (server/services/mail-templates.ts)
+# the server reads the email colours from @glassyard/colors (server/services/mail-templates.ts)
 COPY --from=build /app/packages/colors/src ./packages/colors/src
-# the server core (@apps/server: http, db, log, mail, storage) is imported at run time
+# the server core (@glassyard/server: http, db, log, mail, storage) is imported at run time
 COPY --from=build /app/packages/server/src ./packages/server/src
-# glasswork-warm-compile-cache, run below
+# glassyard-warm-compile-cache, run below
 COPY --from=build /app/packages/ui/scripts/checks ./packages/ui/scripts/checks
 COPY --from=build /app/base-app/server ./base-app/server
 COPY --from=build /app/base-app/shared ./base-app/shared
@@ -64,7 +64,7 @@ USER node
 # compiling the server's modules: do it once, here. It never fails the build.
 ENV NODE_COMPILE_CACHE=/app/.compile-cache \
     NODE_COMPILE_CACHE_PORTABLE=1
-RUN node ../node_modules/@apps/ui/scripts/checks/warm-compile-cache.mjs
+RUN node ../node_modules/@glassyard/ui/scripts/checks/warm-compile-cache.mjs
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

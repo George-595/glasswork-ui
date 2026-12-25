@@ -8,10 +8,9 @@ import { cn } from '../../lib/cn';
    tokens make the off track glass (translucent sunken fill, blur, rim) and
    the on track a lit glass pill (the same roles, differently valued). Forced
    colours paint it with system colours. */
-const Switch = React.forwardRef<
-  HTMLButtonElement,
-  React.ComponentPropsWithoutRef<typeof SwitchRoot>
->(({ className, ...props }, ref) => (
+const Switch: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof SwitchRoot> & React.RefAttributes<HTMLButtonElement>
+> = React.forwardRef(({ className, ...props }, ref) => (
   <SwitchRoot
     ref={ref}
     className={cn(

@@ -1,4 +1,4 @@
-import { HttpError } from '@apps/server/http';
+import { HttpError } from '@glassyard/server/http';
 import { describe, expect, it } from 'vitest';
 import { DEMO_LOGIN } from '../config/env.ts';
 import { createDemoGate } from './demo.ts';

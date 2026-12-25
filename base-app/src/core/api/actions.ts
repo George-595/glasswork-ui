@@ -1,4 +1,4 @@
-import { createActionClient, type SendRequest } from '@apps/server/client';
+import { createActionClient, type SendRequest } from '@glassyard/server/client';
 import type { ActionContract, ActionInput, ActionName } from '../../../shared/contract.gen';
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiPutFile } from './client';
 import { ACTION_ROUTES } from './routes.gen';

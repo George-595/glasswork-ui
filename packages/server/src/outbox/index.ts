@@ -1,4 +1,4 @@
-/* @apps/server/outbox: the mail outbox and its templates (docs/SERVER-PLATFORM.md job J4).
+/* @glassyard/server/outbox: the mail outbox and its templates (docs/SERVER-PLATFORM.md job J4).
    `createOutbox` queues a row and a `send_email` job in the caller's transaction; the job sends
    it. Development (log transport) bodies are masked before they are stored, and the working
    link of an invite or reset email can be kept in process memory (`devMailLinks`). The colours of

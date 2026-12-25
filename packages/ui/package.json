@@ -1,9 +1,19 @@
 {
-  "name": "@apps/ui",
+  "name": "@glassyard/ui",
   "private": true,
-  "version": "1.0.77",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Glasswork UI: React components on its own design tokens, two skins (enterprise, glass), light and dark, WCAG 2.2 AA.",
+  "description": "Glassyard UI: accessible React components in two skins (enterprise and liquid glass), light and dark, with charts, an app shell and an AI assistant interface.",
+  "keywords": [
+    "react",
+    "components",
+    "ui",
+    "design-system",
+    "liquid-glass",
+    "accessibility",
+    "charts"
+  ],
+  "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
     "./chunk-recovery": "./src/lib/chunk-recovery.ts",
@@ -17,13 +27,13 @@
     "./checks/*": "./scripts/checks/*.mjs"
   },
   "bin": {
-    "glasswork-check-colours": "./scripts/checks/check-colours.mjs",
-    "glasswork-check-pages": "./scripts/checks/check-pages.mjs",
-    "glasswork-check-craft": "./scripts/checks/check-craft.mjs",
-    "glasswork-check-imports": "./scripts/checks/check-imports.mjs",
-    "glasswork-browsers": "./scripts/checks/browsers.mjs",
-    "glasswork-check-modules": "./scripts/checks/check-modules.mjs",
-    "glasswork-warm-compile-cache": "./scripts/checks/warm-compile-cache.mjs"
+    "glassyard-check-colours": "./scripts/checks/check-colours.mjs",
+    "glassyard-check-pages": "./scripts/checks/check-pages.mjs",
+    "glassyard-check-craft": "./scripts/checks/check-craft.mjs",
+    "glassyard-check-imports": "./scripts/checks/check-imports.mjs",
+    "glassyard-browsers": "./scripts/checks/browsers.mjs",
+    "glassyard-check-modules": "./scripts/checks/check-modules.mjs",
+    "glassyard-warm-compile-cache": "./scripts/checks/warm-compile-cache.mjs"
   },
   "sideEffects": [
     "*.css"
@@ -39,7 +49,7 @@
     "react-dom": "19.3.1"
   },
   "dependencies": {
-    "@apps/colors": "1.0.77",
+    "@glassyard/colors": "1.1.0",
     "@tanstack/charts": "1.5.0",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",

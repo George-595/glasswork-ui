@@ -1,8 +1,8 @@
 /* ============================================================================
-   @apps/ui — the non-colour tokens: radii, spacing, motion, type, elevation, the
+   @glassyard/ui — the non-colour tokens: radii, spacing, motion, type, elevation, the
    focus ring and the glass material's filters.
 
-   NO COLOURS HERE. Every colour is a role from @apps/colors (packages/colors), imported
+   NO COLOURS HERE. Every colour is a role from @glassyard/colors (packages/colors), imported
    before this file by index.css; this file only composes roles (the focus ring is
    var(--canvas) + var(--focus), elevation is the role shadows). The no-colour check fails
    on any colour value in the kit.
@@ -56,7 +56,7 @@
   --t-mono: 400 13px / 1.5 var(--font-mono);
 }
 
-/* ---- @apps/ui additions (same in every skin unless glass overrides) ---- */
+/* ---- @glassyard/ui additions (same in every skin unless glass overrides) ---- */
 :root {
   /* backdrop-filter for content surfaces (cards, tiles, controls, tables). `none` in every
      skin: content scrolls with the page, and a backdrop filter on moving content is re-run

@@ -1,4 +1,4 @@
-/* The LLM types live in `@apps/server/llm`; this keeps the template's import path. */
+/* The LLM types live in `@glassyard/server/llm`; this keeps the template's import path. */
 export {
   type LlmBlock,
   type LlmClient,
@@ -12,4 +12,4 @@ export {
   type LlmStreamEvent,
   type LlmTool,
   type LlmToolCall,
-} from '@apps/server/llm';
+} from '@glassyard/server/llm';

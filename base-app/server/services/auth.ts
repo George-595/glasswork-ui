@@ -2,13 +2,13 @@ import {
   type AuthOptions,
   createAuthService as createPackageAuth,
   type SignedIn,
-} from '@apps/server/auth';
-import type { DbClient, DbExecutor } from '@apps/server/db';
-import type { RateStore } from '@apps/server/limits';
+} from '@glassyard/server/auth';
+import type { DbClient, DbExecutor } from '@glassyard/server/db';
+import type { RateStore } from '@glassyard/server/limits';
 import type { Role, SessionUser } from '../../shared/api.ts';
 import { createServiceError, type Notifier } from './platform-deps.ts';
 
-/* Sign-in, sessions and sign-out. The service lives in `@apps/server/auth` (read the header of
+/* Sign-in, sessions and sign-out. The service lives in `@glassyard/server/auth` (read the header of
    its `auth.ts`: one sign-in path for a password and for an email an external provider verified,
    three counted limits taken before the transaction, a sign-in gate, the new-device notice, the
    audit lines, "View as"); this file keeps the template's names and signatures, counts sign-ins

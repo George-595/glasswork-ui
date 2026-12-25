@@ -1,4 +1,4 @@
-# @apps/server/platform
+# @glassyard/server/platform
 
 The tables every app built on the base app shares (users, files, sessions, auth tokens, the audit
 log, notifications and their preferences, jobs, the mail outbox, settings), their repositories and

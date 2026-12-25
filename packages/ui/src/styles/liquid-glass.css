@@ -1,5 +1,5 @@
 /* ============================================================================
-   @apps/ui — Liquid Glass (src/glass/LiquidGlass.tsx, src/glass/engine/).
+   @glassyard/ui — Liquid Glass (src/glass/LiquidGlass.tsx, src/glass/engine/).
 
    The engine marks a surface once it has fitted it, and sets three properties on it:
      data-lg-lens="bend"   its backdrop is bent (Chromium): --lg-lens is the SVG filter;

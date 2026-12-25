@@ -1,5 +1,5 @@
-import type { Migration } from '@apps/server/db';
-import { dialectFor } from '@apps/server/db';
+import type { Migration } from '@glassyard/server/db';
+import { dialectFor } from '@glassyard/server/db';
 import { AUDIT_ACTIONS } from './001_baseline.ts';
 
 /* "View as". An admin may view the app as an editor or a viewer, an editor as a viewer, and the

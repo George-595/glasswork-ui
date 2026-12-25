@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SERVER_MIGRATIONS } from '@apps/server/agents';
-import { createDbClient, migrate } from '@apps/server/db';
-import { ERROR_MIGRATIONS } from '@apps/server/errors';
-import { PLATFORM_MIGRATIONS } from '@apps/server/platform';
+import { SERVER_MIGRATIONS } from '@glassyard/server/agents';
+import { createDbClient, migrate } from '@glassyard/server/db';
+import { ERROR_MIGRATIONS } from '@glassyard/server/errors';
+import { PLATFORM_MIGRATIONS } from '@glassyard/server/platform';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATION_SETS, MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { databaseUrlFor, deployAction, describeTarget, runCli } from './migrate.ts';

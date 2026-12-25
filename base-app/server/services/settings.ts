@@ -1,4 +1,4 @@
-import type { DbClient, DbExecutor } from '@apps/server/db';
+import type { DbClient, DbExecutor } from '@glassyard/server/db';
 import {
   booleanParser,
   CORE_SETTINGS,
@@ -6,12 +6,12 @@ import {
   DEFAULT_MAINTENANCE_MESSAGE,
   type SettingDef as PackageSettingDef,
   SettingError,
-} from '@apps/server/settings';
+} from '@glassyard/server/settings';
 import type { SessionUser, SettingKey, SettingsValues } from '../../shared/api.ts';
 import { ServiceError } from './errors.ts';
 
 /* Server-side settings: the machinery (levels, parse, cache, transaction, audit, publish) lives in
-   `@apps/server/settings` (docs/SERVER-PLATFORM.md J6); this file keeps the template's registry, its
+   `@glassyard/server/settings` (docs/SERVER-PLATFORM.md J6); this file keeps the template's registry, its
    names and its signatures, and maps the package's SettingError to a ServiceError.
 
    A typed registry (key -> default, who may see it, how to validate it)

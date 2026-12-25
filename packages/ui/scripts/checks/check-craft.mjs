@@ -3,7 +3,7 @@
 // Adapted from the lint in Leonxlnx/taste-skill (MIT, © 2026 Leonxlnx);
 // only the rules that agree with the kit's own design are kept.
 //
-//   glasswork-check-craft [--strict] [root]
+//   glassyard-check-craft [--strict] [root]
 //
 // Looks at packages/*/src and the app's src (base-app/src, hub/src or src), tests excluded:
 //   transition-all  `transition: all` / `transition-all`: name the properties (transform, opacity)
@@ -21,7 +21,7 @@
 // Ships in the kit since 1.0.58 (George, 20 Dec 2026, after Warp's factory components): every app
 // runs this one copy through its bin, instead of mirroring the file into each repo and app.
 // Run from the repo or the app folder; the root defaults to the current folder. Per-repo
-// additions go in glasswork-checks.json beside package.json (see ./config.mjs).
+// additions go in glassyard-checks.json beside package.json (see ./config.mjs).
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';

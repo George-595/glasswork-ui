@@ -1,4 +1,4 @@
-import type { DbExecutor } from '@apps/server/db';
+import type { DbExecutor } from '@glassyard/server/db';
 
 /* SQL for the agent's saved chats: conversations and their messages. Content and the pending
    approval state are JSON text that the service writes and reads; nothing here looks inside.

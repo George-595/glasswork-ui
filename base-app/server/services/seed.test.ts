@@ -1,5 +1,5 @@
-import { verifyPassword } from '@apps/server/auth';
-import { createDbClient, migrate } from '@apps/server/db';
+import { verifyPassword } from '@glassyard/server/auth';
+import { createDbClient, migrate } from '@glassyard/server/db';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { seedIfEmpty } from './seed.ts';

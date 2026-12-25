@@ -11,7 +11,7 @@ import { playSound } from '../sound';
    (md) or 56px (lg). The arrow keys move the choice (and the focus) with wrap-around, as native
    radios do; with no choice (`value` null) Tab enters the first swatch. The line under the row
    says the name of the swatch hovered or focused, else the chosen one, else "Custom" (a colour
-   that matches none of them). The ten `swatch-N` roles of @apps/colors are the same in every skin and mode, so
+   that matches none of them). The ten `swatch-N` roles of @glassyard/colors are the same in every skin and mode, so
    "Red" is the same red everywhere. Each is ringed by `border-input`, which is 3:1 on the page and on a card.
    The kit knows nothing of what is being coloured. */
 export type SwatchRole =

@@ -1,9 +1,9 @@
-import { type AssistantSink, createAssistant } from '@apps/server/assistant';
-import type { DbClient } from '@apps/server/db';
-import type { ErrorStore } from '@apps/server/errors';
-import type { Principal, RequestGate } from '@apps/server/http';
-import type { LlmService } from '@apps/server/llm';
-import type { Tracer } from '@apps/server/trace';
+import { type AssistantSink, createAssistant } from '@glassyard/server/assistant';
+import type { DbClient } from '@glassyard/server/db';
+import type { ErrorStore } from '@glassyard/server/errors';
+import type { Principal, RequestGate } from '@glassyard/server/http';
+import type { LlmService } from '@glassyard/server/llm';
+import type { Tracer } from '@glassyard/server/trace';
 import type {
   AgentContext,
   AgentConversation,
@@ -18,7 +18,7 @@ import { ServiceError } from './errors.ts';
 
 /* The agent, as this app wires it. The loop itself (saving the message, calling the model with
    the person's tools, gating and running each call through `dispatch`, approvals for `confirm`
-   actions, a set number of model calls, saved chats, `toDisplay`) is `@apps/server/assistant`,
+   actions, a set number of model calls, saved chats, `toDisplay`) is `@glassyard/server/assistant`,
    shared by every app (docs/ASSISTANT-AND-FILES.md). What stays here is this app's part of it:
 
      - the store: `repositories/agent.ts` over the agent_* tables;

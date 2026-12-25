@@ -7,9 +7,9 @@
    revoke. One line per step with the HTTP status; the exit code is 0 only if every step matched.
    It never prints a token, a password or a code.
 
-     PROOF_PASSWORD='...' glasswork-mcp-proof --base http://127.0.0.1:3000 --email me@example.test \
+     PROOF_PASSWORD='...' glassyard-mcp-proof --base http://127.0.0.1:3000 --email me@example.test \
        --read list_notes --write rename_note --write-input '{"id":"n1","title":"Proof"}' \
-       [--client-id glasswork-mcp-proof] [--enable] [--cap admin] [--origin http://127.0.0.1:3000]
+       [--client-id glassyard-mcp-proof] [--enable] [--cap admin] [--origin http://127.0.0.1:3000]
 
    The app must run with the dev client switched on (`devClient`, refused in production) and
    with a test user; run it against a local server with test data, never against production.
@@ -18,9 +18,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
-export const DEFAULT_CLIENT_ID = 'glasswork-mcp-proof';
+export const DEFAULT_CLIENT_ID = 'glassyard-mcp-proof';
 
-export const USAGE = `glasswork-mcp-proof: prove the MCP sign-in and a granted write against a running app.
+export const USAGE = `glassyard-mcp-proof: prove the MCP sign-in and a granted write against a running app.
 
   --base <url>           the app's origin, e.g. http://127.0.0.1:3000 (required)
   --email <email>        a test user's email (required)

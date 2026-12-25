@@ -2,7 +2,7 @@
    is calm paper; `plan-ground` is the line round it (3:1 against the page, so a room with no
    walls still has an edge) and the shaded side of a wall in 3D, whose cut top is `plan-wall`.
    tests/plan-contrast.test.ts holds each pair that is drawn on top of another to 3:1. */
-import type { Role } from '@apps/colors';
+import type { Role } from '@glassyard/colors';
 
 export const PLAN_PAINT = {
   floor: 'sunken',

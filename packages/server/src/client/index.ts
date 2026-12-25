@@ -1,4 +1,4 @@
-/* @apps/server/client: what a page needs to call an action (docs/CONTRACT.md 2c). Browser-safe:
+/* @glassyard/server/client: what a page needs to call an action (docs/CONTRACT.md 2c). Browser-safe:
    this file imports nothing at all, so a bundler never pulls server code into the page. */
 
 export type ActionRoute = {

@@ -1,11 +1,11 @@
 /* ============================================================================
-   @apps/ui — the GLASS skin's material, without colour.   <html data-skin="glass">
+   @glassyard/ui — the GLASS skin's material, without colour.   <html data-skin="glass">
 
    The material follows Glass HQ's Liquid Glass "regular" material
    (https://github.com/Glass-HQ/liquid-glass, MIT, (c) 2026 Glass HQ — see
    ../../THIRD_PARTY_NOTICES.md): a 7.33px backdrop blur with a tone lift. Its COLOURS
    (the 0.65 / 0.72 fills, the rim, the backdrop wash, the scrim) are roles in
-   @apps/colors, retuned there for WCAG 2.2 AA against the worst point of the backdrop;
+   @glassyard/colors, retuned there for WCAG 2.2 AA against the worst point of the backdrop;
    this file only switches the filters on and lifts a card one elevation step.
 
    WHERE THE BLUR GOES. A backdrop filter is
@@ -26,7 +26,7 @@
 
    Fallbacks: prefers-reduced-transparency, forced-colors and browsers without
    backdrop-filter get no blur (the colour roles fall back to solid surfaces in
-   @apps/colors at the same time).
+   @glassyard/colors at the same time).
 ============================================================================ */
 
 :root[data-skin="glass"] {

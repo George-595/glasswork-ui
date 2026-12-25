@@ -1,9 +1,9 @@
 // check-oxlint-mirror — the general oxlint rules live in two files: apps/.oxlintrc.json
-// (for @apps/ui) and base-app/.oxlintrc.json (the app carries its own so it can be
+// (for @glassyard/ui) and base-app/.oxlintrc.json (the app carries its own so it can be
 // exported). Both mark the block MIRRORED; this fails when the copies differ.
 //
 // The colour, page and craft checkers used to be copied into base-app/scripts/ and compared here;
-// since kit 1.0.58 they ship once in @apps/ui (packages/ui/scripts/checks/) and every app runs them
+// since kit 1.0.58 they ship once in @glassyard/ui (packages/ui/scripts/checks/) and every app runs them
 // through its bins.
 //
 //   node scripts/check-oxlint-mirror.mjs

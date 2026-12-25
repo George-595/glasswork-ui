@@ -44,7 +44,7 @@
           {
             "patterns": [
               {
-                "group": ["@apps/ui"],
+                "group": ["@glassyard/ui"],
                 "message": "Import UI from ~/core/ui."
               },
               {
@@ -68,7 +68,7 @@
           {
             "patterns": [
               {
-                "group": ["@apps/ui"],
+                "group": ["@glassyard/ui"],
                 "message": "Pages import UI from ~/core/ui."
               },
               {
@@ -102,11 +102,11 @@
           {
             "patterns": [
               {
-                "group": ["@apps/ui", "~/core/ui", "~/core/ui/**"],
+                "group": ["@glassyard/ui", "~/core/ui", "~/core/ui/**"],
                 "message": "Only core/ui touches the UI kit."
               },
               {
-                "group": ["**/server/**", "!@apps/server/client", "pg", "mysql2", "node:*"],
+                "group": ["**/server/**", "!@glassyard/server/client", "pg", "mysql2", "node:*"],
                 "message": "The client never imports server code."
               },
               {
@@ -169,7 +169,7 @@
                   "**/fixtures/**",
                   "react",
                   "react-dom",
-                  "@apps/ui",
+                  "@glassyard/ui",
                   "node:*",
                   "pg",
                   "mysql2"
@@ -195,7 +195,7 @@
                   "**/server/**",
                   "react",
                   "react-dom",
-                  "@apps/ui",
+                  "@glassyard/ui",
                   "node:*",
                   "pg",
                   "mysql2"
@@ -235,7 +235,7 @@
                   "react",
                   "react-dom",
                   "react/*",
-                  "@apps/ui",
+                  "@glassyard/ui",
                   "~/**",
                   "**/src/**",
                   "!**/src/core/api/routes.gen.ts"
@@ -256,7 +256,7 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
+                "group": ["react", "react-dom", "react/*", "@glassyard/ui", "~/**", "**/src/**"],
                 "message": "The server never imports client code."
               },
               {
@@ -284,7 +284,7 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
+                "group": ["react", "react-dom", "react/*", "@glassyard/ui", "~/**", "**/src/**"],
                 "message": "The server never imports client code."
               },
               {
@@ -305,7 +305,7 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
+                "group": ["react", "react-dom", "react/*", "@glassyard/ui", "~/**", "**/src/**"],
                 "message": "The server never imports client code."
               },
               {
@@ -332,7 +332,7 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-dom", "react/*", "@apps/ui", "~/**", "**/src/**"],
+                "group": ["react", "react-dom", "react/*", "@glassyard/ui", "~/**", "**/src/**"],
                 "message": "The server never imports client code."
               },
               {

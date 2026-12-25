@@ -24,7 +24,7 @@ export interface AgentExemption extends RouteKey {
   kind?: ExemptionKind;
   /** kind `covered`: the actions an agent uses instead; each must exist and be offered. */
   coveredBy?: readonly string[];
-  /** kind `human-only`: who decided and when, e.g. "George, 21 Dec 2026". */
+  /** kind `human-only`: who decided and when, e.g. "Ada, 21 Dec 2026". */
   decision?: string;
 }
 

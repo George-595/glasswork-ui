@@ -7,7 +7,7 @@
    alert rows, and a leak scan. One line per step with the HTTP status; the exit code is 0 only if
    every step matched. It never prints the password, the session or any answer body.
 
-     PROOF_PASSWORD='...' glasswork-trace-proof --base http://127.0.0.1:3000 --email admin@example.test
+     PROOF_PASSWORD='...' glassyard-trace-proof --base http://127.0.0.1:3000 --email admin@example.test
        [--allow-remote-base]
 
    Run it against a local server with a fresh database and test data, never against production: it
@@ -15,7 +15,7 @@
    looks for it as text). Plain Node 24, no dependency. */
 import { pathToFileURL } from 'node:url';
 
-export const USAGE = `glasswork-trace-proof: prove error capture, grouping and alerts against a running app.
+export const USAGE = `glassyard-trace-proof: prove error capture, grouping and alerts against a running app.
 
   --base <url>           the app's origin, e.g. http://127.0.0.1:3000 (required)
   --email <email>        a test admin's email (required)

@@ -1,4 +1,4 @@
-import { createAnthropicClient, LlmError } from '@apps/server/llm';
+import { createAnthropicClient, LlmError } from '@glassyard/server/llm';
 import { describe, expect, it } from 'vitest';
 
 const KEY = 'sk-ant-api03-TESTKEY-do-not-leak';

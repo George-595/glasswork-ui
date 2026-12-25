@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check a change to the Glasswork kit or its base-app showcase by running the real app and using it as a person would (pages on a phone, the API with the dev login), from a fresh clone, cloud session or Mac, with test data only. Use before committing any behaviour change and before calling a job done; paste what you saw into the PR.
+description: Check a change to the Glassyard kit or its base-app showcase by running the real app and using it as a person would (pages on a phone, the API with the dev login), from a fresh clone, cloud session or Mac, with test data only. Use before committing any behaviour change and before calling a job done; paste what you saw into the PR.
 ---
 
 # Verify a change in the running app

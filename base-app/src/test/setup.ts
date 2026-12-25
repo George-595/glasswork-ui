@@ -1,6 +1,6 @@
 /* Vitest setup for the web project (jsdom). Fills the gaps jsdom leaves and
    resets global state before every test, so tests can't leak into each other. */
-import { preloadToaster } from '@apps/ui';
+import { preloadToaster } from '@glassyard/ui';
 import { afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { unmountAll } from './render';
 
@@ -77,7 +77,7 @@ beforeEach(() => {
   document.documentElement.removeAttribute('data-skin');
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');
-  // the look is also kept in a cookie (@apps/ui theme/themeCookie.ts): forget it between tests
+  // the look is also kept in a cookie (@glassyard/ui theme/themeCookie.ts): forget it between tests
   for (const cookie of document.cookie.split(';')) {
     const name = cookie.split('=')[0]?.trim();
     // biome-ignore lint/suspicious/noDocumentCookie: jsdom has no Cookie Store API; this clears what themeCookie.ts wrote

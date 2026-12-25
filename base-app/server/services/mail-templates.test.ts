@@ -12,7 +12,7 @@ const INVITE = {
 };
 
 describe('colours', () => {
-  it('come from the enterprise-light roles in @apps/colors, as literal values for email clients', () => {
+  it('come from the enterprise-light roles in @glassyard/colors, as literal values for email clients', () => {
     const p = emailPalette();
     for (const value of Object.values(p)) expect(value).toMatch(/^#[0-9a-f]{6}$/i);
     const html = renderEmail('invite', INVITE, CTX).html;

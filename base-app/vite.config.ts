@@ -8,7 +8,7 @@ import { precompressDir } from './scripts/precompress.ts';
    page is server-rendered in development exactly as in production and /api is the same origin.
    This file also serves `npm run dev:web` (Vite alone, a client-only app) and `vite preview`, where
    /api is proxied to the Node API server. Only VITE_* variables reach the client bundle.
-   Tailwind v4 compiles @apps/ui/styles.css. */
+   Tailwind v4 compiles @glassyard/ui/styles.css. */
 const apiPort = process.env.API_PORT || '8787';
 const webPort = Number(process.env.WEB_PORT || '5173');
 /* No timeouts on the proxy (0 = none): /api/events is a server-sent event stream that stays open
@@ -116,5 +116,5 @@ export default defineConfig({
      dependencies, not the packages' source. The manifest (dist/client/.vite/manifest.json) is the
      first-load graph that check:budget reads. */
   build: { target: 'es2023', sourcemap: false, outDir: 'dist/client', manifest: true },
-  ssr: { noExternal: [/^@apps\//] },
+  ssr: { noExternal: [/^@glassyard\//] },
 });

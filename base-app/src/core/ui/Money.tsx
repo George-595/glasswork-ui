@@ -1,4 +1,4 @@
-import { Num } from '@apps/ui';
+import { Num } from '@glassyard/ui';
 import { formatMoney } from '~/core/utils';
 
 /* Money — an amount in minor units (pence), tabular figures. With `tone`, the

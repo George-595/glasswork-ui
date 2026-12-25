@@ -1,4 +1,4 @@
-/* Vitest setup for @apps/ui. jsdom reports the machine's core count and the kit reads it as a
+/* Vitest setup for @glassyard/ui. jsdom reports the machine's core count and the kit reads it as a
    low-power signal (6 or fewer, effects/lowPower.ts), so pin it: a test must not behave
    differently on a small CI box. Node-environment tests have no navigator and need nothing. */
 import { beforeAll, beforeEach } from 'vitest';

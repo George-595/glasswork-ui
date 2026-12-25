@@ -1,4 +1,4 @@
-import { KpiRow } from '@apps/ui';
+import { KpiRow } from '@glassyard/ui';
 import { api, apiPaths, fromServer, type Kpi, type KpisResponse, useApiQuery } from '~/core/api';
 import { formatMoney, formatNumber, formatPercent } from '~/core/utils';
 

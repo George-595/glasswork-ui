@@ -3,8 +3,8 @@
 The app's own layer, below the pages. `utils/` (pure helpers), `config/` (client settings),
 `router/` (path routing and `Link`) and `api/` (the typed HTTP client) are plain code with no
 app knowledge. `realtime/` is the server-sent event stream and `notifications/` the unread count and
-notification actions built on it (their READMEs say what each may import). `ui/` is the app's composition over `@apps/ui` (`Page`, `Money`, the theme
-hook re-export), and it is the only place that imports `@apps/ui`.
+notification actions built on it (their READMEs say what each may import). `ui/` is the app's composition over `@glassyard/ui` (`Page`, `Money`, the theme
+hook re-export), and it is the only place that imports `@glassyard/ui`.
 
 `agent/` is the assistant on the client: `useAgentChat` (one chat with POST /api/agent/stream: saved
 chats, the streaming reply, approvals, Stop, pinning to Views), `AgentThread` / `AgentNotice` (the
@@ -20,7 +20,7 @@ it), `router/location.tsx` carries the request's address, and `hooks/useHydrated
 Dependency direction, one way only:
 - `utils`, `config`, `router`, `hooks` import nothing app-level.
 - `api` imports `config` and `shared/api` (types only).
-- `ui` imports `@apps/ui`, `utils` and `router`.
+- `ui` imports `@glassyard/ui`, `utils` and `router`.
 - `agent` imports `api` and `ui`.
 - Pages import from `core/*` and `data/fake`; `app/` wires them together.
 

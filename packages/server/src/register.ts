@@ -2,7 +2,7 @@
    server compiles (the "register" pattern: TanStack Router's `Register`, Fastify's type
    providers). Nothing here exists at run time.
 
-     declare module '@apps/server/register' {
+     declare module '@glassyard/server/register' {
        interface Register {
          role: Role;                              // shared/api.ts's role union
          authLevel: 'public' | 'user' | 'admin';  // the levels a route can ask for

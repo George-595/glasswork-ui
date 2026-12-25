@@ -1,9 +1,19 @@
 {
-  "name": "@apps/server",
+  "name": "@glassyard/server",
   "private": true,
-  "version": "1.0.77",
+  "version": "1.1.0",
   "type": "module",
-  "description": "The shared server core of every app built on the base app: HTTP (router, envelope, security headers, shield, SSE, static, SSR), databases (sqlite, Postgres, MySQL, namespaced migrations), log, mail, storage, ids, schema.",
+  "description": "Glassyard server: typed actions that are your REST API, OpenAPI document and MCP tools at once, with sign-in, jobs, realtime, mail and SQLite, Postgres or MySQL.",
+  "keywords": [
+    "server",
+    "mcp",
+    "model-context-protocol",
+    "openapi",
+    "typescript",
+    "agents",
+    "oauth"
+  ],
+  "license": "MIT",
   "exports": {
     "./http": "./src/http/index.ts",
     "./actions": "./src/actions/index.ts",
@@ -34,8 +44,8 @@
     "./register": "./src/register.ts"
   },
   "bin": {
-    "glasswork-mcp-proof": "./scripts/mcp-oauth-proof.mjs",
-    "glasswork-trace-proof": "./scripts/trace-proof.mjs"
+    "glassyard-mcp-proof": "./scripts/mcp-oauth-proof.mjs",
+    "glassyard-trace-proof": "./scripts/trace-proof.mjs"
   },
   "sideEffects": false,
   "scripts": {

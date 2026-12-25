@@ -1,6 +1,6 @@
-import type { DbClient, DbExecutor } from '@apps/server/db';
-import { afterCommit } from '@apps/server/db';
-import { newId } from '@apps/server/ids';
+import type { DbClient, DbExecutor } from '@glassyard/server/db';
+import { afterCommit } from '@glassyard/server/db';
+import { newId } from '@glassyard/server/ids';
 import {
   TRANSACTION_CATEGORIES,
   TRANSACTION_SORT_KEYS,

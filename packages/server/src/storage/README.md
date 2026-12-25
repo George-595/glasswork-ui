@@ -1,4 +1,4 @@
-# @apps/server/storage
+# @glassyard/server/storage
 
 Where uploaded bytes live. The `files` table (see `db/SCHEMA.md`) says who owns a file and what it
 is; this folder says where the bytes are.

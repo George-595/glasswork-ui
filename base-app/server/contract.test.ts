@@ -16,8 +16,8 @@ import {
   describeChanges,
   type OpenApiDocument,
   serializeOpenApi,
-} from '@apps/server/contract';
-import { type Schema, validate } from '@apps/server/schema';
+} from '@glassyard/server/contract';
+import { type Schema, validate } from '@glassyard/server/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseSse } from '../lib/sse.ts';
 import { ACTION_ROUTES } from '../src/core/api/routes.gen.ts';

@@ -1,5 +1,5 @@
-import type { ErrorStore } from '@apps/server/errors';
-import { dateTime } from '@apps/server/schema';
+import type { ErrorStore } from '@glassyard/server/errors';
+import { dateTime } from '@glassyard/server/schema';
 import { ServiceError } from '../errors.ts';
 import { type Action, defineAction } from './define.ts';
 

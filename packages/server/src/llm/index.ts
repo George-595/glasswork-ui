@@ -1,4 +1,4 @@
-/* @apps/server/llm: raw-fetch clients for the Anthropic Messages API and Gemini generateContent,
+/* @glassyard/server/llm: raw-fetch clients for the Anthropic Messages API and Gemini generateContent,
    the client factory and the text-completion service. No SDKs. Keys are the app's: they come in as
    options, are never logged or stored here, and are redacted from provider error text. */
 import type { Tracer } from '../trace/types.ts';

@@ -1,4 +1,4 @@
-import type { RequestContext, Route } from '@apps/server/http';
+import type { RequestContext, Route } from '@glassyard/server/http';
 import {
   clientAddress,
   defineRoute,
@@ -7,7 +7,7 @@ import {
   readJsonBody,
   sendJson,
   serializeCookie,
-} from '@apps/server/http';
+} from '@glassyard/server/http';
 import type {
   DevSignInHint,
   LoginResponse,

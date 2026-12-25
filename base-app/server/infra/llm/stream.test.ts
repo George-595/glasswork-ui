@@ -3,7 +3,7 @@ import {
   createGeminiClient,
   LlmError,
   type LlmStreamEvent,
-} from '@apps/server/llm';
+} from '@glassyard/server/llm';
 import { describe, expect, it } from 'vitest';
 
 const KEY = 'sk-ant-api03-TESTKEY-do-not-leak';

@@ -1,18 +1,18 @@
-import type { DbClient } from '@apps/server/db';
+import type { DbClient } from '@glassyard/server/db';
 import {
   createErrorStore,
   type ErrorAlert,
   type ErrorStore,
   errorDelivery,
   type QuietHours,
-} from '@apps/server/errors';
-import type { JobsService } from '@apps/server/jobs';
-import { type Logger, silentLogger } from '@apps/server/log';
-import { createTracer, logSink, recentTraces, type Tracer } from '@apps/server/trace';
+} from '@glassyard/server/errors';
+import type { JobsService } from '@glassyard/server/jobs';
+import { type Logger, silentLogger } from '@glassyard/server/log';
+import { createTracer, logSink, recentTraces, type Tracer } from '@glassyard/server/trace';
 import type { NotificationsService } from './notifications.ts';
 import type { SettingsService } from './settings.ts';
 
-/* Tracing and error alerts, wired for this app (docs: @apps/server/errors and @apps/server/trace).
+/* Tracing and error alerts, wired for this app (docs: @glassyard/server/errors and @glassyard/server/trace).
 
    Nothing here exists unless `createServices` is given `observe`: a test, or any caller that does
    not pass it, gets the app exactly as it was (no span, no capture, no extra table read).

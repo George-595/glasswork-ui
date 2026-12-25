@@ -1,7 +1,7 @@
-import { type ThemePrefs, ThemeSeedContext, useTheme } from '@apps/ui';
+import { type ThemePrefs, ThemeSeedContext, useTheme } from '@glassyard/ui';
 import { createContext, type ReactNode, useContext } from 'react';
 
-/* One theme state for the whole app. @apps/ui's useTheme() is a plain hook:
+/* One theme state for the whole app. @glassyard/ui's useTheme() is a plain hook:
    two components calling it would hold two copies that drift apart (the
    topbar toggle and the Settings page, say). ThemeProvider calls it once and
    shares it; everything in the app reads it with useAppTheme().

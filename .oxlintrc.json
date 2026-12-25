@@ -44,8 +44,8 @@
           {
             "patterns": [
               {
-                "group": ["@apps/base-app", "**/base-app/**", "~/**"],
-                "message": "@apps/ui never imports app code."
+                "group": ["@glassyard/base-app", "**/base-app/**", "~/**"],
+                "message": "@glassyard/ui never imports app code."
               }
             ]
           }
@@ -60,12 +60,18 @@
           {
             "patterns": [
               {
-                "group": ["@apps/base-app", "**/base-app/**", "~/**", "../../**", "**/shared/**"],
-                "message": "@apps/server never imports app code: what it needs from the app is a type parameter, the Register interface or an option (docs/SERVER-PACKAGE.md, rule 1)."
+                "group": [
+                  "@glassyard/base-app",
+                  "**/base-app/**",
+                  "~/**",
+                  "../../**",
+                  "**/shared/**"
+                ],
+                "message": "@glassyard/server never imports app code: what it needs from the app is a type parameter, the Register interface or an option (docs/SERVER-PACKAGE.md, rule 1)."
               },
               {
-                "group": ["react", "react-dom", "@apps/ui", "@apps/colors"],
-                "message": "@apps/server is server code: no UI."
+                "group": ["react", "react-dom", "@glassyard/ui", "@glassyard/colors"],
+                "message": "@glassyard/server is server code: no UI."
               }
             ]
           }

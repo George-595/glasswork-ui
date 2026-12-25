@@ -1,4 +1,4 @@
-// glasswork-checks.json: where it is found and how its entries match (review of kit 1.0.58).
+// glassyard-checks.json: where it is found and how its entries match (review of kit 1.0.58).
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +29,7 @@ test('no file: nothing added', () => {
 test('an allow entry matches from the repo root and from the app folder', () => {
   const root = repo({
     'package.json': '{"workspaces":["hub"]}',
-    'glasswork-checks.json': cfg,
+    'glassyard-checks.json': cfg,
     'hub/package.json': '{}',
   });
   const [atRoot] = readConfig(root).colours.allow;
@@ -41,20 +41,20 @@ test('an allow entry matches from the repo root and from the app folder', () => 
 });
 
 test('a parent that is not a workspace root is never read', () => {
-  const root = repo({ 'glasswork-checks.json': cfg, 'app/package.json': '{}' });
+  const root = repo({ 'glassyard-checks.json': cfg, 'app/package.json': '{}' });
   assert.deepEqual(readConfig(join(root, 'app')).colours.allow, []);
 });
 
 test('a bad file names itself', () => {
   assert.throws(
-    () => readConfig(repo({ 'glasswork-checks.json': '{' })),
-    /glasswork-checks\.json: not valid JSON/,
+    () => readConfig(repo({ 'glassyard-checks.json': '{' })),
+    /glassyard-checks\.json: not valid JSON/,
   );
   const bad = JSON.stringify({ colours: { allow: [{ path: '(', why: 'x' }] } });
-  assert.throws(() => readConfig(repo({ 'glasswork-checks.json': bad })), /not a valid regex/);
+  assert.throws(() => readConfig(repo({ 'glassyard-checks.json': bad })), /not a valid regex/);
   const noWhy = JSON.stringify({ colours: { allow: [{ path: 'x' }] } });
   assert.throws(
-    () => readConfig(repo({ 'glasswork-checks.json': noWhy })),
+    () => readConfig(repo({ 'glassyard-checks.json': noWhy })),
     /needs a path and a why/,
   );
 });

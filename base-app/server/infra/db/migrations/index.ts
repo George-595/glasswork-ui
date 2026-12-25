@@ -1,12 +1,12 @@
-import { SERVER_MIGRATIONS } from '@apps/server/agents';
-import type { Migration, MigrationSet } from '@apps/server/db';
-import { ERROR_MIGRATIONS } from '@apps/server/errors';
-import { BASELINE_PROVIDED_BY, PLATFORM_MIGRATIONS } from '@apps/server/platform';
+import { SERVER_MIGRATIONS } from '@glassyard/server/agents';
+import type { Migration, MigrationSet } from '@glassyard/server/db';
+import { ERROR_MIGRATIONS } from '@glassyard/server/errors';
+import { BASELINE_PROVIDED_BY, PLATFORM_MIGRATIONS } from '@glassyard/server/platform';
 import { migration001 } from './001_baseline.ts';
 import { migration002 } from './002_agent.ts';
 import { migration003 } from './003_view_as.ts';
 
-export type { Migration } from '@apps/server/db';
+export type { Migration } from '@glassyard/server/db';
 
 /* Every migration, in order. Adding one: a new NNN_name.ts file and one line here. */
 export const MIGRATIONS: readonly Migration[] = [migration001, migration002, migration003];

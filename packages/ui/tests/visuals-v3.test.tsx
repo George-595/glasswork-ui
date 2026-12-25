@@ -10,7 +10,7 @@
    plus axe over the shell, nav, toggle and charts in the four skin x mode passes. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { cssVar, EFFECTS, ROLES, THEMES } from '@apps/colors';
+import { cssVar, EFFECTS, ROLES, THEMES } from '@glassyard/colors';
 import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

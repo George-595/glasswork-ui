@@ -3,7 +3,7 @@
    only draws circles, so this is a small custom mark (createMark) that draws
    the same shapes the legend shows. It is decorative: it adds no focus
    targets, the line under it owns the interaction points. */
-import { cssVar } from '@apps/colors';
+import { cssVar } from '@glassyard/colors';
 import { createMark, type SceneNode } from '@tanstack/charts';
 
 export const MARKER_SIZE = 3.5;

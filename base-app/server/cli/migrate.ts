@@ -7,7 +7,7 @@ import {
   redactUrl,
   SchemaBehindError,
   verifySchema,
-} from '@apps/server/db';
+} from '@glassyard/server/db';
 import { EnvError, readServerEnv } from '../config/env.ts';
 import { MIGRATION_SETS } from '../infra/db/migrations/index.ts';
 import { seedIfEmpty } from '../services/index.ts';

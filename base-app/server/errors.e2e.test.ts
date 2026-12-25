@@ -3,7 +3,7 @@
    becomes one error group, one admin notification and one stored trace; and a test email, password
    and session cookie reach none of it. */
 import type { AddressInfo } from 'node:net';
-import { defineJob } from '@apps/server/jobs';
+import { defineJob } from '@glassyard/server/jobs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type App, createApp } from './app.ts';
 import { readServerEnv } from './config/env.ts';

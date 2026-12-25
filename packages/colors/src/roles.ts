@@ -303,7 +303,7 @@ const scene = (canvas: string, hues: readonly [string, string, string], mode: 'd
   } satisfies Partial<Record<Role, string>>;
 };
 
-/* Sea glass (the SeaGlass material, @apps/ui): the same in both skins, one set per mode.
+/* Sea glass (the SeaGlass material, @glassyard/ui): the same in both skins, one set per mode.
    - seaglass-paper: the paper the pebbles lie on (the shader lights and shades it).
    - seaglass-sun / seaglass-sky: the colour of the direct light and of the ambient light. The
      shader scales them (they are light colours, never painted as a fill); dark mode is a cool
@@ -328,7 +328,7 @@ const seaglass = (mode: 'light' | 'dark') => {
   } satisfies Partial<Record<Role, string>>;
 };
 
-/* Swatches (SwatchPicker, @apps/ui): ten named hues, red to pink, one value per hue in every
+/* Swatches (SwatchPicker, @glassyard/ui): ten named hues, red to pink, one value per hue in every
    skin and mode, so "Red" is the same colour whatever the theme. They read as their names, so a fill
    cannot be 3:1 on both pages; each is edged by the `border-input` ring (3:1, gated). */
 const qr = { 'qr-ink': g[950], 'qr-ground': white } as const;

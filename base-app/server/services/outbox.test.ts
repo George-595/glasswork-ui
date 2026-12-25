@@ -1,6 +1,6 @@
-import type { DbClient } from '@apps/server/db';
-import { createDbClient, migrate } from '@apps/server/db';
-import { MailError, type MailMessage, type MailTransport } from '@apps/server/mail';
+import type { DbClient } from '@glassyard/server/db';
+import { createDbClient, migrate } from '@glassyard/server/db';
+import { MailError, type MailMessage, type MailTransport } from '@glassyard/server/mail';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';

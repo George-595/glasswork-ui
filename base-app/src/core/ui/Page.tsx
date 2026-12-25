@@ -1,4 +1,4 @@
-import { PageLayout, type PageLayoutProps } from '@apps/ui';
+import { PageLayout, type PageLayoutProps } from '@glassyard/ui';
 import { useEffect } from 'react';
 import { config } from '~/core/config';
 import { useUnreadCount } from '~/core/hooks/unread-store';

@@ -1,6 +1,6 @@
-// Types for glasswork-check-modules: the manifest of one module and the repo-level config.
-// Import them with `import type { ModuleManifest, ModulesConfig } from '@apps/ui/checks/types'`.
-// The JSON schema (`@apps/ui/checks/module-manifest.schema.json`) says the same for manifests.
+// Types for glassyard-check-modules: the manifest of one module and the repo-level config.
+// Import them with `import type { ModuleManifest, ModulesConfig } from '@glassyard/ui/checks/types'`.
+// The JSON schema (`@glassyard/ui/checks/module-manifest.schema.json`) says the same for manifests.
 
 /** One module's manifest, `module.json` in the module's folder. Paths are relative to the repository root
     unless said otherwise. */
@@ -56,7 +56,7 @@ export interface ModuleManifest {
   lib?: string[];
 }
 
-/** The repo-level config, read with `glasswork-check-modules --config <file>`. Paths are relative to `root`,
+/** The repo-level config, read with `glassyard-check-modules --config <file>`. Paths are relative to `root`,
     except `baseline` and `map`, which are relative to the repository root. */
 export interface ModulesConfig {
   $schema?: string;

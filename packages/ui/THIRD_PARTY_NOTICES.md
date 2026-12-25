@@ -1,6 +1,6 @@
 # Third-party notices
 
-@apps/ui ships code ported from the upstream works below, each under its own licence.
+@glassyard/ui ships code ported from the upstream works below, each under its own licence.
 
 ## Liquid Glass — the glass skin's material
 
@@ -137,7 +137,7 @@ keyboard model; none of the markup or styling is pasted) from three MIT projects
 | `src/ai/ApprovalCard.tsx` | tool-ui `approval-card` (MIT, Copyright (c) 2025 AgentbaseAI Inc.): the ask / receipt pair |
 | `src/ai/Composer.tsx` | BoardUI `components/application/agent-chat/agent-composer` (MIT, Mertcan Dundar Esmergul): Enter sends, a stop button while busy |
 
-Changes from upstream: every colour is a role from `@apps/colors`; no react-aria-components,
+Changes from upstream: every colour is a role from `@glassyard/colors`; no react-aria-components,
 no motion library and no icon package (no headless-UI library, our `Button`, `Icon` and `cva`/`cn`); the
 composer is a growing `<textarea>` (Shift+Enter for a new line) rather than a one-line input;
 Escape does not deny an approval; the thread is a `log` live region.
@@ -229,7 +229,7 @@ releases the GPU; pieces are React components (`SeaGlass`, `SeaGlassStage`).
 
 Source: https://github.com/Leonxlnx/earshot, commit `925ebe5`, Copyright (c) 2026 Leon Lin, MIT.
 
-The eleven WAVs are rendered from earshot's sound bank, which stores each sound as code
+The thirteen WAVs are rendered from earshot's sound bank, which stores each sound as code
 (physical synthesis parameters, not recordings), by `scripts/render-sounds.py`, an offline step
 that is not part of the build. `tick` is earshot's `fit/tick/domino`, a sound fitted as code
 from a CC0 recording. The kit ships only the rendered files; nothing at build or run time
@@ -238,6 +238,35 @@ depends on earshot.
 > MIT License
 >
 > Copyright (c) 2026 Leon Lin
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## shadcn/ui — the shape of the basic parts
+
+Source: https://github.com/shadcn-ui/ui, Copyright (c) 2023 shadcn, MIT.
+
+`table`, `checkbox`, `dialog`, `input`, `native-select`, `separator`, `skeleton` and `SectionNav` follow
+shadcn/ui's part names and markup, drawn on the kit's own tokens. No shadcn package is installed.
+
+> MIT License
+>
+> Copyright (c) 2023 shadcn
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

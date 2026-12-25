@@ -1,4 +1,4 @@
-import { dateTime } from '@apps/server/schema';
+import { dateTime } from '@glassyard/server/schema';
 import type { Role } from '../../../shared/api.ts';
 import type { AgentAccess } from '../agent-access.ts';
 import { AGENT_ROLE_CAP, AGENT_ROLES } from '../agent-access.ts';

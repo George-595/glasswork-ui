@@ -14,7 +14,7 @@ import {
   LineChart,
   Stack,
   Text,
-} from '@apps/ui';
+} from '@glassyard/ui';
 import type { AgentVisual, ValueFormat } from '~/core/api';
 import { Link } from '~/core/router';
 import { formatDate } from '~/core/utils';

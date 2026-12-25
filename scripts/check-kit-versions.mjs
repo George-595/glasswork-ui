@@ -3,7 +3,7 @@
 //
 // The packages ship as one release, so these must all name the same version:
 //   packages/ui, packages/colors and packages/server "version", packages/ui's dependency on
-//   @apps/colors, base-app's pins on all three, and the same lines in package-lock.json.
+//   @glassyard/colors, base-app's pins on all three, and the same lines in package-lock.json.
 // Found by the agent-text ablation (6 Dec 2026): 6 of 18 agent-made releases left one of these
 // behind (the ui -> colors dependency, or base-app pins without the lockfile), and nothing caught it.
 //
@@ -25,20 +25,26 @@ export function versionLines(root) {
     ['packages/colors version', colors.version],
     ['packages/ui version', ui.version],
     ['packages/server version', server.version],
-    ['packages/ui -> @apps/colors', ui.dependencies?.['@apps/colors']],
-    ['base-app -> @apps/ui', app.dependencies?.['@apps/ui']],
-    ['base-app -> @apps/colors', app.dependencies?.['@apps/colors']],
-    ['base-app -> @apps/server', app.dependencies?.['@apps/server']],
+    ['packages/ui -> @glassyard/colors', ui.dependencies?.['@glassyard/colors']],
+    ['base-app -> @glassyard/ui', app.dependencies?.['@glassyard/ui']],
+    ['base-app -> @glassyard/colors', app.dependencies?.['@glassyard/colors']],
+    ['base-app -> @glassyard/server', app.dependencies?.['@glassyard/server']],
     ['package-lock packages/colors', lock['packages/colors']?.version],
     ['package-lock packages/ui', lock['packages/ui']?.version],
     ['package-lock packages/server', lock['packages/server']?.version],
     [
-      'package-lock packages/ui -> @apps/colors',
-      lock['packages/ui']?.dependencies?.['@apps/colors'],
+      'package-lock packages/ui -> @glassyard/colors',
+      lock['packages/ui']?.dependencies?.['@glassyard/colors'],
     ],
-    ['package-lock base-app -> @apps/ui', lock['base-app']?.dependencies?.['@apps/ui']],
-    ['package-lock base-app -> @apps/colors', lock['base-app']?.dependencies?.['@apps/colors']],
-    ['package-lock base-app -> @apps/server', lock['base-app']?.dependencies?.['@apps/server']],
+    ['package-lock base-app -> @glassyard/ui', lock['base-app']?.dependencies?.['@glassyard/ui']],
+    [
+      'package-lock base-app -> @glassyard/colors',
+      lock['base-app']?.dependencies?.['@glassyard/colors'],
+    ],
+    [
+      'package-lock base-app -> @glassyard/server',
+      lock['base-app']?.dependencies?.['@glassyard/server'],
+    ],
   ];
 }
 

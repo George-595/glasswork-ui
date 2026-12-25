@@ -1,9 +1,17 @@
 {
-  "name": "@apps/colors",
+  "name": "@glassyard/colors",
   "private": true,
-  "version": "1.0.77",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Every colour in apps/: one palette, semantic roles for enterprise and glass in light and dark, generated CSS + Tailwind theme, and a contrast gate on the role table.",
+  "description": "Glassyard colours: semantic roles for two skins in light and dark, checked for contrast, as CSS variables, a Tailwind theme and TypeScript.",
+  "keywords": [
+    "design-tokens",
+    "colors",
+    "tailwindcss",
+    "accessibility",
+    "dark-mode"
+  ],
+  "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
     "./colors.css": "./css/colors.css",

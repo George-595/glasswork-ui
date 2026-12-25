@@ -2,7 +2,7 @@
 
 The app's one door to the UI kit.
 
-- `index.ts` re-exports all of `@apps/ui`, plus the app's own composition components:
+- `index.ts` re-exports all of `@glassyard/ui`, plus the app's own composition components:
   `Page` (the single `<h1>` and document title), `Money`, `ApiStatusBadge`, `LinkedText` (text whose http(s) addresses are links).
   `Page` (the single `<h1>` and document title), `AuthScreen` (the kit's `AuthLayout` with the app's
   brand, the glass backdrop and the document title: the shell of every signed-out page), `NewPasswordField` (a password input with the strength meter,
@@ -13,7 +13,7 @@ The app's one door to the UI kit.
   `<h1>`, the spaced body) plus `document.title` = "<title> · <app name>". It owns no CSS. `Money` is the
   kit's `Num` (mono, `up`/`down` tone) around `formatMoney`.
 - `KpiSection` is the row of key figures (`GET /api/metrics/kpis` over `days`), on Home and Graphs.
-- **Only this folder may import `@apps/ui`.** Pages and `app/` import UI from `~/core/ui`.
-- May import: `@apps/ui`, `~/core/utils`, `~/core/config`, `~/core/api`.
+- **Only this folder may import `@glassyard/ui`.** Pages and `app/` import UI from `~/core/ui`.
+- May import: `@glassyard/ui`, `~/core/utils`, `~/core/config`, `~/core/api`.
 - Never imports: `pages/`, `app/`, `data/`, `server/`.
 - A component every app would want belongs in `apps/packages/ui`, not here.

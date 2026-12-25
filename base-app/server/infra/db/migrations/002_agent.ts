@@ -1,5 +1,5 @@
-import type { DbDriver, Migration } from '@apps/server/db';
-import { dialectFor } from '@apps/server/db';
+import type { DbDriver, Migration } from '@glassyard/server/db';
+import { dialectFor } from '@glassyard/server/db';
 
 /* The agent's tables (services/agent.ts): saved chats and saved views.
 
