@@ -46,9 +46,14 @@ describe('useDebouncedValue', () => {
 
   it('clears its timer on unmount', async () => {
     const r = await render(<Probe value="a" />);
+    // follow the hook's own timers: on a busy machine React can have one of its own waiting too
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
     await r.rerender(<Probe value="b" />);
+    const mine = set.mock.results.filter((_, i) => set.mock.calls[i]?.[1] === 300);
+    expect(mine).toHaveLength(1);
     await r.unmount();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(clear).toHaveBeenCalledWith(mine[0]?.value);
   });
 });
 
