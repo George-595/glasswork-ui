@@ -128,7 +128,7 @@ export const DEMO_AI_MESSAGE = "AI features aren't enabled on this demo site.";
 export const DEMO_LOGIN = {
   id: 'usr_demo',
   email: 'demo@example.com',
-  password: 'glassyard-demo',
+  password: 'glasswork-demo',
 } as const;
 
 const DEFAULT_HOST = '127.0.0.1';

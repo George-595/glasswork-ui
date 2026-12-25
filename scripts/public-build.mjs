@@ -183,9 +183,21 @@ export function undeclared(text, manifest) {
   return [...found];
 }
 
+/** What a type file may name: an optional package is not there for most people, and a type that
+    needs it breaks their type check. */
+export function typesManifest(manifest) {
+  const optional = manifest.peerDependenciesMeta ?? {};
+  const needed = Object.entries(manifest.peerDependencies ?? {}).filter(
+    ([name]) => !optional[name]?.optional,
+  );
+  return { ...manifest, peerDependencies: Object.fromEntries(needed) };
+}
+
 function checkImports(dir, manifest) {
-  for (const rel of files(join(dir, 'dist')).filter((f) => f.endsWith('.js'))) {
-    const lost = undeclared(readFileSync(join(dir, 'dist', rel), 'utf8'), manifest);
+  for (const rel of files(join(dir, 'dist')).filter((f) => /\.(js|d\.ts)$/.test(f))) {
+    const allowed = rel.endsWith('.d.ts') ? typesManifest(manifest) : manifest;
+    const code = readFileSync(join(dir, 'dist', rel), 'utf8').replace(/^\s*\/\*[\s\S]*?\*\//gm, '');
+    const lost = undeclared(code, allowed);
     if (lost.length)
       throw new Error(
         `${manifest.name}/dist/${rel} imports ${lost.join(', ')}, not in package.json`,

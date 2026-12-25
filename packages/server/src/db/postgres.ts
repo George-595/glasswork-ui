@@ -1,4 +1,4 @@
-import type { Pool, PoolClient, PoolConfig } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { DbQueryError } from './errors.ts';
 import { toPostgresPlaceholders } from './placeholders.ts';
 import { createTxGuard } from './transaction-signal.ts';
@@ -88,7 +88,7 @@ export interface PostgresOptions {
 export function postgresPoolConfig(
   url: string,
   options: PostgresOptions = {},
-): Pick<PoolConfig, 'connectionString' | 'max'> & Record<keyof typeof POSTGRES_TIMEOUTS, number> {
+): { connectionString: string; max: number } & Record<keyof typeof POSTGRES_TIMEOUTS, number> {
   const limit = options.statementTimeoutMs;
   return {
     connectionString: url,

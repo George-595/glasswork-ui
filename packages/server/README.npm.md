@@ -11,8 +11,8 @@ npm install @glassyard/server
 # or: pnpm add @glassyard/server
 ```
 
-Node 24 or later, with `@types/node` if you use TypeScript. For Postgres or MySQL, install `pg` or `mysql2`
-beside it.
+Node 24 or later, with `@types/node` if you use TypeScript. For Postgres, install `pg` (and `@types/pg`)
+beside it; for MySQL, `mysql2`.
 
 ## A server with one action
 

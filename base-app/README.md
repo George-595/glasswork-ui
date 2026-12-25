@@ -290,7 +290,7 @@ It reads these from `base-app/.env` or the shell:
 - `APP_BASE_URL`: required. The public origin (`https://app.example.com`, no path) that the links in
   invitation and password-reset emails point at. Development defaults to `http://localhost:$WEB_PORT`.
 - `DEMO_MODE=true` makes a public, read-only demo: the demo data is seeded even in production and
-  a shared login (`demo@example.com` / `glassyard-demo`, shown on the sign-in page) can look at
+  a shared login (`demo@example.com` / `glasswork-demo`, shown on the sign-in page) can look at
   every page and change nothing (`server/routes/demo.ts`). Pair it with a throwaway database.
 - `DEFAULT_SKIN` (`enterprise` or `glass`, default `enterprise`): the skin a first visit gets. The
   server draws the page with it and sets the theme cookie, so later visits keep the visitor's choice.

@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { finish, leaks, publicManifest, resolveSpecifier, undeclared } from './public-build.mjs';
+import {
+  finish,
+  leaks,
+  publicManifest,
+  resolveSpecifier,
+  typesManifest,
+  undeclared,
+} from './public-build.mjs';
 import { snippet } from './public-check.mjs';
 
 const has =
@@ -49,6 +56,13 @@ test('a package the code imports but the manifest does not name is found', () =>
     undeclared(code, { name: '@glassyard/ui', dependencies: { 'left-pad': '1' } }),
     [],
   );
+});
+
+test('a type file may not need a package most people have not installed', () => {
+  const server = publicManifest(manifest('server'), 'server');
+  const types = "import type { PoolConfig } from 'pg';";
+  assert.deepEqual(undeclared(types, server), []);
+  assert.deepEqual(undeclared(types, typesManifest(server)), ['pg']);
 });
 
 test('private names and links that only work in this repo are caught', () => {

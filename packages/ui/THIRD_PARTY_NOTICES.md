@@ -65,7 +65,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ## shaders and typegpu — the WebGPU backdrops in `src/effects/shaders/`
 
 `ShaderBackdrop` and `ShaderAccent` render effects from the `shaders` npm package
-(https://github.com/shader-effects-inc/shaders), version 4.0.4, MIT, copyright (c) 2026 Shader
+(https://github.com/shader-effects-inc/shaders), MIT, copyright (c) 2026 Shader
 Effects, Inc. It is a dependency, not copied code: `src/effects/shaders/ShaderScene.tsx` imports
 `MeshGradient`, `LiquidMetal`, `SimplexNoise` and `Ripples` from `shaders/react` and tunes their
 props from our tokens. The package pulls in `typegpu` 0.12.3 (MIT, copyright (c) 2025 Software
@@ -96,8 +96,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 `typegpu` is under the same MIT terms with the copyright line "Copyright (c) 2025 Software
 Mansion <swmansion.com>" (its `LICENSE` file ships in `node_modules/typegpu/`).
 
-`motion` (MIT) is an npm dependency, not copied code. The effects do not import it; CSS keyframes
-and `requestAnimationFrame` replace it. The glass backdrops (`src/effects/backgrounds/`) are the
+The effects use no motion library: CSS keyframes and `requestAnimationFrame` do that work. The glass backdrops (`src/effects/backgrounds/`) are the
 kit's own shaders on bare WebGL.
 
 ## Arc and BoardUI — the input components

@@ -10,7 +10,8 @@ Glasswork UI is now Glassyard, open source under the MIT licence.
 
 - **Breaking**: `@apps/ui`, `@apps/server` and `@apps/colors` are now `@glassyard/ui`, `@glassyard/server` and
   `@glassyard/colors`. Every `glasswork-*` command is `glassyard-*`, and `glasswork-checks.json` is
-  `glassyard-checks.json`. Nothing else in the code changed, so renaming them is the whole move.
+  `glassyard-checks.json`. Nothing else in the code changed. An app that installs from
+  `releases/` also changes the address: `glasswork-ui` to `glassyard`, and `apps-ui-` to `glassyard-ui-`.
 - The packages can be published to npm as compiled JavaScript with types and finished CSS, for plain CSS,
   Tailwind CSS 4, Vite and Next.js.
 
