@@ -347,6 +347,40 @@ describe('a panel opened far down a long page on an iPhone', () => {
       );
     });
 
+  it('a command that scrolls the page is not undone when the palette has gone', async () => {
+    await open(
+      true,
+      async (page) => {
+        await asIPhone(page);
+        await opener(page).tap();
+        await page.waitForTimeout(700);
+        await page.getByRole('option', { name: 'Go 1', exact: true }).tap();
+        expect((await where(page)).scrolled).toBe(2000); // at once, not after the exit
+        await page.waitForTimeout(700);
+        expect((await where(page)).scrolled).toBe(2000);
+      },
+      { hash: '#palette', ready: '.ui-app' },
+    );
+  });
+
+  it('a sheet lets the page go as it starts to close, not when its exit ends', async () => {
+    await open(
+      true,
+      async (page) => {
+        await asIPhone(page);
+        await opener(page).tap();
+        await page.waitForTimeout(700);
+        const after = await page.evaluate(async () => {
+          [...document.querySelectorAll('button')].find((b) => b.textContent === 'Save')?.click();
+          await new Promise((r) => setTimeout(r));
+          return { leaving: document.querySelector('.ui-sheet') !== null, y: window.scrollY };
+        });
+        expect(after).toEqual({ leaving: true, y: 6000 });
+      },
+      { hash: '#sheet', ready: '.ui-app' },
+    );
+  });
+
   it('a drawer lowered to its peek lets the page scroll, and holds it again when raised', async () => {
     await open(
       true,

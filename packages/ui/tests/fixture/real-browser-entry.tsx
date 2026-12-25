@@ -97,7 +97,11 @@ function LongListSheet({ side }: { side: 'bottom' | 'right' }) {
         side={side}
         title={`Edit item ${item}`}
         description="Change it"
-        footer={<button type="button">Save</button>}
+        footer={
+          <button type="button" onClick={() => setItem(null)}>
+            Save
+          </button>
+        }
       >
         <div id="tall" style={{ height: 300 }}>
           <input aria-label="Name" />
@@ -122,7 +126,10 @@ function LongListPalette() {
         commands={Array.from({ length: 30 }, (_, i) => ({
           id: `${i}`,
           label: `Go ${i}`,
-          onSelect: () => {},
+          // Go 1 jumps within the page
+          onSelect: () => {
+            if (i === 1) window.scrollTo(0, 2000);
+          },
         }))}
       />
     </div>
