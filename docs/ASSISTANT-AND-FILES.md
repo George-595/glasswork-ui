@@ -3,7 +3,7 @@
 Two gaps left after M2 (`docs/AGENT-ACCESS.md`):
 
 1. **The in-app assistant's tool loop is copied into each app.** The same 764 lines appear in
-   `base-app/server/services/agent.ts` here, in glassyard-templates and in george595.dev, so a fix
+   `base-app/server/services/agent.ts` here, in glassyard-templates and in the author's site, so a fix
    has to land three times. The loop also runs actions by hand (`find`, `check`, `execute`)
    instead of `registry.run`, and does not call the app's `gate` per tool call as the MCP door
    does. The page request that starts a run is gated, so today this only misses a gate change
@@ -43,7 +43,7 @@ returns the service the template's routes already call (`run`, `conversations`, 
   finds the action its own way first and keeps its own refusals: the MCP door keeps its audit
   row, then sensitive, confirm and grant refusals, all before `dispatch`, in today's order and
   codes (its tests assert both); the assistant keeps using the `registry.find` it is given,
-  so an app's own filter (george595.dev's `assistantRegistry`, which overrides `list`, `find`
+  so an app's own filter (the author's site's `assistantRegistry`, which overrides `list`, `find`
   and `run` only) still decides what the model may call. A test calls the assistant with a
   name the app's filter hides and expects a refused tool result. The page door keeps
   `registry.run` because the router already gated its request.
@@ -55,7 +55,7 @@ returns the service the template's routes already call (`run`, `conversations`, 
   template's prompt uses all three). The assistant's actor stays `{ kind: 'person' }`: agent
   grants never apply to it.
 - **Same answers.** Tool names offered to the model, stored message shapes and the page's
-  events stay byte-for-byte the same; george595.dev's `ASSISTANT_TOOLS` pin keeps working
+  events stay byte-for-byte the same; the author's site's `ASSISTANT_TOOLS` pin keeps working
   because offering is still the app's `offered` filter.
 
 Tests: the template's agent tests move with the loop (run against an in-memory store);
@@ -129,14 +129,14 @@ tests green through the action.
 | B1 | `fileInput`, `FileValue`, raw-body bindings, limits | package tests |
 | B2 | `fileResult`, `sendFile`, MCP file content | package tests |
 | B3 | template: `set_avatar`, `get_file`, exempt list shrinks | `npm run verify`, `test:db` |
-| R | one kit release; glassyard-templates and george595.dev move onto it | each app's `verify` |
+| R | one kit release; glassyard-templates and the author's site move onto it | each app's `verify` |
 
-A1 before A2; B1 and B2 before B3; A and B run in parallel. Home OS is not in this milestone:
-its J8 and J9 (home-os `docs/specs/SERVER-PACKAGE.md`) adopt the result after the open work
+A1 before A2; B1 and B2 before B3; A and B run in parallel. Another app is not in this milestone:
+its J8 and J9 (its `docs/specs/SERVER-PACKAGE.md`) adopt the result after the open work
 there lands.
 
 Third eye, 17 Dec: 8 points on the first draft, all folded in above (the lookup stays with
-each door so george595.dev's assistant filter cannot be bypassed; MCP refusals and audit stay
+each door so the author's site's assistant filter cannot be bypassed; MCP refusals and audit stay
 ahead of `dispatch`; `messageOf`; PUT not POST; the avatar route's streaming protections
 kept and body limits per action; reads of attachments need a grant; a smaller inline cap for
 non-images; `instructions` is a function and gates see the real path).

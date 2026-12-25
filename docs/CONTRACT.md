@@ -21,7 +21,7 @@ independent researcher, since this session cannot start one: named under "Unveri
   `http/route-input.ts` (`Route.input`). The template's response types are hand-written in
   `base-app/shared/api.ts` (719 lines) and its calls in `src/core/api/endpoints.ts` (403 lines):
   two copies of what the actions already say, kept equal by hand. One downstream app hand-writes
-  an OpenAPI 3.1 file for a chat assistant's "action" integration. Home OS has its own schema
+  an OpenAPI 3.1 file for a chat assistant's "action" integration. Another app has its own schema
   superset (`hub/lib/schema.ts`: `null`, `anyOf`, `date-time`, boolean `const`, object `oneOf`)
   and a read-only package view of its actions (its J8, `services/actions/package-view.ts`).
 - **What the best do.** One definition, many surfaces: oRPC and ts-rest generate OpenAPI from
@@ -76,7 +76,7 @@ Three things, all in `@glassyard/server`:
 1. **Actions** (`defineAction`), unchanged, plus one optional field, `output`.
 2. **Declared routes** (`Route`), the non-action routes, which already declare `input` (§6a), plus
    optional `output` and `summary`.
-3. **The schema subset**, which grows by the five forms Home OS already uses, so its view stops
+3. **The schema subset**, which grows by the five forms another app already uses, so its view stops
    casting and outputs can say "or null".
 
 ### 1a. Schema additions (`packages/server/src/schema.ts`)
@@ -394,14 +394,14 @@ method and concrete path and validates the body against its schema for that stat
 
 - **glassyard `base-app`** (the template): first, on the workspace copy (jobs T1-T3).
 - **glassyard-templates `base-app`**: mirrors the template. Today (origin/main, 20 Dec 2026) it
-  pins `@glassyard/server` 1.0.59, as do george595.dev (`base-app/package.json`) and Home OS
+  pins `@glassyard/server` 1.0.59, as do the author's site (`base-app/package.json`) and another app
   (`hub/package.json`); each moves to R1's release, then gets the same three files and tests (D1).
-- **george595.dev**: same as glassyard-templates (D2). Its `assistantRegistry` filter feeds
+- **The author's site**: same as glassyard-templates (D2). Its `assistantRegistry` filter feeds
   `assistantTools` in the agreement test. Its hand-written chat-assistant OpenAPI file stays as
   it is: that integration needs bearer REST access, which this spec does not add.
-- **Home OS**: its own `Action` type and guarded runner stay. P1 makes the package schema equal
+- **Another app**: its own `Action` type and guarded runner stay. P1 makes the package schema equal
   its superset, so `packageViewOf` drops the `as unknown as` cast and gains `output: undefined`
-  (or the action's own, once Home OS actions declare one). `buildOpenApi({ actions:
+  (or the action's own, once its actions declare one). `buildOpenApi({ actions:
   packageView(all).all, genericDoor: <its own door's shapes> })` feeds a committed `openapi.json`
   and its drift test. Not served, and no agreement test against its two personal MCP doors (they
   are not the package door; convergence is its own later work). No typed client until it chooses
@@ -426,13 +426,13 @@ follows P1 (it reads `AnyOfSchema`, `NullSchema` and the `date-time` pattern).
 | **T2c** outputs: files, conversations, platform | `services/actions/{files,conversations,platform}.ts`, regenerated files, `contract.test.ts` | same; `get_file` uses `fileOutput`; `CONTRACT_OUTPUT_TODO` empty or each entry with a reason |
 | **T3** pages on the typed client | `src/core/api/endpoints.ts`, `endpoints.test.ts`, `shared/api.ts` (action response types become aliases of `ActionOutput<…>`), `server/shared-boundary.test.ts` (allows `import type` from `./contract.gen.ts` only), `scripts/check-rules.mjs` (new rule: no `apiGet`/`apiPost` to an action path outside `src/core/api/`), `apiPaths` built from `actions.path` | typecheck green with the aliases (proof the hand types equalled the schemas, or the diff fixed); `npm run verify` green; three pages exercised in the running app |
 | **D1** glassyard-templates | `base-app/package.json` pins, lockfile, and T1's file list for that repo | as T1, in that repo; its full verify |
-| **D2** george595.dev | same | as T1, plus `assistantTools` from its `assistantRegistry`; its full verify |
-| **H1** Home OS | `hub/package.json` pins, lockfile, `hub/server/services/actions/package-view.ts`, new `hub/server/contract.test.ts`, new `hub/openapi.json` | the cast is gone and typecheck is green; snapshot test green; `assertAgentComplete` (its J8 test) unchanged; `verify:affected` green. Waits for Home OS's server-package J9 |
+| **D2** the author's site | same | as T1, plus `assistantTools` from its `assistantRegistry`; its full verify |
+| **H1** another app | `hub/package.json` pins, lockfile, `hub/server/services/actions/package-view.ts`, new `hub/server/contract.test.ts`, new `hub/openapi.json` | the cast is gone and typecheck is green; snapshot test green; `assertAgentComplete` (its J8 test) unchanged; `verify:affected` green. Waits for another app's server-package J9 |
 
 ## 7. Risks
 
 - **Provider handling of `anyOf`/`oneOf` in input schemas.** The note in `schema.ts` says providers
-  handle them unevenly. They are allowed (Home OS uses them), but the template keeps them out of
+  handle them unevenly. They are allowed (another app uses them), but the template keeps them out of
   inputs: P1 adds no input use, and a later input use names its tested providers in its PR.
 - **Output checks are off in production.** A result can drift from its schema between tests; the
   page would not notice, MCP would (fail closed, §1c). The e2e suite running with `'throw'` is the

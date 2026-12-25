@@ -105,7 +105,7 @@ function* files(dir, root = dir) {
   }
 }
 
-/** The app's src under root: base-app/src (a kit or template repo), hub/src (Home OS) or src. */
+/** The app's src under root: base-app/src (a kit or template repo), hub/src or src. */
 export const appSrc = (root) =>
   ['base-app/src', 'hub/src', 'src'].map((d) => join(root, d)).find((d) => existsSync(d)) ??
   join(root, 'src');

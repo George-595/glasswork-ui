@@ -1,5 +1,6 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { DbQueryError } from './errors.ts';
+import { loadDriver } from './load-driver.ts';
 import { createTxGuard } from './transaction-signal.ts';
 import type {
   DbClient,
@@ -65,12 +66,28 @@ function executorFor(conn: PoolConnection): DbExecutor {
   };
 }
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** MySQL 8's normal sign-in, without TLS, asks the server for its public key. Since 3.27 mysql2
+    refuses, because someone on the network could answer instead. Nobody is in between on this
+    machine, so a local database just works; for any other host the URL has to say so. */
+export function allowsKeyRetrieval(url: string, driverVersion: string): boolean {
+  const [major = 0, minor = 0] = driverVersion.split('.').map(Number);
+  // an older mysql2 never refuses, and prints a warning about an option it does not know
+  if (major < 3 || (major === 3 && minor < 27)) return false;
+  const { hostname, searchParams } = new URL(url);
+  return LOOPBACK.has(hostname) && !searchParams.has('allowPublicKeyRetrieval');
+}
+
 /**
  * Creates a MySQL client. `mysql2` is loaded here, lazily, so a SQLite-only process never
  * imports it. `query` and `execute` use mysql2 prepared statements (`pool.execute`).
  */
 export async function createMysqlClient(url: string): Promise<DbClient> {
-  const { default: mysql } = await import('mysql2/promise');
+  const { default: mysql } = await loadDriver('MySQL', 'mysql2', () => import('mysql2/promise'));
+  const { version } = await import('mysql2/package.json', { with: { type: 'json' } }).then(
+    (m) => m.default as { version: string },
+  );
   const pool: Pool = mysql.createPool({
     uri: url,
     connectionLimit: 10,
@@ -78,6 +95,7 @@ export async function createMysqlClient(url: string): Promise<DbClient> {
     timezone: 'Z',
     // BIGINT arrives as a number, or a string only when it would lose precision.
     supportBigNumbers: true,
+    ...(allowsKeyRetrieval(url, version) ? { allowPublicKeyRetrieval: true } : {}),
   });
 
   return {

@@ -177,7 +177,7 @@ the summary.
 - **Typed both ways.** The client's calls are generated from the actions, and a check refuses raw
   `apiGet`/`apiPost` outside `src/core/api/`, so a changed response breaks the page that reads it
   at compile time.
-- **Prior art to lift, not rebuild:** Home OS's MCP protocol core (dual protocol era) and its
+- **Prior art to lift, not rebuild:** another app's MCP protocol core (dual protocol era) and its
   OAuth 2.1 door, compared against the official MCP TypeScript SDK before choosing; the
   template's `defineAction`, approvals and visual results.
 
@@ -235,8 +235,8 @@ that actions already use. The choice is to **enhance**: no new library.
 - **Two copies of the envelope type.** The type test in rule 4 catches a difference.
 - **A release that forgets the `node/` build.** `kit-release --check` unpacks the tarball and
   imports every `node/` entry with plain Node before it passes.
-- **Home OS moves last, after its in-flight work.** Its startup wiring, action guard and policy,
+- **Another app moves last, after its in-flight work.** Its startup wiring, action guard and policy,
   action catalogue and SQLite open are being changed by other jobs now. When it moves, the
-  package must keep what Home OS has there: a guarded open that never creates a missing
+  package must keep what another app has there: a guarded open that never creates a missing
   database file, and the delivery-snapshot lock. Auth, sessions, HTTP, shield and jobs are
   clear to share earlier.

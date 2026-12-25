@@ -56,6 +56,27 @@ function runSuite(label: string, url: string | undefined, expectedDriver: string
       expect(del.rowsAffected).toBe(1);
     });
 
+    it('reads the same values as SQLite: counts and big integers as numbers, true as 1', async () => {
+      const c = await client();
+      const values = `${table}_v`;
+      await c.execute(`CREATE TABLE ${values} (n BIGINT NOT NULL, flag SMALLINT NOT NULL)`);
+      try {
+        await c.execute(`INSERT INTO ${values} (n, flag) VALUES (?, ?)`, [12_345_678_901, true]);
+        await c.execute(`INSERT INTO ${values} (n, flag) VALUES (?, ?)`, [
+          9_007_199_254_740_993n,
+          false,
+        ]);
+        expect(await c.query(`SELECT n, flag FROM ${values} ORDER BY n`)).toEqual([
+          { n: 12_345_678_901, flag: 1 },
+          // past what a number holds exactly, so it stays text
+          { n: '9007199254740993', flag: 0 },
+        ]);
+        expect(await c.query(`SELECT COUNT(*) AS n FROM ${values}`)).toEqual([{ n: 2 }]);
+      } finally {
+        await c.execute(`DROP TABLE ${values}`);
+      }
+    });
+
     it('commits a transaction that resolves', async () => {
       const c = await client();
       await c.transaction(async (tx) => {

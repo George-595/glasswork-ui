@@ -1,6 +1,6 @@
 /* The MCP protocol core: pure, no node:http, no I/O. A transport authenticates a request and
    hands it here with the server's side (`McpServerSide`); this answers it. First written for
-   Home OS and lifted here (docs/AGENT-ACCESS.md).
+   another app and lifted here (docs/AGENT-ACCESS.md).
 
    Two protocol eras on one endpoint, chosen by how the client opens: the modern `2026-07-28`
    protocol (no handshake, every request carries its version in `params._meta`, headers mirror
