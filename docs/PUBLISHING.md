@@ -17,12 +17,13 @@ publishes, by hand, with the steps below.
 npm run public:check -- --fresh             # installs the files in a new app and uses them
 npm run public:check -- --fresh --pm pnpm   # the same with pnpm
 
-npm publish dist/glassyard-colors-1.1.0.tgz
-npm publish dist/glassyard-server-1.1.0.tgz
-npm publish dist/glassyard-ui-1.1.0.tgz     # last: it installs colors
+npm publish ./dist/glassyard-colors-1.1.0.tgz
+npm publish ./dist/glassyard-server-1.1.0.tgz
+npm publish ./dist/glassyard-ui-1.1.0.tgz     # last: it installs colors
 ```
 
-Add `--dry-run` to any `npm publish` to see what it would send. Each asks for the two-factor code.
+Keep the `./`: without it npm takes `dist/…` for a GitHub repository. Each publish asks for its own two-factor
+approval in the browser. Add `--dry-run` to see what one would send.
 
 A published version can never be changed, and can be taken back only in its first 72 hours. To fix one,
 raise the version in all three packages, add a line to [`CHANGELOG.md`](../CHANGELOG.md) and publish again.
