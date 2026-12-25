@@ -1,4 +1,4 @@
-import type { DbExecutor } from '@apps/server/db';
+import type { DbExecutor } from '@glassyard/server/db';
 import {
   appSettingsRepository,
   authTokensRepository,
@@ -6,7 +6,7 @@ import {
   notificationsRepository,
   outboundEmailsRepository,
   sessionsRepository,
-} from '@apps/server/platform';
+} from '@glassyard/server/platform';
 import { agentRepository, savedViewsRepository } from './agent.ts';
 import { filesRepository } from './files.ts';
 import { metricsRepository } from './metrics.ts';

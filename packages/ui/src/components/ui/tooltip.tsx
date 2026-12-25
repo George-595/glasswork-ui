@@ -9,10 +9,9 @@ export { Tooltip } from '@ui-sdk/react/tooltip';
    --chrome-filter blur, the --glass-rim); enterprise keeps the calm popover.
    The SDK renders it in place, in the browser's top layer, so a tip shown
    from the start is in the server-rendered HTML too. */
-const TooltipContent = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof TooltipPart>
->(({ className, sideOffset = 6, ...props }, ref) => (
+const TooltipContent: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof TooltipPart> & React.RefAttributes<HTMLDivElement>
+> = React.forwardRef(({ className, sideOffset = 6, ...props }, ref) => (
   <TooltipPart
     ref={ref}
     sideOffset={sideOffset}

@@ -101,7 +101,7 @@ the boot.
 - **Constraint names.** `pk_<table>`, `fk_<table>_<column>`, `uq_<table>_<columns>`,
   `ix_<table>_<columns>`, `ck_<table>_<rule>`, all at most 63 characters. MySQL ignores the
   name of a primary key (it is always `PRIMARY`); the conventions test knows.
-- **Keys.** `id` is a UUIDv7 from `newId()` (`@apps/server/ids`): time-ordered, so inserts
+- **Keys.** `id` is a UUIDv7 from `newId()` (`@glassyard/server/ids`): time-ordered, so inserts
   append to the index. Seed and demo rows keep short readable ids.
 - **Timestamps.** Native types, bound as `Date`, read back as ISO-8601 UTC strings with
   milliseconds on every driver (`2026-10-12T08:30:00.123Z`). No default values: the clock is

@@ -1,6 +1,6 @@
 /* What the plan draws on what, measured from the real role values in every theme. A see-through
    role is composited first, over the card the plan lies on. */
-import { contrast, flatten, type Role, THEMES } from '@apps/colors';
+import { contrast, flatten, type Role, THEMES } from '@glassyard/colors';
 import { describe, expect, it } from 'vitest';
 import { CONE_WASH, PLAN_PAINT } from '../src/plan/paint';
 import { LIGHT_MIN } from '../src/plan/scene/shaders';

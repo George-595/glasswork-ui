@@ -1,6 +1,6 @@
-import { fileOutput } from '@apps/server/actions';
-import { fileResult } from '@apps/server/http';
-import { fileInput } from '@apps/server/schema';
+import { fileOutput } from '@glassyard/server/actions';
+import { fileResult } from '@glassyard/server/http';
+import { fileInput } from '@glassyard/server/schema';
 import type { FilesService } from '../files.ts';
 import { AVATAR_MAX_BYTES, IMAGE_TYPES } from '../files.ts';
 import { type Action, defineAction } from './define.ts';

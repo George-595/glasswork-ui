@@ -1,4 +1,4 @@
-import type { DbExecutor, SqlParam } from '@apps/server/db';
+import type { DbExecutor, SqlParam } from '@glassyard/server/db';
 import type {
   ActivityItem,
   Category,
@@ -7,10 +7,10 @@ import type {
   TransactionSortKey,
 } from '../../shared/api.ts';
 
-export { type AuditInsert, auditRepository } from '@apps/server/platform';
+export { type AuditInsert, auditRepository } from '@glassyard/server/platform';
 
 /* SQL for the read-mostly records: transactions and activity (the audit log's SQL is in
-   @apps/server/platform; it is re-exported above, so the import path stays).
+   @glassyard/server/platform; it is re-exported above, so the import path stays).
    Newest first everywhere. Timestamps are bound as Date and read back as ISO-8601 UTC
    strings, on every driver. */
 

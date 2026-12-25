@@ -3,7 +3,7 @@
 //
 //   node scripts/kit-bump.mjs <app-dir> [version]   # version defaults to the one in packages/ui
 //
-// An app pins the kit as release URLs (…/releases/apps-{ui,colors,server}-<version>.tgz) in one or
+// An app pins the kit as release URLs (…/releases/glassyard-{ui,colors,server}-<version>.tgz) in one or
 // more package.json files, and its package-lock.json records each tarball's version, sha512 and
 // dependencies. This rewrites both from the tarballs in this repo's releases/ folder: no network,
 // no install scripts, nothing from the app is executed. It prints a JSON report:
@@ -31,15 +31,15 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const RAW = 'https://raw.githubusercontent.com/George-595/glasswork-ui/main/releases';
+const RAW = 'https://raw.githubusercontent.com/George-595/glassyard/main/releases';
 /** The packages whose public names can clash with an app's star exports (exportClashes). */
 const NAMES = ['ui', 'colors'];
 /** Every package a release ships and an app may pin (the server core since 1.0.39). */
 const PINNED = ['ui', 'colors', 'server'];
 const SKIP = new Set(['node_modules', '.git', 'dist', 'coverage', '.vite', '.turbo']);
-const PIN = /glasswork-ui\/main\/releases\/apps-(ui|colors|server)-(\d+\.\d+\.\d+)\.tgz/g;
+const PIN = /glassyard\/main\/releases\/glassyard-(ui|colors|server)-(\d+\.\d+\.\d+)\.tgz/g;
 
-export const tarballUrl = (name, version) => `${RAW}/apps-${name}-${version}.tgz`;
+export const tarballUrl = (name, version) => `${RAW}/glassyard-${name}-${version}.tgz`;
 
 function walk(dir, want, out = []) {
   for (const name of readdirSync(dir)) {
@@ -53,7 +53,7 @@ function walk(dir, want, out = []) {
 
 /** What npm records for a release tarball: its version, sha512 and manifest dependencies. */
 export function releaseFacts(releasesDir, name, version) {
-  const file = join(releasesDir, `apps-${name}-${version}.tgz`);
+  const file = join(releasesDir, `glassyard-${name}-${version}.tgz`);
   const bytes = readFileSync(file);
   const dir = mkdtempSync(join(tmpdir(), 'kit-bump-'));
   try {
@@ -76,14 +76,14 @@ export function releaseFacts(releasesDir, name, version) {
 }
 
 const thirdParty = (deps = {}) =>
-  JSON.stringify(Object.entries(deps).filter(([k]) => !k.startsWith('@apps/')));
+  JSON.stringify(Object.entries(deps).filter(([k]) => !k.startsWith('@glassyard/')));
 
 /** Rewrites every kit URL in a text to `version`, returning the new text and the old versions. */
 export function rewritePins(text, version) {
   const from = new Set();
   const out = text.replace(PIN, (_m, name, v) => {
     from.add(v);
-    return `glasswork-ui/main/releases/apps-${name}-${version}.tgz`;
+    return `glassyard/main/releases/glassyard-${name}-${version}.tgz`;
   });
   return { text: out, from: [...from] };
 }
@@ -92,10 +92,10 @@ export function rewritePins(text, version) {
 export function updateLock(lock, facts) {
   let changed = false;
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
-    const m = /(?:^|\/)node_modules\/@apps\/(ui|colors|server)$/.exec(path);
-    if (!m || !entry.resolved?.includes('glasswork-ui/main/releases/')) continue;
+    const m = /(?:^|\/)node_modules\/@glassyard\/(ui|colors|server)$/.exec(path);
+    if (!m || !entry.resolved?.includes('glassyard/main/releases/')) continue;
     const f = facts[m[1]];
-    if (!f) throw new Error(`@apps/${m[1]} is pinned, but this release has no tarball for it`);
+    if (!f) throw new Error(`@glassyard/${m[1]} is pinned, but this release has no tarball for it`);
     if (thirdParty(entry.dependencies) !== thirdParty(f.dependencies)) changed = true;
     if (thirdParty(entry.peerDependencies) !== thirdParty(f.peerDependencies)) changed = true;
     entry.version = f.version;
@@ -174,7 +174,7 @@ function workspaceEntries(appDir) {
   for (const file of walk(appDir, (f) => f === 'package.json')) {
     try {
       const pkg = JSON.parse(readFileSync(file, 'utf8'));
-      if (!pkg.name || pkg.name.startsWith('@apps/')) continue;
+      if (!pkg.name || pkg.name.startsWith('@glassyard/')) continue;
       const dot = typeof pkg.exports === 'string' ? pkg.exports : pkg.exports?.['.'];
       const entry = typeof dot === 'string' ? dot : (dot?.types ?? dot?.default ?? pkg.main);
       if (entry) out[pkg.name] = join(dirname(file), entry);
@@ -188,7 +188,12 @@ function kitNames(releasesDir, version) {
   for (const name of NAMES) {
     const dir = mkdtempSync(join(tmpdir(), 'kit-names-'));
     try {
-      execFileSync('tar', ['-xzf', join(releasesDir, `apps-${name}-${version}.tgz`), '-C', dir]);
+      execFileSync('tar', [
+        '-xzf',
+        join(releasesDir, `glassyard-${name}-${version}.tgz`),
+        '-C',
+        dir,
+      ]);
       const pkg = JSON.parse(readFileSync(join(dir, 'package', 'package.json'), 'utf8'));
       const dot = pkg.exports?.['.'];
       const entry = typeof dot === 'string' ? dot : (dot?.types ?? dot?.default);
@@ -201,7 +206,7 @@ function kitNames(releasesDir, version) {
 }
 
 /* A release that adds a public name the app also exports can break the app at runtime even
-   though it typechecks: a module that does `export * from '@apps/ui'` next to the app's own
+   though it typechecks: a module that does `export * from '@glassyard/ui'` next to the app's own
    `export *` gives Vite "conflicting star exports" and the page goes blank (george-595.dev,
    kit 1.0.6). So find every app module that star-exports the kit, list the names its other
    star-exports and declarations add, and report the release's new public names among them.
@@ -216,7 +221,7 @@ export function exportClashes(appDir, releasesDir, from, to) {
   for (const file of walk(appDir, (f) => SOURCE.test(f))) {
     const text = readFileSync(file, 'utf8');
     const stars = [...text.matchAll(STAR)].map((m) => m[1]);
-    if (!stars.some((spec) => spec.startsWith('@apps/'))) continue;
+    if (!stars.some((spec) => spec.startsWith('@glassyard/'))) continue;
     const packages = new Set();
     for (const n of moduleNames(file, new Set(), packages, workspace)) own.add(n);
   }
@@ -225,10 +230,9 @@ export function exportClashes(appDir, releasesDir, from, to) {
 
 export function bumpApp(appDir, version, releasesDir = join(ROOT, 'releases')) {
   const facts = Object.fromEntries(
-    PINNED.filter((n) => existsSync(join(releasesDir, `apps-${n}-${version}.tgz`))).map((n) => [
-      n,
-      releaseFacts(releasesDir, n, version),
-    ]),
+    PINNED.filter((n) => existsSync(join(releasesDir, `glassyard-${n}-${version}.tgz`))).map(
+      (n) => [n, releaseFacts(releasesDir, n, version)],
+    ),
   );
   const report = {
     from: [],

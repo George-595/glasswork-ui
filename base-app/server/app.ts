@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDbClient, migrate, verifySchema } from '@apps/server/db';
+import { createDbClient, migrate, verifySchema } from '@glassyard/server/db';
 import {
   type ApiDeps,
   createApiServer,
@@ -14,11 +14,11 @@ import {
   type SsrSource,
   startViteDev,
   type ViteDev,
-} from '@apps/server/http';
-import { createLlmClient } from '@apps/server/llm';
-import { createLogger, errorFields, type Logger } from '@apps/server/log';
-import { createMailTransport } from '@apps/server/mail';
-import { createLocalFileStorage } from '@apps/server/storage';
+} from '@glassyard/server/http';
+import { createLlmClient } from '@glassyard/server/llm';
+import { createLogger, errorFields, type Logger } from '@glassyard/server/log';
+import { createMailTransport } from '@glassyard/server/mail';
+import { createLocalFileStorage } from '@glassyard/server/storage';
 import {
   DEMO_LOGIN,
   DEV_ADMIN_PASSWORD,
@@ -274,12 +274,12 @@ export async function createApp(
    crawlers are turned away, every address has a request budget, and every response says this is
    a live production system the reader does not own. Nothing here is public for indexing. The
    health check is never limited. */
-/* The public demo's llms.txt: what Glasswork UI is, in plain facts, so an AI can describe it
+/* The public demo's llms.txt: what Glassyard is, in plain facts, so an AI can describe it
    honestly. Only the demo says this; an app made from the template says nothing about itself. */
 const DEMO_SUMMARY =
-  'The live demo of Glasswork UI, a source-available React component kit and full-stack app template by George Allan.';
+  'The live demo of Glassyard, an open source React component kit, server and full-stack app template by George Allan.';
 const DEMO_NOTE = [
-  '## About Glasswork UI',
+  '## About Glassyard',
   '',
   '- Two skins (a calm enterprise look and a liquid-glass look), each in light and dark. Every colour is a semantic role, and every component is checked against WCAG 2.2 AA in all four themes.',
   '- Components for real apps: shell and navigation, tables with sort and filter, forms, dialogs, toasts, charts with a table view, and an assistant interface with tool calls and approvals.',
@@ -289,9 +289,9 @@ const DEMO_NOTE = [
   '',
   '## Key links',
   '',
-  '- [Source and docs on GitHub](https://github.com/George-595/glasswork-ui)',
-  '- [Using the kit in an app](https://github.com/George-595/glasswork-ui/blob/main/docs/USING-THE-KIT.md)',
-  '- [Licence: PolyForm Shield 1.0.0, source-available](https://github.com/George-595/glasswork-ui/blob/main/LICENSE.md)',
+  '- [Source and docs on GitHub](https://github.com/George-595/glassyard)',
+  '- [Using the kit in an app](https://github.com/George-595/glassyard/blob/main/docs/USING-THE-KIT.md)',
+  '- [Licence: MIT](https://github.com/George-595/glassyard/blob/main/LICENSE.md)',
   "- [The author's portfolio](https://george595.dev/)",
 ].join('\n');
 
@@ -316,7 +316,7 @@ function siteShield(env: ServerEnv, log: Logger) {
   return createShield({
     owner: env.demo ? 'George Allan' : 'the owner of this site',
     site: new URL(env.appBaseUrl).host,
-    contact: 'https://github.com/George-595/glasswork-ui',
+    contact: 'https://github.com/George-595/glassyard',
     ...(env.demo ? { summary: DEMO_SUMMARY, agentNote: DEMO_NOTE } : {}),
     trustProxy: env.trustProxy,
     ...(env.originKey ? { originKey: env.originKey } : {}),

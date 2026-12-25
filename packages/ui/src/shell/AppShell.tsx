@@ -45,7 +45,7 @@ import { BackToTop, FloatingRoot, FloatingStack } from './Floating';
    - Without a `sidebar` (a one-page app) there is no column, no drawer and no menu button; the
      Topbar shows the brand at every width.
 
-   It also carries George's standing rules for every app, so no app hand-rolls them:
+   It also carries what every app needs, so no app hand-rolls it:
    - `home`: the way back to the hub, in the sidebar's foot and as the first breadcrumb (or a
      "‹ Hub" link at the top of the page when there are no breadcrumbs).
    - `breadcrumbs`: where you are, at the top of <main>.
@@ -102,7 +102,7 @@ function writeCollapsed(v: boolean) {
   }
 }
 
-/** The way back to the hub (George's apps all live under one). */
+/** The way back to the hub (for a set of apps that all live under one). */
 export interface ShellHome {
   href: string;
   /** Default "Hub". */

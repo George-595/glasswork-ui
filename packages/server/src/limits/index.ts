@@ -1,4 +1,4 @@
-/* @apps/server/limits: the rate-limit stores (docs/SERVER-PLATFORM.md, job J7).
+/* @glassyard/server/limits: the rate-limit stores (docs/SERVER-PLATFORM.md, job J7).
 
    - `RateStore` (from the platform's types): `hit` / `clear` / `sweep`.
    - `memoryRateStore`: one process, for tests and single-instance hosts.

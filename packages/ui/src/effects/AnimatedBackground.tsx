@@ -1,4 +1,4 @@
-import { cssVar } from '@apps/colors';
+import { cssVar } from '@glassyard/colors';
 import { type HTMLAttributes, useEffect, useRef, useState } from 'react';
 import { cx } from '../lib/cx';
 import type { BackgroundScene, MountBackground } from './backgrounds/types';

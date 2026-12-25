@@ -1,4 +1,4 @@
-import { cssVar } from '@apps/colors';
+import { cssVar } from '@glassyard/colors';
 import type { ChartPoint, ChartTheme } from '@tanstack/charts';
 import {
   createContext,

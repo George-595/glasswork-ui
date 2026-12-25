@@ -2,7 +2,7 @@
 // dashboard as its data arrives, the reveal in each look, the pointer light, sea glass and the
 // assistant, in both skins and both modes.
 //
-//   npm run build -w @apps/base-app                       # film the built app, not the dev server
+//   npm run build -w @glassyard/base-app                       # film the built app, not the dev server
 //   (cd base-app && SERVE_DIST=true node server/main.ts)  # http://127.0.0.1:8787, dev login, demo data
 //   BASE_URL=http://127.0.0.1:8787 node scripts/demo/record.mjs
 //   ffmpeg -ss <start> -i demo-out/demo.webm -vf "setpts=PTS/8,fps=30" -c:v libx264 -crf 18 demo.mp4

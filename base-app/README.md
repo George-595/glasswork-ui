@@ -2,8 +2,8 @@
 
 The template every new app under `apps/` starts from: a React + Vite client, a small Node API
 server, SQL databases (SQLite, MySQL, PostgreSQL) behind one interface, Anthropic and Gemini
-clients, and the shared `@apps/ui` kit in two skins (enterprise, glass) × light/dark, whose
-colours all come from `@apps/colors` (graphite neutrals, ink main action, one azure accent).
+clients, and the shared `@glassyard/ui` kit in two skins (enterprise, glass) × light/dark, whose
+colours all come from `@glassyard/colors` (graphite neutrals, ink main action, one azure accent).
 
 ## Run it
 
@@ -21,7 +21,7 @@ fill it in. **Keys go in `.env` or your shell only, never in a tracked file.**
 Docker or a home server runs `server/main.ts`; Vercel runs `api/index.ts` and migrates once in the build.
 Both build the app with `server/app.ts`. See [`docs/DEPLOY.md`](docs/DEPLOY.md): the migration lock and
 the read-only cold-start schema check, the database timeouts, the security headers (the Node server
-sends them on every response in production; `vercel.json` is generated from `@apps/server/http`
+sends them on every response in production; `vercel.json` is generated from `@glassyard/server/http`
 (`security-headers.ts`)) and how a deploy while the app is open recovers.
 
 ## Server rendering
@@ -39,7 +39,7 @@ server's value first and browser-only values after mount (`useHydrated`).
 |---|---|---|
 | `src/app/` | entry composition: shell, routes table, Admin menu, the Ask panel (the assistant over any page) | pages, core |
 | `src/pages/<id>/` | one folder per route: home, table, tool-1, graphs, kit, admin/*, login | core |
-| `src/core/ui/` | the only door to `@apps/ui`, plus Page, Money, Delta, ThemeProvider, `AgentVisualView` (draws what the assistant shows) | `@apps/ui`, core |
+| `src/core/ui/` | the only door to `@glassyard/ui`, plus Page, Money, Delta, ThemeProvider, `AgentVisualView` (draws what the assistant shows) | `@glassyard/ui`, core |
 | `src/core/agent/` | the assistant on the client: `useAgentChat`, `AgentThread`, and `askAbout` / `useAsk` for the Ask panel | core/api, core/ui |
 | `src/core/utils/` | re-export of `lib/`: format, dates, ids, numbers, rng | lib |
 | `src/core/auth/` | `AuthProvider` / `useAuth`: who is signed in | core/api |
@@ -51,16 +51,16 @@ server's value first and browser-only values after mount (`useHydrated`).
 | `shared/` | the wire contract: routes, auth levels, record types | nothing |
 | `lib/` | pure helpers for client, server and fixtures | nothing |
 | `fixtures/` | seeded demo data (server seed, test stubs) | lib, shared |
-| `server/routes/` | the route table and handlers | services, @apps/server/http |
-| `server/services/` | business rules: auth, data, LLM, seed, **jobs, outbox (mail), settings, housekeeping**, and the **actions** (`actions/`, one definition each, run by pages and by the assistant), the **agent** loop and saved **views** | repositories, infra/llm, @apps/server/mail |
+| `server/routes/` | the route table and handlers | services, @glassyard/server/http |
+| `server/services/` | business rules: auth, data, LLM, seed, **jobs, outbox (mail), settings, housekeeping**, and the **actions** (`actions/`, one definition each, run by pages and by the assistant), the **agent** loop and saved **views** | repositories, infra/llm, @glassyard/server/mail |
 | `server/repositories/` | the SQL | infra/db |
 | `server/infra/db/` | `DbClient` (sqlite / postgres / mysql), migrations, the schema (`SCHEMA.md`) | nothing app-level |
 | `server/lib/` | server-only helpers: `newId()` (UUIDv7), `schema.ts` (the JSON-Schema subset actions are checked with) | Node built-ins |
 | `compose.yaml`, `db/` | local Postgres 17 + MySQL 8.4 for development and `npm run test:db` (dev-only) | — |
-| `@apps/server/http` | `node:http` server, router, cookies, static files, server rendering (`ssr.ts`) | nothing app-level |
+| `@glassyard/server/http` | `node:http` server, router, cookies, static files, server rendering (`ssr.ts`) | nothing app-level |
 | `server/infra/llm/` | `LlmClient` for Anthropic / Gemini (raw fetch) | nothing app-level |
-| `@apps/server/mail` | mail transports: `log` (dev, nothing leaves the machine) and `resend` (HTTP API) | nothing app-level |
-| `@apps/server/log` | JSON-lines logger | nothing |
+| `@glassyard/server/mail` | mail transports: `log` (dev, nothing leaves the machine) and `resend` (HTTP API) | nothing app-level |
+| `@glassyard/server/log` | JSON-lines logger | nothing |
 | `server/config/` | reads env once | — |
 | `scripts/` | browser a11y gate, `ssr-pages.mjs` (the server's real HTML for the hydration test), backdrop contrast sampler `precompress.ts` (the build's `.br` / `.gz` files) and `check-budget.ts` (the first-load size budget) | — |
 
@@ -78,10 +78,10 @@ Background work is part of the template, not an afterthought:
   `maxAttempts`, takes back jobs a crashed process left running, and on SIGTERM stops claiming and
   waits `JOBS_SHUTDOWN_GRACE_MS` for running ones. Recurring jobs are declared in code
   (`every: '1h'`) and deduped per time bucket across instances. The shipped ones
-  (`registerHousekeeping` from `@apps/server/jobs`, called in `services/index.ts`): expired sessions and spent tokens hourly; read notifications over
+  (`registerHousekeeping` from `@glassyard/server/jobs`, called in `services/index.ts`): expired sessions and spent tokens hourly; read notifications over
   90 days, finished jobs over 14 days and emails over 30 days daily. Delivery is at least once:
   write handlers to be repeatable.
-- **Mail** (`server/services/outbox.ts`, `mail-templates.ts`, `@apps/server/mail`). Nothing sends
+- **Mail** (`server/services/outbox.ts`, `mail-templates.ts`, `@glassyard/server/mail`). Nothing sends
   email from a request. `outbox.sendEmail(tx, { to, template, data })` renders the template (invite,
   password_reset, password_changed, notification; text and accessible HTML, every value escaped)
   and writes an `outbound_emails` row plus a `send_email` job in your transaction; the job sends it
@@ -125,9 +125,9 @@ A page composes kit components (`Stack`, `Cluster`, `Grid`, `Section`, `Card`, `
 `Text`, every control) through `src/core/ui` and nothing else. There is
 **no `.css` file under `src/`**, no inline `style`, no arbitrary Tailwind value and no colour:
 a page's `className` may carry only `sr-only` and `col-span-*` / `row-span-*`. If a page needs
-a look the kit cannot give, the kit is missing a component or a prop: add it to `@apps/ui`
-(with its test and axe pass), never style around it. Colours are roles from `@apps/colors`
-only. `glasswork-check-pages` and `glasswork-check-colours` (from the kit) enforce this in
+a look the kit cannot give, the kit is missing a component or a prop: add it to `@glassyard/ui`
+(with its test and axe pass), never style around it. Colours are roles from `@glassyard/colors`
+only. `glassyard-check-pages` and `glassyard-check-colours` (from the kit) enforce this in
 `npm run check`.
 
 ## Recipes
@@ -176,15 +176,15 @@ so it never touches `app` and does not need `db:reset`. The schema is explained 
 ## Checks (local only, no CI)
 
 From `apps/`: `npm run verify` (biome + oxlint + colour and page checks + 7-day dep
-quarantine + typecheck + tests + jsdom axe) for every workspace, or `npm run verify -w @apps/base-app` for this app alone.
-`npm run test:db -w @apps/base-app` is the extra gate for anything that touches SQL (Docker required).
-With `npm run dev` running: `npm run check:a11y:browser -w @apps/base-app` for the real-browser
-axe pass with colour contrast, every route × skin × mode. `npm run check:perf:glass -w @apps/base-app`
+quarantine + typecheck + tests + jsdom axe) for every workspace, or `npm run verify -w @glassyard/base-app` for this app alone.
+`npm run test:db -w @glassyard/base-app` is the extra gate for anything that touches SQL (Docker required).
+With `npm run dev` running: `npm run check:a11y:browser -w @glassyard/base-app` for the real-browser
+axe pass with colour contrast, every route × skin × mode. `npm run check:perf:glass -w @glassyard/base-app`
 is the glass performance guard rail on a 390x844 touch phone (DPR 3, CPU x4): zero idle frames,
 at most three backdrop-filter elements, no SVG filter on touch, a short theme toggle, a smooth
 first scroll. Neither is part of `verify`.
 
-`npm run check:budget -w @apps/base-app` (part of `verify`) builds the client and fails when the
+`npm run check:budget -w @glassyard/base-app` (part of `verify`) builds the client and fails when the
 JavaScript a browser fetches before the page runs is over budget: gzip bytes of `index.html`'s
 static import graph (the sign-in page) and of that plus the signed-in app and the Home route's.
 The budgets are the `BUDGETS` constant in `scripts/check-budget.ts` (sign-in 135 kB, Home 207 kB).
@@ -202,16 +202,16 @@ This folder builds from its own files, so it can leave `apps/` without breaking:
   rules, plus a general block MIRRORED from
   `apps/.oxlintrc.json`) and `biome.json` live here, not in `apps/`.
   `scripts/check-release-age.mjs` reads the app's own `package-lock.json`, or the repo root's.
-- The three things it needs from outside are `@apps/ui`, `@apps/colors` (the kit's colour source)
-  and `@apps/server` (the server core). In this repo they are the workspaces in `packages/`.
+- The three things it needs from outside are `@glassyard/ui`, `@glassyard/colors` (the kit's colour source)
+  and `@glassyard/server` (the server core). In this repo they are the workspaces in `packages/`.
   Outside, every package there is copied to `vendor/<name>`, which this `package.json`'s
   `"workspaces": ["vendor/*"]` turns into a workspace of the copy. (npm ignores that field while
-  the app is a member of the root workspace.) The exact `@apps/*` pins resolve to them either
-  way, and nothing imports them by path. `@apps/ui`
+  the app is a member of the root workspace.) The exact `@glassyard/*` pins resolve to them either
+  way, and nothing imports them by path. `@glassyard/ui`
   declares the Tailwind packages its `build:css` script needs, so the copy in `vendor/ui` builds
   its CSS too.
 - The browser checks (`scripts/a11y-browser.mjs`, `scripts/backdrop-contrast.mjs`,
-  `scripts/perf-glass.mjs`, and `@apps/ui`'s `scripts/a11y-check.mjs`) drive headless Chrome
+  `scripts/perf-glass.mjs`, and `@glassyard/ui`'s `scripts/a11y-check.mjs`) drive headless Chrome
   through `scripts/browser.mjs` on playwright-core: set `CHROME_PATH`, or install playwright's
   Chromium once with `npx playwright-core install chromium`. Each launch is wrapped in
   `chrome-clones.mjs`, which removes the `code_sign_clone` folders a Mac's Chrome leaves behind.
@@ -230,9 +230,8 @@ npm run build
 `scripts/export.mjs` copies this folder (without `node_modules`, `dist`, `.env` or local
 databases) and every package in `packages/` to `vendor/`. It also writes a `.dockerignore` and rewrites the `Dockerfile` so its build
 context is the new folder. Then rename the package in `package.json`. To take a newer kit later,
-replace the folders in `vendor/` with fresh copies. Read the licence first (`LICENSE.md`
-at the repo root): build your own apps on it, but do not publish it, or anything made from it,
-as a UI kit, template or starter of your own.
+replace the folders in `vendor/` with fresh copies. It is all [MIT](../LICENSE.md): keep the licence
+and notice files, and the new app is yours to do what you like with.
 
 ## Performance
 
@@ -251,11 +250,11 @@ as a UI kit, template or starter of your own.
 - **Compression.** `vite build` writes a `.br` (Brotli, quality 11) and a `.gz` beside every js,
   css, html, svg, json, txt, map and webmanifest file of 1 kB or more (`scripts/precompress.ts`, a
   plugin in `vite.config.ts`; skipped on Vercel, whose CDN compresses). The Node server
-  (`@apps/server/http` (`static.ts`)) serves the best one the request's `Accept-Encoding` allows (Brotli,
+  (`@glassyard/server/http` (`static.ts`)) serves the best one the request's `Accept-Encoding` allows (Brotli,
   then gzip, q-values respected), with `Content-Encoding`, `Vary: Accept-Encoding` and an ETag per
   encoding (a conditional request gets a 304). JSON API responses of 1 kB or more and the
   server-rendered page (streamed through a flushing Brotli or gzip stream, `Vary: Cookie,
-  Accept-Encoding`) are compressed per response (`@apps/server/http` (`json.ts`), `ssr.ts`). The event
+  Accept-Encoding`) are compressed per response (`@glassyard/server/http` (`json.ts`), `ssr.ts`). The event
   stream is never compressed.
 
 ## Signing in
@@ -267,7 +266,7 @@ development only. Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` to use your own
 ## Production
 
 `npm start` (from `apps/`) builds the client and runs one Node process on :8787 that serves it
-from `base-app/dist` and the API under `/api` (`npm run serve -w @apps/base-app` skips the build).
+from `base-app/dist` and the API under `/api` (`npm run serve -w @glassyard/base-app` skips the build).
 
 It reads these from `base-app/.env` or the shell:
 
@@ -283,7 +282,7 @@ It reads these from `base-app/.env` or the shell:
 - `APP_BASE_URL`: required, `https://…`. The address people reach the app at; links in emails use it, and so do the agent sign-in (its issuer) and the MCP address.
 - `AGENT_REDIRECT_HOSTS`: comma-separated `https` host names an agent (MCP client) may send a person back to after they approve it. Empty by default; only agent access (an admin switch, off by default) uses it.
 - `AGENT_CLIENT_HOSTS`: comma-separated host names (`*.` allowed) a client's metadata document may be fetched from. Empty by default: any `https` host (the fetch itself refuses private addresses).
-- `AGENT_DEV_CLIENT=true`: pre-register the MCP proof client (`glasswork-mcp-proof`) so `node packages/server/scripts/mcp-oauth-proof.mjs` can sign in to a local app. Development only: the server refuses to start with it in production (so not with `npm start`; use `npm run dev`).
+- `AGENT_DEV_CLIENT=true`: pre-register the MCP proof client (`glassyard-mcp-proof`) so `node packages/server/scripts/mcp-oauth-proof.mjs` can sign in to a local app. Development only: the server refuses to start with it in production (so not with `npm start`; use `npm run dev`).
 - `MAIL_TRANSPORT`: required. `resend` (with `RESEND_API_KEY` and a `MAIL_FROM` on a domain verified
   with Resend) to send email, or `log` to say, on purpose, that emails are only recorded in the
   Admin → Mail page and never delivered. Without it production refuses to start: a silent `log`
@@ -297,7 +296,7 @@ It reads these from `base-app/.env` or the shell:
   server draws the page with it and sets the theme cookie, so later visits keep the visitor's choice.
 - `UPLOADS_DIR` (default `./data/uploads`): where uploaded files (avatars) live on disk. Persist it
   (a volume in Docker) and back it up with the database: the `files` table points into it. S3 slots in
-  behind `@apps/server/storage` later.
+  behind `@glassyard/server/storage` later.
 
 Docker, from `apps/`:
 

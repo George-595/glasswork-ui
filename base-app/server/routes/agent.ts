@@ -1,7 +1,7 @@
-import type { RequestContext, RequestGate, Route } from '@apps/server/http';
-import { defineRoute, HttpError, openSse, type SseWriter, sendJson } from '@apps/server/http';
-import { errorFields } from '@apps/server/log';
-import type { Infer } from '@apps/server/schema';
+import type { RequestContext, RequestGate, Route } from '@glassyard/server/http';
+import { defineRoute, HttpError, openSse, type SseWriter, sendJson } from '@glassyard/server/http';
+import { errorFields } from '@glassyard/server/log';
+import type { Infer } from '@glassyard/server/schema';
 import type { AgentAvailabilityResponse, LlmStreamError } from '../../shared/api.ts';
 import { DEMO_AI_MESSAGE, DEMO_LOGIN } from '../config/env.ts';
 import { LlmError, ServiceError, type Services } from '../services/index.ts';
@@ -9,7 +9,7 @@ import { clientIp, principalOf } from './auth.ts';
 import { toHttp } from './errors.ts';
 import { admit, toHttpError, toStreamError } from './llm.ts';
 
-/* The assistant over HTTP (services/agent.ts wires @apps/server/assistant, which does the work).
+/* The assistant over HTTP (services/agent.ts wires @glassyard/server/assistant, which does the work).
 
    POST /api/agent/stream    one run, answered as server-sent events: `conversation`, then
                              `delta` / `tool` / `approval`, then `done` or `error`. Everything

@@ -3,9 +3,9 @@
 //   npm run export -- <dest>          # from base-app; <dest> must be new or empty
 //
 // <dest> gets this folder (minus node_modules, dist, .env and local databases),
-// every package in packages/ (@apps/ui, @apps/colors, @apps/server) copied to
+// every package in packages/ (@glassyard/ui, @glassyard/colors, @glassyard/server) copied to
 // <dest>/vendor/<name> (package.json's "workspaces": ["vendor/*"] makes them workspaces
-// there, so the exact "@apps/*" pins resolve to them),
+// there, so the exact "@glassyard/*" pins resolve to them),
 // a .dockerignore, and the Dockerfile rewritten for a build
 // context of <dest> instead of apps/. Then, in <dest>:
 //
@@ -93,7 +93,7 @@ const swap = (from, to, times) => {
 };
 swap(
   '# Build context is apps/ (the npm workspace root), so the lockfile, .npmrc and\n# the shared packages are all visible. From apps/:\n#   docker build -f base-app/Dockerfile -t base-app .\n#   docker run -p 8787:8787 --env-file base-app/.env base-app\n',
-  '# Build context is this folder (exported from the glasswork-ui base-app, with\n# the @apps/* packages in vendor/). Run `npm install` once first so package-lock.json\n# exists. From this folder:\n#   docker build -t base-app .\n#   docker run -p 8787:8787 --env-file .env base-app\n',
+  '# Build context is this folder (exported from the glassyard base-app, with\n# the @glassyard/* packages in vendor/). Run `npm install` once first so package-lock.json\n# exists. From this folder:\n#   docker build -t base-app .\n#   docker run -p 8787:8787 --env-file .env base-app\n',
   1,
 );
 for (const name of packages)
@@ -103,7 +103,7 @@ for (const name of packages)
     2,
   );
 swap('COPY base-app/package.json base-app/\n', '', 2);
-swap('RUN npm run build -w @apps/base-app\n', 'RUN npm run build\n', 1);
+swap('RUN npm run build -w @glassyard/base-app\n', 'RUN npm run build\n', 1);
 swap('COPY --from=build /app/base-app/', 'COPY --from=build /app/', 5);
 swap(' ./base-app/', ' ./', 5);
 swap('WORKDIR /app/base-app\n', '', 1);
@@ -134,6 +134,6 @@ writeFileSync(join(dest, '.dockerignore'), ignore);
 writeFileSync(join(dest, 'Dockerfile'), docker);
 
 console.log(
-  `Exported base-app to ${dest} (with the @apps/* packages in vendor/). Next, in ${dest}:`,
+  `Exported base-app to ${dest} (with the @glassyard/* packages in vendor/). Next, in ${dest}:`,
 );
 console.log('  npm install && npm run verify && npm run build');

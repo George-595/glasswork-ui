@@ -102,7 +102,7 @@ switch (cmd) {
     up();
     // TEST_*_URL name the app_test database; each test run creates and drops its own database from it
     const dbEnv = { TEST_POSTGRES_URL: url.pg('app_test'), TEST_MYSQL_URL: url.mysql('app_test') };
-    // the drivers and the migration runner live in @apps/server: where its source sits beside
+    // the drivers and the migration runner live in @glassyard/server: where its source sits beside
     // this app (the kit's own repo), its database suites run first, on the same containers
     const pkg = join(app, '..', 'packages', 'server');
     if (existsSync(join(pkg, 'package.json'))) {

@@ -13,19 +13,20 @@ export { Popover } from '@ui-sdk/react/popover';
 const popoverSurface =
   'z-50 m-0 w-72 max-w-[calc(100vw-1rem)] rounded-md border border-solid border-border bg-overlay p-3 text-fg [box-shadow:var(--elev-2)] glass-chrome focus-visible:outline-none forced-colors:border-[CanvasText]';
 
-const PopoverContent = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof PopoverPart>
->(({ className, align = 'start', sideOffset = 4, collisionPadding = 8, ...props }, ref) => (
-  <PopoverPart
-    ref={ref}
-    align={align}
-    sideOffset={sideOffset}
-    collisionPadding={collisionPadding}
-    className={cn(popoverSurface, className)}
-    {...props}
-  />
-));
+const PopoverContent: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof PopoverPart> & React.RefAttributes<HTMLDivElement>
+> = React.forwardRef(
+  ({ className, align = 'start', sideOffset = 4, collisionPadding = 8, ...props }, ref) => (
+    <PopoverPart
+      ref={ref}
+      align={align}
+      sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
+      className={cn(popoverSurface, className)}
+      {...props}
+    />
+  ),
+);
 PopoverContent.displayName = 'PopoverContent';
 
 export { PopoverContent, PopoverTrigger };

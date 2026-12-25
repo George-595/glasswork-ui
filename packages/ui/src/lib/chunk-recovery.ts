@@ -1,5 +1,5 @@
 /* Recovering when a page's file cannot be fetched, for apps whose pages are separate files.
-   Imported from `@apps/ui/chunk-recovery`, not the package root, so an entry file that needs only
+   Imported from `@glassyard/ui/chunk-recovery`, not the package root, so an entry file that needs only
    this does not carry the components.
 
    A new deploy changes every page file's name (content hashes) and the old files go away. An app

@@ -1,4 +1,11 @@
-import { AuthLayout, type AuthLayoutProps, Cluster, Icon, ShaderBackdrop, Text } from '@apps/ui';
+import {
+  AuthLayout,
+  type AuthLayoutProps,
+  Cluster,
+  Icon,
+  ShaderBackdrop,
+  Text,
+} from '@glassyard/ui';
 import { useEffect } from 'react';
 import { config } from '~/core/config';
 import { useAppTheme } from './theme';

@@ -1,6 +1,6 @@
-# @apps/colors
+# @glassyard/colors
 
-Every colour in `apps/`, in one place. A **palette** (`src/palette.ts`: graphite neutrals, one
+Every colour the kit uses, in one place. A **palette** (`src/palette.ts`: graphite neutrals, one
 azure accent, status hues) is given jobs by **roles** (`src/roles.ts`): a role says what a
 colour is *for*, and each of the four themes (enterprise and glass, each light and dark) gives
 every role a value. Components write the role name and never ask which skin or mode is on.
@@ -11,9 +11,9 @@ selection and the `secondary` level; nothing else is a hue except status, market
 colours.
 
 **The rule.** No hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
-`color-mix()` or named colour anywhere in `apps/` outside this package. `transparent` and
+`color-mix()` or named colour anywhere in this repo outside this package. `transparent` and
 `currentColor` are keywords, not colours, and are allowed. `npm run check` fails otherwise
-(`glasswork-check-colours`, from `packages/ui/scripts/checks/`).
+(`glassyard-check-colours`, from `packages/ui/scripts/checks/`).
 
 ## Using a role
 
@@ -144,7 +144,7 @@ by its name, never by its hue alone.
 
 ### Sea glass
 
-The `SeaGlass` material in `@apps/ui` (frosted glass pebbles on paper). `seaglass-paper` is the
+The `SeaGlass` material in `@glassyard/ui` (frosted glass pebbles on paper). `seaglass-paper` is the
 paper; `seaglass-sun` and `seaglass-sky` are the colours of the direct and the ambient light,
 which the shader scales and never paints as a fill. `seaglass-0` is clear glass (an "off"
 piece) and `seaglass-1` … `seaglass-6` are coral, orchid, periwinkle, aqua, seafoam and amber.
@@ -167,7 +167,7 @@ through the kit's elevation and material tokens, never directly in a page.
    for a different job.
 2. If a pair of roles is ever drawn together (text on a surface, a button state), add it to
    `CHECKS` in `src/gate.ts`.
-3. Run `npm run build --workspace @apps/colors`. The gate measures every pair in all four
+3. Run `npm run build --workspace @glassyard/colors`. The gate measures every pair in all four
    themes (glass against the worst point of its backdrop) and refuses to write the CSS if one
    fails; fix the value, not the gate.
 4. Add the role to the tables above (README is the "use it for / never for" source of truth).
@@ -189,14 +189,14 @@ blocks (glass fallbacks last) and maps each to a Tailwind utility.
 | `css/colors.css` | every role and effect as a CSS custom property, per skin × mode, plus the forced-colours and reduced-transparency fallbacks |
 | `css/theme.css` | the Tailwind v4 `@theme` that maps each role to a colour utility and wipes the stock palette |
 
-`npm run build --workspace @apps/colors` writes them; `npm run check:colors` (part of
+`npm run build --workspace @glassyard/colors` writes them; `npm run check:colors` (part of
 `npm run check`) fails when they differ from the source. They are not hand-edited and biome
 does not format them.
 
 ## Checks
 
-| Command (from `apps/`) | Does |
+| Command (from the repo root) | Does |
 |---|---|
-| `npm run check:colours` | `glasswork-check-colours` (the kit's check): no hand-rolled colour anywhere in `apps/` |
-| `npm run check:colors --workspace @apps/colors` | generated CSS is current and the contrast gate passes |
-| `npm test --workspace @apps/colors` | the package's tests |
+| `npm run check:colours` | `glassyard-check-colours` (the kit's check): no hand-rolled colour anywhere |
+| `npm run check:colors --workspace @glassyard/colors` | generated CSS is current and the contrast gate passes |
+| `npm test --workspace @glassyard/colors` | the package's tests |

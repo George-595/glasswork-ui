@@ -1,9 +1,9 @@
 {
-  "name": "@apps/root",
+  "name": "glassyard",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Glasswork UI: the component kit and the base app every new app starts from.",
+  "description": "Glassyard: React components, a server and the starter app every new app begins from.",
   "workspaces": [
     "packages/*",
     "base-app"
@@ -12,25 +12,27 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "npm run dev --workspace @apps/base-app",
-    "build": "npm run build --workspace @apps/base-app",
+    "dev": "npm run dev --workspace @glassyard/base-app",
+    "build": "npm run build --workspace @glassyard/base-app",
     "lint": "oxlint",
-    "format": "biome format --write . && npm run format --workspace @apps/base-app",
-    "check": "node scripts/kit-release.mjs --check && node scripts/check-kit-versions.mjs && node scripts/check-rules.mjs && biome check . && node scripts/check-oxlint-mirror.mjs && oxlint packages && npm run check:colours && npm run check:pages && npm run check:craft && npm run check:imports && npm run check:colors --workspace @apps/colors && npm run check --workspace @apps/base-app",
-    "check:colours": "glasswork-check-colours --no-legacy",
-    "check:pages": "glasswork-check-pages --strict",
-    "check:craft": "glasswork-check-craft --strict",
-    "check:imports": "glasswork-check-imports",
+    "format": "biome format --write . && npm run format --workspace @glassyard/base-app",
+    "check": "node scripts/kit-release.mjs --check && node scripts/check-kit-versions.mjs && node scripts/check-rules.mjs && biome check . && node scripts/check-oxlint-mirror.mjs && oxlint packages && npm run check:colours && npm run check:pages && npm run check:craft && npm run check:imports && npm run check:colors --workspace @glassyard/colors && npm run check --workspace @glassyard/base-app",
+    "check:colours": "glassyard-check-colours --no-legacy",
+    "check:pages": "glassyard-check-pages --strict",
+    "check:craft": "glassyard-check-craft --strict",
+    "check:imports": "glassyard-check-imports",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node --test scripts/*.test.mjs packages/ui/scripts/checks/*.test.mjs && npm run test --workspaces --if-present",
     "a11y": "npm run check:a11y --workspaces --if-present",
-    "browsers": "glasswork-browsers",
-    "verify": "npm run browsers && npm run check && npm run check:deps && npm run typecheck && npm run test && npm run a11y && npm run check:budget",
-    "check:budget": "npm run check:budget --workspace @apps/base-app",
+    "browsers": "glassyard-browsers",
+    "verify": "npm run browsers && npm run check && npm run check:deps && npm run typecheck && npm run test && npm run a11y && npm run check:budget && npm run public:check",
+    "check:budget": "npm run check:budget --workspace @glassyard/base-app",
     "check:deps": "node base-app/scripts/check-release-age.mjs",
-    "start": "npm run start --workspace @apps/base-app",
+    "start": "npm run start --workspace @glassyard/base-app",
     "release": "node scripts/kit-release.mjs",
-    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "public:build": "node scripts/public-build.mjs",
+    "public:check": "node scripts/public-check.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* browsers: install playwright-core's chromium-headless-shell, the browser the repo's browser checks drive.
 
-     npm run browsers   (glasswork-browsers, from the kit since 1.0.58)
+     npm run browsers   (glassyard-browsers, from the kit since 1.0.58)
 
    Idempotent (a second run finds it installed and returns). A download from playwright's CDN of the binary pinned by
    the pinned playwright-core; no new package. It never fails: offline, or behind a proxy, it warns and exits 0, and

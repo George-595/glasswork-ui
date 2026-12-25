@@ -1,5 +1,5 @@
-import type { Route } from '@apps/server/http';
-import { HttpError } from '@apps/server/http';
+import type { Route } from '@glassyard/server/http';
+import { HttpError } from '@glassyard/server/http';
 import type { Services } from '../services/index.ts';
 
 /* The one platform route that is not an action: the local-development test link of a queued

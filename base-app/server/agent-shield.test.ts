@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createShield } from '@apps/server/http';
+import { createShield } from '@glassyard/server/http';
 import { describe, expect, it } from 'vitest';
 import { isAgentDoor } from './app.ts';
 

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runCli, walk } from '@apps/ui/checks/rule-guard';
+import { runCli, walk } from '@glassyard/ui/checks/rule-guard';
 
 const CODE = /\.(ts|tsx|mjs|js)$/;
 const STYLE = /\.(css|ts|tsx)$/;

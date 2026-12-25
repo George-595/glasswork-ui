@@ -1,5 +1,5 @@
-import type { Route } from '@apps/server/http';
-import { defineRoute, sendJson } from '@apps/server/http';
+import type { Route } from '@glassyard/server/http';
+import { defineRoute, sendJson } from '@glassyard/server/http';
 import type {
   AcceptInviteResponse,
   ForgotPasswordResponse,

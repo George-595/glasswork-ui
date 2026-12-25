@@ -1,6 +1,6 @@
 /* The floor as SVG and its labels as HTML chips, shared by PlanView and PlanEditor. Both layers
    are hidden from assistive tech: the view lists areas in words, the editor in its side form. */
-import { cssVar } from '@apps/colors';
+import { cssVar } from '@glassyard/colors';
 import { Fragment, useId } from 'react';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';

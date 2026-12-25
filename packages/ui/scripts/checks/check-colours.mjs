@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// check-colours — fails when a colour is written anywhere except @apps/colors.
+// check-colours — fails when a colour is written anywhere except @glassyard/colors.
 //
-//   glasswork-check-colours [--all] [--limit N] [root]
+//   glassyard-check-colours [--all] [--limit N] [root]
 //
-// The rule: every colour in apps/ is a role from @apps/colors,
+// The rule: every colour in apps/ is a role from @glassyard/colors,
 // used through its Tailwind utility (`bg-surface`, `text-fg-muted`) or `cssVar('role')`.
 // This scans every .css .ts .tsx .js .jsx .mjs .svg .html file (comments ignored) under the
 // root (the current folder: the repo root, or the app's own folder). It
@@ -25,7 +25,7 @@
 // Ships in the kit since 1.0.58 (George, 20 Dec 2026, after Warp's factory components): every app
 // runs this one copy through its bin, instead of mirroring the file into each repo and app.
 // Run from the repo or the app folder; the root defaults to the current folder. Per-repo
-// additions go in glasswork-checks.json beside package.json (see ./config.mjs).
+// additions go in glassyard-checks.json beside package.json (see ./config.mjs).
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -405,8 +405,8 @@ export function readRoles(root) {
   for (const f of [
     'packages/colors/src/roles.ts',
     'vendor/colors/src/roles.ts',
-    'node_modules/@apps/colors/src/roles.ts',
-    '../node_modules/@apps/colors/src/roles.ts',
+    'node_modules/@glassyard/colors/src/roles.ts',
+    '../node_modules/@glassyard/colors/src/roles.ts',
   ]) {
     try {
       const src = readFileSync(join(root, f), 'utf8');

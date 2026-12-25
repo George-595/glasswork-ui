@@ -39,7 +39,7 @@ import { createToken } from './token.ts';
        same `store` (`authenticate`, `grants`, `audit`, `limit`). */
 
 /** The client id `devClient` pre-registers. */
-export const DEV_PROOF_CLIENT_ID = 'glasswork-mcp-proof';
+export const DEV_PROOF_CLIENT_ID = 'glassyard-mcp-proof';
 
 export interface AgentOAuthOptions {
   db: DbClient;

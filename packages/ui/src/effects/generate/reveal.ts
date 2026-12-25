@@ -2,7 +2,7 @@ import { revealIsPlain } from '../lowPower';
 import { type AsciiIcon, type AsciiInput, type AsciiPart, buildAscii } from './ascii';
 
 /* generate() — "an agent is building this": the element is drawn in from its own structure,
-   then handed over to the real UI. The kit's own reveal, written for @apps/ui (Nov 2026).
+   then handed over to the real UI. The kit's own reveal, written for @glassyard/ui (Nov 2026).
 
    The element is measured first (its boxes, the line boxes of its text, its icons and, with
    `traceSvg`, a chart's own marks), then drawn by one of two renderers over it:

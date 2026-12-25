@@ -877,7 +877,7 @@ test('baseline: a listed break passes; more fails; fewer fails until --shrink; -
   assert.equal(stale.code, 1);
   assert.match(
     text(stale),
-    /allows 1 in app\/server\/modules\/gamma\/bad\.ts, 0 left\. Good: run glasswork-check-modules/,
+    /allows 1 in app\/server\/modules\/gamma\/bad\.ts, 0 left\. Good: run glassyard-check-modules/,
   );
   assert.equal(go(root, ['--shrink']).code, 0);
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {});
@@ -1110,7 +1110,7 @@ test('every rule has a message with its fix sentence', () => {
 test('the exports resolve from a consumer: types, schema, bin, and a tsc fixture', () => {
   const kit = join(HERE, '..', '..');
   const pkg = JSON.parse(readFileSync(join(kit, 'package.json'), 'utf8'));
-  assert.equal(pkg.bin['glasswork-check-modules'], './scripts/checks/check-modules.mjs');
+  assert.equal(pkg.bin['glassyard-check-modules'], './scripts/checks/check-modules.mjs');
   assert.deepEqual(pkg.exports['./checks/types'], {
     types: './scripts/checks/types.d.mts',
     default: './scripts/checks/types.mjs',
@@ -1123,7 +1123,7 @@ test('the exports resolve from a consumer: types, schema, bin, and a tsc fixture
   assert.ok(keys.indexOf('./checks/types') < keys.indexOf('./checks/*'));
   const consumer = mkdtempSync(join(tmpdir(), 'cm-consumer-'));
   roots.push(consumer);
-  const at = join(consumer, 'node_modules/@apps/ui');
+  const at = join(consumer, 'node_modules/@glassyard/ui');
   mkdirSync(join(at, 'scripts'), { recursive: true });
   cpSync(join(kit, 'scripts/checks'), join(at, 'scripts/checks'), { recursive: true });
   writeFileSync(join(at, 'package.json'), JSON.stringify(pkg));
@@ -1136,19 +1136,19 @@ test('the exports resolve from a consumer: types, schema, bin, and a tsc fixture
     );
   assert.equal(
     node(
-      "const m = await import('@apps/ui/checks/types'); console.log(Object.keys(m).length)",
+      "const m = await import('@glassyard/ui/checks/types'); console.log(Object.keys(m).length)",
     ).trim(),
     '0',
   );
   assert.equal(
     node(
-      "import { createRequire } from 'node:module'; const p = createRequire(import.meta.url).resolve('@apps/ui/checks/module-manifest.schema.json'); console.log(p.endsWith('module-manifest.schema.json'))",
+      "import { createRequire } from 'node:module'; const p = createRequire(import.meta.url).resolve('@glassyard/ui/checks/module-manifest.schema.json'); console.log(p.endsWith('module-manifest.schema.json'))",
     ).trim(),
     'true',
   );
   assert.equal(
     node(
-      "const m = await import('@apps/ui/checks/check-modules'); console.log(typeof m.run)",
+      "const m = await import('@glassyard/ui/checks/check-modules'); console.log(typeof m.run)",
     ).trim(),
     'function',
   );
@@ -1156,7 +1156,7 @@ test('the exports resolve from a consumer: types, schema, bin, and a tsc fixture
   const tsc = join(kit, '..', '..', 'node_modules/.bin/tsc');
   writeFileSync(
     join(consumer, 'ok.ts'),
-    "import type { ModuleManifest, ModulesConfig } from '@apps/ui/checks/types';\nexport const m: ModuleManifest = { name: 'a', summary: '', specs: [], dependsOn: [], paths: [], ai: { safe: [], model: [] }, tables: [], routes: [], settings: [], ui: [] };\nexport const c = {} as ModulesConfig;\n",
+    "import type { ModuleManifest, ModulesConfig } from '@glassyard/ui/checks/types';\nexport const m: ModuleManifest = { name: 'a', summary: '', specs: [], dependsOn: [], paths: [], ai: { safe: [], model: [] }, tables: [], routes: [], settings: [], ui: [] };\nexport const c = {} as ModulesConfig;\n",
   );
   const flags = [
     '--noEmit',
@@ -1172,7 +1172,7 @@ test('the exports resolve from a consumer: types, schema, bin, and a tsc fixture
   execFileSync(tsc, [...flags, 'ok.ts'], { cwd: consumer, stdio: 'pipe' });
   writeFileSync(
     join(consumer, 'bad.ts'),
-    "import type { ModuleManifest } from '@apps/ui/checks/types';\nexport const m: ModuleManifest = { name: 1 } as unknown as ModuleManifest;\nexport const n: ModuleManifest['nope'] = 1;\n",
+    "import type { ModuleManifest } from '@glassyard/ui/checks/types';\nexport const m: ModuleManifest = { name: 1 } as unknown as ModuleManifest;\nexport const n: ModuleManifest['nope'] = 1;\n",
   );
   assert.throws(() => execFileSync(tsc, [...flags, 'bad.ts'], { cwd: consumer, stdio: 'pipe' }));
 });

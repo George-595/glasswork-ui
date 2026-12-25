@@ -6,7 +6,7 @@ import {
   inlineScriptHashes,
   PERMISSIONS_POLICY,
   vercelHeadersBlock,
-} from '@apps/server/http';
+} from '@glassyard/server/http';
 import { describe, expect, it } from 'vitest';
 
 /* The deploy files, held to what the app needs. A drift here is a security hole or a broken
@@ -99,7 +99,7 @@ describe('Dockerfile and the kit packages', () => {
           ? walk(join(dir, e.name))
           : e.name.endsWith('.ts') &&
             !e.name.endsWith('.test.ts') &&
-            readFileSync(join(dir, e.name), 'utf8').includes(`'@apps/${name}`),
+            readFileSync(join(dir, e.name), 'utf8').includes(`'@glassyard/${name}`),
       );
     return walk(join(root, 'server'));
   };

@@ -2,9 +2,9 @@ import {
   createCredentialsService as createPackageCredentials,
   formatWhen,
   type CredentialsDeps as PackageDeps,
-} from '@apps/server/auth';
-import type { DbClient, DbExecutor } from '@apps/server/db';
-import type { RateStore } from '@apps/server/limits';
+} from '@glassyard/server/auth';
+import type { DbClient, DbExecutor } from '@glassyard/server/db';
+import type { RateStore } from '@glassyard/server/limits';
 import type { SessionUser } from '../../shared/api.ts';
 import type { SignedIn } from './auth.ts';
 import { EXTRA_BLOCKED_PASSWORDS } from './password-policy.ts';
@@ -18,7 +18,7 @@ import {
 import type { TokenService } from './tokens.ts';
 
 /* The credential flows that start from an emailed link or a forgotten password: accepting an
-   invitation, asking for a reset link, and using one. The service lives in `@apps/server/auth`
+   invitation, asking for a reset link, and using one. The service lives in `@glassyard/server/auth`
    (read the header of its `credentials.ts` for the security decisions: the same answer and a
    floor on the time for a known and an unknown address, tokens spent in the transaction of the
    change, every session and agent connection ended by a reset); this file keeps the template's

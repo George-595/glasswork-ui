@@ -1,5 +1,5 @@
-import { introspect, type TableInfo } from '@apps/server/db';
-import { openTestDb, TEST_TARGETS, type TestDb } from '@apps/server/db/testing';
+import { introspect, type TableInfo } from '@glassyard/server/db';
+import { openTestDb, TEST_TARGETS, type TestDb } from '@glassyard/server/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS } from './migrations/index.ts';
 

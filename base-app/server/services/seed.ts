@@ -1,5 +1,5 @@
-import { hashPassword } from '@apps/server/auth';
-import type { DbClient } from '@apps/server/db';
+import { hashPassword } from '@glassyard/server/auth';
+import type { DbClient } from '@glassyard/server/db';
 import {
   FAKE_NOW,
   getAuditLog,

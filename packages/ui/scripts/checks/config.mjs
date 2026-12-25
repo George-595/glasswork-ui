@@ -1,4 +1,4 @@
-// glasswork-checks.json: what one repo adds to the kit's checks. It sits in the folder the check
+// glassyard-checks.json: what one repo adds to the kit's checks. It sits in the folder the check
 // runs from, or in the repo root one folder up when the check runs inside an app folder (that
 // parent is used only when it is a workspace root: a package.json with "workspaces"). Optional:
 //
@@ -14,7 +14,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
-export const CONFIG = 'glasswork-checks.json';
+export const CONFIG = 'glassyard-checks.json';
 
 const isWorkspaceRoot = (dir) => {
   try {

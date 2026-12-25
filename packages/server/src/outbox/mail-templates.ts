@@ -12,7 +12,7 @@
    - HTML escapes every interpolated value (`esc`). A link is only used if it is http(s).
    - Colours: email clients ignore stylesheets and CSS variables, so the HTML is inline-styled
      tables with literal colour values. The app passes them in as `palette` (it builds them from
-     @apps/colors); this package writes no colour and imports no colour package. */
+     @glassyard/colors); this package writes no colour and imports no colour package. */
 
 export type EmailTemplate = 'invite' | 'password_reset' | 'password_changed' | 'notification';
 export const EMAIL_TEMPLATES: readonly EmailTemplate[] = [

@@ -1,5 +1,5 @@
 /* ============================================================================
-   @apps/ui — interactive controls: Switch, Tabs, Menu, Tooltip, DataTable.
+   @glassyard/ui — interactive controls: Switch, Tabs, Menu, Tooltip, DataTable.
 
    They are Vercel UI SDK (@ui-sdk/react) parts styled with Tailwind utilities
    on the tokens (src/components/ui/*), so the glass skin reaches them through

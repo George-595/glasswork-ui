@@ -8,7 +8,7 @@
 // separate process because the server render must run where there is no `window`; inside a jsdom
 // test, code that checks `typeof window` would take the browser branch and prove nothing.
 import { fileURLToPath } from 'node:url';
-import { viteSource } from '@apps/server/http';
+import { viteSource } from '@glassyard/server/http';
 import { createServer } from 'vite';
 import {
   ADMIN_EMAIL,

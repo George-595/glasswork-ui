@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import {
   bumpApp,
   exportClashes,
@@ -13,7 +14,31 @@ import {
 } from './kit-bump.mjs';
 import { mergeWithRetry, supersededPulls } from './kit-bump-prs.mjs';
 
-const RELEASES = new URL('../releases/', import.meta.url).pathname;
+/* The tests need several releases, and the kit's older ones carry its old name (Glasswork, @apps/*). So
+   four of them are repacked under today's name in a temporary folder. */
+const RELEASES = mkdtempSync(join(tmpdir(), 'kit-releases-'));
+after(() => rmSync(RELEASES, { recursive: true, force: true }));
+for (const version of ['1.0.4', '1.0.5', '1.0.6', '1.0.72'])
+  for (const name of ['ui', 'colors']) {
+    const old = new URL(`../releases/apps-${name}-${version}.tgz`, import.meta.url).pathname;
+    const dir = mkdtempSync(join(RELEASES, 'x-'));
+    execFileSync('tar', ['-xzf', old, '-C', dir]);
+    const manifest = join(dir, 'package/package.json');
+    writeFileSync(
+      manifest,
+      readFileSync(manifest, 'utf8')
+        .replaceAll('glasswork-ui/main/releases/apps-', 'glassyard/main/releases/glassyard-')
+        .replaceAll('@apps/', '@glassyard/')
+        .replaceAll('"glasswork-', '"glassyard-'),
+    );
+    execFileSync('tar', [
+      '-czf',
+      join(RELEASES, `glassyard-${name}-${version}.tgz`),
+      '-C',
+      dir,
+      'package',
+    ]);
+  }
 
 test('rewritePins moves both packages and reports the old versions', () => {
   const { text, from } = rewritePins(
@@ -35,8 +60,8 @@ test('bumpApp rewrites manifests and the lockfile from the release tarballs', ()
       colors: releaseFacts(RELEASES, 'colors', '1.0.4'),
     };
     const deps = {
-      '@apps/colors': tarballUrl('colors', '1.0.4'),
-      '@apps/ui': tarballUrl('ui', '1.0.4'),
+      '@glassyard/colors': tarballUrl('colors', '1.0.4'),
+      '@glassyard/ui': tarballUrl('ui', '1.0.4'),
     };
     writeFileSync(
       join(dir, 'package.json'),
@@ -52,13 +77,13 @@ test('bumpApp rewrites manifests and the lockfile from the release tarballs', ()
       lockfileVersion: 3,
       packages: {
         '': { name: 'app', dependencies: deps },
-        'node_modules/@apps/colors': {
+        'node_modules/@glassyard/colors': {
           version: '1.0.4',
           resolved: tarballUrl('colors', '1.0.4'),
           integrity: old.colors.integrity,
           license: old.colors.license,
         },
-        'node_modules/@apps/ui': {
+        'node_modules/@glassyard/ui': {
           version: '1.0.4',
           resolved: tarballUrl('ui', '1.0.4'),
           integrity: old.ui.integrity,
@@ -77,13 +102,13 @@ test('bumpApp rewrites manifests and the lockfile from the release tarballs', ()
 
     const fresh = releaseFacts(RELEASES, 'ui', '1.0.5');
     const after = JSON.parse(readFileSync(join(dir, 'package-lock.json'), 'utf8'));
-    assert.equal(after.packages['node_modules/@apps/ui'].version, '1.0.5');
-    assert.equal(after.packages['node_modules/@apps/ui'].integrity, fresh.integrity);
+    assert.equal(after.packages['node_modules/@glassyard/ui'].version, '1.0.5');
+    assert.equal(after.packages['node_modules/@glassyard/ui'].integrity, fresh.integrity);
     assert.equal(
-      after.packages['node_modules/@apps/ui'].dependencies['@apps/colors'],
+      after.packages['node_modules/@glassyard/ui'].dependencies['@glassyard/colors'],
       tarballUrl('colors', '1.0.5'),
     );
-    assert.equal(after.packages[''].dependencies['@apps/ui'], tarballUrl('ui', '1.0.5'));
+    assert.equal(after.packages[''].dependencies['@glassyard/ui'], tarballUrl('ui', '1.0.5'));
     // node_modules is never touched.
     assert.match(readFileSync(join(dir, 'node_modules', 'x', 'package.json'), 'utf8'), /1\.0\.4/);
     // A second run changes nothing.
@@ -96,8 +121,8 @@ test('bumpApp rewrites manifests and the lockfile from the release tarballs', ()
 test('the lockfile learns the commands a release adds, or npm never links them', () => {
   const ui = releaseFacts(RELEASES, 'ui', '1.0.72');
   const entry = { version: '1.0.71', resolved: tarballUrl('ui', '1.0.71'), bin: { gone: 'x' } };
-  updateLock({ packages: { 'node_modules/@apps/ui': entry } }, { ui });
-  assert.equal(entry.bin['glasswork-check-imports'], 'scripts/checks/check-imports.mjs');
+  updateLock({ packages: { 'node_modules/@glassyard/ui': entry } }, { ui });
+  assert.equal(entry.bin['glassyard-check-imports'], 'scripts/checks/check-imports.mjs');
   assert.equal(entry.bin.gone, undefined);
 });
 
@@ -123,14 +148,14 @@ test('a new kit export that the app also star-exports is reported as a clash', (
   const dir = mkdtempSync(join(tmpdir(), 'kit-bump-test-'));
   try {
     const deps = {
-      '@apps/colors': tarballUrl('colors', '1.0.5'),
-      '@apps/ui': tarballUrl('ui', '1.0.5'),
+      '@glassyard/colors': tarballUrl('colors', '1.0.5'),
+      '@glassyard/ui': tarballUrl('ui', '1.0.5'),
     };
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', dependencies: deps }));
     mkdirSync(join(dir, 'src', 'ui'), { recursive: true });
     writeFileSync(
       join(dir, 'src', 'ui', 'index.ts'),
-      "export * from '@apps/ui';\nexport * from './own';\n",
+      "export * from '@glassyard/ui';\nexport * from './own';\n",
     );
     writeFileSync(
       join(dir, 'src', 'ui', 'own.tsx'),
@@ -201,7 +226,7 @@ test('a changed peer dependency needs an install too', () => {
   });
   const lock = () => ({
     packages: {
-      'node_modules/@apps/ui': {
+      'node_modules/@glassyard/ui': {
         version: '1.0.0',
         resolved: tarballUrl('ui', '1.0.0'),
         peerDependencies: { react: '19.0.0' },

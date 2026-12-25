@@ -1,8 +1,8 @@
-import type { DbExecutor } from '@apps/server/db';
+import type { DbExecutor } from '@glassyard/server/db';
 import {
   noopNotifier as platformNoopNotifier,
   noopOutbox as platformNoopOutbox,
-} from '@apps/server/platform';
+} from '@glassyard/server/platform';
 import { ServiceError, type ServiceErrorKind } from './errors.ts';
 
 /* The collaborators the account and sign-in services use but do not own. Each is a structural
@@ -40,9 +40,9 @@ export interface Notifier {
   ): Promise<void>;
 }
 
-/* The rest are the package's, unchanged (`@apps/server/platform`). */
-export type { AgentRevoker, StreamDisconnector } from '@apps/server/platform';
-export { noopAgents, noopStreams } from '@apps/server/platform';
+/* The rest are the package's, unchanged (`@glassyard/server/platform`). */
+export type { AgentRevoker, StreamDisconnector } from '@glassyard/server/platform';
+export { noopAgents, noopStreams } from '@glassyard/server/platform';
 
 export const noopOutbox: Outbox = platformNoopOutbox;
 export const noopNotifier: Notifier = platformNoopNotifier;

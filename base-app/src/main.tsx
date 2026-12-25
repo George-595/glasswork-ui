@@ -1,5 +1,5 @@
-import '@apps/ui/styles.css';
-import favicon from '@apps/colors/favicon.svg';
+import '@glassyard/ui/styles.css';
+import favicon from '@glassyard/colors/favicon.svg';
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { InitialData, type MeResponse } from '~/core/api';
@@ -23,7 +23,7 @@ import { readInitialState } from './initial-state';
    A page that was NOT server-rendered (a static host, `vite preview`) has no embedded data and is
    drawn from scratch, as a single-page app. */
 
-// the icon is generated from the colour roles (@apps/colors), so it ships as a built asset
+// the icon is generated from the colour roles (@glassyard/colors), so it ships as a built asset
 document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute('href', favicon);
 
 // A deploy while this page is open renames every screen's file: reload once rather than strand

@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 test('npm run export writes an app whose packages and Dockerfile are complete', (t) => {
-  const dest = mkdtempSync(join(tmpdir(), 'glasswork-export-'));
+  const dest = mkdtempSync(join(tmpdir(), 'glassyard-export-'));
   t.after(() => rmSync(dest, { recursive: true, force: true }));
   execFileSync(process.execPath, [join(root, 'base-app/scripts/export.mjs'), dest]);
 
@@ -34,7 +34,8 @@ test('npm run export writes an app whose packages and Dockerfile are complete', 
     }),
   );
   for (const [name, version] of Object.entries({ ...dependencies, ...devDependencies }))
-    if (name.startsWith('@apps/')) assert.equal(vendored[name], version, `${name} is in vendor/`);
+    if (name.startsWith('@glassyard/'))
+      assert.equal(vendored[name], version, `${name} is in vendor/`);
 
   const docker = readFileSync(join(dest, 'Dockerfile'), 'utf8');
   const lines = docker.split('\n').filter((line) => !line.startsWith('#'));
@@ -57,7 +58,7 @@ test('npm run export writes an app whose packages and Dockerfile are complete', 
 });
 
 test('an export leaves uploads, databases, keys and project ids behind', (t) => {
-  const temp = mkdtempSync(join(tmpdir(), 'glasswork-export-'));
+  const temp = mkdtempSync(join(tmpdir(), 'glassyard-export-'));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const repo = join(temp, 'repo');
   const filter = (src) => !['node_modules', 'dist'].includes(basename(src));

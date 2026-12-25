@@ -3,7 +3,7 @@
 George, 16 Dec 2026: "an MCP access can do everything a user could do on the app ... every read,
 write ... I can restrict those as of and when I want to ... all to be read-only by default", and
 "linked, obviously, to the logged in user's authentication account". This is the design for
-`@apps/server` milestone 2 (`docs/SERVER-PACKAGE.md` section 6 is the summary).
+`@glassyard/server` milestone 2 (`docs/SERVER-PACKAGE.md` section 6 is the summary).
 
 ## Prior art
 
@@ -21,7 +21,7 @@ consent, and a check that nothing a person can do is missing a tool.
 
 ## The pieces
 
-### 1. `@apps/server/actions`: the contract
+### 1. `@glassyard/server/actions`: the contract
 
 `defineAction` moves from the template into the package, with these fields added:
 
@@ -48,7 +48,7 @@ Schema string with `contentEncoding: base64` and `contentMediaType`, checked for
 before `run` (MCP clients send bytes base64-encoded). The template's avatar upload is its first
 use; the MCP route's body limit is set from the largest `maxBytes` (times 4/3).
 
-### 2. `@apps/server/mcp`: the door
+### 2. `@glassyard/server/mcp`: the door
 
 `createMcpRoute({ registry, authenticate, grants, audit, limit, serverInfo, instructions })`
 gives one route, `POST /api/mcp`, with the lifted protocol core behind it.
@@ -110,7 +110,7 @@ on a page that shows what is being approved, and the next identical call runs on
 - The daily sweep marks what lapsed `expired` and deletes rows 7 days after they left `pending`.
 - Without `approvals` the door is as it was: `confirm` actions are refused.
 
-### 3. `@apps/server/oauth`: the sign-in for agents
+### 3. `@glassyard/server/oauth`: the sign-in for agents
 
 An OAuth 2.1 authorization server on the app's own accounts, lifted from Home OS and made
 generic: authorization code with PKCE S256 only, public clients, Client ID Metadata Documents
@@ -180,16 +180,16 @@ neither action-backed nor exempt with a reason. No route is grandfathered.
 
 ## Build order (each one PR, each merged green)
 
-1. **M2a** `@apps/server/actions`: the contract (with `http` bindings, `sensitive`, `agent`,
+1. **M2a** `@glassyard/server/actions`: the contract (with `http` bindings, `sensitive`, `agent`,
    `redact`, `fileInput`) moves into the package; the template's routes become actions.
-2. **M2b** `@apps/server/mcp`: protocol core and route (bearer only), grants and audit as
+2. **M2b** `@glassyard/server/mcp`: protocol core and route (bearer only), grants and audit as
    interfaces, a database-backed limiter; conformance test with both official clients (v1 for the handshake era, v2 for 2026-07-28; `tests/mcp-conformance.test.ts`, signed in as the `devClient`).
 3. **M2c** (merged: part 1 the package side, #99; part 2 `base-app` wired, #100, `server/agent-access.e2e.test.ts`, the consent page `/connect/agent`
-   and Agent access `/account/agents`) `@apps/server/oauth` and the package-owned migrations; consent and Agent access pages
+   and Agent access `/account/agents`) `@glassyard/server/oauth` and the package-owned migrations; consent and Agent access pages
    in the template; end-to-end test: a client registers by CIMD, signs in as a test user, lists
    tools, is refused a write, is granted it, runs it, uploads a file, is revoked, and a
    password change revokes the rest.
-4. **M2d** `assertAgentComplete` with no grandfathered routes (`@apps/server/actions`; the
+4. **M2d** `assertAgentComplete` with no grandfathered routes (`@glassyard/server/actions`; the
    template's `server/actions-rest.test.ts`). It also fails on an exemption with no reason, one
    that is also an action, one for a route that is gone, and an action binding no route serves.
    The avatar upload and the file

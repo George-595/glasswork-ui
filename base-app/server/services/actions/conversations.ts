@@ -1,4 +1,4 @@
-import { dateTime } from '@apps/server/schema';
+import { dateTime } from '@glassyard/server/schema';
 import type { AgentService } from '../agent.ts';
 import { type Action, defineAction } from './define.ts';
 import { AGENT_VISUAL } from './visuals.ts';

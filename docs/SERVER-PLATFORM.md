@@ -1,4 +1,4 @@
-# M3: the platform services move into `@apps/server`
+# M3: the platform services move into `@glassyard/server`
 
 Status: spec, 16 Dec 2026 (revised after review the same day). Milestone 3 of
 [`SERVER-PACKAGE.md`](SERVER-PACKAGE.md) (section 7). M1 and M2 are merged (kit 1.0.44). Builders work
@@ -11,7 +11,7 @@ named by letter only, and their own migration ids and tables are not written her
 
 ## 1. Drift, measured
 
-"Same" means the only differences are import paths (`@apps/server/*` in T, `../infra/*` elsewhere).
+"Same" means the only differences are import paths (`@glassyard/server/*` in T, `../infra/*` elsewhere).
 
 | Area (files) | Result | Better version, and what it becomes |
 |---|---|---|
@@ -20,7 +20,7 @@ named by letter only, and their own migration ids and tables are not written her
 | rate limit (`rate-limit.ts`) | same (in-memory) in all four; C also has a database limiter used for sign-in only | C: counted in the database, so a scaled-out host shares one budget. **Fix**: one `RateStore` interface, memory and database stores (section 4, J7) |
 | auth (`auth.ts`) | behaviour differs in all four | C: one sign-in path whatever proves the person (`loginWithVerifiedEmail`), a sign-in gate, database limits. One app's external sign-in path moves onto this shared path in M4. A: cosmetic |
 | credentials, account | A = B = C (C's date formatter is cached: cosmetic); T ahead | T: a password reset, change or "sign out others" also revokes agent connections (M2). **Fix** everywhere |
-| outbox, mail templates | A = B = C; T ahead | T: development mail bodies masked before insert, token links kept in memory only (`devMailLinks`). **Fix** everywhere. Templates import `@apps/colors`, which the package may not: the palette becomes an **option** |
+| outbox, mail templates | A = B = C; T ahead | T: development mail bodies masked before insert, token links kept in memory only (`devMailLinks`). **Fix** everywhere. Templates import `@glassyard/colors`, which the package may not: the palette becomes an **option** |
 | jobs (`jobs.ts`, repo `jobs`) | B and C each ahead in different ways | C: a stop() while a poll is in flight lets that poll re-arm after the next start(), giving two poll loops: **bug, fixed by a generation counter**. C: `prefix:*` handlers, `start(kinds)` (a process that runs only some kinds). B: `idleAfterMs` + `activity()` (stop polling while idle so a sleeping host can sleep). All **options**. B's parallel schedule enqueue: cosmetic, not taken |
 | housekeeping | C adds its own prune jobs | stays the app's: it registers its own jobs. **Options** `retention` overrides, `sweeps` |
 | realtime hub (`events.ts`) | T = A = B; C ahead | C: audience "one session", audience "editors", a per-stream `filter`. **Options**, generalised to `publishToRoles(roles)` |
@@ -56,18 +56,18 @@ service, push, each app's settings registry and notification kinds stay in the a
 
 | Entry | Holds | Options beyond today's template |
 |---|---|---|
-| `@apps/server/platform` | `PLATFORM_MIGRATIONS` (namespace `platform`), `BASELINE_PROVIDED_BY`, `createPlatformRepositories(db)` (users, sessions, auth tokens, audit, jobs, notifications, outbound emails, app settings), `checkPlatformSchema`, the wire types, the collaborator interfaces (`Outbox`, `Notifier`, `StreamDisconnector`, `AgentRevoker`, `Publish`, `RateStore`, `RateHit`) and their no-ops | repositories name every column; never `SELECT *`. The jobs repository's `claimNext({ kinds?, prefixes? })` is here (J1) |
-| `@apps/server/jobs` | `createJobsService`, `defineJob`, `PermanentJobError`, `registerHousekeeping` | `idleAfterMs`; `start(kinds?)`; `prefix:*` kinds; `retention`; `sweeps` |
-| `@apps/server/realtime` | `createRealtimeHub`, `EventBus`, `createEventsService` | `publishToSession`, `publishToRoles`; `filterFor(sessionId)` |
-| `@apps/server/outbox` | `createOutbox`, `renderEmail`, `maskTokenLinks` | `palette` (required: the app builds it from `@apps/colors`), `devMailLinks` |
-| `@apps/server/notifications` | `createNotificationsService` | `kinds` (label, description, defaults, `inAppLocked`), `onNotify` |
-| `@apps/server/settings` | `createSettingsService`, `CORE_SETTINGS` (workspace name, maintenance), `SettingError` | below |
-| `@apps/server/limits` | `memoryRateStore`, `databaseRateStore` (with its own `rate_limit_hits` repository), `createRateLimiter` (kept name: the synchronous in-memory counter T's uploads use) | `store`, `failOpen` |
-| `@apps/server/auth` | auth, tokens, passwords, password policy, credentials, account, `toSessionUser`, `effectiveRole` | below |
-| `@apps/server/llm` | the adapters (anthropic, gemini, http), `createLlmClient`, `createLlmService` | the request fields and `onUsage` from section 1 |
+| `@glassyard/server/platform` | `PLATFORM_MIGRATIONS` (namespace `platform`), `BASELINE_PROVIDED_BY`, `createPlatformRepositories(db)` (users, sessions, auth tokens, audit, jobs, notifications, outbound emails, app settings), `checkPlatformSchema`, the wire types, the collaborator interfaces (`Outbox`, `Notifier`, `StreamDisconnector`, `AgentRevoker`, `Publish`, `RateStore`, `RateHit`) and their no-ops | repositories name every column; never `SELECT *`. The jobs repository's `claimNext({ kinds?, prefixes? })` is here (J1) |
+| `@glassyard/server/jobs` | `createJobsService`, `defineJob`, `PermanentJobError`, `registerHousekeeping` | `idleAfterMs`; `start(kinds?)`; `prefix:*` kinds; `retention`; `sweeps` |
+| `@glassyard/server/realtime` | `createRealtimeHub`, `EventBus`, `createEventsService` | `publishToSession`, `publishToRoles`; `filterFor(sessionId)` |
+| `@glassyard/server/outbox` | `createOutbox`, `renderEmail`, `maskTokenLinks` | `palette` (required: the app builds it from `@glassyard/colors`), `devMailLinks` |
+| `@glassyard/server/notifications` | `createNotificationsService` | `kinds` (label, description, defaults, `inAppLocked`), `onNotify` |
+| `@glassyard/server/settings` | `createSettingsService`, `CORE_SETTINGS` (workspace name, maintenance), `SettingError` | below |
+| `@glassyard/server/limits` | `memoryRateStore`, `databaseRateStore` (with its own `rate_limit_hits` repository), `createRateLimiter` (kept name: the synchronous in-memory counter T's uploads use) | `store`, `failOpen` |
+| `@glassyard/server/auth` | auth, tokens, passwords, password policy, credentials, account, `toSessionUser`, `effectiveRole` | below |
+| `@glassyard/server/llm` | the adapters (anthropic, gemini, http), `createLlmClient`, `createLlmService` | the request fields and `onUsage` from section 1 |
 
 ```ts
-// @apps/server/platform (interfaces; stores in @apps/server/limits)
+// @glassyard/server/platform (interfaces; stores in @glassyard/server/limits)
 export interface RateHit { undo(): Promise<void> }          // a good sign-in takes its count back
 export interface RateStore {
   /** Counts an attempt; null when over `max` in the last `windowMs` (the attempt is not kept). */
@@ -77,7 +77,7 @@ export interface RateStore {
 }
 // databaseRateStore(db: DbClient, { failOpen?: readonly string[]; log; now? })
 
-// @apps/server/settings
+// @glassyard/server/settings
 export interface SettingDef<T> {
   default: T;
   visibility: string;                 // a level name from `levels`; 'public' | 'admin' by default
@@ -96,7 +96,7 @@ export interface SettingsOptions<V> {
 // update(body, actor, ip, { internal?: true, tx?: DbExecutor, ctx?: unknown })
 // `audience(level)`: where a change at that level is published ('*', a role group, or null = never).
 
-// @apps/server/auth
+// @glassyard/server/auth
 export interface AuthOptions {
   sessionTtlHours: number;
   limits: RateStore;                  // section 6, decision 1
@@ -202,7 +202,7 @@ template's e2e suite (`app.test.ts`, `account-flows.test.ts`, `platform.test.ts`
 | Job | Files (only these) | Depends | Done when |
 |---|---|---|---|
 | J0 runner | `packages/server/src/db/{migration,migrate,index}.ts`, `migrate.test.ts`, new `migrate-provided.integration.test.ts`, `db/README.md` | – | each section 3 rule has a test on SQLite, Postgres, MySQL, including: a refusal on MySQL leaves `schema_migrations` absent or row-for-row unchanged; an older code's `migrate` over a ledger with `platform:*` rows and with a newer `platform` id applies nothing, warns, and does not throw |
-| J1 platform schema | new `packages/server/src/platform/**` (migrations, repositories including jobs `claimNext({ kinds?, prefixes? })` with exact-kind and `prefix:%` matching and its tests, `schema-check.ts`; the adoption test is `tests/platform-adopt.integration.test.ts`, since `src/` may not import `tests/fixtures`); `package.json` exports for **every** M3 entry (empty `index.ts` stubs for J2–J9); `README.md` rows for all of them; new `packages/server/CHANGELOG.md`; `tests/fixtures/template-v1.ts`; base-app `infra/db/migrations/index.ts`, `repositories/{users,sessions,auth-tokens,jobs,notifications,outbound-emails,app-settings,records}.ts` (re-exports; `records.ts` keeps its demo repos), new `server/cli/platform-check.ts`, new `server/platform-adoption.test.ts` | J0 | section 5 tests green; `platform-check` passes on a fresh and an adopted database of each driver; release R1 |
+| J1 platform schema | new `packages/server/src/platform/**` (migrations, repositories including jobs `claimNext({ kinds?, prefixes? })` with exact-kind and `prefix:%` matching and its tests, `schema-check.ts`; the adoption test is `tests/platform-adopt.integration.test.ts`, since `src/` may not import `tests/fixtures`); `package.json` exports for **every** M3 entry (empty `index.ts` stubs for J2–J9); `README.md` rows for all of them; new `CHANGELOG.md`; `tests/fixtures/template-v1.ts`; base-app `infra/db/migrations/index.ts`, `repositories/{users,sessions,auth-tokens,jobs,notifications,outbound-emails,app-settings,records}.ts` (re-exports; `records.ts` keeps its demo repos), new `server/cli/platform-check.ts`, new `server/platform-adoption.test.ts` | J0 | section 5 tests green; `platform-check` passes on a fresh and an adopted database of each driver; release R1 |
 | J2 jobs | `src/jobs/**`; base-app `services/{jobs,housekeeping}.ts` | J1 | generation fix, `prefix:*`, `start(kinds)`, `idleAfterMs` each tested; `sweeps` (`{ name, run(now) }[]`) run daily, one failing does not stop the others. J2 never imports `limits` |
 | J3 realtime | `src/realtime/**`; base-app `services/events.ts` | J1 | session and role audiences, a failing filter sends nothing |
 | J4 outbox | `src/outbox/**`; base-app `services/{outbox,mail-templates}.ts` | J1 | masking and dev links as today; palette passed in |

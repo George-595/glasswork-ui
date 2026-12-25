@@ -1,4 +1,4 @@
-# Launch checklist: the legal basics for an app built on Glasswork UI
+# Launch checklist: the legal basics for an app built on Glassyard
 
 Before an app made from `base-app` goes in front of real users, go down this list. It is the
 common "don't get sued when you launch" checklist, mapped onto what the template already does
@@ -30,7 +30,7 @@ This is a practical checklist, not legal advice.
 | 6 | **Deleting an account** | A person can ask for their data to be erased and it actually is: their account, sessions, tokens, push subscriptions and saved chats deleted, and their name replaced with "Former user" in history that must stay. The template has suspend, not erase: add an erase action before letting the public sign up |
 | 7 | **Cookie banner only if tracking** | None needed with the template as it is. Add one (with a real "Reject") the day you add analytics, ads or any third-party script that sets cookies |
 | 8 | **Name not trademarked** | Search the UK IPO (`trademarks.ipo.gov.uk`), EUIPO and USPTO for the name in your classes (9 and 42 for software) and check the domain and app store names |
-| 9 | **Nothing copied** | Your own copy, your own screenshots, your own layout. The kit is fine to build on under its licence; a competitor's text, logo or design is not |
+| 9 | **Nothing copied** | Your own copy, your own screenshots, your own layout. The kit is MIT, so building on it is fine; a competitor's text, logo or design is not |
 | 10 | **Fonts, images, icons licensed** | Fonts: Geist is SIL OFL. Icons: Lucide paths (ISC, in the notices). Images: your own, or with a licence you can show. Keep a note of where each one came from |
 | 11 | **Open-source licences** | Ship `NOTICE` and the third-party notices with the app; run `npx license-checker --production --summary` (pinned) and look for anything that is not MIT, ISC, BSD, Apache-2.0 or OFL |
 | 12 | **Refunds and cancellation** | If you sell to consumers online: the 14-day cancellation right, and for digital content the express "start now and lose the right to cancel" acknowledgement before delivery |

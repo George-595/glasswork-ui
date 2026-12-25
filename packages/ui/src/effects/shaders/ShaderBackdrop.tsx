@@ -26,7 +26,7 @@ import { useShaderStage } from './useShaderStage';
    - Paused (the scene is unmounted) while the tab is hidden or the element is
      off screen.
    - Text contrast: the shader-* roles are already mixed toward the page colour
-     (@apps/colors, gate-checked) and the `shader-scrim` role is laid over the
+     (@glassyard/colors, gate-checked) and the `shader-scrim` role is laid over the
      canvas (effects.css), so the busiest frame stays inside 4.5:1 for text
      sitting straight on the page. */
 export interface ShaderBackdropProps

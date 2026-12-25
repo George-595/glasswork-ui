@@ -1,4 +1,4 @@
-import { cssVar } from '@apps/colors';
+import { cssVar } from '@glassyard/colors';
 import { Badge } from '../components/badge';
 import { type ChartCommonProps, ChartFigure } from './ChartFrame';
 import { defaultFormat } from './scale';

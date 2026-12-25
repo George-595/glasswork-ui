@@ -1,4 +1,4 @@
-import { buttonAttrs, Text } from '@apps/ui';
+import { buttonAttrs, Text } from '@glassyard/ui';
 import { splitLinks } from './splitLinks';
 
 /* LinkedText — plain text whose http(s) addresses are clickable links, everything else shown

@@ -1,4 +1,4 @@
-# `@apps/server`: the shared server core
+# `@glassyard/server`: the shared server core
 
 Status: spec, 16 Dec 2026. Milestone 1 is built from this page; milestone 2 (agent-drivable apps, section 6) is the next design.
 
@@ -13,18 +13,18 @@ adapters. The copies have drifted in both directions. Measured across four downs
 query redaction in logs, SQLite durability pragmas, `includeSubDomains` HSTS, JSON-LD in the CSP,
 a sitemap, Vercel socket guards). A security fix made in one copy reaches none of the others.
 
-The UI already solved this: `@apps/ui` and `@apps/colors` ship as pinned, versioned releases.
+The UI already solved this: `@glassyard/ui` and `@glassyard/colors` ship as pinned, versioned releases.
 The server core moves to the same model.
 
 ## What the best do, and what we take from it
 
 | Practice | Where it comes from | What we do |
 |---|---|---|
-| One versioned package, consumed by pinning; never copied | the kit's own release flow (`scripts/kit-release.mjs`); "paved road" platform teams | `@apps/server` ships in the kit release, same tarball flow, same sha512 lock |
+| One versioned package, consumed by pinning; never copied | the kit's own release flow (`scripts/kit-release.mjs`); "paved road" platform teams | `@glassyard/server` ships in the kit release, same tarball flow, same sha512 lock |
 | The paved road must be easier to stay on than to fork | platform-engineering practice | every app difference found in the drift becomes an **option** (table below), so no app needs to edit the core |
 | Composition stays in the app | Fastify/Hono style: the framework gives factories, the app wires them | the package exports factories and types; `main.ts` in each app still reads config and wires layers |
 | Contract-first: one definition says what each operation takes and returns, and every surface is generated from it | ts-rest, oRPC, Builder.io's agent-native actions (the template's `defineAction` already follows it) | the action is the contract: REST route, typed client call, assistant tool and MCP tool all come from it (section 6) |
-| Node refuses to strip types under `node_modules` | Node's TypeScript docs | the release carries a plain-JS `node/` copy next to `src/`, exactly as `@apps/colors` does |
+| Node refuses to strip types under `node_modules` | Node's TypeScript docs | the release carries a plain-JS `node/` copy next to `src/`, exactly as `@glassyard/colors` does |
 
 Rejected: moving to tRPC or oRPC (a rewrite of every route for a property a type map and one
 test give us); a runtime schema library for responses (a dependency for checks the type system
@@ -32,8 +32,8 @@ already makes at build time; request bodies keep `lib/schema.ts`).
 
 ## 1. Where it lives and how it ships
 
-- `packages/server` in this repo, published as `@apps/server`, released by
-  `scripts/kit-release.mjs` into `releases/apps-server-<version>.tgz`.
+- `packages/server` in this repo, published as `@glassyard/server`, released by
+  `scripts/kit-release.mjs` into `releases/glassyard-server-<version>.tgz`.
 - **One kit version** for `ui`, `colors` and `server`: they move together, so an app has one
   number to bump and `scripts/check-kit-versions.mjs` checks one set of lines. A release that
   changes only one package still raises all three.
@@ -47,7 +47,7 @@ already makes at build time; request bodies keep `lib/schema.ts`).
   range, and an exact peer pin would clash with each app's own pin.
 - The base app in this repo depends on the workspace copy; an exported app or a downstream app
   pins the release URL.
-- Licence: the kit's (PolyForm Shield). This repo is public: nothing app-specific, nothing about
+- Licence: the kit's (MIT). This repo is public: nothing app-specific, nothing about
   any one deployment, no third-party code that is not ours to relicense.
 
 ## 2. What is in it (milestone 1)
@@ -56,14 +56,14 @@ Subpath entries only, no root barrel, so an import says which layer it reaches:
 
 | Entry | Holds | From |
 |---|---|---|
-| `@apps/server/http` | `createApiServer`, `dispatch`, `HttpError`, `sendJson`/`sendError`/`readJsonBody`, cookies, encoding, security headers, `createShield`, SSE writer, static handler, SSR handler and sources, internal GET, `loggablePath`, the route types | `server/infra/http/*` |
-| `@apps/server/db` | `DbClient` types, `createDbClient`, the sqlite/postgres/mysql clients, URL parsing, placeholders, errors, `withAfterCommit`/`afterCommit`, the migration runner (migrations are a **required argument**, section 2a), dialect helpers, schema introspection, test-database helpers | `server/infra/db/*` minus the app's own migrations |
-| `@apps/server/log` | the JSON-lines logger | `server/infra/log` |
-| `@apps/server/mail` | transports (log, Resend) and their types | `server/infra/mail` |
-| `@apps/server/storage` | file storage (local) and its types | `server/infra/storage` |
-| `@apps/server/schema` | the small JSON Schema validator and `Infer` | `server/lib/schema.ts` |
-| `@apps/server/ids` | `newId()` (UUIDv7) | `server/lib/ids.ts` |
-| `@apps/server/register` | the `Register` interface an app augments with its role union and auth levels (type-only) | new |
+| `@glassyard/server/http` | `createApiServer`, `dispatch`, `HttpError`, `sendJson`/`sendError`/`readJsonBody`, cookies, encoding, security headers, `createShield`, SSE writer, static handler, SSR handler and sources, internal GET, `loggablePath`, the route types | `server/infra/http/*` |
+| `@glassyard/server/db` | `DbClient` types, `createDbClient`, the sqlite/postgres/mysql clients, URL parsing, placeholders, errors, `withAfterCommit`/`afterCommit`, the migration runner (migrations are a **required argument**, section 2a), dialect helpers, schema introspection, test-database helpers | `server/infra/db/*` minus the app's own migrations |
+| `@glassyard/server/log` | the JSON-lines logger | `server/infra/log` |
+| `@glassyard/server/mail` | transports (log, Resend) and their types | `server/infra/mail` |
+| `@glassyard/server/storage` | file storage (local) and its types | `server/infra/storage` |
+| `@glassyard/server/schema` | the small JSON Schema validator and `Infer` | `server/lib/schema.ts` |
+| `@glassyard/server/ids` | `newId()` (UUIDv7) | `server/lib/ids.ts` |
+| `@glassyard/server/register` | the `Register` interface an app augments with its role union and auth levels (type-only) | new |
 
 ### 2a. Migrations: namespaced from M1
 
@@ -157,7 +157,7 @@ The full design, prior art and build order are in [`AGENT-ACCESS.md`](AGENT-ACCE
 the summary.
 
 - **The action is the contract.** Every operation a person can do (each read, write, form field,
-  choice and upload) is one `defineAction` with an input schema (`@apps/server/schema`, plain
+  choice and upload) is one `defineAction` with an input schema (`@glassyard/server/schema`, plain
   JSON Schema, which MCP takes as is), a response type, an effect (`read`, `visual`, `write`) and
   the least role. From it come: the REST route (`/api/...`, method and path declared on the
   action), the typed client call, the in-app assistant's tool and the MCP tool.

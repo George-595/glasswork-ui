@@ -1,6 +1,6 @@
-import { actionBodyLimit } from '@apps/server/actions';
-import type { Route } from '@apps/server/http';
-import { HttpError, readJsonBody, sendJson } from '@apps/server/http';
+import { actionBodyLimit } from '@glassyard/server/actions';
+import type { Route } from '@glassyard/server/http';
+import { HttpError, readJsonBody, sendJson } from '@glassyard/server/http';
 import type { ActionRunResponse, ActionsResponse } from '../../shared/api.ts';
 import type { Services } from '../services/index.ts';
 import { clientIp, principalOf, sessionToken } from './auth.ts';

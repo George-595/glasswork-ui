@@ -1,4 +1,4 @@
-import { FormField, PasswordInput, PasswordStrength, Stack } from '@apps/ui';
+import { FormField, PasswordInput, PasswordStrength, Stack } from '@glassyard/ui';
 import { forwardRef } from 'react';
 
 /* NewPasswordField — a "choose a password" field: the labelled password input (Show / Hide,

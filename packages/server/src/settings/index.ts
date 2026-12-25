@@ -1,4 +1,4 @@
-/* @apps/server/settings: the settings service and its registry types (docs/SERVER-PLATFORM.md J6).
+/* @glassyard/server/settings: the settings service and its registry types (docs/SERVER-PLATFORM.md J6).
    The registry of keys stays in each app; CORE_SETTINGS holds the three every app has. */
 export {
   booleanParser,

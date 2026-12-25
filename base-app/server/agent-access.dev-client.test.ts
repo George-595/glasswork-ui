@@ -2,7 +2,7 @@
    pre-registered id signs in over a loopback callback, without it the same id is refused. The
    env's refusal in production is tested in config/env.test.ts. */
 import { createHash, randomBytes } from 'node:crypto';
-import { DEV_PROOF_CLIENT_ID } from '@apps/server/oauth';
+import { DEV_PROOF_CLIENT_ID } from '@glassyard/server/oauth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN_EMAIL, startTestApp, type TestApp } from './testing.ts';
 

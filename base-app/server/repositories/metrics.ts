@@ -1,4 +1,4 @@
-import type { DbExecutor } from '@apps/server/db';
+import type { DbExecutor } from '@glassyard/server/db';
 import type { Kpi, LabelValue, MetricPoint } from '../../shared/api.ts';
 
 /* SQL for the dashboard metrics: daily revenue and costs, KPIs, monthly sign-ups. */

@@ -1,5 +1,5 @@
 /* ============================================================================
-   @apps/ui — component styles. The shadcn-style components (src/components,
+   @glassyard/ui — component styles. The shadcn-style components (src/components,
    src/nav) style themselves with Tailwind utility classes on the token theme
    (theme.css) and cva variants; this file holds only what a class string
    cannot: the app root, the shared helpers, the `glass` variant and the glass
@@ -12,7 +12,7 @@
 
    A11y floor kept from @mylife/ui: 24x24px minimum targets (WCAG 2.5.8),
    the solid two-layer --ring on :focus-visible, --border-input on inputs
-   (>= 3:1, WCAG 1.4.11). Colours are roles only (@apps/colors).
+   (>= 3:1, WCAG 1.4.11). Colours are roles only (@glassyard/colors).
 ============================================================================ */
 
 /* ---- App root: page colour, type, and the skin's backdrop -------------- */
@@ -89,7 +89,7 @@ html:has(.ui-topbar) {
   /* the bar's own height: 56px, the status bar strip above it on a home-screen app, a little air */
   scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
   /* An app screen does not bounce: on a phone the pull-down overscroll dragged the sticky top
-     bar away from the top edge and showed the page behind it (George, 18 Nov 2026). */
+     bar away from the top edge and showed the page behind it. */
   overscroll-behavior-y: none;
 }
 
@@ -112,12 +112,12 @@ html:has(.ui-topbar) {
 }
 
 /* ---- The chrome's blur sits behind its words ------------------------------
-   On George's iPad (Safari, 6 Dec 2026) every word in the flush top bar and the sidebar's head
+   On an iPad (Safari, December 2026) every word in the flush top bar and the sidebar's head
    came out soft: WebKit draws the text of an element that carries a backdrop-filter inside the
    filtered layer. So the top bar and the sidebar no longer carry the blur themselves: a layer
    behind their content does (::before), and the words stay crisp. The top bar's blur also waits
    for the page to scroll, as on the phone: at the top of a page there is nothing under the bar to
-   blur ("Still getting the top blur on the hub"). Where scroll-driven animations are missing the
+   blur. Where scroll-driven animations are missing the
    blur is simply on. Phones keep their own floating bar below. */
 @media (min-width: 768px) {
   [data-skin="glass"] header.ui-topbar[data-variant][class] {
@@ -159,7 +159,7 @@ html:has(.ui-topbar) {
 
 /* ---- The floating top bar: a phone in the glass skin ------------------------
    iOS 26 draws no bar across the top of an app: the controls float over the content. Under 768px
-   in the glass skin the Topbar does the same (George, 4 Dec 2026): the bar itself
+   in the glass skin the Topbar does the same: the bar itself
    turns clear with nothing behind the
    controls, and each TopbarGlass group (shell/AppShell.tsx) is a glass pebble or capsule: the
    menu on the left, the brand or title centred in the room between, the actions on the right. From 768px and in
@@ -175,8 +175,8 @@ html:has(.ui-topbar) {
 }
 @media (max-width: 767.98px) {
   /* No band behind the controls, at any scroll: the page passes under the floating pebbles
-     clear and unblurred, and the status bar strip stays clear too (George, 6 Dec 2026, on his
-     iPhone: "Still blurs" - he wants only the pills themselves, nothing behind them). */
+     clear and unblurred, and the status bar strip stays clear too: only the pills
+     themselves, nothing behind them. */
   [data-skin="glass"] header.ui-topbar[data-variant] {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

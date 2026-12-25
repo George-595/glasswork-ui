@@ -11,7 +11,7 @@ import { type Harness, notes, person, startHarness } from './agent-harness.ts';
 
 const target = TEST_TARGETS.find((t) => t.available);
 
-describe.skipIf(!target)('glasswork-mcp-proof against the real door', () => {
+describe.skipIf(!target)('glassyard-mcp-proof against the real door', () => {
   let h: Harness;
   const alice = person('alice');
   beforeAll(async () => {
@@ -118,7 +118,7 @@ describe.skipIf(!target)('glasswork-mcp-proof against the real door', () => {
   });
 });
 
-describe('glasswork-mcp-proof options', () => {
+describe('glassyard-mcp-proof options', () => {
   const base = ['--email', 'a@example.test', '--read', 'r', '--write', 'w'];
   const parse = (host: string, extra: string[] = []) =>
     parseArgs(['--base', host, ...base, ...extra], { PROOF_PASSWORD: 'x' });

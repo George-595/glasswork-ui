@@ -1,6 +1,6 @@
 # server/infra/db (this app's migrations and schema rules)
 
-The database drivers, the migrator and the test helpers are in `@apps/server/db` (its README says how they
+The database drivers, the migrator and the test helpers are in `@glassyard/server/db` (its README says how they
 behave). What stays here is this app's own:
 
 - `migrations/`: the app's migrations, in order (see its README). `server/app.ts` and `server/cli/migrate.ts`

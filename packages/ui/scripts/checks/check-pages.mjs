@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // check-pages — pages are made of kit components and nothing else.
 //
-//   glasswork-check-pages [--strict] [--all] [root]
+//   glassyard-check-pages [--strict] [--all] [root]
 //
 // Looks at the app's src: the first of base-app/src, hub/src and src under the root (default: the
 // current folder, so `npm run` in the repo or in the app both work):
 //   css-file       any .css file under src/ at all
 //   css-import     `import './x.css'` (a relative stylesheet import) anywhere under src/
-//   inline-style   a `style=` prop in src/pages/** or src/app/** (more: glasswork-checks.json pages.pageDirs)
+//   inline-style   a `style=` prop in src/pages/** or src/app/** (more: glassyard-checks.json pages.pageDirs)
 //   arbitrary      an arbitrary Tailwind value (`w-[320px]`, `[--x:…]`) in a className there
 //   classname      a className token on a kit component that is not on the allowlist
 //   raw-element    a className token on a raw <div>/<span>/… that is not on the allowlist
@@ -23,7 +23,7 @@
 // Ships in the kit since 1.0.58 (George, 20 Dec 2026, after Warp's factory components): every app
 // runs this one copy through its bin, instead of mirroring the file into each repo and app.
 // Run from the repo or the app folder; the root defaults to the current folder. Per-repo
-// additions go in glasswork-checks.json beside package.json (see ./config.mjs).
+// additions go in glassyard-checks.json beside package.json (see ./config.mjs).
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';

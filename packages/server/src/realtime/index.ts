@@ -1,4 +1,4 @@
-/* @apps/server/realtime: the hub, the bus and the stream service (docs/SERVER-PLATFORM.md J3). */
+/* @glassyard/server/realtime: the hub, the bus and the stream service (docs/SERVER-PLATFORM.md J3). */
 export {
   type Audience,
   type ConnectionInfo,

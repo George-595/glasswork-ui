@@ -14,7 +14,7 @@ The route table (`index.ts`) and its handlers. Each entry: method, path, auth le
   Secure in production). `llm.ts`: the LLM endpoints' body rules and per-user quota (`/api/llm/complete`, and `/api/llm/stream`, the
   same call answered as server-sent events: `delta`, then `done` or `error`; the quota slot is held until the stream ends).
 - **Every route a person uses is an action with an `http` binding** (`services/actions/*.ts`,
-  docs/AGENT-ACCESS.md in glasswork-ui); `index.ts` mounts them with `actionRoutes`, so a page's REST URL
+  docs/AGENT-ACCESS.md in glassyard); `index.ts` mounts them with `actionRoutes`, so a page's REST URL
   and the tool an agent sees are one definition. The action's `role` is the route's access rule (an admin
   action's route is `admin` level: 403 from the router; the generic door answers 404). Input is the
   action's schema (query string for GET and DELETE, JSON body otherwise); the reply is `{ ok: true, ...result }`.
@@ -27,12 +27,12 @@ The route table (`index.ts`) and its handlers. Each entry: method, path, auth le
   streams (`llm.ts`, `agent.ts`), the generic action door (`actions.ts`: `GET /api/actions`, `POST
   /api/actions/:name { input }`; its body limit is per action), the local test-link redirect
   (`platform.ts`) and `GET /api/db/ping`. Uploads and downloads are actions (`set_avatar`, `get_file`
-  in `services/actions/files.ts`); the raw body, drain and safe download headers live in `@apps/server/http`. `maintenance.ts`: the maintenance gate (503 `maintenance` for
+  in `services/actions/files.ts`); the raw body, drain and safe download headers live in `@glassyard/server/http`. `maintenance.ts`: the maintenance gate (503 `maintenance` for
   non-admins; `/api/auth/*`, `/api/settings` and `/api/health` stay reachable, so a new route for a
   signed-out visitor belongs under `/api/auth/`).
 - User management rules (no self-demotion or self-suspension, never the last admin) and the audit events live
   in `services/data.ts`; the actions only pass the call on.
-- **May import:** `services/`, `@apps/server/http`, `shared/`. **Never:** repositories, `infra/db`,
+- **May import:** `services/`, `@glassyard/server/http`, `shared/`. **Never:** repositories, `infra/db`,
   `infra/llm`, fixtures (oxlint enforces it).
 - Adding a route: an action with an `http` binding (and `sensitive: true` if it returns a credential or could
   take over the account), its types in `shared/api.ts`, a method in `src/core/api`. A plain route needs a

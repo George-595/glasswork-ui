@@ -1,21 +1,21 @@
 # The kit's checks
 
-Every app runs these from the kit, through bins (`glasswork-check-*`) or imports
-(`@apps/ui/checks/<name>`). Never copy one into a repo. A repo's own additions go in
-`glasswork-checks.json` (`config.mjs`).
+Every app runs these from the kit, through bins (`glassyard-check-*`) or imports
+(`@glassyard/ui/checks/<name>`). Never copy one into a repo. A repo's own additions go in
+`glassyard-checks.json` (`config.mjs`).
 
 | File | What |
 |---|---|
 | `check-colours.mjs`, `check-pages.mjs`, `check-craft.mjs` | colours, pages and craft habits |
 | `rule-guard.mjs` | the shrink-only baseline (rename-aware) and the rule-reach checks |
 | `import-graph.mjs` | a static import walker with no dependency |
-| `check-imports.mjs` | `glasswork-check-imports`: no circular import, and none up through the layers in `import-layers.json` |
-| `check-modules.mjs` | `glasswork-check-modules`: fenced modules (below) |
+| `check-imports.mjs` | `glassyard-check-imports`: no circular import, and none up through the layers in `import-layers.json` |
+| `check-modules.mjs` | `glassyard-check-modules`: fenced modules (below) |
 | `types.d.mts`, `module-manifest.schema.json` | the manifest and config types and schema |
 | `browsers.mjs` | the browser installer |
-| `warm-compile-cache.mjs` | `glasswork-warm-compile-cache`: run once in an app's Dockerfile, so a sleeping app wakes sooner |
+| `warm-compile-cache.mjs` | `glassyard-warm-compile-cache`: run once in an app's Dockerfile, so a sleeping app wakes sooner |
 
-## `glasswork-check-modules`
+## `glassyard-check-modules`
 
 Fences a repo into modules: who owns each file, table and adapter, what may import what, and a baseline
 of today's breaks that only shrinks. It reads TypeScript and JavaScript with a regex walk over a tested
@@ -23,7 +23,7 @@ tokenizer (comments, strings, template literals and regex literals never produce
 compiler and no dependency.
 
 ```
-glasswork-check-modules --config modules.config.json            # check (the default)
+glassyard-check-modules --config modules.config.json            # check (the default)
   --shrink            lower the baseline to what is left (never raises, never adds)
   --init-baseline     write the first baseline from today's findings (only when none exists, in the working tree or in
                       the committed copy the branch started from)
@@ -36,9 +36,9 @@ glasswork-check-modules --config modules.config.json            # check (the def
   --root <dir>        the repository root (default: the current folder)
 ```
 
-Types: `import type { ModuleManifest, ModulesConfig } from '@apps/ui/checks/types'`. Schema for a
-manifest's `$schema`: `node_modules/@apps/ui/scripts/checks/module-manifest.schema.json`
-(`@apps/ui/checks/module-manifest.schema.json`).
+Types: `import type { ModuleManifest, ModulesConfig } from '@glassyard/ui/checks/types'`. Schema for a
+manifest's `$schema`: `node_modules/@glassyard/ui/scripts/checks/module-manifest.schema.json`
+(`@glassyard/ui/checks/module-manifest.schema.json`).
 
 ### How a file is classified
 
@@ -138,4 +138,4 @@ the folder's `index.ts` as the one way in? Setup: `lib/mod/private.ts` exports `
 
 So `@package` cannot say "private except through the index": a re-export is not an exit. Only a wrapper
 declaration in `index.ts` (a designed facade, which the design avoids) would pass. Not a usable in-editor
-signal for module fences; `glasswork-check-modules` stays the one mechanism (follow-up F8: drop it).
+signal for module fences; `glassyard-check-modules` stays the one mechanism (follow-up F8: drop it).

@@ -1,4 +1,4 @@
-import type { RequestContext, Route } from '@apps/server/http';
+import type { RequestContext, Route } from '@glassyard/server/http';
 
 /* POST /api/dev/throw: a deliberate crash, so error capture can be proven on a local run
    (ERRORS_DEV_THROW=true; the env refuses the flag in production, so this route cannot exist

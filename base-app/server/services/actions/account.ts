@@ -1,4 +1,4 @@
-import { dateTime } from '@apps/server/schema';
+import { dateTime } from '@glassyard/server/schema';
 import type { AccountService } from '../account.ts';
 import type { FilesService } from '../files.ts';
 import { type Action, defineAction } from './define.ts';

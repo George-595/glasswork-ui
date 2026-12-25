@@ -15,7 +15,7 @@ import type { ShaderPreset } from './presets';
 
    Tuning notes (not verified in a browser when written): `speed`, `drift`,
    `warp` and `turbulence` are the knobs for how busy a preset feels; the
-   colours are tuned in @apps/colors (`MAX_TINT`, roles.ts) and the scrim role. */
+   colours are tuned in @glassyard/colors (`MAX_TINT`, roles.ts) and the scrim role. */
 export interface ShaderSceneProps {
   preset: ShaderPreset;
   palette: ShaderPalette;

@@ -1,4 +1,4 @@
-import { THEMES } from '@apps/colors';
+import { THEMES } from '@glassyard/colors';
 import {
   EMAIL_TEMPLATES,
   type EmailPalette,
@@ -6,11 +6,11 @@ import {
   esc,
   type RenderedEmail,
   renderEmail as renderEmailWithPalette,
-} from '@apps/server/outbox';
+} from '@glassyard/server/outbox';
 
-/* The four emails the app sends: the templates live in @apps/server/outbox. What stays here is
+/* The four emails the app sends: the templates live in @glassyard/server/outbox. What stays here is
    the app's colours: email clients ignore stylesheets and CSS variables, so the HTML is
-   inline-styled with literal values, read from the enterprise-light roles in @apps/colors when a
+   inline-styled with literal values, read from the enterprise-light roles in @glassyard/colors when a
    message is rendered. No colour is written in this file (check:colours stays clean). */
 
 export type { EmailTemplate, RenderedEmail };

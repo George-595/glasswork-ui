@@ -1,4 +1,4 @@
-import { cssVar } from '@apps/colors';
+import { cssVar } from '@glassyard/colors';
 import { type Rgb, resolveCssColor } from '../cssColor';
 
 /* The colours a shader preset is given: ROLES, handed to the GPU.
@@ -8,7 +8,7 @@ import { type Rgb, resolveCssColor } from '../cssColor';
    computes the role in the host's own cascade) and passed over as hex. No colour is made
    here: shader-a / shader-b / shader-c are chart-1..3 already mixed toward the page colour
    by MAX_TINT, shader-bg is the page colour and shader-scrim the contrast scrim, all
-   precomputed per skin x mode in @apps/colors (roles.ts documents MAX_TINT and the gate
+   precomputed per skin x mode in @glassyard/colors (roles.ts documents MAX_TINT and the gate
    measures text over the busiest frame).
 
    `intensity` is not a colour: it is the canvas opacity (see effects.css), which over the

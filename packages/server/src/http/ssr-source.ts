@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ViteDevServer } from 'vite';
 import type { SsrModule, SsrSource } from './ssr.ts';
 
 /* Where the server render's code comes from.
@@ -51,8 +50,15 @@ export function preloadAfterFirstReply(server: Server, source: SsrSource): void 
   });
 }
 
+/** The part of a Vite server this module uses, so an app without Vite still type-checks. */
+export interface ViteLike {
+  transformIndexHtml(url: string, html: string): Promise<string>;
+  ssrLoadModule(url: string): Promise<Record<string, unknown>>;
+  ssrFixStacktrace(error: Error): void;
+}
+
 /** The source for a Vite server in middleware mode (`appType: 'custom'`) rooted at `root`. */
-export function viteSource(vite: ViteDevServer, root: string): SsrSource {
+export function viteSource(vite: ViteLike, root: string): SsrSource {
   return {
     async load(url) {
       const raw = await readFile(join(root, 'index.html'), 'utf8');

@@ -1,4 +1,4 @@
-/* @apps/server/auth: sign-in, sessions, tokens, passwords, the password policy, the credential
+/* @glassyard/server/auth: sign-in, sessions, tokens, passwords, the password policy, the credential
    flows (accept an invitation, forgot and reset a password) and the signed-in person's own
    account (docs/SERVER-PLATFORM.md job J8).
 

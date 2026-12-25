@@ -1,5 +1,5 @@
 /* ============================================================================
-   @apps/ui — Liquid controls (src/glass/controls). Roles and effects only.
+   @glassyard/ui — Liquid controls (src/glass/controls). Roles and effects only.
 
    Every moving part moves by transform on one spring curve (--lq-spring: a damped spring,
    zeta 0.5, sampled into linear()), so the compositor runs it and the glass engine never

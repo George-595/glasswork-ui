@@ -4,11 +4,11 @@ import {
   type ActionRegistry,
   createActionRegistry as createRegistry,
   type RegistryOptions,
-} from '@apps/server/actions';
+} from '@glassyard/server/actions';
 import type { Role } from '../../../shared/api.ts';
 import { ServiceError } from '../errors.ts';
 
-/* Actions are defined with @apps/server's `defineAction` (docs/AGENT-ACCESS.md in glasswork-ui):
+/* Actions are defined with @glassyard/server's `defineAction` (docs/AGENT-ACCESS.md in glassyard):
    one definition reached by a page (POST /api/actions/:name, or the action's own `http`
    route), by the assistant as a tool, and by an agent over MCP. This file only says how this
    app ranks its roles and turns the package's refusals into the app's ServiceError, so the
@@ -21,7 +21,7 @@ export {
   type ActionOutcome,
   type ApprovalText,
   defineAction,
-} from '@apps/server/actions';
+} from '@glassyard/server/actions';
 export type { ActionRegistry };
 
 export const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 0, editor: 1, admin: 2 };

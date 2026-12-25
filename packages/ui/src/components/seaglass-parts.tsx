@@ -3,7 +3,7 @@ import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
 
 /* Small sea glass parts drawn in SVG (no WebGL, so any number of them is free): the same
-   frosted pebbles as the empty-state pictures, in the seaglass roles of @apps/colors. */
+   frosted pebbles as the empty-state pictures, in the seaglass roles of @glassyard/colors. */
 
 const FILL = [
   'fill-seaglass-0',

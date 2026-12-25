@@ -32,7 +32,7 @@ for (const [name, body] of Object.entries(files)) {
       now = readFileSync(path, 'utf8');
     } catch {}
     if (now !== body) {
-      console.error(`css/${name} is out of date: run npm run build --workspace @apps/colors`);
+      console.error(`css/${name} is out of date: run npm run build --workspace @glassyard/colors`);
       stale += 1;
     }
   } else {

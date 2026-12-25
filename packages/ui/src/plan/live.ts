@@ -3,7 +3,7 @@
    A plan with none of them is drawn as it always was, but for one thing: on the flat plan a door
    with no state is drawn dashed with a question mark, and called unknown, on purpose, so that it
    is never taken to be shut. */
-import type { Role } from '@apps/colors';
+import type { Role } from '@glassyard/colors';
 import { projectOnSegment, wallDirection } from './geometry';
 import type { PlanArea, PlanMarker, PlanOpening, PlanPoint, PlanWall } from './types';
 

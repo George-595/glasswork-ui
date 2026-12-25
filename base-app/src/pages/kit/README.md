@@ -1,6 +1,6 @@
 # src/pages/kit
 
-`/kit`, for signed-in users: a living reference of every `@apps/ui` component in its states, and the place
+`/kit`, for signed-in users: a living reference of every `@glassyard/ui` component in its states, and the place
 the look of both skins and both modes is judged.
 
 - `KitPage.tsx`: the page. A skin and mode switcher in the header (the shared `useAppTheme` state, so it

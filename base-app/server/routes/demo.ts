@@ -1,5 +1,5 @@
-import type { RequestGate } from '@apps/server/http';
-import { HttpError } from '@apps/server/http';
+import type { RequestGate } from '@glassyard/server/http';
+import { HttpError } from '@glassyard/server/http';
 import { DEMO_AI_MESSAGE, DEMO_LOGIN } from '../config/env.ts';
 
 /* DEMO_MODE: the shared demo login may look at everything and change nothing. Every request

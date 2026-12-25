@@ -1,4 +1,4 @@
-import { type Infer, type ObjectSchema, validate } from '@apps/server/schema';
+import { type Infer, type ObjectSchema, validate } from '@glassyard/server/schema';
 import type { AgentVisual, Kpi, ValueFormat, VisualTool } from '../../../shared/api.ts';
 import type { DataService } from '../data.ts';
 import { ServiceError } from '../errors.ts';

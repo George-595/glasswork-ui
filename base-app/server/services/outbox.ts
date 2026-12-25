@@ -1,11 +1,11 @@
-import type { DbClient, DbExecutor } from '@apps/server/db';
-import type { MailTransport } from '@apps/server/mail';
+import type { DbClient, DbExecutor } from '@glassyard/server/db';
+import type { MailTransport } from '@glassyard/server/mail';
 import {
   createOutbox as createPackageOutbox,
   type EmailMessage,
   type Outbox,
   OutboxError,
-} from '@apps/server/outbox';
+} from '@glassyard/server/outbox';
 import type { EmailDetail, EmailsResponse } from '../../shared/api.ts';
 import { ServiceError } from './errors.ts';
 import { type JobsService, PermanentJobError } from './jobs.ts';
@@ -15,7 +15,7 @@ export type { EmailTemplate } from './mail-templates.ts';
 export type { EmailMessage, Outbox };
 
 /* The mail outbox, the only way the app sends email. The queue, the send job, the masking of
-   development bodies and the dev links live in @apps/server/outbox (read its header); this file
+   development bodies and the dev links live in @glassyard/server/outbox (read its header); this file
    passes the app's job service, its error class and its colours in, and keeps the service-error
    mapping of the admin Mail page. */
 

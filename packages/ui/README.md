@@ -1,10 +1,10 @@
-# @apps/ui
+# @glassyard/ui
 
-This is the shared UI package for every app under `apps/`. It holds React components on the
-tokens and the colour roles of `@apps/colors`. It has two skins, **enterprise** and **glass**, and each comes in light
+This file is for people changing the package; [`README.npm.md`](README.npm.md) is for people using it. It holds React components on the
+tokens and the colour roles of `@glassyard/colors`. It has two skins, **enterprise** and **glass**, and each comes in light
 and dark. Every component is gated at WCAG 2.2 AA.
 
-- **Colour:** every colour is a role from `@apps/colors` ([`../colors/README.md`](../colors/README.md)).
+- **Colour:** every colour is a role from `@glassyard/colors` ([`../colors/README.md`](../colors/README.md)).
   This package writes no colour values; a component uses `bg-surface`, `text-fg-muted`,
   `bg-primary hover:bg-primary-hover active:bg-primary-active`… or `cssVar('role')`.
 - **Styling:** Tailwind v4 recipes inside the component (cva / `cn`). CSS is only for what
@@ -14,8 +14,8 @@ and dark. Every component is gated at WCAG 2.2 AA.
 ## Use
 
 ```tsx
-import '@apps/ui/styles.css';
-import { Button, Card, SectionNav, ThemeToggle, useTheme } from '@apps/ui';
+import '@glassyard/ui/styles.css';
+import { Button, Card, SectionNav, ThemeToggle, useTheme } from '@glassyard/ui';
 
 function App() {
   const { theme, toggleTheme, skin, setSkin } = useTheme();
@@ -37,12 +37,12 @@ system stacks; load Geist in the app if you want it.
 
 | Where | Holds |
 |---|---|
-| `@apps/colors` (`colors.css`, `theme.css`) | every colour: the roles per skin × mode and their Tailwind utilities. Imported first by `src/styles/index.css`. |
+| `@glassyard/colors` (`colors.css`, `theme.css`) | every colour: the roles per skin × mode and their Tailwind utilities. Imported first by `src/styles/index.css`. |
 | `src/styles/tokens.css` | non-colour tokens: type, radii, spacing, motion, elevation shapes. No colours. |
 | `src/styles/glass.css` | the glass material (blur, saturation, filter layers); its colours are roles. |
 | `src/styles/components.css`, `controls.css` | only what Tailwind cannot express: the forced-colours / reduced-motion / reduced-transparency rules, keyframes, filter layers. The app frame (`AppShell`) and the charts have no stylesheet: they are Tailwind recipes on roles. |
 
-To change a colour, edit `packages/colors/src/roles.ts` and rebuild (`@apps/colors`'s
+To change a colour, edit `packages/colors/src/roles.ts` and rebuild (`@glassyard/colors`'s
 contrast gate must pass). To add a skin, add a theme keyed `<skin>-light` / `<skin>-dark`
 there, then the skin's material here and a pass in the a11y gate.
 
@@ -81,7 +81,7 @@ on `<html data-power="low">` and takes `power="low" | "normal" | "auto"` to forc
 | `SeaGlassStage` | starts `still` (reason `low-power`), no 5 s lag probe; the engine stops its loop when nothing moves; canvas at most 1.5x (1.25 on touch) |
 | `Sheet`, `Dialog`, `CommandPalette`, `Toast` | the solid role, no blur |
 
-`npm run check:perf:glass -w @apps/base-app` keeps this honest on a phone profile.
+`npm run check:perf:glass -w @glassyard/base-app` keeps this honest on a phone profile.
 
 ## Skins
 
@@ -115,7 +115,7 @@ The recipe for a new component:
    gate enforces it, see Phones below.
 4. Every duration and curve is a token; `motion-reduce:` removes transitions and the tokens go
    to 0ms under `prefers-reduced-motion`.
-5. Glass effects read roles and effects that the solid fallbacks in `@apps/colors` reset, so
+5. Glass effects read roles and effects that the solid fallbacks in `@glassyard/colors` reset, so
    `prefers-reduced-transparency`, `forced-colors` and a browser without `backdrop-filter`
    get plain surfaces for free. Never add a raw `backdrop-filter` or translucent colour, and
    never a backdrop filter on content that scrolls (performance).
@@ -198,7 +198,7 @@ One `primary` per view, and `FormActions` / `SaveBar` put it last.
 
 | Export | Notes |
 |---|---|
-| `Button`, `buttonAttrs` | Levels (`variant`), the eight: `primary` (the main action), `secondary` (indigo wash), `neutral` (the plain button), `outline`, `ghost`, `link`, `danger` and `success`. Aliases that still resolve: `destructive` is `danger`, `accent-outline` is `secondary`; each has rest, hover, pressed, selected, disabled and focus states from `@apps/colors`. Sizes: sm, md, lg and icon. The minimum target is 24px. |
+| `Button`, `buttonAttrs` | Levels (`variant`), the eight: `primary` (the main action), `secondary` (indigo wash), `neutral` (the plain button), `outline`, `ghost`, `link`, `danger` and `success`. Aliases that still resolve: `destructive` is `danger`, `accent-outline` is `secondary`; each has rest, hover, pressed, selected, disabled and focus states from `@glassyard/colors`. Sizes: sm, md, lg and icon. The minimum target is 24px. |
 | `Card` and its parts | `CardTitle as="h2…h6"` fits the title into the page outline. |
 | `Notice` | An inline message with a tone (`danger`, `warning`, `info`, `success`): boundary in the tone's role, an icon and the words. `danger`/`warning` are `role="alert"`, the others `status`. Takes a ref and `tabIndex={-1}` to move focus to it after a failed submit. Not for a failed load (that is `ErrorState`). |
 | `PasswordInput` | An `Input` with a Show / Hide toggle (`aria-pressed`, the name changes, focus and value are kept). Works inside a `FormField`. |
@@ -304,7 +304,7 @@ passes measure every state (the screensaver by a static sample of what it draws)
 |---|---|---|
 | `MediaTile` | A picture or a playing stream in a tile (`<figure>`), with a state: `still`, `connecting`, `live`, `unavailable`, `off`. The app renders the player into `live`. | The state is always a word (a polite status line). Chips (time, badges, "Live", the reason) sit on `surface-solid`, never on the picture. `poster.src` null draws the placeholder with "No picture". `onOpen` makes the picture a button "Open <title>" (not drawn while live). `state="live"` without a `live` element reads as `connecting` (never "Live" over an old still). `stateText` follows the state word ("Unavailable · Offline since 14:02"). Never plays sound. |
 | `StepPlayer` | Plays a timed script: progress, Play/Pause, Restart, speed, and the steps with their offsets. The app owns the clock. | Steps are a `StepList` (Done / Now / Next, never colour alone). Play/Pause is one plain button named for its action. The current step is announced politely when it changes (the live line is on the page from the start; "Finished" at the end). `disabled` + `disabledReason`. |
-| `SwatchPicker` | Pick one of a few named colours (a native radio group of round swatches, 48 or 56px). Uses the `swatch-1` to `swatch-10` roles of `@apps/colors`. | Colour is never alone: each swatch is named (accessible name, and on hover and focus under the row), each swatch is ringed by `border-input` (3:1), the chosen one has the selected border and a tick. Arrow keys move the choice. `value` null shows "Custom". |
+| `SwatchPicker` | Pick one of a few named colours (a native radio group of round swatches, 48 or 56px). Uses the `swatch-1` to `swatch-10` roles of `@glassyard/colors`. | Colour is never alone: each swatch is named (accessible name, and on hover and focus under the row), each swatch is ringed by `border-input` (3:1), the chosen one has the selected border and a tick. Arrow keys move the choice. `value` null shows "Custom". |
 | `CellGrid` | A picture with a grid of toggle cells over it (default 12 × 8) for marking areas: `value` is the `ReadonlySet<number>` of cells on (`index = row * columns + column`, see `cellIndex`), `onChange` gets the next set. The picture is `src` with a required `alt` ("" for decoration) or `children`; `columns`, `rows` are clamped to whole numbers of at least 1 and `aspect` to above 0 (defaults `DEFAULT_CELL_GRID_COLUMNS` 12, `DEFAULT_CELL_GRID_ROWS` 8, 16/9); `cellName` names a cell's zone. | An ARIA grid with one tab stop (roving tabindex): arrows move, Home/End go to the row's ends (Ctrl for the grid's), Space and Enter toggle. Each cell is named "Row 2, column 3, Driveway, on" and has `aria-selected`; an on cell has the selected fill, brand border and a tick, never colour alone. 48px cells on a coarse pointer (the box scrolls sideways when the screen is narrower). `disabled` dims it and dashes the cell borders; `readOnly` shows it unchanged; a held Space or Enter toggles once. Tested in `tests/cell-grid.test.tsx`. |
 | `QrCode` | A QR code for a short text (an address, a code): `value`, `label` (names the image, "QR code for <label>"), `size` `sm \| md \| lg`. | Written fresh (`src/display/qr/encode.ts`, no dependency): byte mode, error correction M, versions 1 to 10, up to 213 bytes; a longer text draws nothing and says so. Dark `qr-ink` modules on a light `qr-ground` with a four-module quiet zone in every theme (scanners often cannot read an inverted code). Put the text it holds beside it; it never holds a secret that is not already on the screen. Tested in `tests/qr.test.tsx` against a decoder written in the test. |
 | `DirectionPad` | Up, down, left, right and OK in a cross (56 or 72px buttons), for a TV remote. | Arrow keys press the matching button from anywhere in the pad; Enter and Space press the focused button itself. A held key is one press (repeat ignored). The pressed look follows the key down and clears on key up. |
@@ -566,7 +566,7 @@ the returned `stop()`; it counts the gaps themselves, skips a play that is not a
 audio before a gesture: `useSoundArmed()` / `soundArmed()` is true once a `pointerup`, `click` or key press has unlocked the
 audio context (never a `pointerdown`, which on touch is no activation), so an app can say "Tap to turn on sound". A sound whose URL is empty plays nothing and fetches nothing, but still dispatches `ui:sound`.
 
-**Where they come from.** The eleven WAVs in `src/sound/assets/` (mono, 24 kHz, 3 to 33 kB each, levels
+**Where they come from.** The thirteen WAVs in `src/sound/assets/` (mono, 24 kHz, 3 to 33 kB each, levels
 baked in: touches quiet, chimes louder) are rendered offline from [earshot](https://github.com/Leonxlnx/earshot)'s
 sound bank (MIT; synthesised in code, no recordings) by `scripts/render-sounds.py`, which says how to run it.
 Nothing in the build or at run time needs earshot or Python: the app ships the files, imported as
@@ -574,17 +574,17 @@ hashed asset URLs (`?no-inline`) so they add no JavaScript. See `THIRD_PARTY_NOT
 
 ## Checks
 
-Every check runs locally; there is no CI. Run them from `apps/`, where the root config lives:
+Every check runs locally; run them from the repo root:
 
 ```sh
 npm run check                          # biome check + oxlint (root config)
-npm run typecheck --workspace @apps/ui # tsc, strict (self-contained; same options as base-app/tsconfig.base.json)
-npm run test --workspace @apps/ui      # vitest + jsdom: the behaviour behind each a11y fix, and the token contrast pairs in every pass (tests/skins-tokens.test.ts, no browser)
-npm run check:a11y --workspace @apps/ui  # axe-core WCAG 2.2 AA, every skin × mode
+npm run typecheck --workspace @glassyard/ui # tsc, strict (self-contained; same options as base-app/tsconfig.base.json)
+npm run test --workspace @glassyard/ui      # vitest + jsdom: the behaviour behind each a11y fix, and the token contrast pairs in every pass (tests/skins-tokens.test.ts, no browser)
+npm run check:a11y --workspace @glassyard/ui  # axe-core WCAG 2.2 AA, every skin × mode
 ```
 
 The package keeps no lint, format or devDependency config of its own: oxlint, biome,
-typescript, vitest, jsdom and axe-core all hoist from the `apps/` root.
+typescript, vitest, jsdom and axe-core all hoist from the repo root.
 
 `check:a11y` renders `fixture/Showcase.tsx` and scans it in headless Chrome through playwright-core,
 the repo's only browser tool. It runs the same axe tags as `site/e2e`, across six passes:
@@ -602,7 +602,7 @@ as needs-review:
   scrim. When you add a component, add it to the
 showcase too.
 
-## Phone-first additions (from Furniture Friends, 2026-10-15)
+## Phone-first additions
 
 Built for phone-first scan flows, tested in
 `tests/phone-kit.test.tsx` (behaviour plus axe in every skin and mode):

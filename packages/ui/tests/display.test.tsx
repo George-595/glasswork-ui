@@ -4,7 +4,7 @@
    The Screensaver's timers run on fake timers; nothing reads the real clock. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { contrast, flatten, type Role, runGate, THEMES } from '@apps/colors';
+import { contrast, flatten, type Role, runGate, THEMES } from '@glassyard/colors';
 import { act, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';

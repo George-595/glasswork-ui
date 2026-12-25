@@ -1,9 +1,15 @@
-import { SERVER_MIGRATIONS } from '@apps/server/agents';
-import type { DbClient, MigrationSet, TableInfo } from '@apps/server/db';
-import { checksum, introspect, migrate, SchemaBehindError, verifySchema } from '@apps/server/db';
-import { openTestDb, TEST_TARGETS } from '@apps/server/db/testing';
-import { ERROR_MIGRATIONS } from '@apps/server/errors';
-import { checkPlatformSchema, PLATFORM_MIGRATIONS } from '@apps/server/platform';
+import { SERVER_MIGRATIONS } from '@glassyard/server/agents';
+import type { DbClient, MigrationSet, TableInfo } from '@glassyard/server/db';
+import {
+  checksum,
+  introspect,
+  migrate,
+  SchemaBehindError,
+  verifySchema,
+} from '@glassyard/server/db';
+import { openTestDb, TEST_TARGETS } from '@glassyard/server/db/testing';
+import { ERROR_MIGRATIONS } from '@glassyard/server/errors';
+import { checkPlatformSchema, PLATFORM_MIGRATIONS } from '@glassyard/server/platform';
 import { describe, expect, it } from 'vitest';
 import { MIGRATION_SETS, MIGRATIONS } from './infra/db/migrations/index.ts';
 

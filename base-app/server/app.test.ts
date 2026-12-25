@@ -2,7 +2,7 @@
    repositories → sqlite. Auth levels, sessions, the data routes, invites,
    request IDs, error IDs and the LLM endpoint's defences. */
 
-import { HttpError } from '@apps/server/http';
+import { HttpError } from '@glassyard/server/http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LlmError } from './infra/llm/types.ts';
 import {

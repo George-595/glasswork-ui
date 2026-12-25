@@ -1,5 +1,5 @@
-import { watchProcess } from '@apps/server/errors';
-import { createLogger, errorFields } from '@apps/server/log';
+import { watchProcess } from '@glassyard/server/errors';
+import { createLogger, errorFields } from '@glassyard/server/log';
 import { createApp } from './app.ts';
 import { EnvError, readServerEnv, type ServerEnv } from './config/env.ts';
 

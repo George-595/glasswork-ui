@@ -1,7 +1,7 @@
 /* The app's one door to the UI kit. Everything in src/ imports UI from
-   '~/core/ui', never from '@apps/ui' directly, so an app can wrap, rename or
+   '~/core/ui', never from '@glassyard/ui' directly, so an app can wrap, rename or
    swap a component in this one file. App-specific composition lives here too. */
-export * from '@apps/ui';
+export * from '@glassyard/ui';
 export { AgentVisualView, type AgentVisualViewProps } from './AgentVisual';
 export { ApiStatusBadge } from './ApiStatusBadge';
 export { AuthScreen, type AuthScreenProps } from './AuthScreen';

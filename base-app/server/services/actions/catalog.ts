@@ -1,4 +1,4 @@
-import { dateTime, type Infer } from '@apps/server/schema';
+import { dateTime, type Infer } from '@glassyard/server/schema';
 import { formatMoney } from '../../../lib/format.ts';
 import { TRANSACTION_CATEGORIES, TRANSACTION_STATUSES } from '../../../lib/transactions.ts';
 import type { AgentVisual, Role, Transaction, VisualTool } from '../../../shared/api.ts';

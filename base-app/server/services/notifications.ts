@@ -1,4 +1,4 @@
-import type { DbClient, DbExecutor } from '@apps/server/db';
+import type { DbClient, DbExecutor } from '@glassyard/server/db';
 import {
   createNotificationsService as createPackageService,
   type KindInfo,
@@ -6,7 +6,7 @@ import {
   type NotifyContext,
   type NotifyInput as PackageNotifyInput,
   type Publisher,
-} from '@apps/server/notifications';
+} from '@glassyard/server/notifications';
 import type {
   MarkAllReadResponse,
   MarkReadResponse,
@@ -19,7 +19,7 @@ import { ServiceError } from './errors.ts';
 
 /* Notifications: the in-app inbox, each user's choices about how to be told, and the one
    door (Notifier) the rest of the server uses to tell someone something. The service lives in
-   `@apps/server/notifications` (read its header for what notify() does inside the caller's
+   `@glassyard/server/notifications` (read its header for what notify() does inside the caller's
    transaction); this file keeps the template's kinds, names and signatures, and maps the
    package's errors to ServiceError. The kinds, their defaults and what may be switched off are
    in NOTIFICATION_KINDS below. */
@@ -86,7 +86,7 @@ export interface NotificationsServiceDeps {
   outbox?: Outbox;
   /** Absolute origin for links in emails, e.g. http://localhost:5173. */
   appBaseUrl?: string;
-  /** A push hook: runs inside the notifying transaction (see @apps/server/notifications). */
+  /** A push hook: runs inside the notifying transaction (see @glassyard/server/notifications). */
   onNotify?(tx: DbExecutor, ctx: NotifyContext<NotificationKind>): Promise<void>;
   now?: () => Date;
 }

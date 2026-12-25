@@ -1,4 +1,4 @@
-import type { Infer } from '@apps/server/schema';
+import type { Infer } from '@glassyard/server/schema';
 import {
   AGGREGATE_GROUPS,
   AGGREGATE_METRICS,

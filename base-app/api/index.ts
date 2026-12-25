@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { SchemaBehindError } from '@apps/server/db';
-import { sendError, sendJson } from '@apps/server/http';
-import { errorFields } from '@apps/server/log';
+import { SchemaBehindError } from '@glassyard/server/db';
+import { sendError, sendJson } from '@glassyard/server/http';
+import { errorFields } from '@glassyard/server/log';
 import { type App, createApp } from '../server/app.ts';
 import { EnvError, readServerEnv } from '../server/config/env.ts';
 

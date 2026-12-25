@@ -1,5 +1,5 @@
-import type { DbClient } from '@apps/server/db';
-import { createDbClient, migrate } from '@apps/server/db';
+import type { DbClient } from '@glassyard/server/db';
+import { createDbClient, migrate } from '@glassyard/server/db';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';

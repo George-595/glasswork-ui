@@ -1,7 +1,7 @@
 /* ============================================================================
-   @apps/ui — effects (src/effects/): the glass backdrops, the pointer light, the rolling
+   @glassyard/ui — effects (src/effects/): the glass backdrops, the pointer light, the rolling
    figure and the generation reveal. Roles only: no colour value,
-   no colour maths (the washes, the shader palette and the scrim are roles in @apps/colors).
+   no colour maths (the washes, the shader palette and the scrim are roles in @glassyard/colors).
 
    Motion never costs access: every animation here stops
    under prefers-reduced-motion, and the components also skip their JS loops.
@@ -82,7 +82,7 @@
    ShaderBackdrop / ShaderAccent: a WebGPU scene from the `shaders` package over a static
    gradient of the backdrop roles. Text sitting straight on the page keeps 4.5:1 over the
    busiest frame because (1) the scene's colours are the shader-* roles, already mixed toward
-   the page (@apps/colors), (2) the canvas is faded to --ui-shader-opacity times the
+   the page (@glassyard/colors), (2) the canvas is faded to --ui-shader-opacity times the
    `intensity` prop (--ui-shader-intensity) and (3) the `shader-scrim` role is laid over it.
    Raise the scrim role, never the contrast of the scene, if a preset ever needs more. */
 :root {

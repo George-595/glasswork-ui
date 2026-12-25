@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { applyBaseline, guard, readBaseline, writeBaseline } from '@apps/ui/checks/rule-guard';
+import { applyBaseline, guard, readBaseline, writeBaseline } from '@glassyard/ui/checks/rule-guard';
 import { eligible, findAll, findings, RULES, stripComments } from './check-rules.mjs';
 
 const plant = {

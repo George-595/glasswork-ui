@@ -4,11 +4,11 @@ import {
   PASSWORD_MAX,
   PASSWORD_MIN,
   type PasswordProblem,
-} from '@apps/server/auth';
+} from '@glassyard/server/auth';
 import { createServiceError } from './platform-deps.ts';
 
 /* The one password policy: every place a password is set goes through `assertPasswordPolicy`.
-   The rules and the list of common passwords live in `@apps/server/auth` (read its
+   The rules and the list of common passwords live in `@glassyard/server/auth` (read its
    `password-policy.ts` header); this file adds the app's own name to the blocked words, keeps
    the template's names and signatures, and throws ServiceError. */
 export { PASSWORD_MAX, PASSWORD_MIN, type PasswordProblem };

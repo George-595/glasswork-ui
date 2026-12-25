@@ -8,12 +8,11 @@ import { cn } from '../../lib/cn';
    rim, highlight); enterprise keeps the calm look. The active tab is
    told apart by the pill's >= 3:1 outline and a heavier weight, not colour
    alone. */
-const Tabs = TabsRoot;
+const Tabs: typeof TabsRoot = TabsRoot;
 
-const TabsList = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof TabsListPart>
->(({ className, ...props }, ref) => (
+const TabsList: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof TabsListPart> & React.RefAttributes<HTMLDivElement>
+> = React.forwardRef(({ className, ...props }, ref) => (
   <TabsListPart
     ref={ref}
     className={cn(
@@ -25,10 +24,9 @@ const TabsList = React.forwardRef<
 ));
 TabsList.displayName = 'TabsList';
 
-const TabsTrigger = React.forwardRef<
-  HTMLButtonElement,
-  React.ComponentPropsWithoutRef<typeof TabsTab>
->(({ className, ...props }, ref) => (
+const TabsTrigger: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof TabsTab> & React.RefAttributes<HTMLButtonElement>
+> = React.forwardRef(({ className, ...props }, ref) => (
   <TabsTab
     ref={ref}
     className={cn(
@@ -42,10 +40,9 @@ const TabsTrigger = React.forwardRef<
 ));
 TabsTrigger.displayName = 'TabsTrigger';
 
-const TabsContent = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentPropsWithoutRef<typeof TabsPanel>
->(({ className, ...props }, ref) => (
+const TabsContent: React.ForwardRefExoticComponent<
+  React.ComponentPropsWithoutRef<typeof TabsPanel> & React.RefAttributes<HTMLDivElement>
+> = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPanel
     ref={ref}
     className={cn(

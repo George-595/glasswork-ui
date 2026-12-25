@@ -3,7 +3,7 @@
 Two gaps left after M2 (`docs/AGENT-ACCESS.md`):
 
 1. **The in-app assistant's tool loop is copied into each app.** The same 764 lines appear in
-   `base-app/server/services/agent.ts` here, in glasswork-templates and in george595.dev, so a fix
+   `base-app/server/services/agent.ts` here, in glassyard-templates and in george595.dev, so a fix
    has to land three times. The loop also runs actions by hand (`find`, `check`, `execute`)
    instead of `registry.run`, and does not call the app's `gate` per tool call as the MCP door
    does. The page request that starts a run is gated, so today this only misses a gate change
@@ -22,7 +22,7 @@ Two gaps left after M2 (`docs/AGENT-ACCESS.md`):
 
 No core library is picked here, so no options table (factory v10).
 
-## A. `@apps/server/assistant`
+## A. `@glassyard/server/assistant`
 
 `createAssistant({ registry, llm, store, gate?, instructions, visuals?, messageOf?, limits?, now?, log? })`
 returns the service the template's routes already call (`run`, `conversations`, `rename`,
@@ -35,9 +35,9 @@ returns the service the template's routes already call (`run`, `conversations`, 
   `insertConversation`, `findConversation`, `listConversations`, `renameConversation`,
   `touchConversation`, `deleteConversation`, `insertMessage`, `listMessages`,
   `deleteMessage`, `claimPending`); the system prompt (`instructions`); the visual tools
-  (`visuals`); the provider (already `@apps/server/llm`).
+  (`visuals`); the provider (already `@glassyard/server/llm`).
 - **One dispatch path, lookup stays with each door.** A new `dispatch({ registry, action, ctx,
-  raw, gate })` in `@apps/server/actions` does: gate (with `gateRequestFor(action, raw)`: the
+  raw, gate })` in `@glassyard/server/actions` does: gate (with `gateRequestFor(action, raw)`: the
   method, and the binding's path with its parameters filled from the input, so a gate sees
   `/api/files/f_123`, not the pattern), check, execute. It never looks an action up. Each door
   finds the action its own way first and keeps its own refusals: the MCP door keeps its audit
@@ -91,7 +91,7 @@ MCP route's request limit becomes the largest file action's base64 size, plus 64
 **Output.** `fileResult({ open, name, type, size, sha256 })` is a result an action may return.
 
 - HTTP binding: streams it with the headers the template uses today (moved to
-  `@apps/server/http` as `sendFile`): `nosniff`, `default-src 'none'; sandbox`,
+  `@glassyard/server/http` as `sendFile`): `nosniff`, `default-src 'none'; sandbox`,
   `same-origin`, `private, max-age=3600`, `vary: Cookie`, ETag = SHA-256 with 304, inline
   only for the image allowlist, otherwise `attachment` with a safe name and
   `content-type: application/octet-stream`.
@@ -125,11 +125,11 @@ tests green through the action.
 | Job | What | Gate |
 |---|---|---|
 | A1 | `dispatch` + `gateRequestFor` in actions; MCP door on it | package tests |
-| A2 | `@apps/server/assistant` from the template's loop; template on it | template agent tests, e2e |
+| A2 | `@glassyard/server/assistant` from the template's loop; template on it | template agent tests, e2e |
 | B1 | `fileInput`, `FileValue`, raw-body bindings, limits | package tests |
 | B2 | `fileResult`, `sendFile`, MCP file content | package tests |
 | B3 | template: `set_avatar`, `get_file`, exempt list shrinks | `npm run verify`, `test:db` |
-| R | one kit release; glasswork-templates and george595.dev move onto it | each app's `verify` |
+| R | one kit release; glassyard-templates and george595.dev move onto it | each app's `verify` |
 
 A1 before A2; B1 and B2 before B3; A and B run in parallel. Home OS is not in this milestone:
 its J8 and J9 (home-os `docs/specs/SERVER-PACKAGE.md`) adopt the result after the open work

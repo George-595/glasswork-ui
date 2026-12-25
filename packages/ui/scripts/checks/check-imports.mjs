@@ -2,7 +2,7 @@
 // check-imports — imports go one way. Fails when a file imports, directly or through others, a file
 // that imports it, or when an import goes up through the layers a repo names.
 //
-//   glasswork-check-imports [--root <dir>]     (default: the current folder)
+//   glassyard-check-imports [--root <dir>]     (default: the current folder)
 //
 // oxlint's import/no-cycle sees neither a loop closed by `import('./x')` nor a lower folder reaching
 // into a higher one; this counts both. `import type` is erased at run time and doesn't count;

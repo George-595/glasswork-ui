@@ -1,6 +1,6 @@
-import type { DbClient } from '@apps/server/db';
-import { createDbClient, migrate } from '@apps/server/db';
-import { newId } from '@apps/server/ids';
+import type { DbClient } from '@glassyard/server/db';
+import { createDbClient, migrate } from '@glassyard/server/db';
+import { newId } from '@glassyard/server/ids';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIGRATIONS } from '../infra/db/migrations/index.ts';
 import { createRepositories } from '../repositories/index.ts';

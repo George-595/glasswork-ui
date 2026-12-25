@@ -1,8 +1,8 @@
-import { actionRoutes } from '@apps/server/actions';
-import { openApiRoute } from '@apps/server/contract';
-import type { RequestContext, RequestGate, Route } from '@apps/server/http';
-import { sendError, sendJson } from '@apps/server/http';
-import type { Logger } from '@apps/server/log';
+import { actionRoutes } from '@glassyard/server/actions';
+import { openApiRoute } from '@glassyard/server/contract';
+import type { RequestContext, RequestGate, Route } from '@glassyard/server/http';
+import { sendError, sendJson } from '@glassyard/server/http';
+import type { Logger } from '@glassyard/server/log';
 import type { DbPingResponse, DevSignInHint, HealthResponse } from '../../shared/api.ts';
 import type { Services } from '../services/index.ts';
 import { actionDoorRoutes } from './actions.ts';

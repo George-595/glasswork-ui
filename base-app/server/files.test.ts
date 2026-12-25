@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
-import { newId } from '@apps/server/ids';
-import { createLocalFileStorage } from '@apps/server/storage';
+import { newId } from '@glassyard/server/ids';
+import { createLocalFileStorage } from '@glassyard/server/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRepositories } from './repositories/index.ts';
 import {

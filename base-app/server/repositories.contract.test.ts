@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { isUniqueViolation } from '@apps/server/db';
-import { openTestDb, TEST_TARGETS, type TestDb } from '@apps/server/db/testing';
-import { newId } from '@apps/server/ids';
-import { memoryRateStore } from '@apps/server/limits';
+import { isUniqueViolation } from '@glassyard/server/db';
+import { openTestDb, TEST_TARGETS, type TestDb } from '@glassyard/server/db/testing';
+import { newId } from '@glassyard/server/ids';
+import { memoryRateStore } from '@glassyard/server/limits';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS } from './infra/db/migrations/index.ts';
 import { createRepositories, type Repositories } from './repositories/index.ts';

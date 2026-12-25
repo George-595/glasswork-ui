@@ -1,4 +1,4 @@
-// touch-targets — the 48px gate for @apps/ui on a phone (UX principle 6; WCAG 2.5.8's 24px is
+// touch-targets — the 48px gate for @glassyard/ui on a phone (UX principle 6; WCAG 2.5.8's 24px is
 // only the floor). Imported by a11y-check.mjs. It opens the rendered showcase in a Chrome that
 // reports `pointer: coarse` at 390px wide and measures every visible control. A control under
 // 48px (44 for a `link` level Button, which is a line of text) on either side fails, unless:

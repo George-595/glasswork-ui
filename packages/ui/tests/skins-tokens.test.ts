@@ -1,6 +1,6 @@
 /* The kit's non-colour tokens, with no browser: the elevation ladder, motion, and the glass
    material's fallbacks. Colour contrast is not measured here: every colour is a role in
-   @apps/colors, whose own gate (packages/colors/src/gate.ts) measures every pair in every
+   @glassyard/colors, whose own gate (packages/colors/src/gate.ts) measures every pair in every
    skin × mode before the CSS is even written. This test also guards that tokens.css and
    glass.css carry NO colour values at all. */
 /// <reference types="node" />
@@ -21,7 +21,7 @@ function sources(dir: string): string[] {
 }
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-describe('skins: no colour values outside @apps/colors', () => {
+describe('skins: no colour values outside @glassyard/colors', () => {
   it('tokens.css and glass.css only compose roles', () => {
     for (const css of [tokensCss, glassCss]) {
       expect(strip(css)).not.toMatch(

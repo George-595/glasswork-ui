@@ -19,7 +19,7 @@ The shell: the route table, the frame around every page, and the choice of which
   change does not say whether it was a link or Back), fades the new page in (the kit's `PageEnter`, off under
   reduced motion), and shows `~/pages/not-authorised` for a non-admin on an admin route.
   `App` also mounts the one `<Toaster />`, so `toast()` works from anywhere.
-- **A page whose file is gone** (`chunk-errors.ts` over the kit's `@apps/ui/chunk-recovery`, `reload.ts`, `RouteError.tsx`, `Skeletons.tsx`): every page
+- **A page whose file is gone** (`chunk-errors.ts` over the kit's `@glassyard/ui/chunk-recovery`, `reload.ts`, `RouteError.tsx`, `Skeletons.tsx`): every page
   is its own file, and a deploy renames them all. `App.tsx` wraps each lazy load in `loadRoute`: a failed
   `import()` while online reloads the app once (never twice in a minute, never offline; the skeleton stays up
   meanwhile), and `main.tsx` does the same for Vite's `vite:preloadError`. While a link out of the app is being

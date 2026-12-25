@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// kit-release — publishes @apps/ui, @apps/colors and @apps/server as versioned packages that any
+// kit-release — publishes @glassyard/ui, @glassyard/colors and @glassyard/server as versioned packages that any
 // app installs with npm, so an app takes the kit by pinning a version, not by copying files. The
 // three share one version (docs/SERVER-PACKAGE.md, section 1).
 //
@@ -9,10 +9,10 @@
 // How it works: each package is staged with only what an app imports and ships (src/, css/, the
 // checks every app runs (scripts/checks/, since 1.0.58), its
 // manifest, README, notices, LICENSE.md, NOTICE), its manifest is made installable (no "private",
-// no scripts, no devDependencies, @apps/colors pointed at its own release), and `npm pack` writes
-// releases/apps-<name>-<version>.tgz. That file is committed and merged; an app then depends on
+// no scripts, no devDependencies, @glassyard/colors pointed at its own release), and `npm pack` writes
+// releases/glassyard-<name>-<version>.tgz. That file is committed and merged; an app then depends on
 //
-//   https://raw.githubusercontent.com/George-595/glasswork-ui/main/releases/apps-ui-<version>.tgz
+//   https://raw.githubusercontent.com/George-595/glassyard/main/releases/glassyard-ui-<version>.tgz
 //
 // and its lockfile records the tarball's sha512, so the bytes it installs can never change under
 // it. Nothing runs in CI and no registry account is needed: it is done from a session, then
@@ -47,7 +47,7 @@ const TEST_ONLY = /\.test\.tsx?$/;
 export const RUNTIME = [
   /^src\//,
   /^scripts\/checks\/(?!.*\.test\.mjs$)/,
-  /^scripts\/[a-z-]+-proof\.mjs$/, // the server package's `glasswork-*-proof` bins (their tests stay)
+  /^scripts\/[a-z-]+-proof\.mjs$/, // the server package's `glassyard-*-proof` bins (their tests stay)
   /^css\//,
   /^package\.json$/,
   /^README\.md$/,
@@ -56,7 +56,7 @@ export const RUNTIME = [
 const SKIP = new Set(['node_modules', 'dist', '.turbo', '.vite', 'coverage']);
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
-export const tarball = (name, version) => `apps-${name}-${version}.tgz`;
+export const tarball = (name, version) => `glassyard-${name}-${version}.tgz`;
 export { tarballUrl as url };
 
 function walk(dir, out = [], rel = '') {
@@ -76,14 +76,13 @@ export function releaseManifest(pkg, version) {
   delete out.private;
   delete out.scripts;
   delete out.devDependencies;
-  out.license = 'SEE LICENSE IN LICENSE.md';
-  out.repository = { type: 'git', url: 'git+https://github.com/George-595/glasswork-ui.git' };
-  if (out.dependencies?.['@apps/colors'])
-    out.dependencies = { ...out.dependencies, '@apps/colors': tarballUrl('colors', version) };
+  out.repository = { type: 'git', url: 'git+https://github.com/George-595/glassyard.git' };
+  if (out.dependencies?.['@glassyard/colors'])
+    out.dependencies = { ...out.dependencies, '@glassyard/colors': tarballUrl('colors', version) };
   return out;
 }
 
-/* @apps/colors is also imported by app servers (mail templates, share pages), which run on Node's
+/* @glassyard/colors is also imported by app servers (mail templates, share pages), which run on Node's
    own type stripping, and Node refuses to strip types inside node_modules. So the release carries
    a plain-JS copy of src/ in node/ for Node, while bundlers and TypeScript keep reading src/. */
 /** `./src/x.ts` as an export with a Node condition: `{ types, node: ./node/x.js, default }`. */
@@ -118,7 +117,7 @@ function nodeBuild(dir) {
 
 function stage(name, version) {
   const src = join(ROOT, PACKAGES[name]);
-  const dir = mkdtempSync(join(tmpdir(), `glasswork-${name}-`));
+  const dir = mkdtempSync(join(tmpdir(), `glassyard-${name}-`));
   const ships = (f) =>
     RUNTIME.some((re) => re.test(f)) && !(name === 'server' && TEST_ONLY.test(f));
   for (const rel of walk(src).filter(ships)) {
@@ -148,18 +147,18 @@ function pack(name, version, dest) {
   return join(dest, tarball(name, version));
 }
 
-/** Unpacks a server tarball as `node_modules/@apps/server` and imports every entry with plain Node
+/** Unpacks a server tarball as `node_modules/@glassyard/server` and imports every entry with plain Node
     (no type stripping: Node refuses it under node_modules anyway). Returns what failed. */
 function importsUnderNode(file) {
-  const dir = mkdtempSync(join(tmpdir(), 'glasswork-node-'));
+  const dir = mkdtempSync(join(tmpdir(), 'glassyard-node-'));
   try {
-    const at = join(dir, 'node_modules', '@apps', 'server');
+    const at = join(dir, 'node_modules', '@glassyard', 'server');
     mkdirSync(at, { recursive: true });
     execFileSync('tar', ['-xzf', file, '-C', at, '--strip-components=1']);
     const pkg = readJson(join(at, 'package.json'));
     const failed = [];
     for (const key of Object.keys(pkg.exports ?? {})) {
-      const spec = `@apps/server${key.slice(1)}`;
+      const spec = `@glassyard/server${key.slice(1)}`;
       try {
         execFileSync(
           process.execPath,
@@ -212,9 +211,9 @@ function importsUnderNode(file) {
     way an app runs them from node_modules, then runs its bin with no arguments (it must say what is missing).
     Returns what failed. */
 function uiChecksUnderNode(file) {
-  const dir = mkdtempSync(join(tmpdir(), 'glasswork-ui-'));
+  const dir = mkdtempSync(join(tmpdir(), 'glassyard-'));
   try {
-    const at = join(dir, 'node_modules', '@apps', 'ui');
+    const at = join(dir, 'node_modules', '@glassyard', 'ui');
     mkdirSync(at, { recursive: true });
     execFileSync('tar', ['-xzf', file, '-C', at, '--strip-components=1']);
     const failed = [];
@@ -226,13 +225,13 @@ function uiChecksUnderNode(file) {
             '--no-experimental-strip-types',
             '--input-type=module',
             '-e',
-            `await import(${JSON.stringify(`@apps/ui/checks/${spec}`)});`,
+            `await import(${JSON.stringify(`@glassyard/ui/checks/${spec}`)});`,
           ],
           { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] },
         );
       } catch (err) {
         failed.push(
-          `@apps/ui/checks/${spec}: ${String(err.stderr ?? err.message)
+          `@glassyard/ui/checks/${spec}: ${String(err.stderr ?? err.message)
             .trim()
             .split('\n')
             .slice(0, 3)
@@ -260,7 +259,7 @@ function uiChecksUnderNode(file) {
 
 /** A digest of what a tarball holds (paths and bytes), so a different gzip never counts as a change. */
 function contents(file) {
-  const dir = mkdtempSync(join(tmpdir(), 'glasswork-x-'));
+  const dir = mkdtempSync(join(tmpdir(), 'glassyard-x-'));
   try {
     execFileSync('tar', ['-xzf', file, '-C', dir]);
     const h = createHash('sha256');
@@ -281,7 +280,7 @@ function main() {
   );
   if (new Set(versions).size !== 1) {
     console.error(
-      `@apps/ui, @apps/colors and @apps/server must share one version (have ${versions.join(', ')}).`,
+      `@glassyard/ui, @glassyard/colors and @glassyard/server must share one version (have ${versions.join(', ')}).`,
     );
     process.exit(1);
   }
@@ -295,7 +294,7 @@ function main() {
         problems.push(`${tarball(name, version)} is missing: run node scripts/kit-release.mjs`);
         continue;
       }
-      const tmp = mkdtempSync(join(tmpdir(), 'glasswork-check-'));
+      const tmp = mkdtempSync(join(tmpdir(), 'glassyard-check-'));
       try {
         const fresh = pack(name, version, tmp);
         if (contents(fresh) !== contents(file))
@@ -327,7 +326,7 @@ function main() {
   if (check) console.log(`Kit release check passed: releases/ holds ${version}, unchanged.`);
   else
     console.log(
-      `\nIn an app's package.json:\n  "@apps/colors": "${tarballUrl('colors', version)}",\n  "@apps/server": "${tarballUrl('server', version)}",\n  "@apps/ui": "${tarballUrl('ui', version)}"`,
+      `\nIn an app's package.json:\n  "@glassyard/colors": "${tarballUrl('colors', version)}",\n  "@glassyard/server": "${tarballUrl('server', version)}",\n  "@glassyard/ui": "${tarballUrl('ui', version)}"`,
     );
 }
 

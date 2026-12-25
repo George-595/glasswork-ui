@@ -3,7 +3,7 @@
    written here from the standard: the format information (BCH-checked, its mask removed), the codewords read back in the
    standard's order and un-interleaved, each block's Reed-Solomon syndromes all zero, and the text read out of the
    data. Nothing here shares code with the encoder. */
-import { contrast, THEMES } from '@apps/colors';
+import { contrast, THEMES } from '@glassyard/colors';
 import axe from 'axe-core';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';

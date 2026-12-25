@@ -1,9 +1,9 @@
 import {
   createAccountService as createPackageAccount,
   type AccountDeps as PackageDeps,
-} from '@apps/server/auth';
-import type { DbClient } from '@apps/server/db';
-import type { RateStore } from '@apps/server/limits';
+} from '@glassyard/server/auth';
+import type { DbClient } from '@glassyard/server/db';
+import type { RateStore } from '@glassyard/server/limits';
 import { EXTRA_BLOCKED_PASSWORDS } from './password-policy.ts';
 import {
   type AgentRevoker,
@@ -14,7 +14,7 @@ import {
 } from './platform-deps.ts';
 
 /* The signed-in person's own account: profile, password, and where they are signed in. The
-   service lives in `@apps/server/auth` (read the header of its `account.ts`: every method is
+   service lives in `@glassyard/server/auth` (read the header of its `account.ts`: every method is
    about the caller and nothing else; changing the password needs the current one, counts wrong
    guesses per person, ends every OTHER session, and cuts off the person's agents; a session id
    from the URL is matched against the caller's own sessions in the same statement); this file

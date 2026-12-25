@@ -1,11 +1,11 @@
-import type { DbClient } from '@apps/server/db';
+import type { DbClient } from '@glassyard/server/db';
 import {
   createJobsService as createPackageJobsService,
   type JobsOptions as PackageJobsOptions,
-} from '@apps/server/jobs';
+} from '@glassyard/server/jobs';
 import { ServiceError } from './errors.ts';
 
-/* The job queue is `@apps/server/jobs` (its header says how it claims, retries, schedules and
+/* The job queue is `@glassyard/server/jobs` (its header says how it claims, retries, schedules and
    idles). This file keeps the template's import path and maps the queue's errors to the app's
    `ServiceError`, which the routes turn into statuses. */
 export {
@@ -18,7 +18,7 @@ export {
   PermanentJobError,
   parseEvery,
   type ScheduledJob,
-} from '@apps/server/jobs';
+} from '@glassyard/server/jobs';
 
 export type JobsOptions = Omit<PackageJobsOptions, 'createError'>;
 

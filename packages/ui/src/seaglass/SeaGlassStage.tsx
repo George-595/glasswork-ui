@@ -1,4 +1,4 @@
-import { cssVar, type Role } from '@apps/colors';
+import { cssVar, type Role } from '@glassyard/colors';
 import {
   createContext,
   type HTMLAttributes,
