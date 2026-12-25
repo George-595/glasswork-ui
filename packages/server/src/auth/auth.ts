@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { DbClient, DbExecutor } from '../db/types.ts';
 import { newId } from '../ids.ts';
+import { visitorKey } from '../limits/visitor.ts';
 import {
   createPlatformRepositories,
   type Notifier,
@@ -169,10 +170,11 @@ export function createAuthService(db: DbClient, opts: AuthOptions) {
     /* Three limits, so a stranger cannot cheaply lock the real admin out: this email from this
        address (tight), this address (an office or proxy serves many people), and this email from
        anywhere (distributed guessing). A proven email skips the last one. */
-    const pairKey = `${email}|${ip}`;
+    const visitor = visitorKey(ip);
+    const pairKey = `${email}|${visitor}`;
     const counted: { name: string; key: string; max: number }[] = [
       { name: 'signin.pair', key: pairKey, max: maxFailures },
-      { name: 'signin.ip', key: ip, max: maxFailures * 5 },
+      { name: 'signin.ip', key: visitor, max: maxFailures * 5 },
     ];
     if (!(proof.by === 'email' && proof.proven)) {
       counted.push({ name: 'signin.email', key: email, max: maxFailures * 10 });

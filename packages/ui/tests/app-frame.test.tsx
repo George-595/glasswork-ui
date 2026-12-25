@@ -96,8 +96,8 @@ describe('AppShell without a sidebar', () => {
   it('has no column, no drawer, no menu button, and shows the brand at every width', () => {
     render(
       <AppShell
-        brand="Chevy"
-        topbar={<Topbar title="Cars" brand={<span>Chevy</span>} />}
+        brand="Acme"
+        topbar={<Topbar title="Cars" brand={<span>Acme</span>} />}
         backToTop={false}
       >
         <h1>Cars</h1>

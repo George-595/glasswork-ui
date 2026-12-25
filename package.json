@@ -16,7 +16,7 @@
     "build": "npm run build --workspace @glassyard/base-app",
     "lint": "oxlint",
     "format": "biome format --write . && npm run format --workspace @glassyard/base-app",
-    "check": "node scripts/kit-release.mjs --check && node scripts/check-kit-versions.mjs && node scripts/check-rules.mjs && biome check . && node scripts/check-oxlint-mirror.mjs && oxlint packages && npm run check:colours && npm run check:pages && npm run check:craft && npm run check:imports && npm run check:colors --workspace @glassyard/colors && npm run check --workspace @glassyard/base-app",
+    "check": "node scripts/kit-release.mjs --check && node scripts/check-kit-versions.mjs && node scripts/check-rules.mjs && biome check . && node scripts/check-oxlint-mirror.mjs && oxlint packages && npm run check:colours && npm run check:pages && npm run check:craft && npm run check:imports && node scripts/release-notes.mjs && npm run check:colors --workspace @glassyard/colors && npm run check --workspace @glassyard/base-app",
     "check:colours": "glassyard-check-colours --no-legacy",
     "check:pages": "glassyard-check-pages --strict",
     "check:craft": "glassyard-check-craft --strict",

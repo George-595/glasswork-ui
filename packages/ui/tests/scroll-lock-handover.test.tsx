@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The page scrolls again after a Sheet hands over to a Dialog (Furniture Friends, 14 Dec 2026:
+/* The page scrolls again after a Sheet hands over to a Dialog (14 Dec 2026:
    on a phone, People > a person > Suspend > confirm, and the page would not scroll any more).
    The Sheet (UI SDK) and the Dialog (the kit) each lock the page while open. They used to
    share the root's inline `overflow`: the Dialog opened while the closing Sheet still held

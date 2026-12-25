@@ -222,7 +222,7 @@ describe('the phone top bar in an app that scrolls a column', () => {
 });
 
 /* A touch screen's 48px minimum replaced the tab's own width as the least it may shrink to, so four
-   tabs squeezed onto a phone and their names ran over each other (Home OS, People, Dec 2026). */
+   tabs squeezed onto a phone and their names ran over each other (Dec 2026). */
 describe('tabs wider than the screen', () => {
   for (const touch of [false, true])
     it(`keep room for their names and scroll (${touch ? 'touch' : 'mouse'})`, async () => {

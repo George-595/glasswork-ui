@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
+import { mappedV4, v4Bytes, v6Bytes } from '../ip.ts';
 import type { ClientDocFetcher, ClientDocResponse } from './clients.ts';
 
 /* The real fetch of a client metadata document. The optional host allow-list says who may be asked;
@@ -17,13 +18,6 @@ import type { ClientDocFetcher, ClientDocResponse } from './clients.ts';
 export const CLIENT_DOC_TIMEOUT_MS = 5_000;
 export const CLIENT_DOC_MAX_BYTES = 16 * 1024;
 
-const v4Bytes = (ip: string): number[] | null => {
-  const p = ip.split('.');
-  if (p.length !== 4) return null;
-  const n = p.map((x) => (/^\d{1,3}$/.test(x) ? Number(x) : Number.NaN));
-  return n.every((x) => x >= 0 && x <= 255) ? n : null;
-};
-
 function v4Public(b: readonly number[]): boolean {
   const [a, c, d] = [b[0] ?? 0, b[1] ?? 0, b[2] ?? 0];
   if (a === 0 || a === 10 || a === 127) return false;
@@ -38,35 +32,6 @@ function v4Public(b: readonly number[]): boolean {
   return a < 224; // multicast, reserved and broadcast
 }
 
-/** The 16 bytes of an IPv6 address (with an embedded dotted tail allowed), or null when it is not one. */
-function v6Bytes(ip: string): number[] | null {
-  if (ip.includes('%')) return null; // a zone id names a local interface
-  let text = ip;
-  const dot = text.lastIndexOf(':');
-  const tail = text.slice(dot + 1);
-  if (tail.includes('.')) {
-    const v4 = v4Bytes(tail);
-    if (!v4) return null;
-    const hex = (x: number, y: number) => ((x << 8) | y).toString(16);
-    text = `${text.slice(0, dot + 1)}${hex(v4[0] ?? 0, v4[1] ?? 0)}:${hex(v4[2] ?? 0, v4[3] ?? 0)}`;
-  }
-  const halves = text.split('::');
-  if (halves.length > 2) return null;
-  const groups = (s: string) => (s === '' ? [] : s.split(':'));
-  const head = groups(halves[0] ?? '');
-  const rest = halves.length === 2 ? groups(halves[1] ?? '') : [];
-  const missing = 8 - head.length - rest.length;
-  if (halves.length === 1 ? head.length !== 8 : missing < 1) return null;
-  const all = [...head, ...(halves.length === 2 ? Array(missing).fill('0') : []), ...rest];
-  const out: number[] = [];
-  for (const g of all) {
-    if (!/^[0-9a-fA-F]{1,4}$/.test(g)) return null;
-    const n = Number.parseInt(g, 16);
-    out.push(n >> 8, n & 0xff);
-  }
-  return out.length === 16 ? out : null;
-}
-
 /** Whether an address is one a public server could have. Anything unparsable is not. */
 export function isPublicAddress(ip: string): boolean {
   const family = isIP(ip);
@@ -77,10 +42,8 @@ export function isPublicAddress(ip: string): boolean {
   if (family !== 6) return false;
   const b = v6Bytes(ip);
   if (!b) return false;
-  // ::ffff:a.b.c.d (mapped) is the IPv4 address it carries
-  if (b.slice(0, 10).every((x) => x === 0) && b[10] === 0xff && b[11] === 0xff) {
-    return v4Public(b.slice(12));
-  }
+  const mapped = mappedV4(b);
+  if (mapped) return v4Public(mapped);
   // only global unicast 2000::/3 may pass, less the ranges inside it that are not the public internet
   if (((b[0] ?? 0) & 0xe0) !== 0x20) return false; // loopback, unspecified, compatible, NAT64, ULA, link-local, multicast
   const [b0, b1, b2, b3] = [b[0] ?? 0, b[1] ?? 0, b[2] ?? 0, b[3] ?? 0];

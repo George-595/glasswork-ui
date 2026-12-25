@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { DbQueryError } from './errors.ts';
+import { loadDriver } from './load-driver.ts';
 import { toPostgresPlaceholders } from './placeholders.ts';
 import { createTxGuard } from './transaction-signal.ts';
 import type {
@@ -17,8 +18,10 @@ interface Queryable {
 }
 
 /** pg has no bigint or Uint8Array mapping we rely on, so both are converted explicitly. */
-function toPgParam(p: SqlParam): string | number | boolean | Buffer | null {
+function toPgParam(p: SqlParam): string | number | Buffer | null {
   if (typeof p === 'bigint') return p.toString();
+  // '1' and '0' fit a BOOLEAN column and a 0/1 flag column alike; 'true' is refused by the second.
+  if (typeof p === 'boolean') return p ? '1' : '0';
   // A Date goes as UTC ISO text, never through pg's local-time formatting.
   if (p instanceof Date) return p.toISOString();
   if (p instanceof Uint8Array) return Buffer.from(p);
@@ -107,15 +110,21 @@ export async function createPostgresClient(
   url: string,
   options: PostgresOptions = {},
 ): Promise<DbClient> {
-  const { default: pg } = await import('pg');
+  const { default: pg } = await loadDriver('Postgres', 'pg', () => import('pg'));
   // The timestamp contract: TIMESTAMPTZ columns come back as ISO-8601 UTC text with
   // milliseconds (pg's default is a JS Date). Set on this pool only, not globally.
   const TIMESTAMPTZ = 1184;
+  // BIGINT, and so every COUNT(*), arrives as a number like on SQLite and MySQL, or as text
+  // only when a number would lose precision (pg's default is always text).
+  const INT8 = 20;
+  const parsers: Record<number, (v: string) => unknown> = {
+    [TIMESTAMPTZ]: (v) => new Date(v).toISOString(),
+    [INT8]: (v) => (Number.isSafeInteger(Number(v)) ? Number(v) : v),
+  };
   const types = {
     getTypeParser: ((oid: number, format?: 'text' | 'binary') =>
-      oid === TIMESTAMPTZ
-        ? (v: string) => new Date(v).toISOString()
-        : pg.types.getTypeParser(oid, format as 'text')) as typeof pg.types.getTypeParser,
+      parsers[oid] ??
+      pg.types.getTypeParser(oid, format as 'text')) as typeof pg.types.getTypeParser,
   };
   const pool: Pool = new pg.Pool({ ...postgresPoolConfig(url, options), types });
   // An idle client that errors is discarded by pg; the next query reports the failure.

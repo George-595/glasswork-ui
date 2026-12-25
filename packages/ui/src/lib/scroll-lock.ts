@@ -12,7 +12,7 @@
    the page with its own inline `overflow` and puts back what it found. Sharing that property
    broke both: a Sheet closing into a Dialog (People > a person > Suspend) let the Dialog save
    the closing Sheet's "hidden" as the value to restore, so the page stayed locked after both
-   had gone (Furniture Friends, 14 Dec 2026). An attribute only this module touches cannot be
+   had gone (14 Dec 2026). An attribute only this module touches cannot be
    saved or restored by anyone else. */
 const ATTR = 'data-ui-scroll-lock';
 let locks = 0;

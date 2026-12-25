@@ -49,7 +49,7 @@ bumps its pin, so one change can never break every app at once.
 6. **Every app is bumped on its own.** When a release (a new
    `releases/glassyard-ui-*.tgz`) lands on `main`, `.github/workflows/kit-bump.yml` opens one pull
    request per app listed in `.github/kit-apps.json` (`kit/v<version>`, against that app's base:
-   `dev` for Furniture Friends). `scripts/kit-bump.mjs` rewrites the pins and the lockfile from
+   an app can name another branch). `scripts/kit-bump.mjs` rewrites the pins and the lockfile from
    the tarballs here, without npm, **and merges it** (George, 27 Nov 2026: "If it works in
    Glasswork, it should work in all the other repos"). So test a release here before merging it.
    If the kit adds or moves a third-party dependency the pull request is left open with a note,
@@ -78,7 +78,7 @@ it never runs anyone else's code:
 ## An app's own extensions
 
 An app that needs a piece the kit does not have, and that is not generic enough to go upstream,
-keeps it in its own small workspace package (george595.dev's `packages/site-ui`) and builds it on
+keeps it in its own small workspace package and builds it on
 the kit's public exports only: `@glassyard/ui`, `@glassyard/ui/chunk-recovery`, `@glassyard/ui/styles.css` and
 `@glassyard/ui/tokens.css`.
 Since 1.0.56 the package does not export `./src/*`, so a deep import fails to resolve. If an app

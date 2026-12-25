@@ -1,7 +1,7 @@
 # Publishing to npm
 
-`npm run public:build` turns the three packages into what a stranger installs: compiled JavaScript, type
-declarations and finished CSS, as three `.tgz` files in `dist/`. It publishes nothing. Only the owner
+`npm run public:build` turns the packages into what a stranger installs: compiled JavaScript, type
+declarations and finished CSS, as four `.tgz` files in `dist/`. It publishes nothing. Only the owner
 publishes, by hand, with the steps below.
 
 ## Once
@@ -13,26 +13,38 @@ publishes, by hand, with the steps below.
 
 ## Each version
 
+**Write the notes first.** Add a section for the version at the top of [`CHANGELOG.md`](../CHANGELOG.md), for
+someone who installs the package and knows nothing about this repo: what they can now do, what was wrong and
+is fixed, and what they must change. No private app names, people, pull request numbers or job codes.
+`scripts/release-notes.mjs` refuses a version with no notes and catches the usual slips of that kind. It runs in
+`npm run check`, in the pull request's check and before every npm build. It cannot know every private name, so
+read them once as a stranger too.
+
+Then:
+
 ```bash
 npm run public:check -- --fresh             # installs the files in a new app and uses them
 npm run public:check -- --fresh --pm pnpm   # the same with pnpm
 
-npm publish ./dist/glassyard-colors-1.1.0.tgz
-npm publish ./dist/glassyard-server-1.1.0.tgz
-npm publish ./dist/glassyard-ui-1.1.0.tgz     # last: it installs colors
+npm publish ./dist/glassyard-colors-1.2.0.tgz
+npm publish ./dist/glassyard-server-1.2.0.tgz
+npm publish ./dist/glassyard-ui-1.2.0.tgz
+npm publish ./dist/glassyard-1.2.0.tgz        # last: it installs the other three
+
+node scripts/release-notes.mjs --print        # the text for the GitHub release, tagged v1.2.0
 ```
 
 Keep the `./`: without it npm takes `dist/…` for a GitHub repository. Each publish asks for its own two-factor
 approval in the browser. Add `--dry-run` to see what one would send.
 
 A published version can never be changed, and can be taken back only in its first 72 hours. To fix one,
-raise the version in all three packages, add a line to [`CHANGELOG.md`](../CHANGELOG.md) and publish again.
+raise the version in the three packages, write its notes and publish again.
 
 ## Versions
 
-The three packages always share one version. A fix raises the last number, a new feature the middle one, and
-a change that can break an app the first one. `@ui-sdk` is still a beta, so it stays pinned to the exact
-version tested here.
+The packages always share one version; `glassyard` has no source of its own and takes theirs. A fix raises the
+last number, a new feature the middle one, and a change that can break an app the first one. `@ui-sdk` is
+still a beta, so it stays pinned to the exact version tested here.
 
 ## Two builds of the same code
 
@@ -43,4 +55,5 @@ version tested here.
 | Holds | TypeScript source and the house checks | compiled JavaScript, types and CSS |
 
 They come from the same source at the same version. `npm run verify` builds both and proves the `dist/` one in
-a small app made from the code in each package's `README.npm.md`.
+a small app made from the code in each package's `README.npm.md`. To include the databases, set
+`TEST_POSTGRES_URL` and `TEST_MYSQL_URL` to empty ones and run `npm run public:check -- --fresh`.

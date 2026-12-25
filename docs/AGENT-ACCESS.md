@@ -9,14 +9,14 @@ write ... I can restrict those as of and when I want to ... all to be read-only 
 
 | Where | What it has | What we take |
 |---|---|---|
-| Home OS `hub/server/lib/mcp/protocol.ts` (284 lines, ours) | pure MCP core, both protocol eras (`2026-07-28` stateless, `initialize` for `2025-11-25`/`06-18`/`03-26`), header checks, `McpServerSide` seam | lifted and extended: outcomes gain `structuredContent`, an unknown tool becomes protocol error `-32602`, `listTools` errors are returned not swallowed, bad ids get `-32600` |
-| Home OS `services/cloud/mcp/` (ours) | OAuth 2.1 authorization server: PKCE S256 only, RFC 9728 and 8414 metadata, Client ID Metadata Documents with SSRF-safe fetch, hashed codes and tokens, rotating refresh families with reuse revoke, RFC 7009 revoke | the endpoints, PKCE, CIMD fetch, token families and revoke are lifted; four files are Home-OS-shaped (the hosted relay, `requests.ts` waiting on a hub command, Claude-only redirects, the mirrored grant) and are rewritten. It has never run live, so the end-to-end test here is its first proof |
-| Home OS `services/actions/define.ts`, `guard.ts` | actors (`agent` on behalf of a user), redaction, audit rows committed before the run, approvals | the ideas only: `guard.ts` is a port of an Apache-2.0 project and full of house rules, so the package writes its own from the contract |
+| An earlier app `hub/server/lib/mcp/protocol.ts` (284 lines, ours) | pure MCP core, both protocol eras (`2026-07-28` stateless, `initialize` for `2025-11-25`/`06-18`/`03-26`), header checks, `McpServerSide` seam | lifted and extended: outcomes gain `structuredContent`, an unknown tool becomes protocol error `-32602`, `listTools` errors are returned not swallowed, bad ids get `-32600` |
+| An earlier app `services/cloud/mcp/` (ours) | OAuth 2.1 authorization server: PKCE S256 only, RFC 9728 and 8414 metadata, Client ID Metadata Documents with SSRF-safe fetch, hashed codes and tokens, rotating refresh families with reuse revoke, RFC 7009 revoke | the endpoints, PKCE, CIMD fetch, token families and revoke are lifted; four files are Home-OS-shaped (the hosted relay, `requests.ts` waiting on a hub command, Claude-only redirects, the mirrored grant) and are rewritten. It has never run live, so the end-to-end test here is its first proof |
+| An earlier app `services/actions/define.ts`, `guard.ts` | actors (`agent` on behalf of a user), redaction, audit rows committed before the run, approvals | the ideas only: `guard.ts` is a port of an Apache-2.0 project and full of house rules, so the package writes its own from the contract |
 | Template `server/services/actions/define.ts` | `defineAction` (name, title, description, effect, role, confirm, input schema, run), registry, `POST /api/actions/:name` | moves into the package as the contract |
 | MCP spec 2026-07-28 | stateless requests, `_meta` version, CIMD recommended, dynamic registration optional | target version, legacy handshake kept for older clients; dynamic client registration is deprecated there, so CIMD only |
 | MCP TypeScript SDK | v1 (`@modelcontextprotocol/sdk`) speaks up to 2025-11-25; v2 (`@modelcontextprotocol/client` and `core`, Apache-2.0) is the stable release line and implements 2026-07-28 | neither is a runtime dependency (each adds a dependency tree to a package that has none for this); both clients are exact-pinned devDependencies of `packages/server`, used by one test, `tests/mcp-conformance.test.ts`, so the door is driven by a client we did not write in each protocol era |
 
-What Home OS lacks and this adds: per-action write grants, read-only by default, per-connection
+What that app lacks and this adds: per-action write grants, read-only by default, per-connection
 consent, and a check that nothing a person can do is missing a tool.
 
 ## The pieces
@@ -112,7 +112,7 @@ on a page that shows what is being approved, and the next identical call runs on
 
 ### 3. `@glassyard/server/oauth`: the sign-in for agents
 
-An OAuth 2.1 authorization server on the app's own accounts, lifted from Home OS and made
+An OAuth 2.1 authorization server on the app's own accounts, lifted from an earlier app and made
 generic: authorization code with PKCE S256 only, public clients, Client ID Metadata Documents
 (SSRF-safe fetch, 24 h cache), optional pre-registered clients, RFC 9728 and RFC 8414
 documents, codes 60 s single use, access tokens 1 h, refresh 30 days rotating in families

@@ -1,5 +1,6 @@
 import type { DbClient, DbExecutor } from '../db/types.ts';
 import { newId } from '../ids.ts';
+import { visitorKey } from '../limits/visitor.ts';
 import {
   type AgentRevoker,
   createPlatformRepositories,
@@ -110,7 +111,7 @@ export function createCredentialsService(deps: CredentialsDeps) {
   const tooMany = () =>
     create('rate_limited', 'too_many_attempts', 'Too many attempts. Try again in a little while.');
   const limitTokenCalls = async (ip: string) => {
-    if (!(await deps.limits.hit('token.ip', ip, tokenPerIp, windowMs))) throw tooMany();
+    if (!(await deps.limits.hit('token.ip', visitorKey(ip), tokenPerIp, windowMs))) throw tooMany();
   };
   const invalid = () => invalidTokenError(create);
 
@@ -179,7 +180,7 @@ export function createCredentialsService(deps: CredentialsDeps) {
       // Counted before anything is looked up, so the answer never depends on the account.
       const allowed =
         (await deps.limits.hit('forgot.email', email, forgotPerEmail, windowMs)) !== null &&
-        (await deps.limits.hit('forgot.ip', ip, forgotPerIp, windowMs)) !== null;
+        (await deps.limits.hit('forgot.ip', visitorKey(ip), forgotPerIp, windowMs)) !== null;
       if (!allowed) throw tooMany();
 
       const found = EMAIL.test(email) ? await repos.users.findCredentialsByEmail(email) : null;

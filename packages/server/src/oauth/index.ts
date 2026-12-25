@@ -2,6 +2,7 @@ import type { AgentStore } from '../agents/store.ts';
 import type { DbClient } from '../db/types.ts';
 import type { RequestContext, Route } from '../http/types.ts';
 import { newId } from '../ids.ts';
+import { visitorKey } from '../limits/visitor.ts';
 import { json, NO_CACHE, readText, write } from './answer.ts';
 import { createAuthorize } from './authorize.ts';
 import { createClientDocFetcher } from './client-fetch.ts';
@@ -155,7 +156,8 @@ export function createAgentOAuth(options: AgentOAuthOptions) {
     async (ctx) => {
       write(ctx, json(200, doc, { 'cache-control': 'public, max-age=300' }));
     };
-  const addressOf = (ctx: RequestContext) => options.ip(ctx);
+  // only the limits read it
+  const addressOf = (ctx: RequestContext) => visitorKey(options.ip(ctx));
   /** A form body as RFC 6749 says; anything else is an OAuth `invalid_request`. */
   async function readForm(ctx: RequestContext): Promise<URLSearchParams | null> {
     const type = ctx.req.headers['content-type']?.split(';')[0]?.trim().toLowerCase();

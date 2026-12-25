@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  allInOne,
   finish,
   leaks,
   publicManifest,
@@ -91,4 +92,38 @@ test('the npm manifest: open, compiled, ranges on shared packages, exact on ours
 test('the README example is the first block of its language', () => {
   assert.equal(snippet('a\n```ts\nlet x;\n```\n```ts\nlet y;\n```\n', 'ts'), 'let x;\n');
   assert.throws(() => snippet('none', 'ts'), /no ts example/);
+});
+
+test('the one package passes on every entry of the three, each in a file of its own', () => {
+  const manifests = Object.fromEntries(
+    ['colors', 'server', 'ui'].map((name) => [name, publicManifest(manifest(name), name)]),
+  );
+  const { files, manifest: one } = allInOne(manifests);
+  for (const [name, pkg] of Object.entries(manifests))
+    for (const [key, value] of Object.entries(pkg.exports)) {
+      if (key !== './package.json')
+        assert.ok(one.exports[`./${name}${key.slice(1)}`], `${name} ${key}`);
+      if (typeof value !== 'string')
+        assert.equal(
+          files[`dist/${name}${key.slice(1)}.js`],
+          `export * from '${pkg.name}${key.slice(1)}';\n`,
+        );
+    }
+  assert.equal(files['dist/ui/styles.css'], "@import '@glassyard/ui/styles.css';\n");
+  assert.match(files['dist/index.js'], /^throw new Error/);
+  // the same version of all three, always
+  assert.deepEqual(
+    one.dependencies,
+    Object.fromEntries(Object.values(manifests).map((pkg) => [pkg.name, one.version])),
+  );
+  assert.equal(one.peerDependenciesMeta.pg.optional, true);
+  assert.equal(one.peerDependenciesMeta.react, undefined);
+});
+
+test('the front page shows the install and the component example that are tested', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const front = read('../README.md');
+  const guide = read('../packages/glassyard/README.npm.md');
+  assert.equal(snippet(front, 'tsx'), snippet(guide, 'tsx'));
+  assert.ok(front.includes(snippet(guide, 'bash').split('\n')[0]));
 });

@@ -11,6 +11,7 @@
 //   server   dist/*.js + .d.ts, the glassyard-*-proof bins
 //   ui       dist/*.js + .d.ts (one file per module, so unused parts drop out of a bundle),
 //            dist/styles.css (complete, no Tailwind needed) and css/ (for an app on Tailwind v4)
+//   glassyard  the three in one install: a file per entry that passes on what the package exports
 //
 // It changes nothing in packages/ and publishes nothing: docs/PUBLISHING.md has the steps.
 // `scripts/public-check.mjs` installs the result into a fresh app and proves it works there.
@@ -28,11 +29,18 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PRIVATE, requireNotes } from './release-notes.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SCOPE = '@glassyard';
 /** Build order: ui is compiled against the built colors. */
 export const NAMES = ['colors', 'server', 'ui'];
+/** The package that brings in the others. It has no scope, no source and no version of its own. */
+export const ALL = 'glassyard';
+/** A package's name on npm, from its folder in dist/. */
+export const npmName = (name) => (name === ALL ? ALL : `${SCOPE}/${name}`);
+export const packed = (name, version) =>
+  `${name === ALL ? ALL : `${SCOPE.slice(1)}-${name}`}-${version}.tgz`;
 const REPO = 'https://github.com/George-595/glassyard';
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -41,10 +49,9 @@ const files = (dir) =>
     .filter((e) => e.isFile())
     .map((e) => relative(dir, join(e.parentPath, e.name)));
 
-/** What must never reach a stranger's install: private names, and paths that exist only in this repo. */
-const PRIVATE =
-  /\bGeorge\b(?! Allan|-595)|Furniture Friends|Home OS|home-os|george-?595\.dev|\]\(\.\.?\//;
-export const leaks = (text) => text.split('\n').filter((line) => PRIVATE.test(line));
+/** What must never reach a stranger's install: private names, and links that work only in this repo. */
+export const leaks = (text) =>
+  text.split('\n').filter((line) => PRIVATE.test(line) || /\]\(\.\.?\//.test(line));
 
 const ASSET = /^import (\w+) from '(\.[^']+)\?no-inline';$/gm;
 const SPECIFIER =
@@ -253,6 +260,80 @@ async function serverComponentsEntry(dir) {
   );
 }
 
+/** `glassyard`: every entry of the three under one name (`glassyard/ui`, `glassyard/server/db`). Each is a
+    file of its own, so a page that imports the ui never reaches the server. */
+export function allInOne(manifests) {
+  const files = {};
+  const copied = {};
+  const exports = {};
+  for (const [name, pkg] of Object.entries(manifests))
+    for (const [key, value] of Object.entries(pkg.exports)) {
+      if (key === './package.json') continue;
+      const entry = `${name}${key.slice(1)}`;
+      const from = `${pkg.name}${key.slice(1)}`;
+      if (typeof value !== 'string') {
+        files[`dist/${entry}.js`] = files[`dist/${entry}.d.ts`] = `export * from '${from}';\n`;
+        exports[`./${entry}`] = { types: `./dist/${entry}.d.ts`, default: `./dist/${entry}.js` };
+      } else if (entry.endsWith('.css')) {
+        files[`dist/${entry}`] = `@import '${from}';\n`;
+        exports[`./${entry}`] = `./dist/${entry}`;
+      } else {
+        copied[`dist/${entry}`] = [name, value]; // a picture cannot pass another one on
+        exports[`./${entry}`] = `./dist/${entry}`;
+      }
+    }
+  // the first thing many people try; Node's own error would not say what to write instead
+  files['dist/index.js'] =
+    "throw new Error(\"Import one part of glassyard, such as 'glassyard/ui' or 'glassyard/server/actions'.\");\n";
+  files['dist/index.d.ts'] =
+    "/** Import one part instead, such as 'glassyard/ui' or 'glassyard/server/actions'. */\nexport {};\n";
+  const { ui, server } = manifests;
+  const manifest = {
+    ...ui,
+    name: ALL,
+    description:
+      'Glassyard in one install: accessible React components in two skins, and a typed server whose actions are your REST API, OpenAPI document and MCP tools at once.',
+    keywords: [...new Set([...ui.keywords, ...server.keywords])],
+    repository: { ...ui.repository, directory: 'packages/glassyard' },
+    sideEffects: ['**/*.css', './dist/index.js'],
+    exports: {
+      '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+      ...exports,
+      './package.json': './package.json',
+    },
+    engines: server.engines,
+    dependencies: Object.fromEntries(
+      Object.values(manifests).map((pkg) => [pkg.name, pkg.version]),
+    ),
+    peerDependencies: { ...ui.peerDependencies, ...server.peerDependencies },
+    peerDependenciesMeta: server.peerDependenciesMeta,
+  };
+  return { files, copied, manifest };
+}
+
+function buildAll(out) {
+  const dir = join(out, ALL);
+  const {
+    files: written,
+    copied,
+    manifest,
+  } = allInOne(
+    Object.fromEntries(NAMES.map((name) => [name, readJson(join(out, name, 'package.json'))])),
+  );
+  for (const [rel, text] of Object.entries(written)) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  }
+  for (const [rel, [name, file]] of Object.entries(copied))
+    copyFileSync(join(out, name, file), join(dir, rel));
+  writeFileSync(join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  copyFileSync(join(ROOT, 'LICENSE.md'), join(dir, 'LICENSE.md'));
+  copyFileSync(join(ROOT, 'packages', ALL, 'README.npm.md'), join(dir, 'README.md'));
+  checkImports(dir, manifest);
+  checkLeaks(dir);
+  symlinkSync(dir, join(out, 'node_modules', ALL));
+}
+
 export async function build(out = join(ROOT, 'dist')) {
   rmSync(out, { recursive: true, force: true });
   const modules = join(out, 'node_modules', SCOPE);
@@ -310,19 +391,25 @@ export async function build(out = join(ROOT, 'dist')) {
       await serverComponentsEntry(dir);
     }
   }
+  buildAll(out);
   return out;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const at = process.argv.indexOf('--out');
-  const out = await build(at > 0 ? resolve(process.argv[at + 1]) : undefined);
-  for (const name of NAMES) {
+/** The files npm publishes, beside the folders they were made from. */
+export function pack(out) {
+  for (const name of [...NAMES, ALL])
     execFileSync('npm', ['pack', '--silent', '--pack-destination', out], {
       cwd: join(out, name),
       stdio: ['ignore', 'ignore', 'inherit'],
     });
-  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  requireNotes(); // a version nobody can read about is not ready to publish
+  const at = process.argv.indexOf('--out');
+  const out = await build(at > 0 ? resolve(process.argv[at + 1]) : undefined);
+  pack(out);
   console.log(
-    `built ${NAMES.map((n) => `${SCOPE}/${n}`).join(', ')} in ${relative(process.cwd(), out)}/`,
+    `built ${[...NAMES, ALL].map(npmName).join(', ')} in ${relative(process.cwd(), out)}/`,
   );
 }

@@ -527,6 +527,15 @@ for (const target of TEST_TARGETS) {
           expect((await proxied.authorize()).status).toBe(429);
           who = 'b';
           expect((await proxied.authorize()).status).toBe(302);
+          // one home on IPv6 is one address
+          for (let i = 0; i < 31; i++) {
+            who = `2001:db8:1:2::${i}`;
+            await proxied.authorize();
+          }
+          who = '2001:db8:1:2:ffff::1';
+          expect((await proxied.authorize()).status).toBe(429);
+          who = '2001:db8:1:3::1';
+          expect((await proxied.authorize()).status).toBe(302);
         } finally {
           await proxied.close();
         }
