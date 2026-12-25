@@ -453,6 +453,7 @@ export {
   formatRelativeTime,
   type TimeInput,
 } from './lib/relative-time';
+export { lockPageScroll } from './lib/scroll-lock';
 export { type Pt, seedOf, sketchLine } from './lib/sketch';
 export { COARSE_POINTER, prefersTouch, useInitialFocus } from './lib/touch';
 export { useHydrated } from './lib/use-hydrated';

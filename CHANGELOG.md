@@ -3,6 +3,14 @@
 What changed for someone who installs Glassyard, newest first. A change your app must act on is marked **Breaking**,
 with the fix. `glassyard`, `@glassyard/ui`, `@glassyard/server` and `@glassyard/colors` share one version.
 
+## 1.3.0
+
+- On a phone, the page no longer scrolls behind the open `AppShell` menu, and opening or closing the menu no longer moves it.
+- An iPhone no longer zooms in when you tap into `CommandPalette`, `MultiSelect`, `TagInput`, `OtpField`, `Keypad`,
+  `TimeField`, the text box of `ColourPicker` or a `seaGlass` `Composer`: their text is 16px on a touch screen.
+- `lockPageScroll()` is now exported, for your own full-screen layer. It stops the page behind it, on an iPhone too,
+  and returns the function that lets it go.
+
 ## 1.2.2
 
 - On an iPhone or iPad, a `Sheet`, `SnapDrawer` or `CommandPalette` opened far down a long page now holds the page

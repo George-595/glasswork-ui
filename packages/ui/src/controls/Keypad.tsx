@@ -119,7 +119,7 @@ export function Keypad({
             e.preventDefault();
             submit();
           }}
-          className="absolute inset-0 size-full cursor-default border-0 bg-transparent text-transparent caret-transparent outline-none"
+          className="absolute inset-0 size-full cursor-default border-0 bg-transparent text-[16px] text-transparent caret-transparent outline-none"
         />
       </div>
       <span id={descId} className="sr-only">

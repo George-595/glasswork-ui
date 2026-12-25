@@ -405,3 +405,96 @@ describe('a panel opened far down a long page on an iPhone', () => {
     );
   });
 });
+
+/* iOS zooms the page in on a focused field whose text is under 16px, and leaves it zoomed. */
+describe('the fields that take typing, on a touch screen', () => {
+  it('have text of at least 16px', async () => {
+    await open(
+      true,
+      async (page) => {
+        const sizes = await page.evaluate(() =>
+          [
+            ...document.querySelectorAll(
+              'input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=hidden]), textarea, select, [role=spinbutton]',
+            ),
+          ].map((el) => ({
+            field: el.getAttribute('aria-label') ?? el.className.toString().slice(0, 60),
+            px: Number.parseFloat(getComputedStyle(el).fontSize),
+          })),
+        );
+        expect(sizes.length).toBeGreaterThanOrEqual(15);
+        expect(sizes.filter(({ px }) => px < 16)).toEqual([]);
+      },
+      { hash: '#fields', ready: '.ui-palette' },
+    );
+  });
+});
+
+describe("the phone's menu, opened far down a long page", () => {
+  it('holds the page behind it still, and gives it back', async () => {
+    await open(
+      true,
+      async (page) => {
+        const y = () => page.evaluate(() => window.scrollY);
+        const held = () =>
+          page.evaluate(() => document.documentElement.getAttribute('data-ui-scroll-lock'));
+        await page.evaluate(() => {
+          const supports = CSS.supports.bind(CSS) as (...a: string[]) => boolean;
+          CSS.supports = (...a: string[]) => a[0] === '-webkit-touch-callout' || supports(...a);
+          window.scrollTo(0, 6000);
+        });
+        // not tap(): Playwright first scrolls the page to centre what it taps, though the bar is in view
+        await page.touchscreen.tap(30, 28);
+        await page.waitForTimeout(500);
+        expect(await held()).toBe('held');
+        const boxes = await page.evaluate(() =>
+          ['.ui-sidebar', '.ui-topbar'].map(
+            (s) => document.querySelector(s)?.getBoundingClientRect().top,
+          ),
+        );
+        expect(boxes).toEqual([0, 0]); // menu and top bar are where they were
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
+        expect(await held()).toBeNull();
+        expect(await y()).toBe(6000);
+      },
+      { hash: '#app', ready: '.ui-topbar' },
+    );
+  });
+
+  it('starts at its top again when it was left scrolled down', async () => {
+    await open(
+      true,
+      async (page) => {
+        const top = () =>
+          page.evaluate(() => document.querySelector('.ui-sidebar-body')?.scrollTop ?? -1);
+        await page.touchscreen.tap(30, 28);
+        await page.waitForTimeout(500);
+        await page.evaluate(() => document.querySelector('.ui-sidebar-body')?.scrollTo(0, 9999));
+        expect(await top()).toBeGreaterThan(300);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
+        await page.touchscreen.tap(30, 28);
+        await page.waitForTimeout(500);
+        expect(await top()).toBe(0); // the first link has the focus: it must be in view
+      },
+      { hash: '#app', ready: '.ui-topbar' },
+    );
+  });
+
+  it('lets the wheel carry on from the end of the sidebar to the page on a desktop', async () => {
+    await open(
+      false,
+      async (page) => {
+        await page.setViewportSize({ width: 1200, height: 700 });
+        await page.evaluate(() => document.querySelector('.ui-sidebar-body')?.scrollTo(0, 9999));
+        await page.mouse.move(80, 300);
+        await page.waitForTimeout(300);
+        await page.mouse.wheel(0, 500);
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+      },
+      { hash: '#app', ready: '.ui-topbar' },
+    );
+  });
+});

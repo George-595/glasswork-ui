@@ -129,7 +129,7 @@ export const OtpField = forwardRef<HTMLInputElement, OtpFieldProps>(function Otp
         }}
         className={cn(
           'ui-otp-input absolute inset-0 m-0 size-full cursor-text appearance-none rounded-sm border-0 bg-transparent p-0',
-          'font-mono text-[15px] text-transparent caret-transparent outline-none selection:bg-transparent',
+          'font-mono text-[16px] text-transparent caret-transparent outline-none selection:bg-transparent',
           'disabled:cursor-not-allowed',
         )}
       />
