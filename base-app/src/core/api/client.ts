@@ -59,7 +59,7 @@ async function readJson(res: Response): Promise<unknown> {
     throw new ApiError(
       res.status,
       'bad_response',
-      'The answer could not be read. Check your connection and tap Try again.',
+      'The answer could not be read. Check your connection, then see whether it went through before trying again.',
     );
   }
 }

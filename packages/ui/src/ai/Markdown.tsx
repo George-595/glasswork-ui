@@ -197,6 +197,9 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
           {copied}
           <span className="sr-only"> {lang || 'code'}</span>
         </button>
+        <span role="status" className="sr-only">
+          {copied === 'Copy' ? '' : copied}
+        </span>
       </figcaption>
       <pre
         {...SCROLLS}

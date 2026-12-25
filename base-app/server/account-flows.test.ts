@@ -181,10 +181,12 @@ describe('invitations', () => {
     const cookie = cookieOf(res);
     expect(cookie).toMatch(/^sid=/);
     expect(res.headers.get('set-cookie')).toMatch(/HttpOnly/i);
-    expect((await json(res)).user).toMatchObject({ id, name: 'Sam Jones', email, role: 'viewer' });
+    const accepted = (await json(res)).user;
+    expect(accepted).toMatchObject({ id, name: 'Sam Jones', email, role: 'viewer' });
 
+    // the same person, role fields included, as every later page load gets
     const me = await json(await send('GET', '/api/auth/me', undefined, cookie));
-    expect(me.user?.email).toBe(email);
+    expect(accepted).toEqual(me.user);
     const rows = await app.db.query<{ status: string; name: string }>(
       'SELECT status, name FROM users WHERE id = ?',
       [id],
