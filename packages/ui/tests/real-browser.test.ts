@@ -274,11 +274,20 @@ describe('a dialog opened far down a long page on an iPhone', () => {
           const box = (document.querySelector('dialog') as Element).getBoundingClientRect();
           const body = document.querySelector('.ui-dialog-body') as Element;
           window.scrollTo(0, 500); // nothing behind can be scrolled
-          return { top: box.top, bottom: box.bottom, body: body.clientHeight, y: window.scrollY };
+          // WebKit closes the panel to its title when the body's basis is zero
+          const basis = getComputedStyle(body).flexBasis;
+          return {
+            top: box.top,
+            bottom: box.bottom,
+            body: body.clientHeight,
+            basis,
+            y: window.scrollY,
+          };
         });
         expect(panel.top).toBeGreaterThanOrEqual(0);
         expect(panel.bottom).toBeLessThanOrEqual(700);
         expect(panel.body).toBeGreaterThan(400);
+        expect(panel.basis).toBe('auto');
         expect(panel.y).toBe(0);
         await page.getByRole('button', { name: 'Close' }).tap();
         await page.waitForTimeout(200);

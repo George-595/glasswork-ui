@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lockPageScroll } from '../src/lib/scroll-lock';
+import { lockPageScroll, pageScrollY } from '../src/lib/scroll-lock';
 
 const root = () => document.documentElement;
 const lock = () => root().getAttribute('data-ui-scroll-lock');
@@ -58,6 +58,8 @@ describe('lockPageScroll', () => {
       const b = lockPageScroll();
       expect(lock()).toBe('held');
       expect(root().style.getPropertyValue('--ui-scroll-held')).toBe('-900px');
+      vi.stubGlobal('scrollY', 0); // what the held page reports
+      expect(pageScrollY()).toBe(900);
       a();
       expect(scrolled).toEqual([]);
       b();

@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../icons/Icon';
 import { useInsetVar } from '../lib/bottom-inset';
 import { cn } from '../lib/cn';
+import { pageScrollY } from '../lib/scroll-lock';
 
 /* The floating stack — one managed place for everything that floats over a page: back to top,
    the page's main action (a "+" button), a "jump to now" pill. Apps used to fix each of these
@@ -217,7 +218,7 @@ export function BackToTop({
     let frame = 0;
     const top = () => {
       const el = scroller ?? found.current;
-      return el ? el.scrollTop : window.scrollY;
+      return el ? el.scrollTop : pageScrollY();
     };
     const check = () => {
       frame = 0;

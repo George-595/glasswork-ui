@@ -24,6 +24,7 @@ const ATTR = 'data-ui-scroll-lock';
 const HELD_AT = '--ui-scroll-held';
 let locks = 0;
 let release = () => {};
+let heldAt = 0;
 
 /** Every browser on iOS and iPadOS, and no other: only they know this property. */
 const isIOS = () =>
@@ -32,9 +33,11 @@ const isIOS = () =>
 function holdPage(root: HTMLElement): () => void {
   const { scrollX: x, scrollY: y } = window;
   const page = location.pathname;
+  heldAt = y;
   root.style.setProperty(HELD_AT, `${-y}px`);
   root.setAttribute(ATTR, 'held');
   return () => {
+    heldAt = 0;
     root.removeAttribute(ATTR);
     root.style.removeProperty(HELD_AT);
     // a link in the dialog may have opened another page, which starts at its own top
@@ -47,6 +50,9 @@ function hideOverflow(root: HTMLElement): () => void {
   root.setAttribute(ATTR, window.innerWidth > root.clientWidth ? 'gutter' : '');
   return () => root.removeAttribute(ATTR);
 }
+
+/** How far down the page is scrolled, also while a dialog holds it still (`window.scrollY` is 0 then). */
+export const pageScrollY = (): number => window.scrollY + heldAt;
 
 export function lockPageScroll(): () => void {
   if (typeof document === 'undefined') return () => {};
