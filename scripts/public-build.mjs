@@ -264,6 +264,7 @@ async function serverComponentsEntry(dir) {
     file of its own, so a page that imports the ui never reaches the server. */
 export function allInOne(manifests) {
   const files = {};
+  const copied = {};
   const exports = {};
   for (const [name, pkg] of Object.entries(manifests))
     for (const [key, value] of Object.entries(pkg.exports)) {
@@ -275,6 +276,9 @@ export function allInOne(manifests) {
         exports[`./${entry}`] = { types: `./dist/${entry}.d.ts`, default: `./dist/${entry}.js` };
       } else if (entry.endsWith('.css')) {
         files[`dist/${entry}`] = `@import '${from}';\n`;
+        exports[`./${entry}`] = `./dist/${entry}`;
+      } else {
+        copied[`dist/${entry}`] = [name, value]; // a picture cannot pass another one on
         exports[`./${entry}`] = `./dist/${entry}`;
       }
     }
@@ -304,18 +308,24 @@ export function allInOne(manifests) {
     peerDependencies: { ...ui.peerDependencies, ...server.peerDependencies },
     peerDependenciesMeta: server.peerDependenciesMeta,
   };
-  return { files, manifest };
+  return { files, copied, manifest };
 }
 
 function buildAll(out) {
   const dir = join(out, ALL);
-  const { files: written, manifest } = allInOne(
+  const {
+    files: written,
+    copied,
+    manifest,
+  } = allInOne(
     Object.fromEntries(NAMES.map((name) => [name, readJson(join(out, name, 'package.json'))])),
   );
   for (const [rel, text] of Object.entries(written)) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     writeFileSync(join(dir, rel), text);
   }
+  for (const [rel, [name, file]] of Object.entries(copied))
+    copyFileSync(join(out, name, file), join(dir, rel));
   writeFileSync(join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   copyFileSync(join(ROOT, 'LICENSE.md'), join(dir, 'LICENSE.md'));
   copyFileSync(join(ROOT, 'packages', ALL, 'README.npm.md'), join(dir, 'README.md'));

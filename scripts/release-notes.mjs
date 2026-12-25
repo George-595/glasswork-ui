@@ -15,15 +15,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Names that mean nothing to a stranger, or are none of their business. */
 export const PRIVATE =
-  /\bGeorge\b(?! Allan|-595)|Furniture Friends|Home OS|home-os|Chevy|george-?595\.dev|glass(?:yard|work)-templates/;
+  /\bGeorge\b(?! Allan|-595)|\/(?:home|Users)\/\w+|Furniture ?Friends|Home ?OS|home-os|Chevy|george-?595\.dev|glass(?:yard|work)-templates/;
 
 const INSIDE = [
   [PRIVATE, 'a private name'],
-  [/(?:^|[\s(])#\d+\b|\/pull\/\d+/, 'a pull request number'],
-  [/\([A-Z]\d{1,2}\)/, "a job's code"],
-  [/\bapps? of ours\b|\bour (?:own )?apps?\b|\bmy (?:own )?apps?\b/i, "the author's own apps"],
-  [/[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'an email address'],
-  [/\b(?:claude\.ai\/code|session_\w+|cmsg_\w+)/, 'a link into a private workspace'],
+  [/(?:^|[\s(])#[1-9]\d{0,4}\b|\/pull\/\d+|\b(?:PR|GH)[ -]#?\d+/, 'a pull request number'],
+  [/\([GJKMPSTW]\d{1,2}\)|\bjob [A-Z]\d/i, "a job's code"],
+  [/\bapps? of ours\b|\b(?:our|my) own apps?\b|\bour apps\b/i, "the author's own apps"],
+  [/(?<![:\w.+-])[\w.+-]+@(?![\w.-]*example\.)[\w-]+\.[a-z]{2,}/i, 'an email address'],
+  [/\b(?:claude\.ai\/code|session_\w{16,}|cmsg_\w{16,})/, 'a link into a private workspace'],
 ];
 
 /** The notes of one version: the text under its heading. */

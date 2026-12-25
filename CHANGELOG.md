@@ -12,9 +12,12 @@ need (`glassyard/ui`, `glassyard/server/db`). The separate packages stay, and no
 
 - If `pg` or `mysql2` is missing, the error now says which one to install.
 - `mysql://` addresses on your own machine work with a new MySQL 8 server. The latest `mysql2` refused them.
-- On Postgres, `COUNT(*)` and `BIGINT` columns come back as numbers, as they already did on SQLite and MySQL. A
-  value too large to be exact is still text. **Breaking** only if your code compares them as text: drop the quotes.
-- On Postgres, `true` and `false` can be saved in a 0/1 column, as on the other two.
+- On Postgres, `COUNT(*)` and `BIGINT` columns come back as numbers, as they always did on SQLite and MySQL. A
+  value too large to be exact is still text.
+- On Postgres, `true` and `false` can be saved in a 0/1 column. They are sent as 1 and 0, as on the other two.
+
+  If your app runs on Postgres, look for two things: code that compares a count with text (`=== '5'`), and code that
+  saves `true` into a text or JSON column, which now stores `1`. For those, send `'true'` or `JSON.stringify(value)`.
 - The `@glassyard/server` guide has a database section: what to install, a first table, and what differs.
 
 **Limits**

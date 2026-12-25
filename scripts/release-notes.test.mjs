@@ -25,7 +25,9 @@ test('notes a stranger should not read are refused, wherever they are', () => {
     'Follows #158 and is ready.',
     'Adds approval links (G4).',
     'No app of ours used it.',
-    'Write to someone@example.com for help.',
+    'Merged in PR 158.',
+    'Job J9 finished it.',
+    'Write to someone@somewhere.co.uk for help.',
     'See https://claude.ai/code/project for why.',
   ])
     assert.equal(problems(log(`${good}\n- ${line}`), '2.0.0').length, 1, line);
@@ -33,4 +35,15 @@ test('notes a stranger should not read are refused, wherever they are', () => {
     problems(log(`${good}\n- See https://github.com/George-595/glassyard.`), '2.0.0'),
     [],
   );
+});
+
+test('honest notes that look a little like a slip are fine', () => {
+  for (const line of [
+    'Set your `session_id` cookie name, or the new `session_secret`.',
+    'A page title (H1) and a section title (H2) keep their order; paper sizes (A4) print.',
+    'The text colour #000 and the brand colour #123456 are allowed.',
+    'Sign in as you@example.com, or connect to postgres://user:password@db.host.com/shop.',
+    'Add the provider to your app, not to a page.',
+  ])
+    assert.deepEqual(problems(log(`${good}\n- ${line}`), '2.0.0'), [], line);
 });

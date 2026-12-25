@@ -189,6 +189,19 @@ function database(app, url, file = 'database.mjs') {
   });
 }
 
+/** The example's tables are dropped afterwards, so a database that holds anything is refused first. */
+function mustBeEmpty(app, name, url, one) {
+  const tables = node(
+    app,
+    `import { createDbClient, introspect } from '${one ? '' : '@'}glassyard/server/db';
+     const db = await createDbClient(${JSON.stringify(url)});
+     console.log((await introspect(db)).map((t) => t.name).join(', '));
+     await db.close();`,
+  );
+  if (tables)
+    throw new Error(`the ${name} database is not empty (${tables}): name a throwaway one`);
+}
+
 function databases(app, one) {
   if (fresh) {
     // nobody has installed a driver yet: the error has to say which one
@@ -209,6 +222,7 @@ function databases(app, one) {
   }
   for (const [name, url] of Object.entries(DATABASES)) {
     if (!url) continue;
+    mustBeEmpty(app, name, url, one);
     const said = database(app, url);
     if (!/status: 'open',\s+paid: 1,\s+placed_at: '[^']+Z'/.test(said))
       throw new Error(`${name} said ${said}`);

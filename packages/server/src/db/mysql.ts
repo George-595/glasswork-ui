@@ -85,8 +85,10 @@ export function allowsKeyRetrieval(url: string, driverVersion: string): boolean 
  */
 export async function createMysqlClient(url: string): Promise<DbClient> {
   const { default: mysql } = await loadDriver('MySQL', 'mysql2', () => import('mysql2/promise'));
-  const { version } = await import('mysql2/package.json', { with: { type: 'json' } }).then(
-    (m) => m.default as { version: string },
+  // releases before 3.3.3 do not give their manifest away, and need no answer to the question
+  const version = await import('mysql2/package.json', { with: { type: 'json' } }).then(
+    (m) => (m.default as { version: string }).version,
+    () => '0',
   );
   const pool: Pool = mysql.createPool({
     uri: url,

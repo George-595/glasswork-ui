@@ -100,12 +100,15 @@ test('the one package passes on every entry of the three, each in a file of its 
   );
   const { files, manifest: one } = allInOne(manifests);
   for (const [name, pkg] of Object.entries(manifests))
-    for (const [key, value] of Object.entries(pkg.exports))
+    for (const [key, value] of Object.entries(pkg.exports)) {
+      if (key !== './package.json')
+        assert.ok(one.exports[`./${name}${key.slice(1)}`], `${name} ${key}`);
       if (typeof value !== 'string')
         assert.equal(
           files[`dist/${name}${key.slice(1)}.js`],
           `export * from '${pkg.name}${key.slice(1)}';\n`,
         );
+    }
   assert.equal(files['dist/ui/styles.css'], "@import '@glassyard/ui/styles.css';\n");
   assert.match(files['dist/index.js'], /^throw new Error/);
   // the same version of all three, always

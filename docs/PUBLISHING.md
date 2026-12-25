@@ -16,8 +16,9 @@ publishes, by hand, with the steps below.
 **Write the notes first.** Add a section for the version at the top of [`CHANGELOG.md`](../CHANGELOG.md), for
 someone who installs the package and knows nothing about this repo: what they can now do, what was wrong and
 is fixed, and what they must change. No private app names, people, pull request numbers or job codes.
-`scripts/release-notes.mjs` refuses a version with no notes, or with any of those in them, and it runs in
-`npm run check`, in the pull request's check and before every npm build.
+`scripts/release-notes.mjs` refuses a version with no notes and catches the usual slips of that kind. It runs in
+`npm run check`, in the pull request's check and before every npm build. It cannot know every private name, so
+read them once as a stranger too.
 
 Then:
 

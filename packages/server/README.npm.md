@@ -116,8 +116,8 @@ table Glassyard makes for sign-in, jobs, mail and agents.
 **What still differs:**
 
 - SQL that only one database knows, such as `RETURNING` or `ON CONFLICT`. Check `db.driver` where you need it.
-- `DECIMAL` columns, `SUM` and `AVG` come back as text from Postgres and MySQL, to keep every digit. Wrap them in
-  `Number()`, or store money as whole pennies.
+- `DECIMAL` columns and `AVG` come back as text from Postgres and MySQL, to keep every digit, and so can `SUM`. Wrap
+  them in `Number()`, and store money as whole pennies.
 - MySQL ignores upper and lower case when it compares text. Add `type.caseSensitive` to a column that must not.
 - A migration that fails halfway is undone on SQLite and Postgres. MySQL keeps the tables it already made.
 - Changing the address starts an empty database. It does not move your data.
