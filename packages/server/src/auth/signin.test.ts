@@ -295,6 +295,24 @@ for (const target of TEST_TARGETS) {
       expect(ok.user.id).toBe('u-owner');
     });
 
+    it('counts one home on IPv6 as one address, and audits the address itself', async () => {
+      const s = service({ limits: memoryRateStore({ now: () => NOW }) });
+      const guess = async (email: string, ip: string) =>
+        (await refusal(s.login(email, 'a guess nobody made', ip, UA_MAC))).code;
+      // maxFailures 2: two tries per email and home, ten per home whatever the email
+      expect(await guess(OWNER, '2001:db8:1:2::1')).toBe('invalid_credentials');
+      expect(await guess(OWNER, '2001:db8:1:2::2')).toBe('invalid_credentials');
+      expect(await guess(OWNER, '2001:db8:1:2::3')).toBe('too_many_attempts');
+      for (let i = 0; i < 8; i++)
+        expect(await guess(`p${i}@example.test`, `2001:db8:1:2:${i}::1`)).toBe(
+          'invalid_credentials',
+        );
+      expect(await guess('p9@example.test', '2001:db8:1:2:9::1')).toBe('too_many_attempts');
+      expect(await guess(OWNER, '2001:db8:1:3::1')).toBe('invalid_credentials');
+      const ips = await t.db.query<{ ip: string }>('SELECT ip FROM audit_events');
+      expect(ips.map((r) => r.ip)).toContain('2001:db8:1:2::2');
+    });
+
     it('proven skips the email-wide limit and nothing else: the store sees the pair and address limits only', async () => {
       const s = service();
       await s.loginWithVerifiedEmail(OWNER, '10.0.0.1', UA_MAC, { proven: true });

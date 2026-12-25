@@ -17,9 +17,9 @@ publishes, by hand, with the steps below.
 npm run public:check -- --fresh             # installs the files in a new app and uses them
 npm run public:check -- --fresh --pm pnpm   # the same with pnpm
 
-npm publish ./dist/glassyard-colors-1.1.0.tgz
-npm publish ./dist/glassyard-server-1.1.0.tgz
-npm publish ./dist/glassyard-ui-1.1.0.tgz     # last: it installs colors
+npm publish ./dist/glassyard-colors-1.2.0.tgz
+npm publish ./dist/glassyard-server-1.2.0.tgz
+npm publish ./dist/glassyard-ui-1.2.0.tgz     # last: it installs colors
 ```
 
 Keep the `./`: without it npm takes `dist/…` for a GitHub repository. Each publish asks for its own two-factor

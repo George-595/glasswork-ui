@@ -92,7 +92,11 @@ for (const target of TEST_TARGETS) {
         now: () => NOW,
         ...over,
       });
-    const credentials = (over: { tuning?: { forgotPerEmail?: number } } = {}) =>
+    const credentials = (
+      over: {
+        tuning?: { forgotPerEmail?: number; forgotPerIp?: number; tokenPerIp?: number };
+      } = {},
+    ) =>
       createCredentialsService({
         db: t.db,
         limits: limits(),
@@ -232,6 +236,19 @@ for (const target of TEST_TARGETS) {
         await c.forgotPassword(email, '10.0.0.1');
         expect((await refusal(c.forgotPassword(email, '10.0.0.2'))).code).toBe('too_many_attempts');
       }
+    });
+
+    it('counts one home on IPv6 as one address for reset requests and for guessing links', async () => {
+      const c = credentials({ tuning: { forgotPerIp: 1, tokenPerIp: 1 } });
+      await c.forgotPassword('a@example.test', '2001:db8:1:2::1');
+      const again = c.forgotPassword('b@example.test', '2001:db8:1:2::2');
+      expect((await refusal(again)).code).toBe('too_many_attempts');
+      await c.forgotPassword('b@example.test', '2001:db8:1:3::1');
+
+      const first = (await refusal(c.inviteInfo('no-such-link', '2001:db8:1:2::1'))).code;
+      expect(first).not.toBe('too_many_attempts');
+      const next = c.inviteInfo('no-such-link', '2001:db8:1:2::2');
+      expect((await refusal(next)).code).toBe('too_many_attempts');
     });
   });
 }

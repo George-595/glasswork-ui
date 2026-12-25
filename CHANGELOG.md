@@ -4,6 +4,14 @@ A change in behaviour is a minor version and a line here; a change an app must a
 **Breaking** with the one-line fix. `@glassyard/ui`, `@glassyard/server`
 and `@glassyard/colors` share one version.
 
+## 1.2.0
+
+- Every limit per address now counts an IPv6 /64 block as one visitor: the site shield, sign-in, password
+  reset and invitation links, and the agent sign-in. A home holds at least one such block, and changing
+  address inside it used to start a new count. People who share a block, such as an office, share its
+  limits, as they already do on one IPv4 address. The audit log and the session list still keep the address itself.
+- New in `@glassyard/server/limits`: `visitorKey(address)`, the same key for an app's own limits.
+
 ## 1.1.0
 
 Glasswork UI is now Glassyard, open source under the MIT licence.

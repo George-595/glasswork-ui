@@ -146,6 +146,21 @@ describe('shield', () => {
     expect(call('/api/auth/login', 'x', other).status).toBe(429);
   });
 
+  it('counts one home on IPv6 as one visitor, and still reports the address it saw', () => {
+    const seen: string[] = [];
+    const { call } = shieldWith({
+      limits: { perMinute: 5, authPerMinute: 2 },
+      onBlock: (e) => seen.push(e.ip),
+    });
+    const home = (n: number) => `2001:db8:1:2::${n}`;
+    for (let i = 1; i <= 2; i++) expect(call('/api/auth/login', 'x', home(i)).handled).toBe(false);
+    expect(call('/api/auth/login', 'x', home(3)).status).toBe(429);
+    for (let i = 4; i <= 5; i++) expect(call('/hub', 'x', home(i)).handled).toBe(false);
+    expect(call('/hub', 'x', home(6)).status).toBe(429);
+    expect(call('/hub', 'x', '2001:db8:1:3::1').handled).toBe(false);
+    expect(seen).toEqual([home(3), home(6)]);
+  });
+
   it('keeps no more hits per address than the limit needs, and still refuses a flooder', () => {
     const { call } = shieldWith({ limits: { perMinute: 5 } });
     const longest = vi.spyOn(Array.prototype, 'filter');

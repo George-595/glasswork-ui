@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BlockList, isIP } from 'node:net';
+import { visitorKey } from '../limits/visitor.ts';
 
 /* The shield: the first thing every request meets, before the host check, static files, the
    server render or the API. It is cheap (no database, no session lookup) so a scanner costs
@@ -368,6 +369,7 @@ export function createShield(opts: ShieldOptions): Shield {
     if (isExempt(path)) return false;
 
     const ip = clientAddress(req, opts.trustProxy);
+    const visitor = visitorKey(ip);
     const t = now();
     const block = (
       reason: ShieldReason,
@@ -392,12 +394,12 @@ export function createShield(opts: ShieldOptions): Shield {
     }
 
     if (!STATIC_ASSET.test(path)) {
-      if (minute.hit(ip, t, 60_000)) {
+      if (minute.hit(visitor, t, 60_000)) {
         return block('rate_limit', 429, `Too many requests. Slow down. ${notice}\n`, {
           'retry-after': '60',
         });
       }
-      if (path.startsWith('/api/auth/') && authMinute.hit(ip, t, 60_000)) {
+      if (path.startsWith('/api/auth/') && authMinute.hit(visitor, t, 60_000)) {
         return block('rate_limit', 429, 'Too many sign-in attempts. Try again in a minute.\n', {
           'retry-after': '60',
         });
