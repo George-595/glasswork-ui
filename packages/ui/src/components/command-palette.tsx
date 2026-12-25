@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { PageHold } from '../lib/PageHold';
 import { Kbd } from './kbd';
 
 /* CommandPalette — the ⌘K / Ctrl+K "go anywhere, do anything" box.
@@ -198,6 +199,7 @@ export function CommandPalette({
           className,
         )}
       >
+        <PageHold />
         <DialogTitle className="ui-sr-only">{label}</DialogTitle>
         <DialogDescription className="ui-sr-only">
           Type to filter. Use the up and down arrow keys to choose a command and Enter to run it.

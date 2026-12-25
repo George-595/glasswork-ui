@@ -26,12 +26,12 @@ Then:
 npm run public:check -- --fresh             # installs the files in a new app and uses them
 npm run public:check -- --fresh --pm pnpm   # the same with pnpm
 
-npm publish ./dist/glassyard-colors-1.2.1.tgz
-npm publish ./dist/glassyard-server-1.2.1.tgz
-npm publish ./dist/glassyard-ui-1.2.1.tgz
-npm publish ./dist/glassyard-1.2.1.tgz        # last: it installs the other three
+npm publish ./dist/glassyard-colors-1.2.2.tgz
+npm publish ./dist/glassyard-server-1.2.2.tgz
+npm publish ./dist/glassyard-ui-1.2.2.tgz
+npm publish ./dist/glassyard-1.2.2.tgz        # last: it installs the other three
 
-node scripts/release-notes.mjs --print        # the text for the GitHub release, tagged v1.2.1
+node scripts/release-notes.mjs --print        # the text for the GitHub release, tagged v1.2.2
 ```
 
 Keep the `./`: without it npm takes `dist/…` for a GitHub repository. Each publish asks for its own two-factor

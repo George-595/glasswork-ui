@@ -13,6 +13,8 @@
    is fixed and shifted up by the scroll position, so the document has nothing to scroll and its top
    IS the top of the screen. Unlocking puts the scroll position back.
 
+   PageHold.ts does the same for the panels whose lock is the UI SDK's.
+
    The lock is an attribute on <html> (`data-ui-scroll-lock`, styled in components.css), never
    the root's inline style. The kit's Sheet, Drawer and menus come from the UI SDK, which locks
    the page with its own inline `overflow` and puts back what it found. Sharing that property
@@ -27,7 +29,7 @@ let release = () => {};
 let heldAt = 0;
 
 /** Every browser on iOS and iPadOS, and no other: only they know this property. */
-const isIOS = () =>
+export const isIOS = () =>
   typeof CSS !== 'undefined' && CSS.supports?.('-webkit-touch-callout', 'none') === true;
 
 function holdPage(root: HTMLElement): () => void {

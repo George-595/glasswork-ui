@@ -297,3 +297,77 @@ describe('a dialog opened far down a long page on an iPhone', () => {
     );
   });
 });
+
+/* The same fault, the kit's other panels: they come from the UI SDK, whose own lock hides the root's
+   overflow while the page is scrolled down. Each now holds the page as the dialog does. */
+describe('a panel opened far down a long page on an iPhone', () => {
+  const asIPhone = (page: Page) =>
+    page.evaluate(() => {
+      const supports = CSS.supports.bind(CSS) as (...a: string[]) => boolean;
+      CSS.supports = (...a: string[]) => a[0] === '-webkit-touch-callout' || supports(...a);
+      window.scrollTo(0, 6000);
+    });
+  const where = (page: Page) =>
+    page.evaluate(() => ({
+      scrolled: window.scrollY,
+      opener: [...document.querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('Item 80'))
+        ?.getBoundingClientRect().top,
+    }));
+  const opener = (page: Page) => page.getByRole('button', { name: 'Item 80', exact: true });
+
+  for (const [hash, panel] of [
+    ['#sheet', '.ui-sheet'],
+    ['#side', '.ui-sheet'],
+    ['#drawer', '.ui-snap-drawer'],
+    ['#palette', '.ui-palette'],
+  ] as const)
+    it(`${hash} holds the page still and gives the scroll position back`, async () => {
+      await open(
+        true,
+        async (page) => {
+          await asIPhone(page);
+          const before = await where(page);
+          expect(before.scrolled).toBe(6000);
+          await opener(page).tap();
+          await page.waitForTimeout(700);
+          expect(await where(page)).toEqual({ scrolled: 0, opener: before.opener });
+          const top = await page.locator(panel).evaluate((el) => {
+            window.scrollTo(0, 500); // nothing behind can be scrolled
+            return el.getBoundingClientRect().top;
+          });
+          expect(top).toBeGreaterThanOrEqual(0);
+          expect(top).toBeLessThan(700);
+          expect((await where(page)).scrolled).toBe(0);
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(700);
+          expect(await where(page)).toEqual(before);
+        },
+        { hash, ready: '.ui-app' },
+      );
+    });
+
+  it('a drawer lowered to its peek lets the page scroll, and holds it again when raised', async () => {
+    await open(
+      true,
+      async (page) => {
+        await asIPhone(page);
+        await opener(page).tap();
+        await page.waitForTimeout(700);
+        const handle = page.getByLabel('Resize the sheet');
+        await handle.focus();
+        await page.keyboard.press('Home');
+        await page.waitForTimeout(700);
+        expect((await where(page)).scrolled).toBe(6000);
+        await page.evaluate(() => window.scrollTo(0, 5900));
+        await page.keyboard.press('End');
+        await page.waitForTimeout(700);
+        expect((await where(page)).scrolled).toBe(0);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(700);
+        expect((await where(page)).scrolled).toBe(5900);
+      },
+      { hash: '#drawer', ready: '.ui-app' },
+    );
+  });
+});

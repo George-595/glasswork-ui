@@ -1,7 +1,7 @@
 {
   "name": "@glassyard/ui",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "type": "module",
   "description": "Glassyard UI: accessible React components in two skins (enterprise and liquid glass), light and dark, with charts, an app shell and an AI assistant interface.",
   "keywords": [
@@ -49,7 +49,7 @@
     "react-dom": "19.3.1"
   },
   "dependencies": {
-    "@glassyard/colors": "1.2.1",
+    "@glassyard/colors": "1.2.2",
     "@tanstack/charts": "1.5.0",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",

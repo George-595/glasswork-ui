@@ -3,6 +3,11 @@
 What changed for someone who installs Glassyard, newest first. A change your app must act on is marked **Breaking**,
 with the fix. `glassyard`, `@glassyard/ui`, `@glassyard/server` and `@glassyard/colors` share one version.
 
+## 1.2.2
+
+- On an iPhone or iPad, a `Sheet`, `SnapDrawer` or `CommandPalette` opened far down a long page now holds the page
+  behind it still, as a `Dialog` has since 1.2.1. They used the page lock that could put a dialog off the screen.
+
 ## 1.2.1
 
 - On an iPhone or iPad, a dialog opened far down a long page could appear at the top of the page, off the screen.
