@@ -16,7 +16,7 @@
 //
 // Not followed, on purpose: `import.meta.glob(...)` (Vite only), `module.require(...)`,
 // `new URL('./x', import.meta.url)` and path joins. They are not imports.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 
@@ -457,12 +457,6 @@ export function listFiles(root, dir = '') {
   return out.sort();
 }
 
-/** Repo-relative (posix) files matching a glob (braces allowed). */
-export function expandGlob(root, glob, files = listFiles(root)) {
-  const match = globMatcher(glob);
-  return files.filter(match);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Resolution
 
@@ -555,5 +549,3 @@ export function buildGraph(root, globs, { aliases = {}, files: listed } = {}) {
 /** posix join that keeps a leading `./` out. */
 export const joinPosix = (...parts) =>
   posix.normalize(parts.filter((p) => p !== '').join('/')).replace(/^\.\//, '');
-
-export { existsSync };

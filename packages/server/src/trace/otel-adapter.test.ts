@@ -215,6 +215,15 @@ describe('fromOtelApi with a recording tracer', () => {
     expect(recorded[0]!.attributes['app.dropped_attributes']).toBe(1);
   });
 
+  it('drops a link whose span id is all zeros, as our own tracer does', () => {
+    const { api: a, recorded } = fakeApi();
+    const tracer = fromOtelApi(a, { name: 't' });
+    const dead = { traceId: 'b'.repeat(32), spanId: '0'.repeat(16), sampled: true };
+    tracer.startSpan('job a', { links: [{ context: dead }] }).end();
+    expect(recorded[0]!.options!.links).toEqual([]);
+    expect(recorded[0]!.attributes['app.dropped_attributes']).toBe(1);
+  });
+
   it('cleans attributes and names: a forbidden key or name never reaches the fake', () => {
     const { api: a, recorded } = fakeApi();
     const tracer = fromOtelApi(a, { name: 't', extraAttributes: ['app.room'] });

@@ -57,7 +57,7 @@ export function notificationActions(deps: { notifications: NotificationsService 
       name: 'list_notifications',
       title: 'List notifications',
       description:
-        'The person’s notifications, newest first, one page at a time. Pass nextCursor back as cursor for the next page. limit is 1 to 100.',
+        'The person’s notifications, newest first, one page at a time. Pass nextCursor back as cursor for the next page. limit is 1 to 50.',
       effect: 'read',
       role: 'viewer',
       http: { method: 'GET', path: '/api/notifications' },

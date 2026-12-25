@@ -2,7 +2,6 @@
 /* The app frame: AppShell's standing parts (home link, breadcrumbs, pull to refresh, no-sidebar
    apps, the live slot) and the floating stack (Back to top, Fab, Floating) that keeps every
    floating button in one managed corner. Structure first, then the whole frame through axe. */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +15,7 @@ import {
   Sidebar,
   Topbar,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -258,21 +258,7 @@ describe('axe: the whole frame, every skin x mode', () => {
           </AppShell>,
         );
         await scrollTo(2000);
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        const report = results.violations
-          .map(
-            (v) =>
-              `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}`).join('\n')}`,
-          )
-          .join('\n');
-        expect(report).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }

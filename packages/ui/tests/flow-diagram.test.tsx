@@ -1,22 +1,13 @@
 // @vitest-environment jsdom
 /* FlowDiagram: the layering, the turn to top-to-bottom when narrow, the text list a screen
    reader reads, and axe in every skin and mode. */
-import axe from 'axe-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FlowDiagram, layerNodes } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
-});
 
 let host: HTMLDivElement;
 let root: Root;
@@ -116,15 +107,7 @@ describe('axe: FlowDiagram, every skin and mode', () => {
             </main>,
           ),
         );
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        expect(results.violations.map((v) => `${v.id}: ${v.help}`).join('\n')).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }

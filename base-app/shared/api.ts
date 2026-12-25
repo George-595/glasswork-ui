@@ -69,7 +69,7 @@ export type LoginBody = { email: string; password: string };
 export type LoginResponse = { ok: true; user: SessionUser };
 /** Development only (a production server never sends it): who to sign in as. `password` is
     the fixed, public dev credential when it is in use, or null when ADMIN_PASSWORD in
-    apps/base-app/.env overrides it (that value is never sent). */
+    base-app/.env overrides it (that value is never sent). */
 export type DevSignInHint = {
   adminEmail: string;
   password: string | null;
@@ -103,13 +103,6 @@ export type ResetPasswordBody = { token: string; password: string };
 export type ResetPasswordResponse = { ok: true; user: SessionUser };
 
 // ---- account (the signed-in user, about themself only) ----
-export type AccountProfile = {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  avatarUrl: string | null;
-};
 /** GET /api/account (user). */
 export type AccountResponse = ActionOutput<'get_account'>;
 /** PATCH /api/account (user). Name only (1 to 200 characters). 400 `invalid_name`. */
@@ -120,16 +113,6 @@ export type UpdateAccountResponse = ActionOutput<'update_profile'>;
     wrong current passwords. Signs out every OTHER session; this one stays signed in. */
 export type ChangePasswordBody = { currentPassword: string; newPassword: string };
 export type ChangePasswordResponse = ActionOutput<'change_password'>;
-/** One sign-in. The token hash never leaves the server. */
-export type AccountSession = {
-  id: string;
-  userAgent: string | null;
-  ip: string | null;
-  createdAt: string;
-  lastSeenAt: string;
-  /** The session this request was made with. */
-  current: boolean;
-};
 /** GET /api/account/sessions (user). Live sessions only, newest first. */
 export type AccountSessionsResponse = ActionOutput<'list_sessions'>;
 /** DELETE /api/account/sessions/:id (user). 404 `session_not_found` unless it is the caller's own, live session. */
@@ -639,18 +622,9 @@ export type RealtimeNotificationsRead = { unreadCount: number };
    the MCP route and the OAuth endpoints on, and answers `agents_disabled` (503) here for the
    consent calls while it is off. */
 /** GET /api/agent-access/requests/:requestId (user). What the consent page shows. 404
-    `request_not_found` for an unknown, expired, used or someone else's request. */
-export type AgentRequestView = {
-  requestId: string;
-  clientName: string;
-  /** The host of the client's id: any client can call itself "Claude Code", so this is shown too. */
-  clientHost: string;
-  redirectHost: string;
-  /** The callback leads back to the person's own computer. */
-  loopback: boolean;
-  defaultLabel: string;
-  expiresAt: string;
-};
+    `request_not_found` for an unknown, expired, used or someone else's request. `clientHost` is
+    the host of the client's id, shown because any client can call itself "Claude Code";
+    `loopback`: the callback leads back to the person's own computer. */
 export type AgentRequestResponse = ActionOutput<'read_agent_request'>;
 /** POST /api/agent-access/requests/:requestId/approve (user). Send the browser to `redirectTo`. */
 export type ApproveAgentRequestBody = { label?: string };

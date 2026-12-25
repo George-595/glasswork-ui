@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDbClient } from '@apps/server/db';
 import { checkPlatformSchema } from '@apps/server/platform';
-import { databaseUrlFor, describeTarget, type Io } from './migrate.ts';
+import { databaseUrlFor, describeTarget, failureName, type Io } from './migrate.ts';
 
 /* Does this database hold the platform tables the package declares?
      node server/cli/platform-check.ts        (`npm run db:platform-check`)
@@ -56,11 +56,7 @@ export async function runCli(
     );
     return report.ok ? 0 : 1;
   } catch (err) {
-    // never the driver's own message: it can carry a host or a user name
-    const code = (err as { code?: unknown } | null)?.code;
-    io.error(
-      `platform-check: failed on ${target}: ${err instanceof Error ? err.name : 'error'}${typeof code === 'string' ? ` (${code})` : ''}`,
-    );
+    io.error(`platform-check: failed on ${target}: ${failureName(err)}`);
     return 1;
   } finally {
     await db?.close().catch(() => undefined);

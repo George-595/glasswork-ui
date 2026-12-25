@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { type ActivityItem, api, type Kpi, useApiQuery } from '~/core/api';
+import { type ActivityItem, api, useApiQuery } from '~/core/api';
 import {
   ActivityHeatmap,
   AreaChart,
@@ -12,7 +12,7 @@ import {
   EmptyState,
   Gauge,
   Grid,
-  KpiRow,
+  KpiSection,
   Page,
   Panel,
   QueryView,
@@ -45,42 +45,8 @@ import {
 type Range = 30 | 60 | 90;
 const RANGES: readonly Range[] = [30, 60, 90];
 const RANGE_OPTIONS = RANGES.map((d) => ({ value: String(d), label: `${d} days` }));
-const KPI_DAYS = 30;
 
 const money = (minor: number) => formatMoney(minor, 'GBP', { compact: true });
-
-function kpiFormat(unit: Kpi['unit']): (n: number) => string {
-  if (unit === 'money') return (n) => formatMoney(Math.round(n));
-  if (unit === 'percent') return (n) => formatPercent(n);
-  return (n) => formatNumber(Math.round(n));
-}
-
-function KpiSection() {
-  const q = useApiQuery(() => api.kpis(KPI_DAYS).then((r) => r.kpis));
-  const items =
-    q.status === 'success'
-      ? q.data.map((k) => ({
-          id: k.id,
-          label: k.label,
-          value: k.value,
-          format: kpiFormat(k.unit),
-          previous: k.previous,
-          trend: k.trend,
-          footnote: `vs previous ${KPI_DAYS} days`,
-        }))
-      : [];
-  return (
-    <KpiRow
-      label="key figures"
-      items={items}
-      loading={q.status === 'loading'}
-      skeletonShape={{ foot: true, trend: true, footnote: true }}
-      error={
-        q.status === 'error' ? { what: 'key figures', error: q.error, onRetry: q.reload } : null
-      }
-    />
-  );
-}
 
 /* Revenue and costs over a range. `days` is the query key, so a new range refetches once. */
 function RevenueChart({ days, onDays }: { days: Range; onDays: (d: Range) => void }) {
@@ -440,7 +406,7 @@ export default function GraphsPage() {
 
   return (
     <Page title="Graphs" description="Fake data: seeded, deterministic.">
-      <KpiSection />
+      <KpiSection days={30} />
 
       <ChartGrid>
         <ChartGridItem span="wide">

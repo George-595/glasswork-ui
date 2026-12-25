@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LiquidGlass } from '../../glass/LiquidGlass';
 import { Icon } from '../../icons/Icon';
 import { useBottomInset } from '../../lib/bottom-inset';
 import { cn } from '../../lib/cn';
+import { useHydrated } from '../../lib/use-hydrated';
 import { Button } from '../button';
 import { Checkbox } from '../checkbox';
 import { Input, Label } from '../input';
@@ -585,6 +586,15 @@ export interface SavedViewsProps<T> {
   className?: string;
 }
 
+function storedViews(key: string | undefined): TableView[] {
+  if (!key) return [];
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? '[]') as TableView[];
+  } catch {
+    return [];
+  }
+}
+
 /** SavedViews — a row of view chips (the one that matches the table is pressed), a "Save view"
     button that names the current look, and a remove button on each saved chip. */
 export function SavedViews<T>({
@@ -594,15 +604,11 @@ export function SavedViews<T>({
   storageKey,
   className,
 }: SavedViewsProps<T>) {
-  const [inner, setInner] = useState<TableView[]>(() => {
-    if (!storageKey || typeof localStorage === 'undefined') return [];
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) ?? '[]') as TableView[];
-    } catch {
-      return [];
-    }
-  });
-  const views = viewsProp ?? inner;
+  // what this browser kept is read once the page is live: the server cannot draw it
+  const hydrated = useHydrated();
+  const stored = useMemo(() => (hydrated ? storedViews(storageKey) : []), [hydrated, storageKey]);
+  const [inner, setInner] = useState<TableView[] | null>(null);
+  const views = viewsProp ?? inner ?? stored;
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [said, setSaid] = useState('');

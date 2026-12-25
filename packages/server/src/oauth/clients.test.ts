@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { DbClient } from '../db/types.ts';
 import {
   clientDocUrl,
+  createClients,
   hostAllowed,
   isLoopbackRedirect,
   parseClientDoc,
@@ -56,6 +58,30 @@ describe('client ids', () => {
     const local = 'http://127.0.0.1:5555/client.json';
     expect(clientDocUrl(local)).toBeNull();
     expect(clientDocUrl(local, { allowHttpClientIds: true })?.href).toBe(local);
+  });
+});
+
+describe('pre-registered clients', () => {
+  const clients = createClients({
+    db: {} as DbClient, // never reached: these ids are answered before any query
+    now: () => new Date('2026-12-20T00:00:00Z'),
+    fetchDoc: async () => null,
+    rules: {},
+    preRegistered: { mine: { name: 'Mine' } },
+    newId: () => 'id',
+  });
+
+  it('knows the ids the app lists', async () => {
+    expect(await clients.resolve('mine')).toEqual({
+      clientId: 'mine',
+      clientName: 'Mine',
+      redirectUris: null,
+    });
+  });
+
+  it('refuses the names every object inherits', async () => {
+    for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
+      expect([id, await clients.resolve(id)]).toEqual([id, null]);
   });
 });
 

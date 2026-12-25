@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import { cn } from '../lib/cn';
+import { useHydrated } from '../lib/use-hydrated';
 
 /* StateTimeline — when each thing was on and when it was off, over the same stretch of time:
    one row per thing, a strip of equal slots (on, off, or not there yet), and how much of the
@@ -52,6 +53,9 @@ function duration(ms: number): string {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
+/* Whether a record that ends at `end` runs up to the present, to within a sliver of the strip. */
+const endsNow = (end: number, span: number) => Math.abs(Date.now() - end) <= span / 48;
+
 export function StateTimeline({
   rows,
   from,
@@ -64,10 +68,13 @@ export function StateTimeline({
   const start = typeof from === 'number' ? from : Date.parse(from);
   const end = typeof to === 'number' ? to : Date.parse(to);
   const span = Math.max(1, end - start);
+  // the server's clock and the reader's can differ, so "now" is checked in the browser
+  const hydrated = useHydrated();
+  const live = !hydrated || endsNow(end, span);
   // four ticks under the strips: the start, two between and the end
   const ticks = [0, 1 / 3, 2 / 3, 1].map((f) => ({
     f,
-    text: f === 1 ? 'now' : clock.format(new Date(start + f * span)),
+    text: f === 1 && live ? 'now' : clock.format(new Date(start + f * span)),
   }));
   return (
     <div {...props} className={cn('ui-state-timeline flex flex-col gap-3', className)}>
@@ -81,9 +88,10 @@ export function StateTimeline({
             : 0;
           const shown = share === 'off' ? offShare : known.length ? 100 - offShare : 0;
           const shareWord = share === 'off' ? words.off : words.on;
+          const name = row.detail ? `${row.label}, ${row.detail}` : row.label;
           const story = known.length
-            ? `${row.label}: ${shareWord} ${shown}% of the time, ${words.on} ${duration(on * slotMs)}`
-            : `${row.label}: no record`;
+            ? `${name}: ${shareWord} ${shown}% of the time, ${words.on} ${duration(on * slotMs)}`
+            : `${name}: no record`;
           return (
             <li key={row.id} aria-label={story} className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3" aria-hidden="true">

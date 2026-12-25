@@ -31,6 +31,8 @@ describe('UK days as instants', () => {
     expect(cleanDay('2026-10-10')).toBe('2026-10-10');
     expect(cleanDay('nope')).toBe('');
     expect(cleanDay('2026-13-40')).toBe('');
+    expect(cleanDay('2026-02-30')).toBe('');
+    expect(cleanDay('2026-04-31')).toBe('');
     expect(cleanDay('2026-10-10; DROP')).toBe('');
   });
 });

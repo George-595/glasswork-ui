@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useCallback, useRef } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useLiquidGlass } from '../glass/LiquidGlass';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
@@ -57,16 +57,11 @@ export function Popover({
   contentClassName,
 }: PopoverProps) {
   const client = useIsClient();
-  const content = useRef<HTMLDivElement | null>(null);
-  const glass = useLiquidGlass<HTMLDivElement>({ fill: 'raised', band: 10, refraction: 24 });
-  const setGlassRef = glass.ref;
-  const contentRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      content.current = node;
-      setGlassRef(node);
-    },
-    [setGlassRef],
-  );
+  const { ref: glassRef, ...glass } = useLiquidGlass<HTMLDivElement>({
+    fill: 'raised',
+    band: 10,
+    refraction: 24,
+  });
 
   return (
     <PopoverRoot defaultOpen={defaultOpen} open={open} onOpenChange={(o) => onOpenChange?.(o)}>
@@ -91,7 +86,7 @@ export function Popover({
         }
       />
       <PopoverContent
-        ref={contentRef}
+        ref={glassRef}
         align={align}
         aria-label={label}
         aria-labelledby={undefined}

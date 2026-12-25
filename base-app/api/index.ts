@@ -76,18 +76,26 @@ async function afterResponse(work: Promise<unknown>): Promise<void> {
     frozen process holds server connections open and Neon counts them). */
 const POOL_IDLE_GRACE_MS = 10_000 + 100;
 
-let idleHold: Promise<void> | undefined;
-/** One pending hold at a time, however many requests the instance serves. */
+let release: (() => void) | undefined;
+/** One pending hold at a time, however many requests the instance serves: the newest request's,
+    since its connection is the last to go idle. The one before it is let go. */
+export function holdWhileIdle(waitUntil: (work: Promise<unknown>) => void): void {
+  const earlier = release;
+  waitUntil(
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, POOL_IDLE_GRACE_MS);
+      release = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    }),
+  );
+  earlier?.();
+}
 function holdForIdleConnections(app: App): void {
   const ctx = requestContext();
-  if (app.db.driver !== 'postgres' || !ctx?.waitUntil || idleHold) return;
-  idleHold = new Promise<void>((resolve) => {
-    setTimeout(() => {
-      idleHold = undefined;
-      resolve();
-    }, POOL_IDLE_GRACE_MS);
-  });
-  ctx.waitUntil(idleHold);
+  if (app.db.driver !== 'postgres' || !ctx?.waitUntil) return;
+  holdWhileIdle((work) => ctx.waitUntil?.(work));
 }
 
 /** Only a request that can have enqueued work pays for the drain: a successful (below 400) call

@@ -1,9 +1,6 @@
 // browser — the headless Chrome the kit's browser checks drive (a11y-check, touch-targets and
-// base-app's a11y-browser, backdrop-contrast and perf-glass), on playwright-core. It offers the
-// small surface those scripts were written against: `localBrowser.launch(options)`,
-// `Stagehand.create({ browser })` whose `browser.context` has `pages()` and `newPage()`, and
-// tabs with `goto`, `waitForLoadState`, `waitForTimeout`, `evaluate`, `screenshot` and
-// `setViewportSize(width, height)`. No model is ever called.
+// base-app's a11y-browser, backdrop-contrast and perf-glass), on playwright-core:
+// `localBrowser.launch(options)` returns the browser, one context and a `close()`.
 //
 // Browser: CHROME_PATH if set, else playwright's own chromium-headless-shell (`npm run browsers`; it is not a
 // signed .app, so it leaves no code_sign_clone behind on macOS), else Google Chrome or Chromium where they
@@ -45,25 +42,8 @@ export function browserKind(exe) {
       : 'Chrome';
 }
 
-/** A tab whose setViewportSize takes (width, height), as the scripts call it. */
-function tabOf(page) {
-  return new Proxy(page, {
-    get(target, key) {
-      if (key === 'setViewportSize') {
-        return (width, height) =>
-          typeof width === 'object'
-            ? target.setViewportSize(width)
-            : target.setViewportSize({ width, height });
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-}
-
 export const localBrowser = {
-  /** Launch Chrome with one context sized and touch-enabled as asked. `port` opens the
-      DevTools protocol on that port (perf-glass reads compositor frames through it).
+  /** Launch Chrome with one context sized and touch-enabled as asked.
       `guardOptions` is for tests: it is passed to guardClones (chrome-clones.mjs). */
   async launch({
     headless = true,
@@ -72,18 +52,13 @@ export const localBrowser = {
     deviceScaleFactor,
     hasTouch,
     args = [],
-    port,
     serviceWorkers,
     guardOptions,
   } = {}) {
     const guard = guardClones(guardOptions);
     let browser;
     try {
-      browser = await chromium.launch({
-        headless,
-        executablePath,
-        args: [...args, ...(port ? [`--remote-debugging-port=${port}`] : [])],
-      });
+      browser = await chromium.launch({ headless, executablePath, args });
       const context = await browser.newContext({
         viewport: viewport ?? null,
         deviceScaleFactor,
@@ -100,21 +75,5 @@ export const localBrowser = {
       await guard.around(async () => browser?.close()).catch(() => {});
       throw err;
     }
-  },
-};
-
-export const Stagehand = {
-  /** Wraps a launched browser in the shape the scripts use; `model` and `logging` are ignored. */
-  async create({ browser }) {
-    const { context } = browser;
-    return {
-      browser: {
-        context: {
-          pages: async () => context.pages().map(tabOf),
-          newPage: async () => tabOf(await context.newPage()),
-        },
-      },
-      close: async () => {},
-    };
   },
 };

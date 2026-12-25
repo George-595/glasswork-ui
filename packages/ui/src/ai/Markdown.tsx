@@ -20,11 +20,15 @@ export interface MarkdownProps {
 type Block =
   | { t: 'h'; level: number; text: string }
   | { t: 'p'; text: string }
-  | { t: 'ul' | 'ol'; items: string[] }
+  | { t: 'ul'; items: string[] }
+  /** `start` when the list does not begin at 1. */
+  | { t: 'ol'; items: string[]; start?: number }
   | { t: 'quote'; text: string }
   | { t: 'code'; lang: string; text: string }
   | { t: 'table'; head: string[]; rows: string[][] }
   | { t: 'hr' };
+
+const NUMBERED = /^\s*\d+[.)]\s+/;
 
 const cells = (line: string) =>
   line
@@ -79,11 +83,20 @@ export function parseMarkdown(src: string): Block[] {
       const items: string[] = [];
       while (i < lines.length) {
         const m = /^\s*([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i] ?? '');
-        if (!m) break;
-        items.push(m[2] ?? '');
-        i++;
+        if (m) {
+          items.push(m[2] ?? '');
+          i++;
+          continue;
+        }
+        // blank lines between numbered items do not end the list
+        let next = i;
+        while (next < lines.length && (lines[next] ?? '').trim() === '') next++;
+        if (!ordered || next === i || !NUMBERED.test(lines[next] ?? '')) break;
+        i = next;
       }
-      out.push({ t: ordered ? 'ol' : 'ul', items });
+      const start = Number.parseInt(list[1] ?? '', 10);
+      if (!ordered) out.push({ t: 'ul', items });
+      else out.push({ t: 'ol', items, ...(start === 1 ? {} : { start }) });
       continue;
     }
     if (/^>\s?/.test(line)) {
@@ -108,13 +121,21 @@ export function parseMarkdown(src: string): Block[] {
 
 const SAFE_URL = /^(https?:|mailto:)/i;
 
+const WORD = /[\p{L}\p{N}_]/u;
+
 /** Inline marks: `code`, **bold**, *italic*, [text](url). */
 export function inline(text: string, key = 'i'): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(\[[^\]]+\]\([^)\s]+\))/g;
+  const re =
+    /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s](?:[^_]|_(?=[\p{L}\p{N}]))*_(?![\p{L}\p{N}_]))|(\[[^\]]+\]\([^)\s]+\))/gu;
   let last = 0;
   let n = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
+    // an underscore inside a word is part of it (door_front_lock), not a mark
+    if (m[3]?.startsWith('_') && WORD.test(text[m.index - 1] ?? '')) {
+      re.lastIndex = m.index + 1;
+      continue;
+    }
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0];
     const k = `${key}-${n++}`;
@@ -154,7 +175,7 @@ export function inline(text: string, key = 'i'): ReactNode[] {
 }
 
 function CodeBlock({ lang, text }: { lang: string; text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'Copy' | 'Copied' | 'Could not copy'>('Copy');
   return (
     <figure className="ui-md-code m-0 w-full min-w-0 overflow-hidden rounded-md border border-solid border-border bg-sunken">
       <figcaption className="flex items-center justify-between gap-2 border-0 border-b border-solid border-border-subtle py-1 ps-3 pe-1 font-sans text-[13px] text-fg-muted">
@@ -164,18 +185,21 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(text);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
+              setCopied('Copied');
             } catch {
-              setCopied(false);
+              setCopied('Could not copy');
             }
+            setTimeout(() => setCopied('Copy'), 1600);
           }}
           className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-1.5 font-sans text-[13px] text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]"
         >
-          {copied ? <Icon name="check" size={13} /> : <CopyGlyph size={13} />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied === 'Copied' ? <Icon name="check" size={13} /> : <CopyGlyph size={13} />}
+          {copied}
           <span className="sr-only"> {lang || 'code'}</span>
         </button>
+        <span role="status" className="sr-only">
+          {copied === 'Copy' ? '' : copied}
+        </span>
       </figcaption>
       <pre
         {...SCROLLS}
@@ -246,6 +270,7 @@ export function Markdown({ children, streaming = false, className }: MarkdownPro
             return (
               <L
                 key={k}
+                {...(b.t === 'ol' && b.start !== undefined ? { start: b.start } : {})}
                 className={cn(
                   'm-0 flex flex-col gap-1 ps-5',
                   L === 'ul' ? 'list-disc' : 'list-decimal',

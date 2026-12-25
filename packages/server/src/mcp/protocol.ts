@@ -116,11 +116,7 @@ function decodeHeaderValue(raw: string): string | null {
   if (raw.startsWith('=?base64?') && raw.endsWith('?=') && raw.length >= 11) {
     const b64 = raw.slice(9, -2);
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) return null;
-    try {
-      return Buffer.from(b64, 'base64').toString('utf8');
-    } catch {
-      return null;
-    }
+    return Buffer.from(b64, 'base64').toString('utf8');
   }
   return raw;
 }

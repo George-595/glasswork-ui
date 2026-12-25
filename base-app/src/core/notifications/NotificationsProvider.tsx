@@ -1,6 +1,6 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { api, type RealtimeNotification, type RealtimeNotificationsRead } from '~/core/api';
-import { setUnreadCount, useUnreadCount } from '~/core/hooks/unread-store';
+import { setUnreadCount } from '~/core/hooks/unread-store';
 import { useEventStream } from '~/core/realtime';
 import { toast } from '~/core/ui';
 
@@ -12,32 +12,19 @@ import { toast } from '~/core/ui';
      the kit's polite, non-modal one: it does not take focus and is announced politely.
    - On `notifications.read` (read in another tab): takes the count.
    Mount it inside <RealtimeProvider>. The count itself lives in core/hooks/unread-store.ts. */
-interface NotificationsContextValue {
-  unreadCount: number;
-  /** Asks the server for the count (after an action that may have changed it). */
-  refresh(): Promise<void>;
+async function refresh(): Promise<void> {
+  try {
+    setUnreadCount((await api.unreadCount()).unreadCount);
+  } catch {
+    // keep the last count: the bell must not flicker to zero because of a network blip
+  }
 }
 
-const NotificationsContext = createContext<NotificationsContextValue>({
-  unreadCount: 0,
-  refresh: async () => {},
-});
-
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const unreadCount = useUnreadCount();
-
-  const refresh = useCallback(async () => {
-    try {
-      setUnreadCount((await api.unreadCount()).unreadCount);
-    } catch {
-      // keep the last count: the bell must not flicker to zero because of a network blip
-    }
-  }, []);
-
   useEffect(() => {
     void refresh();
     return () => setUnreadCount(0);
-  }, [refresh]);
+  }, []);
 
   useEventStream('resync', () => void refresh());
   useEventStream<RealtimeNotification>('notification', (data) => {
@@ -51,11 +38,5 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     setUnreadCount(data.unreadCount);
   });
 
-  const value = useMemo(() => ({ unreadCount, refresh }), [unreadCount, refresh]);
-  return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
-}
-
-/** The unread count and a way to refresh it. Works (as zero) without the provider. */
-export function useNotificationCount(): NotificationsContextValue {
-  return useContext(NotificationsContext);
+  return children;
 }

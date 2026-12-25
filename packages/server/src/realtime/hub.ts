@@ -27,8 +27,6 @@ export type Audience =
   | { readonly to: 'user'; readonly userId: string }
   | { readonly to: 'session'; readonly sessionId: string }
   | { readonly to: 'roles'; readonly roles: readonly string[] }
-  /** Kept for envelopes from an older process: the same as `roles: ['admin']`. */
-  | { readonly to: 'admins' }
   | { readonly to: 'all' };
 
 export interface EventEnvelope {
@@ -253,7 +251,6 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
     for (const conn of connections.values()) {
       if (
         audience.to === 'all' ||
-        (audience.to === 'admins' && conn.role === 'admin') ||
         (audience.to === 'roles' && audience.roles.includes(conn.role))
       ) {
         deliver(conn, envelope);
@@ -319,7 +316,7 @@ export function createRealtimeHub(opts: RealtimeHubOptions = {}): RealtimeHub {
       publish({ to: 'session', sessionId }, event, data),
     publishToRoles: (roles, event, data = {}) =>
       publish({ to: 'roles', roles: [...roles] }, event, data),
-    publishToAdmins: (event, data = {}) => publish({ to: 'admins' }, event, data),
+    publishToAdmins: (event, data = {}) => publish({ to: 'roles', roles: ['admin'] }, event, data),
     broadcast: (event, data = {}) => publish({ to: 'all' }, event, data),
 
     connect(sink, info) {

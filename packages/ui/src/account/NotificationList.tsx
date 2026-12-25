@@ -94,7 +94,9 @@ export function groupNotifications<T extends Pick<NotificationEntry, 'createdAt'
 ): Array<{ name: NotificationGroupName; items: T[] }> {
   const nowDate = toDate(now);
   const today = dayKey(nowDate, timeZone);
-  const yesterday = dayKey(new Date(nowDate.getTime() - 86_400_000), timeZone);
+  // the date before, not 24 hours before: the days the clocks change are 23 and 25 hours long
+  const [y = 0, m = 1, d = 1] = today.split('-').map(Number);
+  const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
   const buckets: Record<NotificationGroupName, T[]> = { Today: [], Yesterday: [], Earlier: [] };
   for (const item of items) {
     const key = dayKey(toDate(item.createdAt), timeZone);
@@ -157,7 +159,7 @@ export function NotificationItem<T extends NotificationEntry = NotificationEntry
               </>
             )}
             <span className="min-w-0 break-words [font:var(--t-small)]">
-              <span className={unread ? 'font-semibold' : 'font-semibold'}>{item.title}</span>
+              <span className={unread ? 'font-semibold' : 'font-normal'}>{item.title}</span>
             </span>
           </span>
           {item.body && (

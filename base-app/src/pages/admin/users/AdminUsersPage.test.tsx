@@ -284,6 +284,38 @@ describe('AdminUsersPage', () => {
     expect(rowOf('Bob Active').textContent).toContain('Viewer');
   });
 
+  it('a role picked and cancelled is forgotten when the dialog opens again', async () => {
+    const api = smallApi();
+    await renderPage();
+    await choose('Bob Active', 'Change role…');
+    let dialog = document.querySelector('dialog[open]') as HTMLElement;
+    await chooseRole(dialog, 'admin');
+    await click(getByRole(dialog, 'button', 'Cancel'));
+    await flush();
+    await choose('Bob Active', 'Change role…');
+    dialog = document.querySelector('dialog[open]') as HTMLElement;
+    const picked = dialog.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+    expect(picked?.value).toBe('editor');
+    await click(getByRole(dialog, 'button', 'Save role'));
+    await flush();
+    expect(api.patches).toEqual([]);
+  });
+
+  it('shows Never for someone suspended before they accepted their invite', async () => {
+    const at = '2026-10-01T09:00:00Z';
+    const gone = user({
+      id: 'usr_gone',
+      name: 'Gil Gone',
+      status: 'suspended',
+      createdAt: at,
+      lastActiveAt: at,
+    });
+    smallApi({ 'GET /api/users': { body: { ok: true, users: [ME, gone] } } });
+    await renderPage();
+    expect(rowOf('Gil Gone').textContent).toContain('Never');
+    expect(rowOf('Ada Admin').textContent).not.toContain('Never');
+  });
+
   it('keeps the dialog open and shows the server’s reason when a role change is refused', async () => {
     smallApi({
       'PATCH /api/users/usr_oa': {
@@ -380,6 +412,25 @@ describe('AdminUsersPage', () => {
     expect(api.patches.map((p) => p.id)).toEqual(['usr_bob', 'usr_ivy']);
     expect(toastText()).toContain('2 users were suspended.');
     expect(document.querySelector('[aria-label="Selected rows"]')).toBeNull();
+  });
+
+  it('names the person who was suspended when another in the same go was refused', async () => {
+    smallApi({
+      'PATCH /api/users/usr_bob': {
+        status: 409,
+        body: { ok: false, error: { code: 'conflict', message: 'Not now.' } },
+      },
+    });
+    await renderPage();
+    for (const name of ['Bob Active', 'Ivy Invited'])
+      await click(getByRole(rowOf(name), 'checkbox'));
+    await click(getByRole(document.body, 'button', 'Suspend selected'));
+    await flush();
+    const dialog = document.querySelector('dialog[open]') as HTMLElement;
+    await click(getByRole(dialog, 'button', 'Suspend'));
+    await flush();
+    expect(toastText()).toContain('Ivy Invited was suspended.');
+    expect(toastText()).not.toContain('Bob Active was suspended.');
   });
 
   it('moves focus into the invite dialog when it opens', async () => {

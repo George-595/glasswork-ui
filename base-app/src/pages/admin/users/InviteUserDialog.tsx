@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { ApiError, Role } from '~/core/api';
 import { Button, Checkbox, Dialog, FormField, Input, Notice, RadioCards, Stack } from '~/core/ui';
-import { ROLE_HINT, ROLE_LABEL, ROLES } from './labels';
+import { asRole, ROLE_OPTIONS } from './labels';
 
 /* The invite form in a Dialog. Validation runs on submit (the form is noValidate,
    so the browser's bubbles never race ours). The first invalid field gets focus.
@@ -24,11 +24,6 @@ export interface InviteUserDialogProps {
   error: ApiError | null;
 }
 
-const ROLE_OPTIONS = ROLES.map((r) => ({
-  value: r,
-  label: ROLE_LABEL[r],
-  description: ROLE_HINT[r],
-}));
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FORM_ID = 'invite-user-form';
 const EMAIL_TAKEN = 'An account with this email already exists.';
@@ -36,10 +31,6 @@ const EMAIL_TAKEN = 'An account with this email already exists.';
 interface Errors {
   name?: string;
   email?: string;
-}
-
-function asRole(value: string): Role {
-  return ROLES.find((r) => r === value) ?? 'viewer';
 }
 
 export function InviteUserDialog({

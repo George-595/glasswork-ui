@@ -14,7 +14,7 @@ import {
 } from '~/core/ui';
 import { formatDateTime } from '~/core/utils';
 import { ErrorSheet } from './ErrorSheet';
-import { fingerprintFromHash, phaseOf, STATUS_LABEL, STATUSES, shortRelease } from './logic';
+import { fingerprintFromHash, STATUS_LABEL, STATUSES, shortRelease } from './logic';
 import { ErrorStatusBadge } from './StatusBadge';
 
 /* The Errors page: the unexpected errors this app has met, grouped by cause, with a filter for
@@ -85,7 +85,6 @@ export default function ErrorsPage() {
   const query = useApiQuery(() => api.errors({ status: filter, limit: LIMIT }), filter);
   const [kept, setKept] = useState<readonly ErrorGroup[] | null>(null);
   if (query.status === 'success' && query.data.groups !== kept) setKept(query.data.groups);
-  const phase = phaseOf(query.status);
   const groups = (query.status === 'success' ? query.data.groups : kept) ?? NONE;
 
   const table = useDataTable<ErrorGroup>({
@@ -113,7 +112,7 @@ export default function ErrorsPage() {
         </Button>
       }
     >
-      {phase === 'ready' && (
+      {query.status === 'success' && (
         <Text role="status" className="sr-only">
           {`${groups.length} ${STATUS_LABEL[filter].toLowerCase()} ${groups.length === 1 ? 'error' : 'errors'}${groups.length === LIMIT ? ' (the newest 100)' : ''}`}
         </Text>
@@ -136,8 +135,8 @@ export default function ErrorsPage() {
             />
           </FormField>
         }
-        loading={phase === 'loading' && kept === null}
-        busy={phase === 'loading' && kept !== null}
+        loading={query.status === 'loading' && kept === null}
+        busy={query.status === 'loading' && kept !== null}
         error={
           query.status === 'error'
             ? { what: 'the errors', error: query.error, onRetry: query.reload }

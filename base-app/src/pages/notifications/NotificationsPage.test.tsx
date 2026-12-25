@@ -117,6 +117,42 @@ describe('Inbox', () => {
     expect(document.body.textContent).not.toContain('Load more');
   });
 
+  it('drops a Load more answer that lands after the filter changed', async () => {
+    const api = mockApi({
+      routes: {
+        'GET /api/notifications': (req) => {
+          const cursor = req.query.get('cursor');
+          const unread = req.query.get('unread');
+          const some = cursor
+            ? MOCK_NOTIFICATIONS.filter((n) => n.readAt !== null)
+            : MOCK_NOTIFICATIONS.filter((n) => n.readAt === null);
+          return {
+            body: { ok: true, notifications: some, nextCursor: cursor || unread ? null : 'c1' },
+          };
+        },
+      },
+    });
+    const answer = api.fetch.getMockImplementation() as typeof fetch;
+    let land = () => {};
+    api.fetch.mockImplementation(async (input, init) => {
+      const late = String(input).includes('cursor=');
+      const res = await answer(input, init);
+      if (late)
+        await new Promise<void>((resolve) => {
+          land = resolve;
+        });
+      return res;
+    });
+    await mount();
+    await click(buttonNamed('Load more'));
+    await click(getByRole(document.body, 'radio', /^Unread/));
+    await flush(4);
+    const before = titles();
+    land();
+    await flush(4);
+    expect(titles()).toEqual(before);
+  });
+
   it('marks one read from its button, and all read', async () => {
     const api = mockApi({
       routes: { 'POST /api/notifications/ntf-1/read': { body: { ok: true, unreadCount: 1 } } },

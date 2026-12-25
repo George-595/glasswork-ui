@@ -61,7 +61,6 @@ const TONE: Record<Entity['type'], MarkTone> = {
   slot: 'value',
   place: 'entity',
   faq: 'entity',
-  event: 'entity',
 };
 
 const marks = (entities: readonly Entity[]): TextMark[] =>

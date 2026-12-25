@@ -7,6 +7,7 @@ import {
   patternFill,
   useSafeId,
 } from './ChartFrame';
+import { rovingIndex } from './motion';
 import { defaultFormat } from './scale';
 import { squarify } from './squarify';
 
@@ -69,26 +70,12 @@ export function Treemap({
   const tabbable = Math.min(active, tiles.length - 1);
   const current = tiles[hover ?? tabbable];
 
-  const move = (to: number) => {
-    const next = Math.max(0, Math.min(tiles.length - 1, to));
-    setActive(next);
-    list.current?.querySelector<SVGElement>(`[data-tile="${next}"]`)?.focus();
-  };
   const onKey = (e: KeyboardEvent, i: number) => {
-    const key = e.key;
-    const to =
-      key === 'ArrowRight' || key === 'ArrowDown'
-        ? i + 1
-        : key === 'ArrowLeft' || key === 'ArrowUp'
-          ? i - 1
-          : key === 'Home'
-            ? 0
-            : key === 'End'
-              ? tiles.length - 1
-              : null;
+    const to = rovingIndex(e.key, i, tiles.length);
     if (to === null) return;
     e.preventDefault();
-    move(to);
+    setActive(to);
+    list.current?.querySelector<SVGElement>(`[data-tile="${to}"]`)?.focus();
   };
 
   const summary = `${title}: ${tiles

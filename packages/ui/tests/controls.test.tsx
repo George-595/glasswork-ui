@@ -4,12 +4,10 @@
    then an axe pass over all of them in every skin x mode. jsdom has no layout, so
    colour-contrast is off here (the token gate and the browser pass of `npm run check:a11y` hold
    contrast and the 48px touch floor). */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stepValue } from '../src/components/inputs/number-field';
-import { clearMaterialMaps } from '../src/glass';
 import {
   ControlTile,
   Countdown,
@@ -23,28 +21,9 @@ import {
   ValueStepper,
 } from '../src/index';
 import { resetSoundEngine } from '../src/sound/engine';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
-});
 
 let host: HTMLDivElement;
 let root: Root;
@@ -52,7 +31,6 @@ let sounds: string[];
 const onSound = (e: Event) => sounds.push((e as CustomEvent<{ name: string }>).detail.name);
 
 beforeEach(() => {
-  clearMaterialMaps();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -1103,21 +1081,7 @@ describe('axe: every control, every skin x mode', () => {
         document.documentElement.setAttribute('data-skin', skin);
         document.documentElement.setAttribute('data-theme', mode);
         render(<Everything />);
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        const report = results.violations
-          .map(
-            (x) =>
-              `${x.id}: ${x.help}\n${x.nodes.map((nd) => `  ${nd.target.join(' ')}`).join('\n')}`,
-          )
-          .join('\n');
-        expect(report).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }

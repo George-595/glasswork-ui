@@ -256,20 +256,20 @@ export const AGENT_EXEMPT_ROUTES: readonly ExemptRoute[] = [
       'ends one of the person’s sessions: sensitive, so never offered to an agent, granted or not; the person does it in the app',
   },
 
-  // confirm actions: the MCP door lists none and refuses them with "do it in the app" (they become tools through the approval link, 1.0.62)
+  // confirm actions: an agent calls them as tools, and the MCP door answers with an approval link the person decides on (1.0.62)
   {
     method: 'DELETE',
     path: '/api/account/avatar',
     kind: 'mechanism',
     reason:
-      'removes the person’s picture; asks the person first: must be confirmed by the person, which the MCP door does not offer yet; done in the app',
+      'removes the person’s picture; asks the person first, so an agent gets an approval link instead of this route',
   },
   {
     method: 'POST',
     path: '/api/admin/jobs/:id/retry',
     kind: 'mechanism',
     reason:
-      're-runs a failed job; asks the person first: must be confirmed by the person, which the MCP door does not offer yet; done in the app',
+      're-runs a failed job; asks the person first, so an agent gets an approval link instead of this route',
   },
 
   // `agent: false`: the assistant’s saved chats are the person’s own history, nothing an outside agent has a use for

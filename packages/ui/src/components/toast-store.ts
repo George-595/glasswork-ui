@@ -59,15 +59,19 @@ function emit(next: readonly ToastItem[]) {
 /* The store's own expiry. The UI SDK times a toast while its view is mounted. When the view cannot be fetched nothing
    would, so an undo toast's onExpire would never run: the Toaster facade turns this on (selfTime) after a failed
    fetch, and off again when a view arrives, which then takes over the toasts still open. */
-const DEFAULT_MS = 5000;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 let selfTimed = false;
 
+const DEFAULT_MS = 5000;
+/** How long a toast stays: what was asked, else 5 seconds, or for good while it loads or when it is an error. */
+export function toastMs(t: ToastItem): number {
+  const kept = t.variant === 'error' || t.variant === 'loading';
+  return t.duration ?? (kept ? Number.POSITIVE_INFINITY : DEFAULT_MS);
+}
+
 function armExpiry(t: ToastItem) {
   if (!selfTimed || !t.open || timers.has(t.id)) return;
-  const total =
-    t.duration ??
-    (t.variant === 'error' || t.variant === 'loading' ? Number.POSITIVE_INFINITY : DEFAULT_MS);
+  const total = toastMs(t);
   if (!Number.isFinite(total)) return;
   timers.set(
     t.id,

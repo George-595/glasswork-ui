@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { dialectFor } from './dialect.ts';
+import { DbQueryError } from './errors.ts';
 import { createDbClient } from './index.ts';
 import { introspect } from './introspect.ts';
 import { checksum, MigrationError, migrate, SchemaBehindError, verifySchema } from './migrate.ts';
@@ -161,6 +162,15 @@ for (const target of TEST_TARGETS) {
       } finally {
         await t.close();
       }
+    });
+
+    it('passes on a read that failed for another reason, never as an old template', async () => {
+      const refused = new DbQueryError(target.driver, { code: 'ECONNREFUSED' });
+      const db = {
+        driver: target.driver,
+        query: () => Promise.reject(refused),
+      } as unknown as DbClient;
+      await expect(verifySchema(db, [a])).rejects.toBe(refused);
     });
 
     it('a failing statement leaves the migration unrecorded', async () => {

@@ -3,7 +3,6 @@
    comparison lines, the interactive legend, tick thinning, ChartCard (visible
    data table, loading / error / empty) and the Sparkline options. Axe runs on a
    ChartCard around each chart in all four skin x mode passes. */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -18,6 +17,7 @@ import {
   type LineSeries,
   Sparkline,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -562,21 +562,7 @@ describe('ChartCard: axe in every skin and mode', () => {
         for (const [skin, theme] of passes) {
           document.documentElement.setAttribute('data-skin', skin);
           document.documentElement.setAttribute('data-theme', theme);
-          const result = await axe.run(host, {
-            runOnly: {
-              type: 'tag',
-              values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-            },
-            // jsdom has no layout: contrast is measured by the real-browser gate (npm run a11y)
-            rules: { 'color-contrast': { enabled: false } },
-            resultTypes: ['violations'],
-          });
-          expect(
-            result.violations.map(
-              (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
-            ),
-            `${name} ${skin} ${theme} table=${showTable}`,
-          ).toEqual([]);
+          expect(await axeReport(host), `${name} ${skin} ${theme} table=${showTable}`).toBe('');
         }
       }
       document.documentElement.removeAttribute('data-skin');

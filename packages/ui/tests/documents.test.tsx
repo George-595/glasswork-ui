@@ -62,6 +62,22 @@ describe('parseMarkdown', () => {
     expect(ol).toMatchObject({ type: 'list', ordered: true, start: 3 });
   });
 
+  it('keeps a pair of brackets in a bare link, and not the one around it', () => {
+    const links = (src: string) => {
+      const p = parseMarkdown(src).blocks[0];
+      if (p?.type !== 'paragraph') throw new Error('not a paragraph');
+      return p.children.flatMap((c) => (c.type === 'link' ? [c.href] : []));
+    };
+    expect(links('See https://k.test/wiki/Mercury_(planet).')).toEqual([
+      'https://k.test/wiki/Mercury_(planet)',
+    ]);
+    expect(links('See (https://k.test/a) and (https://k.test/b_(c)), https://k.test/d(e')).toEqual([
+      'https://k.test/a',
+      'https://k.test/b_(c)',
+      'https://k.test/d',
+    ]);
+  });
+
   it('reads fenced code verbatim, tables with alignment, quotes and callouts', () => {
     const doc = parseMarkdown(
       '```js\nconst a = **b**;\n```\n\n| a | b |\n|:-:|--:|\n| `x|y` | 2 |\n\n> [!tip] Nice\n> body\n\n> plain',

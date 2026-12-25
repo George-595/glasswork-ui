@@ -35,7 +35,7 @@ paging, the preferences and the admin test and broadcast), `events.ts` (the in-p
 - **`agent.ts`:** the assistant, wired. The loop is `@apps/server/assistant` (`createAssistant`, shared by every
   app): one run saves the message, calls the model with the registry's actions as tools, gates and runs each call
   as the caller through `dispatch`, stops at a `confirm` action (the waiting call lives in
-  `agent_conversations.pending` until the person decides), and goes round again, up to `MAX_STEPS` model calls.
+  `agent_conversations.pending` until the person decides), and goes round again, up to the package's `DEFAULT_LIMITS.maxSteps` model calls.
   Every message is saved; `toDisplay` turns the stored blocks into what the page shows. A run that produced
   nothing takes its message back out. This file holds the app's part: the store (`repositories/agent.ts`), the
   system prompt, the visual tool names and `ServiceError` as the loop's errors.

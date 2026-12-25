@@ -60,6 +60,17 @@ describe('graph chat answers', () => {
     expect(ids?.sort()).toEqual(['chai', 'flat-white']);
   });
 
+  it('finds an FAQ whatever the hyphens and punctuation', () => {
+    for (const q of ['Do you have Wi-Fi?', 'Is there wifi.', 'wifi, please'])
+      expect([q, block(ask(q).blocks, 'faq')?.id]).toEqual([q, 'faq-wifi']);
+  });
+
+  it('never takes a word inside another word for an answer', () => {
+    for (const q of ['Do you have outdoor seating?', 'Do you sell sparkling water?'])
+      expect([q, ask(q).log.answered]).toEqual([q, false]);
+    expect(block(ask('What can I eat?').blocks, 'items')).toBeTruthy();
+  });
+
   it('hands a question the graph cannot answer to staff instead of guessing', () => {
     const a = ask('Do you sell gift cards?');
     expect(block(a.blocks, 'handoff')).toBeTruthy();
@@ -77,7 +88,6 @@ describe('graph chat answers', () => {
             name: 'Unicorn cake',
             price: 1,
             blurb: '',
-            category: '',
             diets: [],
             allergens: [],
           },
@@ -92,7 +102,6 @@ describe('graph chat answers', () => {
             name: 'Flat white',
             price: 2.5,
             blurb: '',
-            category: '',
             diets: [],
             allergens: ['Milk'],
           },
@@ -116,6 +125,14 @@ describe('graph chat answers', () => {
         expect(ask(next).log.answered, `${q} -> ${next}`).toBe(true);
       }
     }
+  });
+
+  it('marks every party size the planner understands, written out too', () => {
+    const e = recognise(graph, 'Can I book a table for eight on Friday?');
+    expect(e.map((x) => [x.type, x.text])).toEqual([
+      ['people', 'eight'],
+      ['day', 'Friday'],
+    ]);
   });
 
   it('recognises the graph things in what is typed', () => {

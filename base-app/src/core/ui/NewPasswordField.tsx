@@ -12,28 +12,20 @@ export interface NewPasswordFieldProps {
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
-  /** Help under the label; defaults to the length rule. */
-  description?: string;
-  /** The length the server asks for. */
-  minLength?: number;
 }
 
 export const NewPasswordField = forwardRef<HTMLInputElement, NewPasswordFieldProps>(
   function NewPasswordField(
-    {
-      label = 'Password',
-      name = 'new-password',
-      value,
-      onChange,
-      error,
-      description = 'At least 10 characters. A few random words make a strong password.',
-      minLength = 10,
-    },
+    { label = 'Password', name = 'new-password', value, onChange, error },
     ref,
   ) {
     return (
       <Stack gap={2}>
-        <FormField label={label} description={description} error={error}>
+        <FormField
+          label={label}
+          description="At least 10 characters. A few random words make a strong password."
+          error={error}
+        >
           <PasswordInput
             ref={ref}
             name={name}
@@ -43,7 +35,7 @@ export const NewPasswordField = forwardRef<HTMLInputElement, NewPasswordFieldPro
             onChange={(e) => onChange(e.target.value)}
           />
         </FormField>
-        <PasswordStrength value={value} minLength={minLength} />
+        <PasswordStrength value={value} minLength={10} />
       </Stack>
     );
   },

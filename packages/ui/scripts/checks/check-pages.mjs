@@ -60,6 +60,8 @@ export function scanPage(text) {
   const lineAt = (idx) => text.slice(0, idx).split('\n').length;
 
   for (const m of skel.matchAll(/(?<![\w.$-])style\s*=\s*[{"']/g)) {
+    // a variable or a parameter called style is not a prop
+    if (/(?:\b(?:const|let|var)|[({,])\s*$/.test(skel.slice(0, m.index))) continue;
     out.push({ line: lineAt(m.index), cat: 'inline-style', text: 'style=' });
   }
 

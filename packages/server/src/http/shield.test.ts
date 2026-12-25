@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   clientAddress,
   createShield,
@@ -144,6 +144,16 @@ describe('shield', () => {
     expect(call('/api/auth/login', 'x', other).handled).toBe(false);
     expect(call('/api/auth/login', 'x', other).handled).toBe(false);
     expect(call('/api/auth/login', 'x', other).status).toBe(429);
+  });
+
+  it('keeps no more hits per address than the limit needs, and still refuses a flooder', () => {
+    const { call } = shieldWith({ limits: { perMinute: 5 } });
+    const longest = vi.spyOn(Array.prototype, 'filter');
+    let most = 0;
+    for (let i = 0; i < 500; i++) expect(call('/hub').handled).toBe(i >= 5);
+    for (const list of longest.mock.contexts) most = Math.max(most, (list as unknown[]).length);
+    longest.mockRestore();
+    expect(most).toBeLessThanOrEqual(6);
   });
 });
 

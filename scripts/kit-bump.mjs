@@ -97,6 +97,7 @@ export function updateLock(lock, facts) {
     const f = facts[m[1]];
     if (!f) throw new Error(`@apps/${m[1]} is pinned, but this release has no tarball for it`);
     if (thirdParty(entry.dependencies) !== thirdParty(f.dependencies)) changed = true;
+    if (thirdParty(entry.peerDependencies) !== thirdParty(f.peerDependencies)) changed = true;
     entry.version = f.version;
     entry.resolved = tarballUrl(m[1], f.version);
     entry.integrity = f.integrity;
@@ -104,6 +105,7 @@ export function updateLock(lock, facts) {
     if (f.dependencies) entry.dependencies = f.dependencies;
     else delete entry.dependencies;
     if (f.peerDependencies) entry.peerDependencies = f.peerDependencies;
+    else delete entry.peerDependencies;
     if (f.bin) entry.bin = f.bin;
     else delete entry.bin;
   }

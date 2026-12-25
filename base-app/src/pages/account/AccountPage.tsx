@@ -85,6 +85,15 @@ function ProfileForm({ initialName, email, initialAvatar, onChanged }: ProfileFo
   const [avatar, setAvatar] = useState(initialAvatar);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // The account answer lands after the form was drawn from the session: take what it changed,
+  // but never over a name being typed or a change saved here since.
+  const [from, setFrom] = useState({ name: initialName, avatar: initialAvatar });
+  if (from.name !== initialName || from.avatar !== initialAvatar) {
+    setFrom({ name: initialName, avatar: initialAvatar });
+    if (savedName === from.name) setSavedName(initialName);
+    if (savedName === from.name && name === from.name) setName(initialName);
+    if (avatar === from.avatar) setAvatar(initialAvatar);
+  }
 
   const saveName = async () => {
     const next = name.trim();

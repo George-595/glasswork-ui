@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AuthProvider } from '~/core/auth';
 import { formatViolations, runAxe } from '~/test/axe';
 import { changeValue, click, getByRole, press } from '~/test/dom';
-import { ADMIN, mockApi } from '~/test/mockApi';
-import { flush, type Rendered, render } from '~/test/render';
+import { ADMIN, type MockApiOptions, mockApi } from '~/test/mockApi';
+import { flush, type Rendered, type RenderOptions, render } from '~/test/render';
 import LoginPage from './LoginPage';
 
 let view: Rendered | null = null;
@@ -13,15 +13,16 @@ afterEach(async () => {
   view = null;
 });
 
-async function mount() {
-  mockApi({ user: null });
+async function mount(api: MockApiOptions = {}, look?: RenderOptions) {
+  const mock = mockApi({ user: null, ...api });
   view = await render(
     <AuthProvider>
       <LoginPage />
     </AuthProvider>,
+    look,
   );
   await flush();
-  return view;
+  return mock;
 }
 
 function password(): HTMLInputElement {
@@ -43,8 +44,7 @@ describe('LoginPage', () => {
   });
 
   it('shows the incorrect-password alert for invalid_credentials', async () => {
-    mockApi({
-      user: null,
+    await mount({
       routes: {
         'POST /api/auth/login': {
           status: 401,
@@ -52,12 +52,6 @@ describe('LoginPage', () => {
         },
       },
     });
-    view = await render(
-      <AuthProvider>
-        <LoginPage />
-      </AuthProvider>,
-    );
-    await flush();
     await changeValue(getByRole(document.body, 'textbox', 'Email'), ADMIN.email);
     await changeValue(password(), 'wrong');
     await click(getByRole(document.body, 'button', 'Sign in'));
@@ -69,8 +63,7 @@ describe('LoginPage', () => {
   });
 
   it('shows the API message for any other failure', async () => {
-    mockApi({
-      user: null,
+    await mount({
       routes: {
         'POST /api/auth/login': {
           status: 500,
@@ -78,12 +71,6 @@ describe('LoginPage', () => {
         },
       },
     });
-    view = await render(
-      <AuthProvider>
-        <LoginPage />
-      </AuthProvider>,
-    );
-    await flush();
     await changeValue(getByRole(document.body, 'textbox', 'Email'), ADMIN.email);
     await changeValue(password(), 'pw');
     await click(getByRole(document.body, 'button', 'Sign in'));
@@ -93,17 +80,10 @@ describe('LoginPage', () => {
   });
 
   it('disables the submit button while the sign-in is in flight', async () => {
-    const api = mockApi({
+    const api = await mount({
       delay: true,
-      user: null,
       routes: { 'POST /api/auth/login': { body: { ok: true, user: ADMIN } } },
     });
-    view = await render(
-      <AuthProvider>
-        <LoginPage />
-      </AuthProvider>,
-    );
-    await flush();
     await changeValue(getByRole(document.body, 'textbox', 'Email'), ADMIN.email);
     await changeValue(password(), 'pw');
     await click(getByRole(document.body, 'button', 'Sign in'));
@@ -198,8 +178,7 @@ describe('LoginPage', () => {
   });
 
   it('moves focus to the server-error summary after a failed sign-in', async () => {
-    mockApi({
-      user: null,
+    await mount({
       routes: {
         'POST /api/auth/login': {
           status: 401,
@@ -207,12 +186,6 @@ describe('LoginPage', () => {
         },
       },
     });
-    view = await render(
-      <AuthProvider>
-        <LoginPage />
-      </AuthProvider>,
-    );
-    await flush();
     await changeValue(getByRole(document.body, 'textbox', 'Email'), ADMIN.email);
     await changeValue(password(), 'wrong');
     await click(getByRole(document.body, 'button', 'Sign in'));
@@ -222,17 +195,10 @@ describe('LoginPage', () => {
   });
 
   it('ignores a second press while signing in', async () => {
-    const api = mockApi({
+    const api = await mount({
       delay: true,
-      user: null,
       routes: { 'POST /api/auth/login': { body: { ok: true, user: ADMIN } } },
     });
-    view = await render(
-      <AuthProvider>
-        <LoginPage />
-      </AuthProvider>,
-    );
-    await flush();
     await changeValue(getByRole(document.body, 'textbox', 'Email'), ADMIN.email);
     await changeValue(password(), 'pw');
     const submit = document.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -251,22 +217,15 @@ describe('a11y LoginPage', () => {
   for (const skin of ['enterprise', 'glass'] as const) {
     for (const mode of ['light', 'dark'] as const) {
       it(`a11y login · ${skin} · ${mode} · initial and error states`, async () => {
-        mockApi({ user: null });
-        view = await render(
-          <AuthProvider>
-            <LoginPage />
-          </AuthProvider>,
-          { skin, mode },
-        );
-        await flush();
-        const first = await runAxe(view.container);
+        await mount({}, { skin, mode });
+        const first = await runAxe(document.body);
         expect(formatViolations(first)).toBe('');
 
         // the error summary, the inline errors and the Caps Lock hint all showing
         await press(password(), 'a', { modifierCapsLock: true });
         await click(getByRole(document.body, 'button', 'Sign in'));
         expect(document.querySelectorAll('form [aria-invalid="true"]').length).toBeGreaterThan(0);
-        const second = await runAxe(view.container);
+        const second = await runAxe(document.body);
         expect(formatViolations(second)).toBe('');
       });
     }

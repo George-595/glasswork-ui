@@ -312,7 +312,7 @@ function Editor({
       for (const item of [...before.walls, ...before.openings, ...before.areas])
         if (!left.has(item.id)) retired.current.add(item.id);
       if (selection.kind !== 'corner') setSelection(null);
-    }
+    } else if (limitProblem(before, result.floor)) return; // commit has said why not
     setMessage(result.message);
   };
 

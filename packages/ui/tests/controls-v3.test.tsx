@@ -2,7 +2,6 @@
 /* Controls on the role model: each Button level renders its own roles, the pressed /
    selected / disabled / loading semantics, the old names as aliases, Toggle, Badge,
    and an axe pass over the whole controls matrix in every skin x mode. */
-import axe from 'axe-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,18 +16,13 @@ import {
   Toggle,
   ToggleGroup,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let host: HTMLDivElement;
 let root: Root;
-class FakeResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', FakeResizeObserver);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -285,21 +279,7 @@ describe('axe: the controls matrix, every skin x mode', () => {
             <InputStates />
           </main>,
         );
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        const report = results.violations
-          .map(
-            (v) =>
-              `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}`).join('\n')}`,
-          )
-          .join('\n');
-        expect(report).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }

@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRepositories } from './repositories/index.ts';
 import { hashPassword } from './services/index.ts';
-import { ORIGIN, startTestApp, type TestApp } from './testing.ts';
+import { json, ORIGIN, startTestApp, type TestApp } from './testing.ts';
 
 let app: TestApp;
 let admin = '';
@@ -31,8 +31,6 @@ const send = (method: string, path: string, body?: unknown, cookie?: string, ua?
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
 const cookieOf = (res: Response) => (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
 let counter = 0;
@@ -183,10 +181,12 @@ describe('invitations', () => {
     const cookie = cookieOf(res);
     expect(cookie).toMatch(/^sid=/);
     expect(res.headers.get('set-cookie')).toMatch(/HttpOnly/i);
-    expect((await json(res)).user).toMatchObject({ id, name: 'Sam Jones', email, role: 'viewer' });
+    const accepted = (await json(res)).user;
+    expect(accepted).toMatchObject({ id, name: 'Sam Jones', email, role: 'viewer' });
 
+    // the same person, role fields included, as every later page load gets
     const me = await json(await send('GET', '/api/auth/me', undefined, cookie));
-    expect(me.user?.email).toBe(email);
+    expect(accepted).toEqual(me.user);
     const rows = await app.db.query<{ status: string; name: string }>(
       'SELECT status, name FROM users WHERE id = ?',
       [id],

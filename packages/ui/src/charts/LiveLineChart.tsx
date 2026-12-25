@@ -210,7 +210,9 @@ function usePause(
   if (!paused && frozen !== null) setFrozen(null);
   const held = paused ? frozen : null;
   const shown = held ?? points;
-  const waiting = held ? Math.max(0, points.length - held.length) : 0;
+  // by time, not by count: a feed that keeps its last hundred readings never gets longer
+  const last = held?.[held.length - 1]?.t ?? Number.NEGATIVE_INFINITY;
+  const waiting = held ? points.filter((p) => p.t > last).length : 0;
 
   const setPaused = (next: boolean) => {
     if (pausedProp === undefined) setPausedInner(next);

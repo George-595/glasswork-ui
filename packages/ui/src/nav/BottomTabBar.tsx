@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Icon, type IconName } from '../icons/Icon';
 import { useBottomInset } from '../lib/bottom-inset';
 import { cn } from '../lib/cn';
+import { isPlainClick } from '../lib/plain-click';
 
 /* BottomTabBar — the phone's main navigation: 4 or 5 tabs fixed to the bottom of
    the screen, above the device's safe area. Goes in AppShell's `bottomNav` slot, which shows it
@@ -56,8 +57,7 @@ export function BottomTabBar({ tabs, current, label = 'Main', onNavigate }: Bott
                 aria-current={isCurrent ? 'page' : undefined}
                 data-tab={t.id}
                 onClick={(e) => {
-                  if (!onNavigate || e.defaultPrevented || e.button !== 0) return;
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  if (!onNavigate || !isPlainClick(e)) return;
                   e.preventDefault();
                   onNavigate(t);
                 }}

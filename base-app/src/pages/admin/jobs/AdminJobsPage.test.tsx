@@ -134,6 +134,41 @@ describe('AdminJobsPage', () => {
     expect(rows().map((r) => r.textContent)).toHaveLength(1);
   });
 
+  it('goes back a page when the last job on the last page is retried', async () => {
+    let list = Array.from({ length: 26 }, (_, i) => JOB(`j${i}`, 'dead'));
+    mockApi({
+      routes: {
+        'GET /api/admin/jobs': (req) => {
+          const page = Number(req.query.get('page'));
+          return {
+            body: {
+              ok: true,
+              jobs: list.slice((page - 1) * 25, page * 25),
+              total: list.length,
+              page,
+              pageSize: 25,
+              counts: COUNTS,
+            } satisfies JobsResponse,
+          };
+        },
+        'POST /api/admin/jobs/j25/retry': () => {
+          list = list.slice(0, 25);
+          return { body: { ok: true, job: JOB('j25', 'queued') } };
+        },
+      },
+    });
+    await renderPage();
+    await click(getByRole(document.body, 'button', 'Next'));
+    await flush();
+    expect(rows()).toHaveLength(1);
+    const trigger = rows()[0]?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
+    await click(trigger as HTMLElement);
+    await flush();
+    await click(getByRole(document.body, 'menuitem', 'Retry'));
+    await flush(6);
+    expect(rows()).toHaveLength(25);
+  });
+
   it('offers Retry on failed and dead jobs only', async () => {
     jobs();
     await renderPage();

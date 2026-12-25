@@ -1,6 +1,6 @@
 /* What an edit may not leave behind, whichever way it was made: a tool, an arrow key or a typed
    number. Only what the edit changed is judged, so old data never blocks other work. */
-import { wallLength } from '../geometry';
+import { polygonArea, wallLength } from '../geometry';
 import type { PlanFloor, PlanPoint } from '../types';
 import { same } from './history';
 import { MIN_OPENING, MIN_WALL } from './tools';
@@ -27,13 +27,7 @@ export function crossesItself(outline: readonly PlanPoint[]): boolean {
   return false;
 }
 
-const area = (outline: readonly PlanPoint[]) =>
-  Math.abs(
-    outline.reduce((sum, p, i) => {
-      const q = outline[(i + 1) % outline.length] as PlanPoint;
-      return sum + p.x * q.y - q.x * p.y;
-    }, 0) / 2,
-  );
+const area = (outline: readonly PlanPoint[]) => Math.abs(polygonArea(outline));
 
 /** Doors and windows whose wall is not there. */
 export const orphans = (floor: PlanFloor) =>

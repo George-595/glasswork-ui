@@ -92,14 +92,9 @@ export type UrlValues<S extends UrlSchema> = {
   [K in keyof S]: S[K] extends UrlParam<infer T> ? T : never;
 };
 
-/** The parameters of a query string (`location.search`: '?x=1', or '' for none). */
-export function queryOf(search: string): URLSearchParams {
-  return new URLSearchParams(search);
-}
-
 /** Every schema entry read from a query string. */
 export function readParams<S extends UrlSchema>(schema: S, search: string): UrlValues<S> {
-  const query = queryOf(search);
+  const query = new URLSearchParams(search);
   const out: Record<string, unknown> = {};
   for (const [key, p] of Object.entries(schema)) {
     out[key] = (p as UrlParam<unknown>).read(query.get(key));
@@ -114,7 +109,7 @@ export function buildSearch<S extends UrlSchema>(
   search: string,
   values: Partial<UrlValues<S>>,
 ): string {
-  const query = queryOf(search);
+  const query = new URLSearchParams(search);
   for (const [key, value] of Object.entries(values)) {
     const p = schema[key] as UrlParam<unknown> | undefined;
     if (!p) continue;

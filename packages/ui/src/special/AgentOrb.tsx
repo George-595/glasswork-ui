@@ -75,7 +75,8 @@ export function AgentOrb({
   );
   const words = `${label}: ${WORDS[state]}`;
   const text = caption ? (
-    <span className="flex min-w-0 flex-col">
+    // a status by itself; inside the button the button's own name says it
+    <span role={onPress ? undefined : 'status'} className="flex min-w-0 flex-col">
       <span className="text-[15px] font-semibold text-fg">{label}</span>
       <span className="text-[13px] text-fg-muted">{WORDS[state]}</span>
     </span>
@@ -86,7 +87,7 @@ export function AgentOrb({
       <button
         type="button"
         aria-pressed={state === 'listening'}
-        aria-label={caption ? undefined : words}
+        aria-label={words}
         onClick={onPress}
         className={cn(
           'ui-orb-button inline-flex cursor-pointer items-center gap-3 rounded-pill border-0 bg-transparent p-1 text-left outline-none focus-visible:[box-shadow:var(--ring)]',
@@ -95,17 +96,17 @@ export function AgentOrb({
       >
         {orb}
         {text}
-        {caption && <span className="sr-only">{`, ${WORDS[state]}`}</span>}
       </button>
     );
   }
   return (
     <span className={cn('inline-flex items-center gap-3', className)}>
       {orb}
-      {text}
-      <span role="status" className="sr-only">
-        {caption ? '' : words}
-      </span>
+      {text ?? (
+        <span role="status" className="sr-only">
+          {words}
+        </span>
+      )}
     </span>
   );
 }

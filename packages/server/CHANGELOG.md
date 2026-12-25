@@ -3,6 +3,25 @@
 A change in behaviour is a minor version and a line here; a change an app must act on is marked
 **Breaking** with the one-line fix. The three kit packages share one version.
 
+## 1.0.76
+
+Bug fixes, and code no app used is gone. Most of it is in `@apps/ui`.
+
+- The site shield keeps only as many request times per address as its limit needs: a busy address used
+  to grow the list without end.
+- If an assistant run fails, the approval that was waiting comes back, unless something newer is waiting
+  or was said. An app with its own assistant store adds `restorePending` (without it, a small race stays).
+- A sign-in app is known only by an entry of its own: `constructor` is no longer "already registered".
+- Accepting an invite and resetting a password answer with the same role fields as signing in.
+- Impossible dates (31 February) are refused by the action input checks.
+- Gemini's thinking tokens are counted in its use.
+- **Breaking**, though no app of ours used them: `ErrorRules.writesPerSecond`, `RequestContext.span` and the
+  `Audience` value `{ to: 'admins' }` (call `publishToAdmins`) are removed. All-zero span ids are refused.
+- **Breaking** in `@apps/ui`: `initialTheme`, the date pickers' `portal` (they always draw in place where it
+  matters) and the old material-map glass (`clearMaterialMaps` and its helpers) are removed; the glass the
+  kit draws is unchanged.
+- `glasswork-check-colours` always refuses the old colour names (`--no-legacy` is accepted and does nothing).
+
 ## 1.0.75
 
 For apps that sleep when idle, and for any app's database:

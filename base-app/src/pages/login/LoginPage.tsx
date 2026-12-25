@@ -153,7 +153,7 @@ function DevSignInPanel({ hint, onFill }: { hint: DevSignInHint; onFill: () => v
             <Code>{hint.password}</Code>
           ) : (
             <>
-              your <Code>ADMIN_PASSWORD</Code> in <Code>apps/base-app/.env</Code>
+              your <Code>ADMIN_PASSWORD</Code> in <Code>base-app/.env</Code>
             </>
           )}
         </Text>

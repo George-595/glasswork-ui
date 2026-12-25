@@ -162,7 +162,8 @@ for (const target of TEST_TARGETS) {
       expect(events).toEqual(['durably:u1:password_reset', 'revokeAll:u1:password_reset']);
       expect(pending[0]?.tx).not.toBe(t.db);
       expect(await liveSessions()).toBe(1);
-      expect(result.user.id).toBe('u1');
+      expect(result.user).toMatchObject({ id: 'u1', actingRole: null });
+      expect(result.user.effectiveRole).toBe(result.user.realRole);
       expect(mail).toEqual(['password_changed']);
       // the link is spent
       expect(

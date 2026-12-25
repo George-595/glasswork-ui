@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream/promises';
+import { etagMatches } from './encoding.ts';
 
 /* A file an action returns, and how HTTP sends it (moved from the template's routes/files.ts).
 
@@ -64,14 +65,6 @@ function downloadName(name: string, ascii = false): string {
     return bad || (ascii && code > 0x7e) ? '_' : ch;
   }).join('');
   return cleaned === '' ? 'download' : cleaned;
-}
-
-function etagMatches(header: string | string[] | undefined, etag: string): boolean {
-  if (typeof header !== 'string') return false;
-  return header
-    .split(',')
-    .map((t) => t.trim().replace(/^W\//, ''))
-    .some((t) => t === etag || t === '*');
 }
 
 export async function sendFile(

@@ -618,6 +618,17 @@ describe('gemini request fields', () => {
     expect(seen[0]).toMatchObject({ provider: 'gemini', streamed: false, ok: true });
   });
 
+  it('counts thinking tokens as output, which is how they are billed', async () => {
+    const usageMetadata = {
+      promptTokenCount: 5,
+      candidatesTokenCount: 100,
+      thoughtsTokenCount: 2000,
+    };
+    const r = recorder([json({ ...REPLY, usageMetadata })]);
+    const res = await gemini(r.fetchImpl).complete(ask);
+    expect(res.usage).toEqual({ inputTokens: 5, outputTokens: 2100 });
+  });
+
   it('keeps the usage of a gemini stream that fails part-way', async () => {
     const seen: LlmUsageRecord[] = [];
     const r = recorder([

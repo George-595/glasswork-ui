@@ -167,21 +167,29 @@ export function ProductTour({
   }, [open]);
 
   // measure the target and the screen; again on resize and scroll, at most once a frame
+  const target = useRef(step?.target);
+  useIsoLayoutEffect(() => {
+    target.current = step?.target;
+  });
   const measure = useCallback(() => {
-    setView({ w: window.innerWidth, h: window.innerHeight });
-    const el = find(step?.target);
-    if (!el) return setHole(null);
-    const r = el.getBoundingClientRect();
-    setHole(
-      r.width || r.height
-        ? { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD }
-        : null,
+    const { innerWidth: w, innerHeight: h } = window;
+    setView((v) => (v.w === w && v.h === h ? v : { w, h }));
+    const r = find(target.current)?.getBoundingClientRect();
+    if (!r || !(r.width || r.height)) return setHole(null);
+    const next = { x: r.left - PAD, y: r.top - PAD, w: r.width + 2 * PAD, h: r.height + 2 * PAD };
+    // the same box again is not a change, or measuring after each render would never end
+    setHole((o) =>
+      o && o.x === next.x && o.y === next.y && o.w === next.w && o.h === next.h ? o : next,
     );
-  }, [step]);
+  }, []);
+
+  // a parent that re-renders hands over new step objects: only another step moves the page and focus
+  const stop = `${at}:${typeof step?.target === 'string' ? step.target : ''}`;
 
   useIsoLayoutEffect(() => {
+    void stop;
     if (!open) return;
-    const el = find(step?.target);
+    const el = find(target.current);
     el?.scrollIntoView?.({
       block: 'center',
       inline: 'nearest',
@@ -201,7 +209,12 @@ export function ProductTour({
       window.removeEventListener('resize', soon);
       window.removeEventListener('scroll', soon, { capture: true });
     };
-  }, [open, at, measure, reduced, step]);
+  }, [open, stop, reduced, measure]);
+
+  // a target can arrive, move or go when the page behind re-renders: the light follows it
+  useIsoLayoutEffect(() => {
+    if (open) measure();
+  });
 
   // the card's own size, for placing it
   useIsoLayoutEffect(() => {

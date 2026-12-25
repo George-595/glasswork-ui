@@ -5,7 +5,7 @@
 import axe from 'axe-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StudioShowcase } from '../fixture/ShowcaseStudio';
 import {
   Accordion,
@@ -25,26 +25,6 @@ import {
 } from '../src/index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
-});
 
 let host: HTMLDivElement;
 let root: Root;

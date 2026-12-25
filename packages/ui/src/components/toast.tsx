@@ -18,6 +18,7 @@ import {
   subscribe,
   type ToastItem,
   type ToastVariant,
+  toastMs,
 } from './toast-store';
 
 /* ToasterView — the UI SDK view of Toaster + toast() — brief, non-blocking messages ("Saved", "Couldn't send").
@@ -139,11 +140,7 @@ export function ToasterView({ label = 'Notifications', className }: ToasterProps
           description: t.description,
           type: variant,
           priority: variant === 'error' ? 'assertive' : 'polite',
-          duration:
-            t.duration ??
-            (variant === 'error' || variant === 'loading'
-              ? Number.POSITIVE_INFINITY
-              : DEFAULT_DURATION),
+          duration: toastMs(t),
           data: t,
           // the SDK timed it out, or a swipe, Escape or Dismiss closed it: the store decides what that means
           onDismiss: () => dismiss(t.id),
@@ -192,15 +189,13 @@ export function ToasterView({ label = 'Notifications', className }: ToasterProps
   );
 }
 
-const DEFAULT_DURATION = 5000;
-
 const ACTION =
   'mt-1 inline-flex min-h-6 pointer-coarse:min-h-12 w-fit cursor-pointer items-center rounded-sm border border-solid border-border-strong bg-transparent px-2.5 py-0.5 font-sans text-[13px] font-semibold text-brand hover:border-primary hover:text-fg active:bg-hover focus-visible:outline-none focus-visible:[box-shadow:var(--ring)]';
 
 function ToastRow({ t }: { t: ToastItem }) {
   const variant = t.variant ?? 'default';
-  const duration = t.duration ?? (variant === 'error' ? Number.POSITIVE_INFINITY : undefined);
-  const countdown = t.undo && duration !== undefined && Number.isFinite(duration);
+  const duration = toastMs(t);
+  const countdown = t.undo && Number.isFinite(duration);
   return (
     <ToastPart
       data-variant={variant}

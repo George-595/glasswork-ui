@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { DeferredTooltip } from '../components/deferred-tooltip';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { isPlainClick } from '../lib/plain-click';
 
 /* SectionNav + the section registry, generalised from site/apps/web/src/
    sections/. An app keeps one typed list of SectionDefs; routing and the nav
@@ -104,8 +105,7 @@ export function SectionNav({
               href={s.href}
               aria-current={s.id === current ? 'page' : undefined}
               onClick={(e) => {
-                if (!onNavigate || e.defaultPrevented || e.button !== 0) return;
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                if (!onNavigate || !isPlainClick(e)) return;
                 e.preventDefault();
                 onNavigate(s);
               }}

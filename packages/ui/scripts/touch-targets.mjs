@@ -95,7 +95,7 @@ function measure(known, target, linkTarget) {
 }
 
 /** Launch a coarse-pointer phone, open `page`, and return the controls under their floor. */
-export async function touchTargets({ Stagehand, localBrowser, exe, page }) {
+export async function touchTargets({ localBrowser, exe, page }) {
   const browser = await localBrowser.launch({
     headless: true,
     ...(exe ? { executablePath: exe } : {}),
@@ -104,18 +104,9 @@ export async function touchTargets({ Stagehand, localBrowser, exe, page }) {
     // `hasTouch` alone leaves a fine pointer: the blink setting is what makes `(pointer: coarse)` true
     args: ['--blink-settings=primaryPointerType=2,availablePointerTypes=2'],
   });
-  const sh = await Stagehand.create({
-    browser,
-    model: {
-      generate: async () => {
-        throw new Error('no model in touch-targets');
-      },
-    },
-    logging: { level: 'off', format: 'json' },
-  });
   try {
-    const tab = (await sh.browser.context.pages())[0] ?? (await sh.browser.context.newPage());
-    await tab.setViewportSize(390, 844);
+    const tab = await browser.context.newPage();
+    await tab.setViewportSize({ width: 390, height: 844 });
     await tab.goto(pathToFileURL(page).href);
     await tab.waitForLoadState('load');
     const coarse = await tab.evaluate(`matchMedia('(pointer: coarse)').matches`);
@@ -130,7 +121,6 @@ export async function touchTargets({ Stagehand, localBrowser, exe, page }) {
     );
     return found;
   } finally {
-    await sh.close().catch(() => {});
-    await browser.close?.().catch?.(() => {});
+    await browser.close().catch(() => {});
   }
 }

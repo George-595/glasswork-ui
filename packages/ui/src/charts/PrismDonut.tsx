@@ -15,7 +15,7 @@ import { defaultFormat } from './scale';
 /* PrismDonut — parts of a whole, up to eight, as a solid glass ring seen from above at an angle.
 
    The ring sweeps round into place when it arrives. Pointing at a slice (or focusing it, or its
-   row in the key) lifts it out of the ring, and the number in the middle counts to its value and
+   row in the key) dims the others, and the number in the middle counts to its value and
    share. Painted back to front from the angle, so it stays correct at any split: the inside wall
    of the far half, then the outside wall of the near half, then the top with its fill pattern,
    a frosted sheen and a lit rim.
@@ -78,16 +78,21 @@ export function PrismDonut({
 }: PrismDonutProps) {
   const prefix = useSafeId('pd');
   const sweep = useEntrance(900);
-  const [active, setActive] = useState(0);
-  const [hover, setHover] = useState<number | null>(null);
+  const [focusAt, setActive] = useState(0);
+  const [hoverAt, setHover] = useState<number | null>(null);
   // a tap or click picks a slice and it stays picked until tapped again; a mouse hover only
   // previews. Nothing moves: the picked slice keeps its place and the others dim, so a slice never
   // slides out from under the pointer (which made it flicker on and off)
-  const [picked, setPicked] = useState<number | null>(null);
+  const [pickedAt, setPicked] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
   const list = useRef<SVGGElement>(null);
 
   const parts = data.filter((d) => d.value > 0);
+  // the data can lose slices: one that is gone is not picked, and the tab stop moves to the last
+  const still = (i: number | null) => (i !== null && i < parts.length ? i : null);
+  const active = Math.min(focusAt, Math.max(0, parts.length - 1));
+  const hover = still(hoverAt);
+  const picked = still(pickedAt);
   const total = parts.reduce((a, d) => a + d.value, 0);
   const slices = parts.map((d, i) => {
     const before = parts.slice(0, i).reduce((a, p) => a + p.value, 0);
@@ -95,7 +100,7 @@ export function PrismDonut({
     const a1 = a0 + (d.value / (total || 1)) * TAU * sweep;
     return { ...d, i, a0, a1, mid: (a0 + a1) / 2 };
   });
-  const lit = hover ?? picked ?? (focused ? active : null);
+  const lit = hover ?? picked ?? (focused ? still(focusAt) : null);
   // whole numbers stay whole while the centre counts; money and other fractions keep theirs
   const whole = parts.every((d) => Number.isInteger(d.value));
   const litSlice = lit === null ? undefined : slices[lit];

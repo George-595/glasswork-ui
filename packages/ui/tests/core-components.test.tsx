@@ -4,11 +4,9 @@
    in, the expected structure and role classes come out; then one composed page goes through
    axe in every skin x mode. jsdom has no layout, so colour-contrast is off here (the colour
    gate and the browser pass hold it). */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clearMaterialMaps } from '../src/glass';
 import {
   Button,
   Card,
@@ -31,6 +29,7 @@ import {
   Text,
   type TextTone,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,7 +37,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  clearMaterialMaps();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -336,21 +334,7 @@ describe('axe: a composed page, every skin and mode', () => {
         document.documentElement.setAttribute('data-skin', skin);
         document.documentElement.setAttribute('data-theme', mode);
         render(<Page />);
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        const report = results.violations
-          .map(
-            (v) =>
-              `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}`).join('\n')}`,
-          )
-          .join('\n');
-        expect(report).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }

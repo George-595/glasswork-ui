@@ -13,6 +13,3 @@ export {
   type LiquidGlassProps,
   useLiquidGlass,
 } from './LiquidGlass';
-export { clearMaterialMaps, getMaterialMaps, type MaterialMaps } from './maps';
-export { edgeDisplacement, materials, renderMaterialPixels, roundedRectField } from './optics';
-export { GlassFilter } from './refraction';

@@ -711,6 +711,13 @@ for (const target of TEST_TARGETS) {
           await r.agent.claimPending(a, '{"callId":"c1"}', at('2026-03-01T13:00:00.000Z')),
         ).toBe(false);
         expect((await r.agent.findConversation(u.id, a))?.pending).toBeNull();
+        // it goes back only while nothing waits and nothing has been said since (two messages)
+        const back = at('2026-03-01T13:00:00.000Z');
+        expect(await r.agent.restorePending(a, '{"callId":"c1"}', 1, back)).toBe(false);
+        expect((await r.agent.findConversation(u.id, a))?.pending).toBeNull();
+        expect(await r.agent.restorePending(a, '{"callId":"c1"}', 2, back)).toBe(true);
+        expect(await r.agent.restorePending(a, '{"callId":"c0"}', 2, back)).toBe(false);
+        expect((await r.agent.findConversation(u.id, a))?.pending).toBe('{"callId":"c1"}');
         expect((await r.agent.listConversations(u.id, 10))[0]?.id).toBe(a);
         expect(await r.agent.renameConversation(u.id, a, 'Renamed', at(T0))).toBe(true);
 
@@ -1234,7 +1241,6 @@ for (const target of TEST_TARGETS) {
           purpose: 'attachment',
           createdAt: T0,
         });
-        expect((await r.files.listForOwner(u.id, 10)).map((f) => f.id)).toEqual([id]);
         const dup = await r.files
           .insert({
             id: newId(),

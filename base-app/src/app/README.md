@@ -62,7 +62,7 @@ The shell: the route table, the frame around every page, and the choice of which
 - **Keyboard shortcuts** (`shortcuts.ts`, listener mounted by `Shell`): `g h` Home, `g t` Table, `g g`
   Graphs (the second key within 1s), `[` toggles the sidebar, `a` opens the Ask panel, `?` opens `ShortcutsHelp.tsx`. They never
   fire in an input, textarea, select or contenteditable, with a modifier held, or while a dialog is
-  open. Change `GO_KEYS` and the help and palette hints follow; the help's rows are in `ShortcutsHelp.tsx`.
+  open. Change `GO_KEYS` and the help's "Go to" rows and the palette hints follow; the other help rows are in `ShortcutsHelp.tsx`.
 - **Document title:** set by `Page` (`core/ui`) as "<title> · <app name>", not by the shell, so it is
   testable on a page alone and covers the sign-in and not-found pages too.
 - **Notifications:** `App` mounts `RealtimeProvider` and `NotificationsProvider` around the signed-in shell only.

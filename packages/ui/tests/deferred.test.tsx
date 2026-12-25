@@ -5,7 +5,7 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferredModule, useDeferredModule } from '../src/components/deferred';
 import { createDeferredMenu } from '../src/components/deferred-menu';
 import { createDeferredTooltip } from '../src/components/deferred-tooltip';
@@ -14,26 +14,6 @@ import * as tooltipModule from '../src/components/tooltip';
 import { Menu, Tooltip } from '../src/index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
-});
 
 let host: HTMLDivElement;
 let root: Root;

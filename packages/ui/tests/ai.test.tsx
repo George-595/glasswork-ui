@@ -2,7 +2,6 @@
 /* The AI-interface primitives: ChatThread + ChatMessage, Thinking (+ TextShimmer), ToolChip,
    ApprovalCard, Composer and AssistantLayout. Behaviour, keyboard, and axe in every skin and
    mode (colour-contrast is off in jsdom; the colour gate holds it). */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,10 +12,13 @@ import {
   ChatThread,
   Composer,
   ConversationList,
+  formatDuration,
+  Markdown,
   TextShimmer,
   Thinking,
   ToolChip,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,8 +28,7 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   }
-  const g = globalThis as { ResizeObserver?: unknown; IntersectionObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
+  const g = globalThis as { IntersectionObserver?: unknown };
   g.IntersectionObserver ??= ResizeObserverStub;
   if (!window.matchMedia) {
     window.matchMedia = ((query: string) => ({
@@ -140,6 +141,17 @@ describe('ChatThread and ChatMessage', () => {
       $<HTMLButtonElement>('button[aria-label="Copy reply"]').click();
     });
     expect($('[role="status"]').textContent).toBe('Could not copy');
+  });
+
+  it('a code block says when its copy failed', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async () => Promise.reject(new Error('denied')) },
+      configurable: true,
+    });
+    render(<ChatMessage>{'```js\nlet a;\n```'}</ChatMessage>);
+    const copy = $<HTMLButtonElement>('.ui-md-code button');
+    await act(async () => copy.click());
+    expect(copy.textContent).toContain('Could not copy');
   });
 
   it('copies copyText for rich content and offers no copy for a system note', () => {
@@ -298,6 +310,29 @@ describe('ApprovalCard', () => {
     expect(receipt.textContent).toContain('by Ada');
     render(<Harness decided="denied" />);
     expect($('[role="status"]').textContent).toContain('Denied');
+  });
+
+  it('Y and N do nothing once the time to answer has run out, like the buttons', () => {
+    const onApprove = vi.fn<() => void>();
+    const onDeny = vi.fn<() => void>();
+    const card = (expiresAt: number) => (
+      <ApprovalCard
+        title="Send it?"
+        shortcuts
+        expiresAt={expiresAt}
+        onApprove={onApprove}
+        onDeny={onDeny}
+      />
+    );
+    render(card(Date.now() + 60_000));
+    key($('.ui-approval-card'), 'y');
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    render(null);
+    render(card(Date.now() - 1000));
+    key($('.ui-approval-card'), 'y');
+    key($('.ui-approval-card'), 'n');
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    expect(onDeny).not.toHaveBeenCalled();
   });
 });
 
@@ -506,22 +541,44 @@ describe('axe: the AI primitives, every skin and mode', () => {
             />
           </main>,
         );
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        const report = results.violations
-          .map(
-            (v) =>
-              `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}`).join('\n')}`,
-          )
-          .join('\n');
-        expect(report).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }
+});
+
+describe('Markdown in a reply', () => {
+  it('leaves underscores inside a word alone, and still reads _marks_ around words', () => {
+    render(
+      <Markdown>{'Set door_front_lock and é_x_é, but _really_ mind _snake_case too_.'}</Markdown>,
+    );
+    expect($$('em').map((e) => e.textContent)).toEqual(['really', 'snake_case too']);
+    expect($('p').textContent).toBe(
+      'Set door_front_lock and é_x_é, but really mind snake_case too.',
+    );
+  });
+
+  it('keeps the numbers of a list that has gaps or does not start at 1', () => {
+    render(
+      <Markdown>{'1. One\n\n2. Two\n\nThen:\n\n3. Three\n4. Four\n\n- dot\n\n- dot'}</Markdown>,
+    );
+    const lists = [...host.querySelectorAll('ol')];
+    expect(lists.map((l) => [l.start, l.children.length])).toEqual([
+      [1, 2],
+      [3, 2],
+    ]);
+    expect(host.querySelectorAll('ul').length).toBe(2);
+  });
+});
+
+describe('formatDuration', () => {
+  it('never says 60 seconds', () => {
+    expect([59_900, 59_970, 60_000, 119_700, 125_000].map(formatDuration)).toEqual([
+      '59.9 s',
+      '1 min 0 s',
+      '1 min 0 s',
+      '2 min 0 s',
+      '2 min 5 s',
+    ]);
+  });
 });

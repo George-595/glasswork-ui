@@ -2,17 +2,8 @@ import type { ErrorAlert, ErrorSpan, ErrorStatus } from '~/core/api';
 import type { IconName } from '~/core/ui';
 import { formatDateTime } from '~/core/utils';
 
-/* The Errors page's pure part: the status words and icons, the one phase value, the `#<fingerprint>`
+/* The Errors page's pure part: the status words and icons, the `#<fingerprint>`
    deep link, the alert history in words and the sample spans as an indented tree. No React. */
-
-/** The one loading value of a view: `idle` before anything was asked for. */
-export type Phase = 'idle' | 'loading' | 'ready' | 'error';
-
-/** A query's state as a phase (`success` is `ready`). */
-export function phaseOf(status: 'loading' | 'success' | 'error' | null): Phase {
-  if (status === null) return 'idle';
-  return status === 'success' ? 'ready' : status;
-}
 
 export const STATUSES: readonly ErrorStatus[] = ['open', 'resolved', 'muted'];
 export const STATUS_LABEL: Record<ErrorStatus, string> = {

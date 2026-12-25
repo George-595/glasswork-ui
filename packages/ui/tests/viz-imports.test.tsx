@@ -2,7 +2,6 @@
 /* The data-viz imports: ActivityHeatmap, Gauge, UsageMeter, Treemap, Timeline (and the pure
    squarify / heatLevel / fitLabel behind them), plus KpiTile's countUp prop. Behaviour, keyboard,
    and axe in all four skin × mode passes. */
-import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -20,6 +19,7 @@ import {
   Treemap,
   UsageMeter,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -382,17 +382,7 @@ describe('axe: the data-viz showcase in every skin and mode', () => {
     for (const [skin, theme] of passes) {
       document.documentElement.setAttribute('data-skin', skin);
       document.documentElement.setAttribute('data-theme', theme);
-      const result = await axe.run(host, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-        rules: { 'color-contrast': { enabled: false } },
-        resultTypes: ['violations'],
-      });
-      expect(
-        result.violations.map(
-          (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
-        ),
-        `${skin} ${theme}`,
-      ).toEqual([]);
+      expect(await axeReport(host), `${skin} ${theme}`).toBe('');
     }
     document.documentElement.removeAttribute('data-skin');
     document.documentElement.removeAttribute('data-theme');

@@ -8,6 +8,7 @@ import { sniffFileType } from '../files.ts';
 import { HttpError } from '../http/errors.ts';
 import { type FileResult, INLINE_IMAGE_TYPES, isFileResult } from '../http/file.ts';
 import type { Principal, RequestContext, RequestGate, Route } from '../http/types.ts';
+import { readText } from '../oauth/answer.ts';
 import type { AppRole } from '../register.ts';
 import { errorTypeOf, parseTraceparent, type SpanContext, type Tracer } from '../trace/index.ts';
 import {
@@ -685,20 +686,6 @@ export function createMcpRoutes(options: McpDoorOptions): Route[] {
       },
     },
   ];
-}
-
-async function readText(ctx: RequestContext, limit: number): Promise<string> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of ctx.req) {
-    const buf = chunk as Buffer;
-    size += buf.length;
-    if (size > limit) {
-      throw new HttpError(413, 'body_too_large', `Request body exceeds ${limit} bytes`, true);
-    }
-    chunks.push(buf);
-  }
-  return Buffer.concat(chunks).toString('utf8');
 }
 
 /** In-memory grants and audit, for tests and a single-process demo. */

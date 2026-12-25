@@ -139,8 +139,11 @@ function marksOf(
   const span = max - min || 1;
   if (Array.isArray(ticks)) return [...ticks];
   if (!ticks) return [];
-  const count = Math.floor(span / step);
-  return count <= MAX_TICKS ? Array.from({ length: count + 1 }, (_, i) => min + i * step) : [];
+  // 0.3 / 0.1 is 2.9999999999999996, and 3 * 0.1 is 0.30000000000000004
+  const count = Math.floor(span / step + 1e-9);
+  return count <= MAX_TICKS
+    ? Array.from({ length: count + 1 }, (_, i) => Number((min + i * step).toPrecision(12)))
+    : [];
 }
 
 const THUMB = cn(
@@ -188,12 +191,13 @@ function TickLabels({
   const span = max - min || 1;
   return (
     <span aria-hidden="true" className="ui-slider-tick-labels relative mx-3 -mt-1 block h-4">
-      {marks.map((m, i) => (
+      {marks.map((m) => (
         <span
           key={m}
           className={cn(
             'absolute top-0 text-[13px] whitespace-nowrap text-fg-subtle tabular-nums',
-            i === 0 ? '' : i === marks.length - 1 ? '-translate-x-full' : '-translate-x-1/2',
+            // centred on its mark, except at the two ends of the track, where it would stick out
+            m <= min ? '' : m >= max ? '-translate-x-full' : '-translate-x-1/2',
           )}
           style={{ left: `${((m - min) / span) * 100}%` }}
         >

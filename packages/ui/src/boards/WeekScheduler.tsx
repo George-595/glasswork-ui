@@ -328,6 +328,12 @@ function cardPlace(ev: ScheduleEvent, h0: number, h1: number) {
     : { bottom: (h1 * 60 - ev.start) * px + 4 };
 }
 
+/* Everything the board shows of its events, to tell a change from the same events again. */
+const drawnOf = (events: readonly ScheduleEvent[]) =>
+  JSON.stringify(
+    events.map((e) => [e.id, e.day, e.start, e.end, e.title, e.tone, e.where, e.detail]),
+  );
+
 /** The board's own copy of the events, with undo and a spoken summary of the last change. */
 function useBoard(
   events: readonly ScheduleEvent[],
@@ -339,14 +345,14 @@ function useBoard(
   const [said, setSaid] = useState('');
   // new events from the app (a filter, a save) replace the board; compared by content, since an
   // app may build a fresh array on every render
-  const signature = events
-    .map((e) => `${e.id}@${e.day}:${e.start}-${e.end}:${e.title}:${e.tone ?? ''}`)
-    .join('|');
+  const signature = drawnOf(events);
   const [seen, setSeen] = useState(signature);
   if (seen !== signature) {
     setSeen(signature);
     setList([...events]);
-    setHistory([]);
+    // an app that keeps the events hands each change straight back: that is not news, and what
+    // came before it can still be undone
+    if (signature !== drawnOf(list)) setHistory([]);
   }
   const commit = (next: ScheduleEvent[], e?: ScheduleEvent) => {
     setHistory((h) => [...h.slice(-19), list]);
@@ -469,9 +475,12 @@ export function WeekScheduler({
   useCardDismiss(openId, setOpenId, card, grid);
   const update = (id: string, f: (e: ScheduleEvent) => ScheduleEvent) => {
     const old = list.find((e) => e.id === id);
-    const changed = old ? f(old) : undefined;
+    if (!old) return;
+    const changed = f(old);
+    // already at the edge of the day or the week: nothing to save, say or undo
+    if (changed.day === old.day && changed.start === old.start && changed.end === old.end) return;
     commit(
-      list.map((e) => (e.id === id && changed ? changed : e)),
+      list.map((e) => (e.id === id ? changed : e)),
       changed,
     );
   };
@@ -501,6 +510,7 @@ export function WeekScheduler({
     kind: 'move' | 'size',
   ) => {
     if (e.button !== 0 || !editable) return;
+    dragged.current = false; // a drag may end with no click: this press is a new one
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag(
@@ -571,6 +581,7 @@ export function WeekScheduler({
   };
 
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, ev: ScheduleEvent) => {
+    dragged.current = false;
     if (!editable) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();

@@ -2,11 +2,10 @@
 /* The composable table system: the pure helpers, the headless hook through
    DataTable and through the parts on their own, and axe in every skin and
    mode. The older DataTable behaviour stays covered in pieces.test.tsx. */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearMaterialMaps } from '../src/glass';
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BulkActionBar,
   type Column,
@@ -18,41 +17,21 @@ import {
   FacetFilter,
   facetCounts,
   filterRows,
+  SavedViews,
   sortRows,
   TablePagination,
   TableSearch,
   toCsv,
   useDataTable,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-/* What the UI SDK needs from a browser that jsdom lacks. */
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
-});
 
 let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  clearMaterialMaps();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -772,6 +751,71 @@ describe('state', () => {
     expect($('.ui-table-status').textContent).toContain('1 selected');
   });
 
+  it('manual mode: the header checkbox names the rows it selects, not the server count', () => {
+    render(
+      rich({ rows: ORDERS.slice(0, 3), pageSize: 3, manual: { rowCount: 40 }, selectable: true }),
+    );
+    const all = $<HTMLInputElement>('thead input[type="checkbox"]');
+    expect(all.getAttribute('aria-label')).toBe('Select all 3 rows');
+    click(all);
+    expect($('.ui-table-status').textContent).toContain('3 selected');
+  });
+
+  it('rows that arrive after the first draw keep the page the table was opened on', () => {
+    const seen: number[] = [];
+    function Late({ rows }: { rows: Order[] }) {
+      const t = useDataTable({
+        columns: COLUMNS,
+        rows,
+        rowKey,
+        initialState: { pageIndex: 1, pageSize: 2 },
+      });
+      seen.push(t.pageIndex);
+      return (
+        <ol>
+          {t.pageRows.map((o) => (
+            <li key={o.id}>{o.name}</li>
+          ))}
+        </ol>
+      );
+    }
+    render(<Late rows={[]} />);
+    render(<Late rows={ORDERS} />);
+    expect($$('li').map((l) => l.textContent)).toEqual(['Cal', 'Dee']);
+    render(<Late rows={ORDERS.slice(1)} />); // other rows: back to the first page, as before
+    expect($$('li').map((l) => l.textContent)).toEqual(['Bea', 'Cal']);
+  });
+
+  it('the checkbox and details columns stay in view with a pinned column', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
+    const table = (pinned: boolean) =>
+      rich({
+        selectable: true,
+        renderExpanded: (o: Order) => o.name,
+        columns: COLUMNS.map((c) => (c.key === 'name' ? { ...c, pinned } : c)),
+      });
+    render(table(true));
+    for (const row of ['thead tr', 'tbody tr']) {
+      const [select, expand, name] = $$(`${row} > *`);
+      expect([select, expand, name].map((c) => c?.classList.contains('sticky'))).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      expect([select, expand, name].map((c) => c?.style.insetInlineStart)).toEqual([
+        '0px',
+        '40px',
+        '80px',
+      ]);
+    }
+    const foot = $('tfoot td');
+    expect([foot.classList.contains('sticky'), foot.style.insetInlineStart]).toEqual([true, '0px']);
+    vi.restoreAllMocks();
+    render(null);
+    render(table(false));
+    expect($('tbody td').classList.contains('sticky')).toBe(false);
+  });
+
   it('is usable headless: the hook plus any layout', () => {
     function Bare() {
       const t = useDataTable({
@@ -911,25 +955,13 @@ describe('axe', () => {
     );
     click($('tbody button[aria-expanded]'));
     await flush();
-    const run = async () =>
-      (
-        await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          // jsdom has no layout or cascade, so contrast is the browser gate's job
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        })
-      ).violations;
-    expect(await run()).toEqual([]);
+    expect(await axeReport()).toBe('');
 
     // with a facet popover open
     click(button(/^Status/, host));
     await flush();
     expect($doc('[role="dialog"]')).not.toBeNull();
-    expect(await run()).toEqual([]);
+    expect(await axeReport()).toBe('');
   });
 
   it('the loading and empty states have no violations', async () => {
@@ -940,11 +972,34 @@ describe('axe', () => {
         <DataTable caption="Empty" columns={COLUMNS} rows={[]} rowKey={rowKey} search />
       </main>,
     );
-    const { violations } = await axe.run(document.body, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
-      rules: { 'color-contrast': { enabled: false } },
-      resultTypes: ['violations'],
+    expect(await axeReport()).toBe('');
+  });
+});
+
+describe('SavedViews', () => {
+  it('hydrates over the server markup, then shows the views this browser kept', () => {
+    const kept = [{ name: 'Mine', state: { search: 'ada' } }];
+    localStorage.setItem('views', JSON.stringify(kept));
+    function Page() {
+      const t = useDataTable({ columns: COLUMNS, rows: ORDERS, rowKey });
+      return <SavedViews table={t} storageKey="views" />;
+    }
+    const box = document.createElement('div');
+    const storage = globalThis.localStorage;
+    vi.stubGlobal('localStorage', undefined); // the server has none
+    box.innerHTML = renderToString(<Page />);
+    vi.stubGlobal('localStorage', storage);
+    const wrong = vi.fn<(e: unknown) => void>();
+    let live: Root | undefined;
+    act(() => {
+      live = hydrateRoot(box, <Page />, { onRecoverableError: wrong });
     });
-    expect(violations).toEqual([]);
+    expect(wrong).not.toHaveBeenCalled();
+    expect(box.querySelector('.ui-view-chip')?.textContent).toBe('Mine');
+    act(() => box.querySelector<HTMLElement>('[aria-label="Delete view Mine"]')?.click());
+    expect(box.querySelector('.ui-view-chip')).toBeNull();
+    expect(localStorage.getItem('views')).toBe('[]');
+    act(() => live?.unmount());
+    vi.unstubAllGlobals();
   });
 });

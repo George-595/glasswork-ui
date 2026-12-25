@@ -44,4 +44,48 @@ describe('AgentCopilot typed box', () => {
     expect(host.textContent).toContain('I couldn\'t work out "something odd"');
     expect(host.textContent).toContain('Nothing changed');
   });
+
+  it('takes one request at a time while an answer is on its way', async () => {
+    let answer: (v: null) => void = () => {};
+    const onPrompt = vi.fn<(text: string) => Promise<null>>(
+      () =>
+        new Promise((r) => {
+          answer = r;
+        }),
+    );
+    const plan = { id: 'p', prompt: 'Tidy up', steps: [{ ref: 'Nothing here', action: 'press' }] };
+    act(() => root.render(<AgentCopilot plans={[plan]} onPrompt={onPrompt} />));
+    const input = host.querySelector('input') as HTMLInputElement;
+    act(() => type(input, 'something odd'));
+    await act(async () => {
+      input.focus();
+      host.querySelector('form')?.requestSubmit();
+      host.querySelector('form')?.requestSubmit();
+    });
+    expect(onPrompt).toHaveBeenCalledTimes(1);
+    const chip = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Tidy up');
+    expect(chip?.disabled).toBe(true);
+    await act(async () => answer(null));
+    expect(host.textContent).toContain('I couldn\'t work out "something odd"');
+    expect(chip?.disabled).toBe(false);
+    expect(document.activeElement).toBe(input);
+    await act(async () => {
+      host.querySelector('form')?.requestSubmit();
+    });
+    expect(onPrompt).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the request failed, not that the words were unclear, when onPrompt rejects', async () => {
+    const onPrompt = async () => {
+      throw new Error('offline');
+    };
+    act(() => root.render(<AgentCopilot plans={[]} onPrompt={onPrompt} />));
+    act(() => type(host.querySelector('input') as HTMLInputElement, 'dim the lights'));
+    await act(async () => {
+      host.querySelector('form')?.requestSubmit();
+    });
+    expect(host.textContent).toContain('Something went wrong with "dim the lights"');
+    expect(host.textContent).toContain('Nothing changed. Try again');
+    expect(host.textContent).not.toContain('work out');
+  });
 });

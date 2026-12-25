@@ -135,14 +135,16 @@ const AI_ROBOT_TOKENS = [
 const STATIC_ASSET =
   /^\/(?:assets\/|fonts\/)|^\/[^/]+\.(?:js|css|png|svg|ico|webp|woff2?|webmanifest|jpg|jpeg|gif|avif|map)$/i;
 
-/** A capped map of address -> recent hit times. */
-function hitLog(maxKeys = 20_000) {
+/** A capped map of address -> recent hit times. Each list keeps only the newest `limit + 1`: enough
+    to say the address is over, and to keep refusing it while it goes on, however fast it sends. */
+function hitLog(limit: number, maxKeys = 20_000) {
   const map = new Map<string, number[]>();
   return {
-    /** Records a hit and returns how many fall inside the window, this one included. */
-    hit(key: string, now: number, windowMs: number): number {
+    /** Records a hit; true when the address is now over the limit for the window. */
+    hit(key: string, now: number, windowMs: number): boolean {
       const list = (map.get(key) ?? []).filter((t) => t > now - windowMs);
       list.push(now);
+      while (list.length > limit + 1) list.shift();
       map.delete(key);
       map.set(key, list);
       while (map.size > maxKeys) {
@@ -150,7 +152,7 @@ function hitLog(maxKeys = 20_000) {
         if (oldest === undefined) break;
         map.delete(oldest);
       }
-      return list.length;
+      return list.length > limit;
     },
   };
 }
@@ -323,8 +325,8 @@ export function createShield(opts: ShieldOptions): Shield {
   const isPublic = opts.isPublicPath ?? (() => false);
   const isExempt = opts.isExempt ?? (() => false);
   const notice = agentNotice(opts);
-  const minute = hitLog();
-  const authMinute = hitLog();
+  const minute = hitLog(limits.perMinute);
+  const authMinute = hitLog(limits.authPerMinute);
   const publicList = ['/', '/llms.txt'].filter((p) => p === '/llms.txt' || isPublic(p));
 
   const files: Record<string, () => string> = {
@@ -390,12 +392,12 @@ export function createShield(opts: ShieldOptions): Shield {
     }
 
     if (!STATIC_ASSET.test(path)) {
-      if (minute.hit(ip, t, 60_000) > limits.perMinute) {
+      if (minute.hit(ip, t, 60_000)) {
         return block('rate_limit', 429, `Too many requests. Slow down. ${notice}\n`, {
           'retry-after': '60',
         });
       }
-      if (path.startsWith('/api/auth/') && authMinute.hit(ip, t, 60_000) > limits.authPerMinute) {
+      if (path.startsWith('/api/auth/') && authMinute.hit(ip, t, 60_000)) {
         return block('rate_limit', 429, 'Too many sign-in attempts. Try again in a minute.\n', {
           'retry-after': '60',
         });

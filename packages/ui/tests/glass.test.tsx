@@ -6,13 +6,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  clearMaterialMaps,
-  edgeDisplacement,
-  LiquidGlass,
-  renderMaterialPixels,
-  roundedRectField,
-} from '../src/glass';
+import { LiquidGlass } from '../src/glass';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -54,7 +48,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  clearMaterialMaps();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -183,32 +176,5 @@ describe('LiquidGlass', () => {
       </LiquidGlass>,
     );
     expect(html).toBe('<aside data-lg="plain" class="ui-lg ui-card">Hi</aside>');
-  });
-});
-
-describe('optics port', () => {
-  it('keeps the upstream edge profile', () => {
-    expect(edgeDisplacement(0, 1, 0.05)).toBe(1);
-    expect(edgeDisplacement(-20, 1, 0.05)).toBe(0);
-    expect(edgeDisplacement(-10, 1, 0.05)).toBeCloseTo(1 - Math.sqrt(0.75));
-  });
-
-  it('measures a rounded rectangle with outward normals', () => {
-    expect(roundedRectField(0, 0, 50, 20, 8).d).toBe(-20);
-    expect(roundedRectField(60, 0, 50, 20, 8)).toEqual({ d: 10, nx: 1, ny: 0 });
-    const corner = roundedRectField(50, 20, 50, 20, 8);
-    expect(corner.nx).toBeCloseTo(Math.SQRT1_2);
-    expect(corner.ny).toBeCloseTo(Math.SQRT1_2);
-  });
-
-  it('displaces inward at the rim and not at the centre', () => {
-    const g = { width: 80, height: 80, radius: 8, dpr: 1, appearance: 'dark' as const };
-    const { columns, rows, field } = renderMaterialPixels({ ...g, band: 14, rimFill: 0.2 });
-    const at = (x: number, y: number) => (y * columns + x) * 4;
-    const centre = at(columns >> 1, rows >> 1);
-    expect([field[centre], field[centre + 1]]).toEqual([128, 128]);
-    // Right rim: outward normal +x, so red < 0.5 samples from the left.
-    const right = at(columns - 3, rows >> 1);
-    expect(field[right]).toBeLessThan(40);
   });
 });

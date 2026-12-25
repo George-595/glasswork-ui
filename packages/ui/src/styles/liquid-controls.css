@@ -283,7 +283,8 @@
 @media (prefers-reduced-motion: reduce) {
   .ui-lq-lens,
   .ui-lq-pane,
-  .ui-lq-button {
+  .ui-lq-button,
+  .ui-lq-slider[data-pressed] > .ui-lq-thumb {
     transition: none;
   }
 }

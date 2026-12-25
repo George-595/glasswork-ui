@@ -2,54 +2,10 @@
    localStorage `ui-sounds` ('on' | 'off'), on by default. An external store, so every Switch and
    the engine read the same answer and a change in another tab arrives through the `storage`
    event. Every storage access is guarded: in a private window or with site data blocked the
-   choice lasts for the page's life (`fallback`) and nothing throws. The engine reads it here;
+   choice lasts for the page's life (`memory`) and nothing throws. The engine reads it here;
    prefs.ts adds the hook and the setter that plays a confirmation. */
 export const SOUND_KEY = 'ui-sounds';
 export const SOUND_DEFAULT_ON = true;
-
-const listeners = new Set<() => void>();
-/** The choice when storage cannot hold it. */
-let fallback: boolean | null = null;
-
-/** Whether sounds are on right now. */
-export function soundEnabled(): boolean {
-  if (fallback !== null) return fallback;
-  try {
-    const stored = window.localStorage.getItem(SOUND_KEY);
-    if (stored === 'off') return false;
-    if (stored === 'on') return true;
-  } catch {
-    // storage blocked: the default stands
-  }
-  return SOUND_DEFAULT_ON;
-}
-
-export function writeSoundEnabled(on: boolean): void {
-  try {
-    window.localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
-    fallback = null;
-  } catch {
-    fallback = on;
-  }
-  for (const l of listeners) l();
-}
-
-export function subscribeSoundEnabled(listener: () => void): () => void {
-  listeners.add(listener);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === SOUND_KEY || e.key === null) listener();
-  };
-  window.addEventListener('storage', onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
-}
-
-/** Forget the in-memory fallback. For tests only. */
-export function resetSoundStore(): void {
-  fallback = null;
-}
 
 /* The two device-only switches the attention sounds add (UI.md §10.5). Both are conveniences of this one device, not
    something a person sets for the house, so they live in localStorage and nowhere else:
@@ -117,12 +73,16 @@ function deviceSetting<T>(
   };
 }
 
-const attention = deviceSetting<boolean>(
-  ATTENTION_KEY,
-  (s) => (s === 'on' ? true : s === 'off' ? false : null),
-  (v) => (v ? 'on' : 'off'),
-  ATTENTION_DEFAULT_ON,
-);
+const onOff = (key: string, fallbackValue: boolean) =>
+  deviceSetting<boolean>(
+    key,
+    (s) => (s === 'on' ? true : s === 'off' ? false : null),
+    (v) => (v ? 'on' : 'off'),
+    fallbackValue,
+  );
+
+const sounds = onOff(SOUND_KEY, SOUND_DEFAULT_ON);
+const attention = onOff(ATTENTION_KEY, ATTENTION_DEFAULT_ON);
 const volume = deviceSetting<number>(
   VOLUME_KEY,
   (s) => {
@@ -133,12 +93,19 @@ const volume = deviceSetting<number>(
   VOLUME_DEFAULT,
 );
 
+/** Whether interface sounds are on right now. */
+export const soundEnabled = sounds.read;
+export const writeSoundEnabled = sounds.write;
+export const subscribeSoundEnabled = sounds.subscribe;
 export const attentionSoundEnabled = attention.read;
 export const writeAttentionSoundEnabled = attention.write;
 export const subscribeAttentionSoundEnabled = attention.subscribe;
 export const soundVolume = volume.read;
 export const writeSoundVolume = (v: number) => volume.write(Math.min(1, Math.max(0, v)));
 export const subscribeSoundVolume = volume.subscribe;
+
+/** Forget the in-memory fallback. For tests only. */
+export const resetSoundStore = sounds.reset;
 
 /** Forget the in-memory fallbacks. For tests only. */
 export function resetDeviceSoundStore(): void {

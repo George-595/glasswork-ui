@@ -143,6 +143,13 @@ export type Validation<T> = { ok: true; value: T } | { ok: false; error: string 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = new RegExp(DATE_TIME_PATTERN);
 
+/** A day must round-trip too: `Date.parse` rolls 31 February over into March. */
+function isRealDay(v: string): boolean {
+  if (!DATE.test(v)) return false;
+  const t = Date.parse(v);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
+}
+
 /* An instant must round-trip: the pattern says it looks right, and `toISOString()` of the parsed
    value says it is real, so 31 February and 24:00 are refused. Digits past milliseconds are
    allowed (the pattern takes up to nine) and ignored. */
@@ -198,8 +205,7 @@ function check(s: Schema, v: unknown, path: string): { value: unknown } | { erro
         return fail(`must be at most ${s.maxLength} characters`);
       if (s.pattern !== undefined && !new RegExp(s.pattern).test(v))
         return fail('is not in the expected form');
-      if (s.format === 'date' && (!DATE.test(v) || Number.isNaN(Date.parse(v))))
-        return fail('must be a date, YYYY-MM-DD');
+      if (s.format === 'date' && !isRealDay(v)) return fail('must be a date, YYYY-MM-DD');
       if (s.format === 'date-time' && !isRealInstant(v))
         return fail('must be a time, YYYY-MM-DDThh:mm:ssZ');
       return { value: v };

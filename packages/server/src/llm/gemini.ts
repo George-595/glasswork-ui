@@ -258,7 +258,11 @@ function usageOf(raw: unknown, into: LlmUsage = {}): LlmUsage {
   const m = isRecord(raw) ? raw : undefined;
   const out: LlmUsage = { ...into };
   const input = numberOrUndefined(m?.promptTokenCount);
-  const output = numberOrUndefined(m?.candidatesTokenCount);
+  const answer = numberOrUndefined(m?.candidatesTokenCount);
+  // thinking is counted apart from the answer and billed as output
+  const thoughts = numberOrUndefined(m?.thoughtsTokenCount);
+  const output =
+    answer === undefined && thoughts === undefined ? undefined : (answer ?? 0) + (thoughts ?? 0);
   const cached = numberOrUndefined(m?.cachedContentTokenCount);
   if (input !== undefined) out.inputTokens = input;
   if (output !== undefined) out.outputTokens = output;

@@ -8,7 +8,6 @@ import { test } from 'node:test';
 import {
   buildGraph,
   expandBraces,
-  expandGlob,
   globMatcher,
   importsOf,
   resolveImport,
@@ -273,7 +272,6 @@ test('buildGraph: files, edges between them, externals, unresolved and opaque ca
       ['./gone'],
     );
     assert.equal(g.opaque.length, 1);
-    assert.deepEqual(expandGlob(root, 'app/{a,c}.ts'), ['app/a.ts', 'app/c.ts']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

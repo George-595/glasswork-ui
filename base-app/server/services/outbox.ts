@@ -3,11 +3,8 @@ import type { MailTransport } from '@apps/server/mail';
 import {
   createOutbox as createPackageOutbox,
   type EmailMessage,
-  MASKED_TOKEN,
-  maskTokenLinks,
   type Outbox,
   OutboxError,
-  SEND_EMAIL_KIND,
 } from '@apps/server/outbox';
 import type { EmailDetail, EmailsResponse } from '../../shared/api.ts';
 import { ServiceError } from './errors.ts';
@@ -16,7 +13,6 @@ import { emailPalette } from './mail-templates.ts';
 
 export type { EmailTemplate } from './mail-templates.ts';
 export type { EmailMessage, Outbox };
-export { MASKED_TOKEN, maskTokenLinks, SEND_EMAIL_KIND };
 
 /* The mail outbox, the only way the app sends email. The queue, the send job, the masking of
    development bodies and the dev links live in @apps/server/outbox (read its header); this file

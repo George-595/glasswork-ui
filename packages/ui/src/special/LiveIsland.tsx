@@ -64,7 +64,10 @@ export function LiveIsland({
   const other = activities.find((a) => a !== main);
 
   // measure the content each time it changes size; the outer box springs to it
+  // (there is no box at all until there is an activity)
+  const showing = main !== undefined;
   useLayoutEffect(() => {
+    void showing;
     const el = inner.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const read = () => setBox({ w: el.offsetWidth, h: el.offsetHeight });
@@ -72,7 +75,7 @@ export function LiveIsland({
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [showing]);
 
   // Escape inside the open card closes it
   const shell = useRef<HTMLElement>(null);

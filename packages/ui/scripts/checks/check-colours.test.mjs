@@ -134,3 +134,19 @@ test('pages: findings', () => {
   );
   assert.deepEqual(scanPage('const a = <Stack gap="4"><Text>hi</Text></Stack>;'), []);
 });
+
+test('pages: a variable called style is not an inline style', () => {
+  const code = `const style = { a: 1 };
+let kind, style = 'x';
+function f({ style = {} }, b) { return b; }
+export default () => <Text {...f} style={{ top: 1 }} />;
+export const B = () => <Text hidden
+  style="x" />;`;
+  assert.deepEqual(
+    scanPage(code).map((f) => [f.cat, f.line]),
+    [
+      ['inline-style', 4],
+      ['inline-style', 6],
+    ],
+  );
+});

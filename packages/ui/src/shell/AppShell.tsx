@@ -740,9 +740,9 @@ export function Topbar({ title, actions, variant = 'default', leading, brand }: 
 
 /* TopbarGlass — on a phone in the glass skin the top bar is not a bar: it is iOS 26's floating
    controls (George, 4 Dec 2026, after the Claude app: "properly done like a iOS app"). The menu
-   and leading controls, the brand or title, and the actions each float in their own Liquid Glass
-   pebble or capsule over the page, which scrolls under a fading blur (components.css, "the
-   floating top bar"). Everywhere else (enterprise, and from 768px, where the bar is flush with the
+   and leading controls, the brand or title, and the actions each float in their own solid pebble
+   or capsule over the page, with nothing blurred behind them (components.css, "the floating top
+   bar"). Everywhere else (enterprise, and from 768px, where the bar is flush with the
    sidebar) the wrapper is display: contents and its glass layers are hidden, so the bar's layout is
    exactly what it was. */
 /* Whether a one-line, truncating element is cut short (its text wider than its box). */

@@ -47,6 +47,9 @@ export interface CalendarBaseProps {
   today?: IsoDate;
   /** Month shown first (any day in it). Default: the value's month, else today's. */
   defaultMonth?: IsoDate;
+  /** The month shown (any day in it), when the app holds it; with `onMonthChange`. */
+  month?: IsoDate;
+  onMonthChange?: (month: IsoDate) => void;
   /** Names the grid for assistive tech (the month is added). */
   label?: string;
   className?: string;
@@ -80,6 +83,8 @@ export function Calendar(props: CalendarProps) {
     weekStart = 1,
     today: todayProp,
     defaultMonth,
+    month: monthProp,
+    onMonthChange,
     label = 'Calendar',
     className,
   } = props;
@@ -89,7 +94,12 @@ export function Calendar(props: CalendarProps) {
   const today = useMemo(() => todayProp ?? todayIso(), [todayProp]);
   // an explicit month wins (the second month of a two-month range picker)
   const anchor = defaultMonth ?? value ?? range?.from ?? today;
-  const [month, setMonth] = useState<IsoDate>(() => startOfMonth(clampDay(anchor, min, max)));
+  const [inner, setInner] = useState<IsoDate>(() => startOfMonth(clampDay(anchor, min, max)));
+  const month = monthProp ? startOfMonth(monthProp) : inner;
+  const setMonth = (next: IsoDate) => {
+    setInner(next);
+    if (next !== month) onMonthChange?.(next);
+  };
   const [focusDay, setFocusDay] = useState<IsoDate>(() => clampDay(anchor, min, max));
   const wantFocus = useRef(false);
   const grid = useRef<HTMLDivElement>(null);

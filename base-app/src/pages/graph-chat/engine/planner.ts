@@ -43,6 +43,15 @@ const NUMBERS: Record<string, number> = {
   seven: 7,
   eight: 8,
 };
+/** A party size, in digits or a word. */
+export const COUNT = `\\d+|${Object.keys(NUMBERS).join('|')}`;
+const PEOPLE = new RegExp(`(?:for|of|party of|table for)\\s+(${COUNT})`);
+export const DIET_WORDS: [RegExp, string][] = [
+  [/vegan|plant[- ]based/i, 'vegan'],
+  [/vegetarian|veggie/i, 'vegetarian'],
+  [/gluten[- ]free|coeliac|celiac/i, 'gluten-free'],
+  [/dairy[- ]free|lactose/i, 'dairy-free'],
+];
 
 function itemsIn(q: string): string[] {
   const found: { id: string; at: number }[] = [];
@@ -61,9 +70,7 @@ function dayIn(q: string, todayId: string): string {
 }
 
 function peopleIn(q: string): number {
-  const m = q.match(
-    /(?:for|of|party of|table for)\s+(\d+|one|two|three|four|five|six|seven|eight)/,
-  );
+  const m = q.match(PEOPLE);
   if (!m) return 2;
   const word = m[1] ?? '';
   return Number(word) || NUMBERS[word] || 2;
@@ -101,21 +108,22 @@ export class KeywordPlanner implements Planner {
     if (/\bopen|clos(e|ed|ing)|hours|what time/.test(q)) {
       return { tool: 'opening_hours', args: { todayId: ctx.todayId } };
     }
+    const words = q.replace(/[^\p{L}\p{N}]+/gu, ' ');
     for (const f of this.g.ofType('faq')) {
-      const words = String(f.props.keywords).split(' ');
-      if (words.some((w) => q.includes(` ${w} `) || q.includes(` ${w}?`))) {
+      const keywords = String(f.props.keywords).split(' ');
+      if (keywords.some((k) => words.includes(` ${k.replace(/-/g, ' ')} `))) {
         return { tool: 'faq', args: { id: f.id } };
       }
     }
-    if (/where|park|parking|station|directions|address|find you|get there/.test(q)) {
+    if (/where|\bpark|station|directions|address|find you|get there/.test(q)) {
       return { tool: 'location', args: {} };
     }
 
     const diets: string[] = [];
-    if (/vegan|plant based/.test(q)) diets.push('vegan');
-    else if (/vegetarian|veggie/.test(q)) diets.push('vegetarian');
-    if (/gluten free|coeliac|celiac/.test(q)) diets.push('gluten-free');
-    if (/dairy free|lactose/.test(q)) diets.push('dairy-free');
+    for (const [re, id] of DIET_WORDS) {
+      // vegan is already vegetarian
+      if (re.test(q) && !(id === 'vegetarian' && diets.includes('vegan'))) diets.push(id);
+    }
     const without: string[] = [];
     if (/nut free|no nuts|without nuts|nut allergy|nuts?\b.*allerg|allerg.*\bnuts?\b/.test(q))
       without.push('nuts');
@@ -123,7 +131,7 @@ export class KeywordPlanner implements Planner {
     if (/sesame/.test(q)) without.push('sesame');
     let category: string | undefined;
     if (/cake|bake|sweet|treat|pastr/.test(q)) category = 'bakes';
-    else if (/brunch|lunch|breakfast|eat|food|hungry/.test(q)) category = 'brunch';
+    else if (/brunch|lunch|breakfast|\beat|food|hungry/.test(q)) category = 'brunch';
     else if (/coffee|drink|tea\b/.test(q)) category = 'coffee';
     if (diets.length || without.length || category || /menu/.test(q)) {
       return { tool: 'find_items', args: { diets, without, category } };

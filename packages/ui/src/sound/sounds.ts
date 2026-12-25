@@ -1,9 +1,7 @@
 /* The kit's sounds: eleven small mono WAVs for interface feedback and two attention sounds, in ./assets, rendered
    offline from earshot's sound bank by scripts/render-sounds.py (see the README's Sounds section). Each import is a
    hashed asset URL (Vite's `?no-inline`), so the audio adds no JavaScript and is fetched only when a sound first
-   plays or is primed. Vitest and the server build resolve the same imports.
-
-   An empty URL means a sound with no file: the engine then plays nothing and fetches nothing. */
+   plays or is primed. Vitest and the server build resolve the same imports. */
 
 import alarmUrl from './assets/alarm.wav?no-inline';
 import approvalUrl from './assets/approval.wav?no-inline';

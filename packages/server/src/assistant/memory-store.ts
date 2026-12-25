@@ -80,5 +80,12 @@ export function memoryAssistantStore(): AssistantStore & {
       Object.assign(c, { pending: null, updatedAt: at.toISOString() });
       return true;
     },
+    async restorePending(id, pending, count, at) {
+      const c = conversations.get(id);
+      if (!c || c.pending !== null) return false;
+      if (messages.filter((m) => m.conversationId === id).length !== count) return false;
+      Object.assign(c, { pending, updatedAt: at.toISOString() });
+      return true;
+    },
   };
 }

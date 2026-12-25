@@ -97,22 +97,17 @@ for (const [day, times] of Object.entries(slotSeats)) {
   }
 }
 
-/* Map positions are on a 0-100 grid for the drawn map; a real build uses the client's address. */
 const places = [
-  n('cafe', 'place', 'The café', { address: '12 Mill Lane, Millbrook', x: 52, y: 46 }),
+  n('cafe', 'place', 'The café', { address: '12 Mill Lane, Millbrook' }),
   n('car-park', 'place', 'Mill Lane car park', {
     note: 'Pay and display, free after 6pm',
-    x: 26,
-    y: 30,
     walk: 2,
   }),
   n('station', 'place', 'Millbrook station', {
     note: 'Trains to the city every 30 min',
-    x: 84,
-    y: 76,
     walk: 6,
   }),
-  n('bus-stop', 'place', 'Mill Lane bus stop', { note: 'Routes 7 and 12', x: 60, y: 22, walk: 1 }),
+  n('bus-stop', 'place', 'Mill Lane bus stop', { note: 'Routes 7 and 12', walk: 1 }),
 ];
 
 const faqs = [

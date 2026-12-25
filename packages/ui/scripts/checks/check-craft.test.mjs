@@ -61,3 +61,12 @@ test('vague labels, but not attribute values', () => {
   assert.deepEqual(cats('<Button type="submit">Save changes</Button>'), []);
   assert.deepEqual(cats('<p>Read more about it in the guide</p>'), []);
 });
+
+test('a vague label beside other text on its line is still found, once each', () => {
+  assert.deepEqual(cats("const l = ['Learn more', 'Save changes', 'Get started'];", 'js'), [
+    'vague-label',
+    'vague-label',
+  ]);
+  assert.deepEqual(cats('<Button size="sm" label="Get started" />'), ['vague-label']);
+  assert.deepEqual(cats("const l = open ? 'Read more about it' : 'Close';", 'js'), []);
+});

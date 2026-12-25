@@ -47,14 +47,13 @@ function shapeOf(error: unknown): ErrorShape {
 
 export function ErrorState({ what, error, onRetry, className, ...props }: ErrorStateProps) {
   const e = shapeOf(error);
-  const detail =
+  const known =
     e.code === 'unauthenticated'
       ? 'Your session has ended. Sign in again.'
       : e.code === 'forbidden'
         ? 'Your account is not allowed to see this.'
-        : (e.message ?? 'Something went wrong.');
+        : null;
   const retry = onRetry && e.status !== 403 && e.status !== 401;
-  const known = e.code === 'unauthenticated' || e.code === 'forbidden';
   return (
     <div
       {...props}
@@ -75,7 +74,7 @@ export function ErrorState({ what, error, onRetry, className, ...props }: ErrorS
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
         <p className="ui-error-state-title m-0 font-semibold text-fg">Couldn’t load {what}.</p>
         <p className="ui-error-state-detail m-0 text-fg-muted">
-          {known ? detail : 'Something went wrong on our side. Trying again usually works.'}
+          {known ?? 'Something went wrong on our side. Trying again usually works.'}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {retry && (

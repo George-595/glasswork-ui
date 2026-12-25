@@ -47,11 +47,13 @@ export function Coverflow({
   onFrontChange,
   className,
 }: CoverflowProps) {
-  const [index, setIndex] = useState(() => Math.min(defaultIndex, Math.max(0, items.length - 1)));
+  const [chosen, setIndex] = useState(defaultIndex);
   const [drag, setDrag] = useState(0);
   const grab = useRef<{ x: number; id: number; moved: boolean } | null>(null);
   const shelf = useRef<HTMLDivElement>(null);
   const last = items.length - 1;
+  // the list can get shorter: the last cover comes to the front, not an empty shelf
+  const index = Math.min(chosen, Math.max(0, last));
 
   const go = (to: number, focus = false) => {
     const next = Math.max(0, Math.min(last, to));

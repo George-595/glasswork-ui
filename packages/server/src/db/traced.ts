@@ -57,13 +57,8 @@ function identifier(raw: string): string | undefined {
   return IDENTIFIER.test(name) ? name : undefined;
 }
 
-function statusCodeOf(err: unknown): string | undefined {
-  try {
-    return safeCode((err as { code?: unknown } | null)?.code);
-  } catch {
-    return undefined;
-  }
-}
+const statusCodeOf = (err: unknown): string | undefined =>
+  safeCode((err as { code?: unknown } | null)?.code);
 
 /** A DbClient whose queries make `client` spans under the active span (none at the top level, so
     background noise makes no traces). Never records SQL text or parameters. */

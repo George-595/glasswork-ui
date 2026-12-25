@@ -6,6 +6,7 @@ import {
 } from '@ui-sdk/react/hover-card';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { AVATAR_TONE } from './avatar';
 
 /* HoverCard — a preview of what a link points to (a person, a page, a commit), shown while
    the pointer rests on the link or keyboard focus stays on it, on Vercel's UI SDK hover card
@@ -87,14 +88,6 @@ export function ProfilePreview({
   /** Which of the six avatar tints (1 to 6). */
   tone?: 1 | 2 | 3 | 4 | 5 | 6;
 }) {
-  const TINT = {
-    1: 'bg-avatar-1 border-avatar-1-edge',
-    2: 'bg-avatar-2 border-avatar-2-edge',
-    3: 'bg-avatar-3 border-avatar-3-edge',
-    4: 'bg-avatar-4 border-avatar-4-edge',
-    5: 'bg-avatar-5 border-avatar-5-edge',
-    6: 'bg-avatar-6 border-avatar-6-edge',
-  } as const;
   return (
     <div className="ui-profile-preview flex flex-col gap-3 font-sans">
       <div className="flex items-center gap-3">
@@ -102,7 +95,7 @@ export function ProfilePreview({
           aria-hidden="true"
           className={cn(
             'inline-flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-solid text-[15px] font-semibold text-fg',
-            TINT[tone],
+            AVATAR_TONE[tone - 1],
           )}
         >
           {initials}

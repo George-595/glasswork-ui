@@ -40,6 +40,14 @@ function toUser(r: UserRow): User {
 }
 
 export function usersRepository(db: DbExecutor) {
+  /** The stored password hash (for checking a current password), or null when none is set. */
+  async function findPasswordHash(id: string): Promise<string | null> {
+    const [row] = await db.query<{ password_hash: string | null }>(
+      'SELECT password_hash FROM users WHERE id = ?',
+      [id],
+    );
+    return row?.password_hash ?? null;
+  }
   return {
     async list(): Promise<User[]> {
       const rows = await db.query<UserRow>(`SELECT ${COLUMNS} FROM users ORDER BY name`);
@@ -90,14 +98,7 @@ export function usersRepository(db: DbExecutor) {
     async setName(id: string, name: string, at: Date): Promise<void> {
       await db.execute('UPDATE users SET name = ?, updated_at = ? WHERE id = ?', [name, at, id]);
     },
-    /** The stored password hash (for checking a current password), or null when none is set. */
-    async findPasswordHash(id: string): Promise<string | null> {
-      const [row] = await db.query<{ password_hash: string | null }>(
-        'SELECT password_hash FROM users WHERE id = ?',
-        [id],
-      );
-      return row?.password_hash ?? null;
-    },
+    findPasswordHash,
     /** The file id behind the user's avatar, or null. */
     async findAvatarFileId(id: string): Promise<string | null> {
       const [row] = await db.query<{ avatar_file_id: string | null }>(
@@ -165,11 +166,7 @@ export function usersRepository(db: DbExecutor) {
       return rows.map((r) => r.id);
     },
     async hasPassword(id: string): Promise<boolean> {
-      const [row] = await db.query<{ password_hash: string | null }>(
-        'SELECT password_hash FROM users WHERE id = ?',
-        [id],
-      );
-      return !!row?.password_hash;
+      return !!(await findPasswordHash(id));
     },
     async touchLastActive(id: string, at: Date): Promise<void> {
       await db.execute('UPDATE users SET last_active_at = ? WHERE id = ?', [at, id]);

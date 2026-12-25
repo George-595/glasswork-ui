@@ -4,17 +4,14 @@
    the `user` it answers with carries the effective role in `role`, the account's own in
    `realRole`. */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { AuthProvider } from '~/core/auth';
 import { hrefFor } from '~/core/router';
-import { SettingsProvider } from '~/core/settings';
-import { ThemeProvider } from '~/core/ui';
+import { app } from '~/test/app';
 import { formatViolations, runAxe } from '~/test/axe';
 import { click, getAllByRole, getByRole } from '~/test/dom';
 import { locationNow, setLocation } from '~/test/location';
 import { ADMIN, type MockApiOptions, mockApi, VIEWER } from '~/test/mockApi';
 import { flush, type Rendered, render, type TestMode, type TestSkin } from '~/test/render';
 import type { Role, SessionUser } from '../../shared/api';
-import { App } from './App';
 import { loadSignedIn } from './loadSignedIn';
 
 const EDITOR: SessionUser = {
@@ -27,18 +24,6 @@ const EDITOR: SessionUser = {
 // The signed-in app is its own chunk (SignedInGate.tsx). The browser has it fetched before it hydrates;
 // load it once up front so a test's first render finds it, instead of racing its first transform.
 beforeAll(loadSignedIn);
-
-function app() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <SettingsProvider>
-          <App />
-        </SettingsProvider>
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
 
 let view: Rendered | null = null;
 afterEach(async () => {
@@ -92,7 +77,7 @@ function viewAsServer(
 
 async function mount(hash: string, opts: { skin?: TestSkin; mode?: TestMode } = {}) {
   setLocation(hrefFor(hash));
-  view = await render(app(), opts);
+  view = await render(app({ settings: true }), opts);
   await flush(8);
 }
 

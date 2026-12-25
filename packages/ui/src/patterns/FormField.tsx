@@ -69,21 +69,21 @@ export function FormField({
     ...(required ? { 'aria-required': true as const } : {}),
   });
 
+  // the id the control ends up with: its own wins, and the label follows it
+  let controlId = fieldId;
   let field: ReactNode;
   if (typeof children === 'function') {
     field = children(control());
   } else {
     const props = children.props as Record<string, unknown>;
     const wired = control(props['aria-describedby'] as string | undefined);
-    field = cloneElement(children, {
-      ...wired,
-      id: (props.id as string | undefined) ?? wired.id,
-    } as Record<string, unknown>);
+    controlId = (props.id as string | undefined) ?? fieldId;
+    field = cloneElement(children, { ...wired, id: controlId } as Record<string, unknown>);
   }
 
   return (
     <div className={cn('ui-form-field flex min-w-0 flex-col gap-1.5', className)}>
-      <Label htmlFor={fieldId} className={cn(hideLabel && 'ui-sr-only')}>
+      <Label htmlFor={controlId} className={cn(hideLabel && 'ui-sr-only')}>
         {label}
         {required && (
           <span aria-hidden="true" className="text-danger">

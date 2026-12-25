@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { SERVER_MIGRATIONS } from '@apps/server/agents';
 import { createDbClient, migrate } from '@apps/server/db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { shouldDrain } from '../api/index.ts';
+import { holdWhileIdle, shouldDrain } from '../api/index.ts';
 import { MIGRATION_SETS, MIGRATIONS } from './infra/db/migrations/index.ts';
 import { seedIfEmpty } from './services/index.ts';
 
@@ -346,6 +346,35 @@ describe('api/index.ts jobs after the response', () => {
     const queued = await db.query('SELECT id FROM outbound_emails WHERE status = ?', ['queued']);
     await db.close();
     expect(queued).toEqual([]);
+  });
+});
+
+describe('holdWhileIdle', () => {
+  it('holds the instance for the grace after the last request, one hold at a time', async () => {
+    vi.useFakeTimers();
+    try {
+      const open = new Set<number>();
+      let n = 0;
+      const request = () => {
+        const id = n++;
+        holdWhileIdle((work) => {
+          open.add(id);
+          void work.then(() => open.delete(id));
+        });
+      };
+      request();
+      await vi.advanceTimersByTimeAsync(9_000);
+      request();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([...open]).toEqual([1]);
+      // past the first request's grace, inside the second's
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect([...open]).toEqual([1]);
+      await vi.advanceTimersByTimeAsync(1_200);
+      expect([...open]).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -9,6 +9,7 @@ import { PlanScene } from '../src/plan/PlanScene';
 import { PlanView } from '../src/plan/PlanView';
 import type { PlanMarker, PlanModel } from '../src/plan/types';
 import { twoRooms } from './plan-fixture';
+import { fakeGl, mockWebGl } from './plan-gl';
 
 vi.mock('../src/effects/cssColor', () => ({
   computedColors: (values: readonly string[]) => values.map(() => 'grey / 0.5)'),
@@ -125,25 +126,8 @@ describe('live states on the flat plan', () => {
 /* Every call to the context is counted; a clear is a frame. */
 function counted() {
   const seen = { frames: 0, pending: 0, draws: 0 };
-  const calls: Record<string, unknown> = {
-    clear: () => seen.frames++,
-    drawArrays: () => seen.draws++,
-    getShaderParameter: () => true,
-    getProgramParameter: () => true,
-    getAttribLocation: () => 0,
-    getExtension: () => ({ loseContext: () => {} }),
-    drawingBufferWidth: 800,
-    drawingBufferHeight: 600,
-  };
-  const gl = new Proxy(calls, {
-    get: (target, name: string) =>
-      name in target ? target[name] : /^[A-Z0-9_]+$/.test(name) ? 1 : () => ({}),
-  });
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    () => gl as unknown as null,
-  );
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+  const gl = fakeGl({ clear: () => seen.frames++, drawArrays: () => seen.draws++ });
+  mockWebGl(() => gl);
   const request = globalThis.requestAnimationFrame;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     seen.pending++;

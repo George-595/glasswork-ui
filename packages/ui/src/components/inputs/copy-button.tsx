@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../icons/Icon';
 import { Button, type ButtonVariant } from '../button';
-import { Glyph } from './glyph';
 
 /* CopyButton — copies text to the clipboard and says so. The result is spoken from a polite
    status line ("Copied to clipboard" or "Couldn't copy"), so it does not depend on the button's
@@ -91,7 +90,7 @@ export function CopyButton({
         data-state={state}
         onClick={press}
       >
-        {copied ? <Icon name="check" size={14} /> : <Glyph name="copy" size={14} />}
+        {copied ? <Icon name="check" size={14} /> : <Icon name="copy" size={14} />}
         {!iconOnly && (copied ? copiedLabel : label)}
       </Button>
       <span role="status" className="sr-only">

@@ -196,6 +196,16 @@ describe('date-time', () => {
     }
   });
 
+  it('refuses a day the calendar does not have', () => {
+    const s = { type: 'string', format: 'date' } as const;
+    expect(validate(s, '2028-02-29').ok).toBe(true);
+    for (const bad of ['2026-02-31', '2026-04-31', '2026-02-29', '2026-13-01', '2026-01-32'])
+      expect([bad, validate(s, bad)]).toEqual([
+        bad,
+        { ok: false, error: 'input: must be a date, YYYY-MM-DD' },
+      ]);
+  });
+
   it('refuses offsets, impossible instants and other shapes', () => {
     const s = dateTime();
     for (const bad of [

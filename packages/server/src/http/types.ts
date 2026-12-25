@@ -3,7 +3,7 @@ import type { ErrorStore } from '../errors/store.ts';
 import type { Logger } from '../log/logger.ts';
 import type { AppAuthLevel, AppRole } from '../register.ts';
 import type { ObjectSchema, Schema } from '../schema.ts';
-import type { FinishedSpan, Span, Tracer } from '../trace/types.ts';
+import type { FinishedSpan, Tracer } from '../trace/types.ts';
 import type { LogQueryRule } from './log-path.ts';
 import type { SecurityDefaults } from './security-headers.ts';
 
@@ -54,9 +54,6 @@ export interface RequestContext {
   /** The validated JSON body of a route declared `input: { json }` (the router read and checked
       it before the handler ran). `undefined` for every other route. `defineRoute` types it. */
   body?: unknown;
-  /** The request's server span, only when the server was given `observe`. Never put a request
-      value on it: `setAttribute` drops any key outside the allowlist (`@apps/server/trace`). */
-  span?: Span;
 }
 
 /** What a route does with the request body, declared beside its auth level. Required on every

@@ -4,11 +4,9 @@
    Behaviour and keyboard for each, then an axe pass over all of them in every skin x mode.
    jsdom has no layout, so colour-contrast is off here (the token gate and the browser pass of
    `npm run check:a11y` hold contrast). */
-import axe from 'axe-core';
 import { act, type ReactNode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearMaterialMaps } from '../src/glass';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Calendar,
   Combobox,
@@ -29,34 +27,14 @@ import {
   RadioGroup,
   TagInput,
 } from '../src/index';
+import { axeReport } from './axe';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  const g = globalThis as { ResizeObserver?: unknown };
-  g.ResizeObserver ??= ResizeObserverStub;
-  const proto = Element.prototype as Partial<{
-    hasPointerCapture: (id: number) => boolean;
-    releasePointerCapture: (id: number) => void;
-    setPointerCapture: (id: number) => void;
-    scrollIntoView: () => void;
-  }>;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => {};
-  proto.setPointerCapture ??= () => {};
-  proto.scrollIntoView ??= () => {};
-});
 
 let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  clearMaterialMaps();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -288,6 +266,31 @@ describe('DateRangePicker', () => {
     expect(trigger.textContent).toBe('6 Oct 2026 – 12 Oct 2026');
     expect($('[role=dialog]')).toBeNull();
   });
+  it('turns its two months together, and opens on the month of the range', async () => {
+    render(<Harness />);
+    const trigger = $<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+    const months = () =>
+      $$('.ui-calendar [aria-live]')
+        .map((t) => t.textContent)
+        .join(' | ');
+    click(trigger);
+    await flush();
+    expect(months()).toBe('September 2026 | October 2026');
+    const step = (name: string, n: number) =>
+      click($$(`button[aria-label="${name} month"]`)[n] as HTMLElement);
+    step('Next', 0);
+    expect(months()).toBe('October 2026 | November 2026');
+    step('Previous', 1);
+    step('Previous', 1);
+    expect(months()).toBe('August 2026 | September 2026');
+    click(day('2026-08-05'));
+    expect(months()).toBe('August 2026 | September 2026');
+    click(day('2026-08-09'));
+    await flush();
+    click(trigger);
+    await flush();
+    expect(months()).toBe('August 2026 | September 2026');
+  });
   it('picks two days on the calendar and closes on the second', async () => {
     render(<Harness />);
     click($<HTMLButtonElement>('button[aria-haspopup="dialog"]'));
@@ -501,6 +504,31 @@ describe('NumberField', () => {
     expect(box().getAttribute('aria-valuemax')).toBe('5000');
     expect(box().getAttribute('aria-valuetext')).toBe('1,234.5');
     expect(document.querySelector(`label[for="${box().id}"]`)?.textContent).toBe('Amount');
+  });
+  it('keeps the pence of a currency, and the decimals a format asks for', () => {
+    render(<Harness value={10} formatOptions={{ style: 'currency', currency: 'GBP' }} />);
+    type(box(), '12.34');
+    act(() => box().blur());
+    expect($('output').textContent).toBe('12.34');
+    expect(box().value).toBe('£12.34');
+    expect(box().inputMode).toBe('decimal');
+    key(box(), 'ArrowUp');
+    expect($('output').textContent).toBe('13.34');
+  });
+  it('a currency shown in whole pounds, or one with no pence, still rounds to whole', () => {
+    render(
+      <Harness
+        value={10}
+        formatOptions={{ style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }}
+      />,
+    );
+    type(box(), '12.34');
+    act(() => box().blur());
+    expect($('output').textContent).toBe('12');
+    render(<Harness key="yen" value={10} formatOptions={{ style: 'currency', currency: 'JPY' }} />);
+    type(box(), '12.34');
+    act(() => box().blur());
+    expect($('output').textContent).toBe('12');
   });
   it('Up/Down step, PageUp/Down take ten, Home/End jump, all clamped; float-safe', () => {
     render(<Harness value={0.1} min={0} max={1} step={0.1} />);
@@ -934,21 +962,7 @@ describe('axe: every input, every skin x mode', () => {
         document.documentElement.setAttribute('data-skin', skin);
         document.documentElement.setAttribute('data-theme', mode);
         render(<Everything />);
-        const results = await axe.run(document.body, {
-          runOnly: {
-            type: 'tag',
-            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-          },
-          rules: { 'color-contrast': { enabled: false } },
-          resultTypes: ['violations'],
-        });
-        const report = results.violations
-          .map(
-            (x) =>
-              `${x.id}: ${x.help}\n${x.nodes.map((nd) => `  ${nd.target.join(' ')}`).join('\n')}`,
-          )
-          .join('\n');
-        expect(report).toBe('');
+        expect(await axeReport()).toBe('');
       });
     }
   }
@@ -957,23 +971,13 @@ describe('axe: every input, every skin x mode', () => {
     for (const t of $$('button[aria-haspopup="dialog"]')) {
       click(t);
       await flush();
-      const results = await axe.run(document.body, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag22aa'] },
-        rules: { 'color-contrast': { enabled: false } },
-        resultTypes: ['violations'],
-      });
-      expect(results.violations.map((x) => x.id)).toEqual([]);
+      expect(await axeReport()).toBe('');
       key(active(), 'Escape');
       await flush();
     }
     const box = $<HTMLInputElement>('input[role=combobox]');
     act(() => box.focus());
     key(box, 'ArrowDown');
-    const results = await axe.run(document.body, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag22aa'] },
-      rules: { 'color-contrast': { enabled: false } },
-      resultTypes: ['violations'],
-    });
-    expect(results.violations.map((x) => x.id)).toEqual([]);
+    expect(await axeReport()).toBe('');
   });
 });

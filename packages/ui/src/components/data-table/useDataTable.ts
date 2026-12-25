@@ -254,11 +254,13 @@ export function useDataTable<T>(options: UseDataTableOptions<T>): DataTableApi<T
   const seenSignature = useRef(rowSignature);
   useEffect(() => {
     if (seenSignature.current === rowSignature) return;
+    // the first rows to arrive are not a change of rows: the page asked for stands
+    const first = seenSignature.current === '';
     seenSignature.current = rowSignature;
     if (isManual) return;
     const { state: now } = latest.current;
     const patch: Partial<DataTableState> = {};
-    if (now.pageIndex !== 0) patch.pageIndex = 0;
+    if (!first && now.pageIndex !== 0) patch.pageIndex = 0;
     const live = new Set(rowSignature ? rowSignature.split(SEP) : []);
     if ([...now.selected].some((k) => !live.has(k))) {
       patch.selected = new Set([...now.selected].filter((k) => live.has(k)));

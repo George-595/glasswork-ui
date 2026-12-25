@@ -7,6 +7,7 @@ import { claimWebGl, resetWebGlGuard } from '../src/effects/webglGuard';
 import { PlanScene, type PlanSceneProps } from '../src/plan/PlanScene';
 import { drawableModel } from '../src/plan/scene/finite';
 import type { PlanModel } from '../src/plan/types';
+import { fakeGl, mockWebGl } from './plan-gl';
 
 /* jsdom has neither WebGL nor computed custom properties, so the drawing paths run on a fake
    context that records its calls, with the roles resolved by hand. */
@@ -52,33 +53,17 @@ let root: Root;
 let draws: number;
 let lost: number;
 
-function fakeGl(change?: (calls: Record<string, unknown>) => void) {
-  const calls: Record<string, unknown> = {
-    drawArrays: () => {
-      draws++;
-    },
-    getShaderParameter: () => true,
-    getProgramParameter: () => true,
-    getAttribLocation: () => 0,
-    getExtension: () => ({ loseContext: () => lost++ }),
-    drawingBufferWidth: 800,
-    drawingBufferHeight: 600,
-  };
-  change?.(calls);
-  // every other call makes something; every constant is a number
-  return new Proxy(calls, {
-    get: (target, name: string) =>
-      name in target ? target[name] : /^[A-Z0-9_]+$/.test(name) ? 1 : () => ({}),
+const withWebGl = (change?: (calls: Record<string, unknown>) => void) =>
+  mockWebGl(() => {
+    const calls: Record<string, unknown> = {
+      drawArrays: () => {
+        draws++;
+      },
+      getExtension: () => ({ loseContext: () => lost++ }),
+    };
+    change?.(calls);
+    return fakeGl(calls);
   });
-}
-
-const withWebGl = (change?: (calls: Record<string, unknown>) => void) => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    () => fakeGl(change) as unknown as null,
-  );
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
-};
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

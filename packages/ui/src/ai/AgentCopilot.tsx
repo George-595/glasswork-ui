@@ -30,8 +30,8 @@ import { TextShimmer } from './TextShimmer';
 
    The prompts are plans the app hands in (`plans`), and, with `onPrompt`, a box to type your
    own: the app turns the words into steps (a few rules, or a model) and the agent runs them the
-   same way. Nothing back means it says so and changes nothing. Steps name controls by their
-   label. */
+   same way. Nothing back, or a request that fails, means it says so and changes
+   nothing. Steps name controls by their label. */
 export interface CopilotStep {
   /** The control's label (or a snapshot ref). */
   ref: string;
@@ -166,6 +166,7 @@ function AskForm({
   onValue,
   placeholder,
   busy,
+  thinking,
   onAsk,
 }: {
   id: string;
@@ -174,6 +175,8 @@ function AskForm({
   onValue: (v: string) => void;
   placeholder: string;
   busy: boolean;
+  /** Working the words out: the box keeps focus, only Go waits. */
+  thinking: boolean;
   onAsk: () => void;
 }) {
   return (
@@ -197,7 +200,12 @@ function AskForm({
         disabled={busy}
         onChange={(e) => onValue(e.currentTarget.value)}
       />
-      <Button type="submit" size="sm" disabled={busy || !value.trim()} className="shrink-0">
+      <Button
+        type="submit"
+        size="sm"
+        disabled={busy || thinking || !value.trim()}
+        className="shrink-0"
+      >
         <Icon name="sparkles" size={14} />
         Go
       </Button>
@@ -391,6 +399,9 @@ export function AgentCopilot({
 }: AgentCopilotProps) {
   const [lines, setLines] = useState<Line[]>([]);
   const [busy, setBusy] = useState(false);
+  const [thinking, setThinking] = useState(false);
+  // one request at a time: state is a render behind a second press, this is not
+  const taken = useRef(false);
   const [seen, setSeen] = useState<string[]>([]);
   const [view, setView] = useState<AgentComponent[] | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number; on: boolean } | null>(null);
@@ -421,23 +432,29 @@ export function AgentCopilot({
 
   const ask = async (text: string) => {
     const words = text.trim();
-    if (!words || busy || !onPrompt) return;
+    if (!words || taken.current || !onPrompt) return;
+    taken.current = true;
     asked.current += 1;
     const id = `typed-${asked.current}`;
     let steps: readonly CopilotStep[] | null = null;
+    let broke = false;
     try {
-      steps = await onPrompt(words);
+      const answer = onPrompt(words);
+      setThinking(answer instanceof Promise);
+      steps = await answer;
     } catch {
-      steps = null;
+      broke = true;
     }
+    taken.current = false;
+    setThinking(false);
     if (!steps?.length) {
       playSound('error');
       setLines([
         {
           id,
-          text: `I couldn't work out "${words}"`,
+          text: broke ? `Something went wrong with "${words}"` : `I couldn't work out "${words}"`,
           state: 'failed',
-          note: 'Nothing changed',
+          note: broke ? 'Nothing changed. Try again' : 'Nothing changed',
         },
       ]);
       return;
@@ -494,7 +511,8 @@ export function AgentCopilot({
   };
 
   const run = async (plan: CopilotPlan) => {
-    if (busy) return;
+    if (taken.current) return;
+    taken.current = true;
     const { agent } = bridge();
     setBusy(true);
     setSeen([]);
@@ -544,6 +562,7 @@ export function AgentCopilot({
       setCursor((c) => (c ? { ...c, on: false } : c));
       setRing(null);
       setBusy(false);
+      taken.current = false;
     }
   };
 
@@ -582,7 +601,7 @@ export function AgentCopilot({
           <button
             key={p.id}
             type="button"
-            disabled={busy}
+            disabled={busy || thinking}
             onClick={() => run(p)}
             className="ui-copilot-prompt inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-pill border border-solid border-border bg-raised px-3.5 font-sans text-[13px] text-fg transition-[border-color,background-color,translate] duration-(--dur-fast) ease-(--ease-out) pointer-coarse:min-h-12 hover:-translate-y-px hover:border-brand focus-visible:outline-none focus-visible:[box-shadow:var(--ring)] disabled:cursor-not-allowed disabled:text-disabled-fg motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           >
@@ -599,6 +618,7 @@ export function AgentCopilot({
           onValue={setTyped}
           placeholder={placeholder}
           busy={busy}
+          thinking={thinking}
           onAsk={() => void ask(typed)}
         />
       )}

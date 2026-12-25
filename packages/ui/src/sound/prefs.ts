@@ -52,10 +52,7 @@ export function useAttentionSoundEnabled(): boolean {
 }
 
 /** This device's sound level, 0 to 1 (default 1), on top of every sound's own. */
-export function setSoundVolume(level: number): void {
-  writeSoundVolume(level);
-}
-export { soundVolume };
+export { soundVolume, writeSoundVolume as setSoundVolume };
 export function useSoundVolume(): number {
   return useSyncExternalStore(subscribeSoundVolume, soundVolume, () => VOLUME_DEFAULT);
 }

@@ -163,3 +163,14 @@ test('sql-in-data-layer: a listed break keeps its count when its file is renamed
   writeBaseline(root, { 'sql-in-data-layer': { [q2]: 2 } }, 'scripts/check-rules.baseline.json');
   assert.match(run().out.join('\n'), /sql-in-data-layer in .*q2\.ts grew from 1 to 2/);
 });
+
+test('RETURNING is refused in the server package too', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rules-'));
+  const file = 'packages/server/src/jobs/store.ts';
+  mkdirSync(join(root, dirname(file)), { recursive: true });
+  writeFileSync(join(root, file), 'db.run(`INSERT INTO t VALUES (?) RETURNING id`);\n');
+  assert.deepEqual(
+    findings(root).map((f) => f.split(' ')[1]),
+    ['no-returning:'],
+  );
+});

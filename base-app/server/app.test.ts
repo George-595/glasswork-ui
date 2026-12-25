@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LlmError } from './infra/llm/types.ts';
 import {
   ADMIN_EMAIL,
+  json,
   ORIGIN,
   startTestApp,
   type TestApp,
@@ -58,8 +59,6 @@ const post = (path: string, body: unknown, cookie?: string, headers: Record<stri
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 const total = (pts: { value: number }[]) => pts.reduce((a, p) => a + p.value, 0);
-// biome-ignore lint/suspicious/noExplicitAny: response JSON is inspected loosely in tests
-const json = async (res: Response) => (await res.json()) as Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
 
 describe('platform', () => {
   it('health is public, with security headers and a request id', async () => {

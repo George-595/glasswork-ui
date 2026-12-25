@@ -264,9 +264,14 @@ function HeadRow<T>({
   return (
     <TableRow ref={ref} aria-rowindex={virtual ? 1 : undefined}>
       {o.selectable && (
-        <SelectAllHead table={o.table} scope={selectScope} pageCount={o.table.pageRows.length} />
+        <SelectAllHead
+          table={o.table}
+          layout={layout}
+          scope={selectScope}
+          pageCount={o.table.pageRows.length}
+        />
       )}
-      {o.renderExpanded && <ExpandHead />}
+      {o.renderExpanded && <ExpandHead layout={layout} place={Number(o.selectable)} />}
       {o.columns.map((c) => (
         <ColumnHead
           key={c.key}

@@ -11,6 +11,6 @@
     ["services"],
     ["cli", "routes"],
     ["app", "testing"],
-    ["main"]
+    ["main", "testing-agent"]
   ]
 }

@@ -12,7 +12,7 @@ import { Switch } from '../components/switch';
 import type { GenerateRender } from '../effects/generate/reveal';
 import { useGenerate } from '../effects/generate/useGenerate';
 import { cn } from '../lib/cn';
-import { ChartCardContext } from './ChartFrame';
+import { ChartCardContext, ChartEmpty } from './ChartFrame';
 
 /* ChartCard — the surface a chart sits on: a Card (real liquid glass in the glass
    skin) with a header (eyebrow, title, description, and an `actions` slot on the
@@ -86,15 +86,7 @@ function ErrorBody({ children }: { children: ReactNode }) {
 
 function EmptyBody({ empty }: { empty: ReactNode }) {
   return (
-    <div className="ui-chart-card-state min-w-0">
-      {empty === true ? (
-        <p className="ui-chart-empty m-0 grid min-h-24 place-items-center rounded-xs border border-dashed border-border p-4 text-center text-[13px] leading-normal text-fg-muted">
-          No data to show.
-        </p>
-      ) : (
-        empty
-      )}
-    </div>
+    <div className="ui-chart-card-state min-w-0">{empty === true ? <ChartEmpty /> : empty}</div>
   );
 }
 

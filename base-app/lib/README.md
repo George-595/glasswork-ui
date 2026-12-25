@@ -2,10 +2,10 @@
 
 Pure helpers with no app knowledge: seeded random numbers (`rng.ts`), en-GB formatting for
 money, numbers and percentages (`format.ts`), explicit-timezone dates (`dates.ts`), ids and
-slugs (`ids.ts`) small arithmetic (`numbers.ts`) and the transactions table-query vocabulary
+slugs (`ids.ts`), `sum` (`numbers.ts`), and the transactions table-query vocabulary
 (`transactions.ts`: sort keys, statuses, categories, page limits) and the server-sent events
-parser (`sse.ts`: `createSseParser`, `parseSse`; used by the browser for `/api/llm/stream` and by the server for the
-Anthropic and Gemini streams).
+parser (`sse.ts`: `createSseParser`, `parseSse`; used by the browser for `/api/llm/stream`; the server reads
+the Anthropic and Gemini streams with the same parser in `@apps/server/llm`).
 
 **May import:** nothing app-level. Only the standard library, the DOM globals and `Intl`.
 

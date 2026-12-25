@@ -1,33 +1,18 @@
 /* Maintenance mode and the workspace name through the real App: what a non-admin sees while it is
    on, what an admin sees, and how the client finds out (the settings, a 503 from any call). */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { AuthProvider } from '~/core/auth';
 import { hrefFor } from '~/core/router';
-import { SettingsProvider } from '~/core/settings';
-import { ThemeProvider } from '~/core/ui';
+import { app } from '~/test/app';
 import { formatViolations, runAxe } from '~/test/axe';
 import { click, getByRole } from '~/test/dom';
 import { setLocation } from '~/test/location';
 import { mockApi, VIEWER } from '~/test/mockApi';
 import { flush, type Rendered, render } from '~/test/render';
-import { App } from './App';
 import { loadSignedIn } from './loadSignedIn';
 
 // The signed-in app is its own chunk (SignedInGate.tsx). The browser has it fetched before it hydrates;
 // load it once up front so a test's first render finds it, instead of racing its first transform.
 beforeAll(loadSignedIn);
-
-function app() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <SettingsProvider>
-          <App />
-        </SettingsProvider>
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
 
 let view: Rendered | null = null;
 afterEach(async () => {
@@ -37,7 +22,7 @@ afterEach(async () => {
 
 async function mount(hash = '/', opts: Parameters<typeof render>[1] = {}) {
   setLocation(hrefFor(hash));
-  view = await render(app(), opts);
+  view = await render(app({ settings: true }), opts);
   await flush(8);
 }
 

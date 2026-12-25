@@ -3,9 +3,9 @@ import { navigate } from '~/core/router';
 import { ROUTES } from './routes';
 
 /* The keyboard shortcuts that are not the command palette's own ⌘K / Ctrl+K (that one lives
-   in the kit's CommandPalette). One table drives three things: the listener below, the
-   shortcut help dialog (`?`), and the hints on the palette's "Go to" commands, so they cannot
-   drift apart.
+   in the kit's CommandPalette). GO_KEYS drives three things: the listener below, the
+   "Go to" rows of the help dialog (`?`), and the hints on the palette's "Go to" commands, so they
+   cannot drift apart. The single keys' help rows are in ShortcutsHelp.tsx.
 
    - `g` then a letter within a second goes to a page: g h Home, g t Table, g g Graphs.
    - `[` collapses or expands the sidebar. `a` opens the Ask panel. `?` opens the help.

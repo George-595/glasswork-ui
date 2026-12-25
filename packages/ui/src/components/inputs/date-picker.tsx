@@ -6,12 +6,14 @@ import { PopoverContent, Popover as PopoverRoot, PopoverTrigger } from '../ui/po
 import { Calendar, type CalendarBaseProps } from './calendar';
 import {
   addMonths,
+  clampDay,
   type DayRange,
   DEFAULT_RANGE_PRESETS,
   EMPTY_RANGE,
   formatDay,
   type IsoDate,
   type RangePreset,
+  startOfMonth,
   todayIso,
 } from './dates';
 import { FieldTrigger } from './field-trigger';
@@ -42,8 +44,6 @@ interface PickerCommon extends Pick<CalendarBaseProps, 'min' | 'max' | 'locale' 
   size?: 'sm' | 'md';
   /** Size to the content instead of filling the container. */
   fit?: boolean;
-  /** @deprecated Ignored: the panel always renders in place, in the top layer. */
-  portal?: boolean;
   className?: string;
   id?: string;
   name?: string;
@@ -82,7 +82,6 @@ export function DatePicker({
   placeholder = 'Select a date',
   clearable,
   panelLabel = 'Choose a date',
-  portal: _portal,
   min,
   max,
   locale = 'en-GB',
@@ -186,7 +185,6 @@ export function DateRangePicker({
   placeholder = 'Select a date range',
   clearable,
   panelLabel = 'Choose a date range',
-  portal: _portal,
   min,
   max,
   locale = 'en-GB',
@@ -202,6 +200,10 @@ export function DateRangePicker({
   const [draft, setDraft] = useState<DayRange>(value);
   const panel = useRef<HTMLDivElement>(null);
   const today = todayProp ?? todayIso();
+  // the two calendars turn together: this is the first one's month, set each time it opens
+  const opensAt = () =>
+    startOfMonth(clampDay(value.from ?? addMonths(today, 1 - months), min, max));
+  const [month, setMonth] = useState<IsoDate>(opensAt);
 
   const commit = (range: DayRange) => {
     onValueChange?.(range);
@@ -218,7 +220,10 @@ export function DateRangePicker({
     <PopoverRoot
       open={open}
       onOpenChange={(next) => {
-        if (next) setDraft(value);
+        if (next) {
+          setDraft(value);
+          setMonth(opensAt());
+        }
         setOpen(next);
       }}
     >
@@ -274,6 +279,8 @@ export function DateRangePicker({
                       ? addMonths((draft.from ?? value.from) as IsoDate, n)
                       : addMonths(today, n - (months - 1))
                   }
+                  month={addMonths(month, n)}
+                  onMonthChange={(next) => setMonth(addMonths(next, -n))}
                   onRangeChange={(next) => {
                     setDraft(next);
                     if (next.from && next.to) commit(next);

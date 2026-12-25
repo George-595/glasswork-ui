@@ -62,6 +62,7 @@ export function Select({
   listLabel,
   native,
   className,
+  name,
   ...field
 }: SelectProps) {
   const kind = useSyncExternalStore(subscribe, pointer, () => 'unknown');
@@ -70,6 +71,7 @@ export function Select({
     return (
       <NativeSelect
         {...field}
+        name={name}
         value={value ?? ''}
         onChange={(e) => onValueChange(e.target.value === '' ? null : e.target.value)}
         className={cn('ui-select-native w-full', className)}
@@ -88,16 +90,20 @@ export function Select({
     );
   const search = searchable ?? options.length > 7;
   return (
-    <Combobox
-      {...field}
-      options={options}
-      value={value}
-      onValueChange={(v) => v !== null && onValueChange(v)}
-      listLabel={listLabel}
-      placeholder={search ? `${placeholder} (type to search)` : placeholder}
-      readOnly={!search}
-      openOnClick
-      className={cn('ui-select-custom cursor-pointer', className)}
-    />
+    <>
+      {/* the box holds the label; a form is sent the value, as it is by the phone's own picker */}
+      {name && <input type="hidden" name={name} value={value ?? ''} disabled={field.disabled} />}
+      <Combobox
+        {...field}
+        options={options}
+        value={value}
+        onValueChange={(v) => v !== null && onValueChange(v)}
+        listLabel={listLabel}
+        placeholder={search ? `${placeholder} (type to search)` : placeholder}
+        readOnly={!search}
+        openOnClick
+        className={cn('ui-select-custom cursor-pointer', className)}
+      />
+    </>
   );
 }
