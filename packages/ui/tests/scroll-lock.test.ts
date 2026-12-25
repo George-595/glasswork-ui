@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lockPageScroll } from '../src/lib/scroll-lock';
 
 const root = () => document.documentElement;
@@ -38,6 +38,40 @@ describe('lockPageScroll', () => {
     unlock();
     expect(root().style.overflow).toBe('');
     expect(lock()).toBeNull();
+  });
+
+  describe('on an iPhone', () => {
+    const scrolled: ScrollToOptions[] = [];
+    beforeEach(() => {
+      scrolled.length = 0;
+      vi.stubGlobal('CSS', { supports: (name: string) => name === '-webkit-touch-callout' });
+      vi.stubGlobal('scrollY', 900);
+      vi.stubGlobal('scrollTo', (to: ScrollToOptions) => scrolled.push(to));
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      history.replaceState(null, '', '/');
+    });
+
+    it('holds the page where it was scrolled to, once for stacked dialogs, and puts it back', () => {
+      const a = lockPageScroll();
+      const b = lockPageScroll();
+      expect(lock()).toBe('held');
+      expect(root().style.getPropertyValue('--ui-scroll-held')).toBe('-900px');
+      a();
+      expect(scrolled).toEqual([]);
+      b();
+      expect(lock()).toBeNull();
+      expect(root().style.getPropertyValue('--ui-scroll-held')).toBe('');
+      expect(scrolled).toEqual([{ left: 0, top: 900, behavior: 'instant' }]);
+    });
+
+    it('leaves the scroll alone when the dialog led to another page', () => {
+      const unlock = lockPageScroll();
+      history.replaceState(null, '', '/elsewhere');
+      unlock();
+      expect(scrolled).toEqual([]);
+    });
   });
 
   it('is styled by the kit stylesheet: hidden overflow, no overscroll, a kept gutter', () => {

@@ -182,7 +182,8 @@ export function Dialog({
           </p>
         )}
       </div>
-      <div className="ui-dialog-body -mx-1 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-1">
+      {/* flex-auto, not flex-1: WebKit takes a zero basis at its word and closes the panel to its title */}
+      <div className="ui-dialog-body -mx-1 min-h-0 min-w-0 flex-auto overflow-x-hidden overflow-y-auto overscroll-contain px-1">
         {children}
       </div>
       {footer && <div className={cn(dialogFooterClasses, 'shrink-0')}>{footer}</div>}

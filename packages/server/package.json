@@ -1,7 +1,7 @@
 {
   "name": "@glassyard/server",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "description": "Glassyard server: typed actions that are your REST API, OpenAPI document and MCP tools at once, with sign-in, jobs, realtime, mail and SQLite, Postgres or MySQL.",
   "keywords": [
