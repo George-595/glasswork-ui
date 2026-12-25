@@ -57,7 +57,11 @@ export function Popover({
   contentClassName,
 }: PopoverProps) {
   const client = useIsClient();
-  const glass = useLiquidGlass<HTMLDivElement>({ fill: 'raised', band: 10, refraction: 24 });
+  const { ref: glassRef, ...glass } = useLiquidGlass<HTMLDivElement>({
+    fill: 'raised',
+    band: 10,
+    refraction: 24,
+  });
 
   return (
     <PopoverRoot defaultOpen={defaultOpen} open={open} onOpenChange={(o) => onOpenChange?.(o)}>
@@ -82,7 +86,7 @@ export function Popover({
         }
       />
       <PopoverContent
-        ref={glass.ref}
+        ref={glassRef}
         align={align}
         aria-label={label}
         aria-labelledby={undefined}

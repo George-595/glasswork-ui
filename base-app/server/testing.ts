@@ -66,10 +66,18 @@ export const json = async (res: Response) => (await res.json()) as Record<string
 export async function addEditor(app: TestApp): Promise<[email: string, password: string]> {
   const [email, password] = ['editor@example.com', 'editor password 123'];
   const at = new Date().toISOString();
-  await app.db.execute(
-    `INSERT INTO users (id, name, email, role, status, team, password_hash, created_at, updated_at, last_active_at)
-     VALUES (?, ?, ?, 'editor', 'active', 'Ops', ?, ?, ?, ?)`,
-    ['usr_editor', 'Ed Editor', email, await hashPassword(password), at, at, at],
+  await createRepositories(app.db).users.insert(
+    {
+      id: 'usr_editor',
+      name: 'Ed Editor',
+      email,
+      role: 'editor',
+      status: 'active',
+      team: 'Ops',
+      createdAt: at,
+      lastActiveAt: at,
+    },
+    await hashPassword(password),
   );
   return [email, password];
 }
