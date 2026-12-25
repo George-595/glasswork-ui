@@ -220,3 +220,26 @@ describe('the phone top bar in an app that scrolls a column', () => {
     );
   });
 });
+
+/* A touch screen's 48px minimum replaced the tab's own width as the least it may shrink to, so four
+   tabs squeezed onto a phone and their names ran over each other (Home OS, People, Dec 2026). */
+describe('tabs wider than the screen', () => {
+  for (const touch of [false, true])
+    it(`keep room for their names and scroll (${touch ? 'touch' : 'mouse'})`, async () => {
+      await open(
+        touch,
+        async (page) => {
+          const at = await page.evaluate(() => ({
+            cut: [...document.querySelectorAll('.ui-tab')]
+              .filter((t) => t.scrollWidth > t.clientWidth)
+              .map((t) => t.textContent),
+            scrolls: [...document.querySelectorAll('.ui-tablist')].map(
+              (l) => l.scrollWidth > l.clientWidth,
+            ),
+          }));
+          expect(at).toEqual({ cut: [], scrolls: [true] });
+        },
+        { hash: '#tabs', ready: '.ui-tablist' },
+      );
+    });
+});
