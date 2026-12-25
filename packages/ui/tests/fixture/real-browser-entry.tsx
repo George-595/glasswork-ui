@@ -2,14 +2,26 @@
    button beside elements that transition their colour. At #shell, an app frame held at the screen's
    height whose column scrolls instead of the page. At #tabs, a tab list wider than a phone. At #dialog,
    a long list that opens a dialog taller than the phone; #sheet, #side, #drawer and #palette open the kit's other
-   panels from the same list. */
+   panels from the same list, and #app does it inside a whole app page.
+   At #fields, every field that takes typing. */
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Composer } from '../../src/ai/Composer';
+import { ColourPicker } from '../../src/components/colour-picker';
 import { CommandPalette } from '../../src/components/command-palette';
 import { Dialog } from '../../src/components/dialog';
+import { Input, Textarea } from '../../src/components/input';
+import { Combobox } from '../../src/components/inputs/combobox';
+import { MultiSelect, TagInput } from '../../src/components/inputs/multi-select';
+import { NumberField } from '../../src/components/inputs/number-field';
+import { OtpField } from '../../src/components/inputs/otp-field';
+import { NativeSelect } from '../../src/components/native-select';
+import { PasswordInput } from '../../src/components/password-input';
 import { Sheet } from '../../src/components/sheet';
 import { SnapDrawer } from '../../src/components/snap-drawer';
 import { Tabs } from '../../src/components/tabs';
+import { TimeField } from '../../src/components/time-field';
+import { Keypad } from '../../src/controls/Keypad';
 import { AppShell, Topbar } from '../../src/shell/AppShell';
 import { ThemeToggle } from '../../src/shell/ThemeToggle';
 import { FrostReveal } from '../../src/special/FrostReveal';
@@ -148,6 +160,57 @@ function LongListDrawer() {
   );
 }
 
+/* A whole app page: its top bar sticks, and its menu opens over it on a phone. */
+function LongListApp() {
+  const [item, setItem] = useState<number | null>(null);
+  return (
+    <div className="ui-app">
+      <AppShell
+        brand="App"
+        sidebar={<a href="#app">Home</a>}
+        topbar={<Topbar title="Page" brand="App" />}
+        background={false}
+      >
+        {Array.from({ length: 200 }, (_, i) => i + 1).map((n) => (
+          <button key={n} type="button" className="block h-20" onClick={() => setItem(n)}>
+            Item {n}
+          </button>
+        ))}
+        <Dialog open={item !== null} onClose={() => setItem(null)} title={`Edit item ${item}`}>
+          <button type="button" onClick={() => setItem(null)}>
+            Save
+          </button>
+        </Dialog>
+      </AppShell>
+    </div>
+  );
+}
+
+/* Every field of the kit that takes typing. */
+function Fields() {
+  const none = () => {};
+  const options = [{ value: 'a', label: 'A' }];
+  return (
+    <div className="ui-app p-4">
+      <Input aria-label="Input" />
+      <Textarea aria-label="Textarea" />
+      <NativeSelect aria-label="Native select" />
+      <NumberField aria-label="Number" value={1} onValueChange={none} />
+      <OtpField aria-label="Code" value="" onValueChange={none} />
+      <Combobox aria-label="Combobox" options={options} value={null} onValueChange={none} />
+      <MultiSelect aria-label="Multi-select" options={options} value={[]} onValueChange={none} />
+      <TagInput aria-label="Tags" value={[]} onValueChange={none} />
+      <PasswordInput aria-label="Password" />
+      <TimeField label="Time" />
+      <ColourPicker label="Colour" />
+      <Keypad label="Pin" length={{ min: 4, max: 4 }} onSubmit={none} />
+      <Composer label="Message" onSend={none} />
+      <Composer label="Glass message" seaGlass onSend={none} />
+      <CommandPalette open onOpenChange={none} commands={[]} />
+    </div>
+  );
+}
+
 const PAGES: Record<string, () => React.JSX.Element> = {
   '#shell': ScrolledColumn,
   '#tabs': WideTabs,
@@ -156,6 +219,8 @@ const PAGES: Record<string, () => React.JSX.Element> = {
   '#side': () => <LongListSheet side="right" />,
   '#drawer': LongListDrawer,
   '#palette': LongListPalette,
+  '#app': LongListApp,
+  '#fields': Fields,
 };
 const Shown = PAGES[location.hash] ?? Page;
 createRoot(document.getElementById('root') as HTMLElement).render(<Shown />);

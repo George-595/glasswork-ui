@@ -220,7 +220,7 @@ export function ColourPicker({
           <div className="flex items-center gap-2">
             <ColorPickerInput
               aria-label={`${label} as text`}
-              className="min-h-9 min-w-0 flex-1 rounded-md border border-solid border-border-input bg-surface-solid px-2.5 font-mono text-[13px] text-fg outline-none pointer-coarse:min-h-12 focus:border-brand focus:[box-shadow:var(--ring)] glass:bg-surface"
+              className="min-h-9 min-w-0 flex-1 rounded-md border border-solid border-border-input bg-surface-solid px-2.5 font-mono text-[13px] pointer-coarse:text-[16px] text-fg outline-none pointer-coarse:min-h-12 focus:border-brand focus:[box-shadow:var(--ring)] glass:bg-surface"
             />
             <ColorPickerEyeDropper
               aria-label="Pick a colour from the screen"

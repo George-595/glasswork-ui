@@ -21,6 +21,7 @@ import { type Backdrop, useBackdrop } from '../effects/useBackdrop';
 import { useLiquidGlass } from '../glass/LiquidGlass';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { lockPageScroll } from '../lib/scroll-lock';
 import { type SectionDef, SectionNav } from '../nav/SectionNav';
 import { PullToRefresh } from '../patterns/PullToRefresh';
 import { useDocumentSkin } from '../theme/useDocumentSkin';
@@ -201,7 +202,8 @@ function useDrawer() {
   useEffect(() => {
     if (drawerOpen || !refocusMenu.current) return;
     refocusMenu.current = false;
-    menuButton.current?.focus();
+    // it is in the bar that sticks to the top: focusing it must not scroll the page
+    menuButton.current?.focus({ preventScroll: true });
   }, [drawerOpen]);
 
   // drawer open: focus its first link (else the close button; the collapse
@@ -212,7 +214,7 @@ function useDrawer() {
     (
       el.querySelector<HTMLElement>('.ui-sidebar-body a[href]') ??
       el.querySelector<HTMLElement>('.ui-sidebar-close')
-    )?.focus();
+    )?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrawerOpen(false);
     };
@@ -230,6 +232,9 @@ function useDrawer() {
       s?.removeEventListener('click', onScrim);
     };
   }, [drawerOpen, setDrawerOpen]);
+
+  // open over the page, the drawer holds it still: a swipe on the scrim scrolled what is behind
+  useEffect(() => (drawerOpen ? lockPageScroll() : undefined), [drawerOpen]);
 
   // growing past the breakpoint turns the drawer back into the column
   useEffect(() => {
@@ -354,7 +359,7 @@ function SidebarPane({
           <Icon name="x" size={16} />
         </Button>
       </div>
-      <div className="ui-sidebar-body min-h-0 flex-1 overflow-y-auto px-2.5 pt-2 pb-4 group-data-[collapsed]/shell:md:px-2">
+      <div className="ui-sidebar-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pt-2 pb-4 group-data-[collapsed]/shell:md:px-2">
         {children}
       </div>
       {home && (

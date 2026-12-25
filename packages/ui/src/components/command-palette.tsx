@@ -224,7 +224,7 @@ export function CommandPalette({
               setActive(0);
             }}
             onKeyDown={onInputKey}
-            className="ui-palette-input box-border min-h-12 min-w-0 flex-1 border-0 bg-transparent py-3 font-sans text-[15px] text-fg outline-none placeholder:text-fg-subtle focus-visible:outline-none"
+            className="ui-palette-input box-border min-h-12 min-w-0 flex-1 border-0 bg-transparent py-3 font-sans text-[15px] pointer-coarse:text-[16px] text-fg outline-none placeholder:text-fg-subtle focus-visible:outline-none"
           />
         </div>
         <div className="ui-sr-only" role="status">

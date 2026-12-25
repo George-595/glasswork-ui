@@ -28,7 +28,7 @@ import { type ComboOption, useListbox } from './use-listbox';
    nothing is conveyed by sight alone. The field shows one focus ring around the chips and the
    box (focus-within). They sit in a FormField: the id reaches the text box. */
 const textBox =
-  'min-w-24 flex-1 border-0 bg-transparent px-1 py-1 font-sans text-[13px] leading-[1.3] text-fg outline-none placeholder:text-fg-subtle disabled:cursor-not-allowed';
+  'min-w-24 flex-1 border-0 bg-transparent px-1 py-1 font-sans text-[13px] pointer-coarse:text-[16px] leading-[1.3] text-fg outline-none placeholder:text-fg-subtle disabled:cursor-not-allowed';
 
 function Chip({
   label,
