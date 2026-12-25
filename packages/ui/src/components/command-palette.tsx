@@ -15,8 +15,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { Icon, type IconName } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { PageHold } from '../lib/PageHold';
 import { Kbd } from './kbd';
 
 /* CommandPalette — the ⌘K / Ctrl+K "go anywhere, do anything" box.
@@ -162,7 +164,8 @@ export function CommandPalette({
   const run = (row: Row | undefined) => {
     if (!row) return;
     if (recentKey) remember(recentKey, row.item.id);
-    onOpenChange(false);
+    // closed first, so a command that scrolls or navigates finds the page let go (PageHold)
+    flushSync(() => onOpenChange(false));
     row.item.onSelect();
   };
 
@@ -198,6 +201,7 @@ export function CommandPalette({
           className,
         )}
       >
+        <PageHold open={open} />
         <DialogTitle className="ui-sr-only">{label}</DialogTitle>
         <DialogDescription className="ui-sr-only">
           Type to filter. Use the up and down arrow keys to choose a command and Enter to run it.

@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from 'react';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { PageHold } from '../lib/PageHold';
 import { buttonAttrs } from './button';
 
 /* SnapDrawer — a bottom sheet that rests at set heights (a peek, half, full), on Vercel's UI
@@ -73,6 +74,7 @@ export function SnapDrawer({
           className,
         )}
       >
+        <PageHold />
         <DrawerHandle
           aria-label="Resize the sheet"
           className="group/dh mx-auto mt-2 mb-1 flex min-h-6 w-24 cursor-grab items-center justify-center rounded-pill border-0 bg-transparent outline-none pointer-coarse:min-h-12 focus-visible:[box-shadow:var(--ring)] active:cursor-grabbing"
