@@ -243,3 +243,57 @@ describe('tabs wider than the screen', () => {
       );
     });
 });
+
+/* 25 Dec 2026, on an iPhone: a car tapped far down a long list opened its dialog at the top of the page,
+   off the screen. Safari's fault cannot be drawn by Chromium, so this holds what makes it harmless: while
+   the dialog is open the document's top is the screen's top, and nothing behind has moved. */
+describe('a dialog opened far down a long page on an iPhone', () => {
+  it('covers the screen, holds the page still, and gives the scroll position back', async () => {
+    await open(
+      true,
+      async (page) => {
+        await page.evaluate(() => {
+          const supports = CSS.supports.bind(CSS) as (...a: string[]) => boolean;
+          CSS.supports = (...a: string[]) => a[0] === '-webkit-touch-callout' || supports(...a);
+          window.scrollTo(0, 6000);
+        });
+        const item = page.getByRole('button', { name: 'Item 80', exact: true });
+        const where = () =>
+          page.evaluate(() => ({
+            scrolled: window.scrollY,
+            item: [...document.querySelectorAll('button')]
+              .find((b) => b.textContent === 'Item 80')
+              ?.getBoundingClientRect().top,
+          }));
+        const before = await where();
+        expect(before.scrolled).toBe(6000);
+        await item.tap();
+        await page.waitForTimeout(400);
+        expect(await where()).toEqual({ scrolled: 0, item: before.item });
+        const panel = await page.evaluate(() => {
+          const box = (document.querySelector('dialog') as Element).getBoundingClientRect();
+          const body = document.querySelector('.ui-dialog-body') as Element;
+          window.scrollTo(0, 500); // nothing behind can be scrolled
+          // WebKit closes the panel to its title when the body's basis is zero
+          const basis = getComputedStyle(body).flexBasis;
+          return {
+            top: box.top,
+            bottom: box.bottom,
+            body: body.clientHeight,
+            basis,
+            y: window.scrollY,
+          };
+        });
+        expect(panel.top).toBeGreaterThanOrEqual(0);
+        expect(panel.bottom).toBeLessThanOrEqual(700);
+        expect(panel.body).toBeGreaterThan(400);
+        expect(panel.basis).toBe('auto');
+        expect(panel.y).toBe(0);
+        await page.getByRole('button', { name: 'Close' }).tap();
+        await page.waitForTimeout(200);
+        expect(await where()).toEqual(before);
+      },
+      { hash: '#dialog', ready: '#root button:first-child' },
+    );
+  });
+});

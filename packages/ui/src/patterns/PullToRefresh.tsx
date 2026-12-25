@@ -10,6 +10,7 @@ import {
 import { Button } from '../components/button';
 import { Icon } from '../icons/Icon';
 import { cn } from '../lib/cn';
+import { pageScrollY } from '../lib/scroll-lock';
 
 /* PullToRefresh — drag a list down from its top to fetch it again, as phone apps do. The idea is
    EasyUI's pull to refresh (github.com/Surajmaurya1/easyui, MIT); nothing of its code is used.
@@ -65,7 +66,7 @@ function scrollTopOf(el: HTMLElement | null): number {
     if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight)
       return node.scrollTop;
   }
-  return window.scrollY || document.documentElement.scrollTop || 0;
+  return pageScrollY() || document.documentElement.scrollTop || 0;
 }
 
 export function PullToRefresh({
@@ -139,6 +140,8 @@ export function PullToRefresh({
     let d = 0;
     const onStart = (e: TouchEvent) => {
       if (phaseRef.current === 'refreshing' || e.touches.length !== 1) return;
+      // a dialog drawn inside this page scrolls itself
+      if (e.target instanceof Element && e.target.closest('dialog')) return;
       startY = scrollTopOf(el) <= 0 ? (e.touches[0]?.clientY ?? null) : null;
       d = 0;
     };

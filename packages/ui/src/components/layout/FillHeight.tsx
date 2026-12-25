@@ -1,5 +1,6 @@
 import { type HTMLAttributes, useLayoutEffect, useRef } from 'react';
 import { cn } from '../../lib/cn';
+import { pageScrollY } from '../../lib/scroll-lock';
 
 /* FillHeight — a column at least as tall as the room left on the screen under it, down to the
    phone's tab bar, so the children (`flex-1` ones) split that room between them: a phone Home
@@ -35,7 +36,7 @@ export function FillHeight({
     if (!el) return;
     const fit = () => {
       const viewport = window.visualViewport?.height ?? window.innerHeight;
-      const top = el.getBoundingClientRect().top + window.scrollY;
+      const top = el.getBoundingClientRect().top + pageScrollY();
       const inset =
         Number.parseFloat(
           getComputedStyle(document.documentElement).getPropertyValue('--ui-bottom-inset'),

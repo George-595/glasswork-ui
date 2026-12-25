@@ -314,6 +314,26 @@ describe('PullToRefresh', () => {
     expect(el.getAttribute('data-phase')).toBe('idle');
   });
 
+  it('leaves a swipe inside a dialog on the page to the dialog', () => {
+    render(
+      <PullToRefresh onRefresh={() => {}}>
+        <dialog open>
+          <p id="inside">Body</p>
+        </dialog>
+      </PullToRefresh>,
+    );
+    for (const [name, y] of [
+      ['touchstart', 100],
+      ['touchmove', 260],
+    ] as const)
+      act(() => {
+        const e = new Event(name, { bubbles: true }) as Event & { touches: unknown };
+        Object.defineProperty(e, 'touches', { value: [{ clientY: y }] });
+        $('#inside').dispatchEvent(e);
+      });
+    expect($('.ui-ptr').getAttribute('data-phase')).toBe('idle');
+  });
+
   it('a short pull springs back; the Refresh button does the same without a gesture', async () => {
     const onRefresh = vi.fn<() => Promise<void>>(async () => {
       throw new Error('offline');

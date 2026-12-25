@@ -1,7 +1,7 @@
 {
   "name": "@glassyard/colors",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "description": "Glassyard colours: semantic roles for two skins in light and dark, checked for contrast, as CSS variables, a Tailwind theme and TypeScript.",
   "keywords": [

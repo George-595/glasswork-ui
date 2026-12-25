@@ -60,6 +60,16 @@ html[data-ui-scroll-lock] {
 html[data-ui-scroll-lock="gutter"] {
   scrollbar-gutter: stable;
 }
+/* "held" (iPhone and iPad): the body is fixed where it was scrolled to, so there is nothing to scroll */
+html[data-ui-scroll-lock="held"] {
+  overflow: visible;
+}
+html[data-ui-scroll-lock="held"] > body {
+  position: fixed;
+  top: var(--ui-scroll-held);
+  right: 0;
+  left: 0;
+}
 
 /* A tap fires at once (no wait to see if it is a double-tap zoom), and a long press on a control
    does not select its label or open the callout. Text in the page stays selectable. */
