@@ -14,7 +14,6 @@ const {
   admin,
   clientId,
   resource,
-  page,
   pageJson,
   setAgents,
   rpc,
